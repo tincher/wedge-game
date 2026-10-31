@@ -1,5 +1,5 @@
 import { states } from '../state/sessionMachine.js'
-import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
+import { getVoiceStateLabel, getLastRecognition, VOICE_STATES } from '../voice/voiceInput.js'
 
 export function renderSessionView({
   machine,
@@ -77,6 +77,7 @@ export function renderSessionView({
           <span class="voice-label">${getVoiceButtonLabel(voiceState)}</span>
         </button>
         ${voiceState && voiceState !== VOICE_STATES.IDLE ? `<p class="voice-status">${getVoiceStateLabel(voiceState)}</p>` : ''}
+        ${renderRecognitionTiming()}
       ` : ''}
     `
 
@@ -140,6 +141,13 @@ export function renderSessionView({
         default:
           return 'Spracheingabe'
       }
+    }
+
+    function renderRecognitionTiming() {
+      const last = getLastRecognition()
+      if (!last) return ''
+      const seconds = (last.recognitionMs / 1000).toFixed(2)
+      return `<p class="voice-timing">Letzte Erkennung: ${seconds} s („${last.transcript || '–'}“, ${(last.durationMs / 1000).toFixed(1)} s Audio)</p>`
     }
 
     el.querySelector('#voice-input')?.addEventListener('click', () => {

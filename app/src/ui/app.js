@@ -106,7 +106,6 @@ export async function initApp(container) {
           onDeleteClub: handleDeleteClub,
           onUpdateSettings: handleUpdateSettings,
           onToggleVoiceEnabled: handleToggleVoiceEnabled,
-          onVoiceModelChange: handleVoiceModelChange,
           onBack: () => {
             state.view = 'setup'
             render()
@@ -229,17 +228,6 @@ export async function initApp(container) {
     )
   }
 
-  async function handleVoiceModelChange(model) {
-    await run(
-      (async () => {
-        state.settings = await updateSettings({ voiceModel: model })
-        if (state.settings.voiceEnabled && !window.__E2E_VOICE_MOCK__) {
-          loadVoiceModelInBackground()
-        }
-      })()
-    )
-  }
-
   async function loadVoiceModelInBackground() {
     state.voiceState = VOICE_STATES.LOADING
     render()
@@ -295,6 +283,7 @@ export async function initApp(container) {
         onError: (error) => {
           state.voiceState = VOICE_STATES.ERROR
           setError(error.message)
+          render() // re-render so the recognition timing stays visible
         },
       })
     } catch (error) {

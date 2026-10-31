@@ -5,7 +5,7 @@ describe('extractCandidates', () => {
   it('parses digits', () => {
     expect(extractCandidates('73')).toEqual([73])
     expect(extractCandidates('105')).toEqual([105])
-    expect(extractCandidates('999')).toEqual([999])
+    expect(extractCandidates('250')).toEqual([250])
   })
 
   it('parses digits attached to words', () => {
@@ -47,7 +47,7 @@ describe('extractCandidates', () => {
     expect(extractCandidates('hundert')).toEqual([100])
     expect(extractCandidates('einhundert')).toEqual([100])
     expect(extractCandidates('zweihundert')).toEqual([200])
-    expect(extractCandidates('neunhundert')).toEqual([900])
+    expect(extractCandidates('zweihundertfünfzig')).toEqual([250])
   })
 
   it('parses hundreds with remainder', () => {
@@ -55,7 +55,6 @@ describe('extractCandidates', () => {
     expect(extractCandidates('hundertdreiundsiebzig')).toEqual([173])
     expect(extractCandidates('zweihundertfünf')).toEqual([205])
     expect(extractCandidates('zweihundertdreiundzwanzig')).toEqual([223])
-    expect(extractCandidates('neunhundertneunundneunzig')).toEqual([999])
   })
 
   it('parses ordinals by stripping suffixes', () => {
@@ -80,8 +79,11 @@ describe('extractCandidates', () => {
     expect(extractCandidates('danke schön')).toEqual([])
   })
 
-  it('ignores values outside 1–999', () => {
+  it('ignores values outside 1–250', () => {
     expect(extractCandidates('tausend')).toEqual([])
+    expect(extractCandidates('dreihundert')).toEqual([])
+    expect(extractCandidates('neunhundertneunundneunzig')).toEqual([])
+    expect(extractCandidates('251')).toEqual([])
     expect(extractCandidates('0')).toEqual([])
     expect(extractCandidates('1234')).toEqual([])
   })
@@ -120,5 +122,7 @@ describe('extractDistance', () => {
   it('rejects out-of-range values', () => {
     expect(extractDistance('fünf', 60, 110)).toBeNull()
     expect(extractDistance('zweihundert', 60, 110)).toBeNull()
+    expect(extractDistance('dreihundert', 60, 110)).toBeNull()
+    expect(extractDistance('251', 60, 110)).toBeNull()
   })
 })

@@ -129,4 +129,38 @@ describe('recorder', () => {
     expect(typeof url).toBe('string')
     expect(url).toContain('blob:')
   })
+
+  it('falls back to manual resampling when OfflineAudioContext yields no channel data', async () => {
+    // Simulate the iOS home-screen PWA behaviour: startRendering resolves an
+    // object without a working getChannelData.
+    global.OfflineAudioContext = vi.fn(function MockOfflineContext(channels, length, sampleRate) {
+      this.sampleRate = sampleRate
+      this.destination = {}
+      this.createBufferSource = vi.fn(() => ({
+        buffer: null,
+        connect: vi.fn(),
+        start: vi.fn(),
+      }))
+      this.startRendering = vi.fn(() =>
+        Promise.resolve({ duration: 1, numberOfChannels: 1, sampleRate })
+      )
+    })
+
+    const stream = { getTracks: vi.fn(() => [{ stop: vi.fn() }]) }
+    navigator.mediaDevices.getUserMedia.mockResolvedValue(stream)
+    const onComplete = vi.fn()
+    const onError = vi.fn()
+
+    await startRecording({ onComplete, onError })
+    stopRecording()
+
+    await vi.waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+    expect(onError).not.toHaveBeenCalled()
+
+    const result = onComplete.mock.calls[0][0]
+    expect(result.sampleRate).toBe(16000)
+    expect(result.audioData).toBeInstanceOf(Float32Array)
+    // 1 s at 48 kHz source → 16000 samples at 16 kHz.
+    expect(result.audioData.length).toBe(16000)
+  })
 })

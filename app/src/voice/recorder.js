@@ -25,15 +25,56 @@ export function isRecording() {
   return mediaRecorder?.state === 'recording'
 }
 
+function getChannel0(buffer) {
+  if (buffer && typeof buffer.getChannelData === 'function') {
+    return buffer.getChannelData(0)
+  }
+  return null
+}
+
+/**
+ * Fallback resampler for environments where OfflineAudioContext is missing
+ * or returns an object without getChannelData (seen on some iOS versions in
+ * home-screen PWAs). Linear interpolation, mono, 16 kHz.
+ */
+function resampleManually(audioBuffer, targetSampleRate = 16000) {
+  const sourceRate = audioBuffer.sampleRate || targetSampleRate
+  const sourceData = getChannel0(audioBuffer)
+  if (!sourceData) return null
+  const duration = audioBuffer.duration || sourceData.length / sourceRate
+  const targetLength = Math.max(1, Math.ceil(duration * targetSampleRate))
+  const output = new Float32Array(targetLength)
+  const ratio = sourceRate / targetSampleRate
+  for (let i = 0; i < targetLength; i++) {
+    const pos = i * ratio
+    const idx = Math.floor(pos)
+    const frac = pos - idx
+    const a = sourceData[idx] ?? 0
+    const b = sourceData[idx + 1] ?? a
+    output[i] = a + (b - a) * frac
+  }
+  return output
+}
+
 async function resampleTo16kMono(audioBuffer) {
-  const targetLength = Math.max(1, Math.ceil(audioBuffer.duration * 16000))
-  const offline = new OfflineAudioContext(1, targetLength, 16000)
-  const source = offline.createBufferSource()
-  source.buffer = audioBuffer
-  source.connect(offline.destination)
-  source.start()
-  const rendered = await offline.startRendering()
-  return rendered.getChannelData(0)
+  const targetLength = Math.max(1, Math.ceil((audioBuffer.duration || 0) * 16000))
+  try {
+    const offline = new OfflineAudioContext(1, targetLength, 16000)
+    const source = offline.createBufferSource()
+    source.buffer = audioBuffer
+    source.connect(offline.destination)
+    source.start()
+    const rendered = await offline.startRendering()
+    const channel = getChannel0(rendered)
+    if (channel) return channel
+  } catch {
+    // fall through to manual resampling
+  }
+  const manual = resampleManually(audioBuffer, 16000)
+  if (!manual) {
+    throw new Error('Resampling nicht möglich (kein Audiokanal verfügbar)')
+  }
+  return manual
 }
 
 async function finalizeRecording() {

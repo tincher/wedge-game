@@ -157,12 +157,11 @@ test('mic button is hidden when voice is disabled', async ({ page }) => {
   await expect(page.locator('.numpad')).toBeVisible()
 })
 
-test('voice toggle and model choice persist after reload', async ({ page }) => {
+test('voice toggle persists after reload', async ({ page }) => {
   await installVoiceMocks(page, 'eins')
   await page.goto('/')
   await page.click('text=Einstellungen')
   await page.check('#settings-voice-enabled')
-  await page.selectOption('#settings-voice-model', 'base')
 
   // Wait for the IndexedDB write to complete before reloading
   await page.waitForFunction(() => {
@@ -178,7 +177,7 @@ test('voice toggle and model choice persist after reload', async ({ page }) => {
         const getReq = tx.objectStore('settings').get('global')
         getReq.onsuccess = () => {
           const s = getReq.result
-          resolve(s && s.voiceEnabled === true && s.voiceModel === 'base')
+          resolve(s && s.voiceEnabled === true)
         }
         getReq.onerror = () => resolve(false)
       }
@@ -189,5 +188,4 @@ test('voice toggle and model choice persist after reload', async ({ page }) => {
   await page.reload()
   await page.click('text=Einstellungen')
   await expect(page.locator('#settings-voice-enabled')).toBeChecked()
-  await expect(page.locator('#settings-voice-model')).toHaveValue('base')
 })

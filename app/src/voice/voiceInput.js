@@ -18,6 +18,16 @@ export const VOICE_STATES = {
   ERROR: 'error',
 }
 
+/**
+ * Details about the most recent recognition, shown in the UI:
+ * { transcript, recognitionMs, durationMs } – set after each run.
+ */
+export let lastRecognition = null
+
+export function getLastRecognition() {
+  return lastRecognition
+}
+
 function supportsVoice() {
   return typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
 }
@@ -96,16 +106,24 @@ export function startVoiceCapture({ rangeMin, rangeMax, onStatus, onResult, onEr
   onStatus?.(VOICE_STATES.LISTENING)
 
   startRecording({
-    onComplete: async ({ audioData, sampleRate }) => {
+    onComplete: async ({ audioData, sampleRate, durationMs }) => {
       onStatus?.(VOICE_STATES.RECOGNIZING)
+      const recognitionStart = performance.now()
       try {
         const transcript = await runTranscription(audioData, sampleRate)
+        const recognitionMs = Math.round(performance.now() - recognitionStart)
+        lastRecognition = { transcript, recognitionMs, durationMs }
+        // Exposed for the device test protocol (device-test.md).
+        if (typeof window !== 'undefined') {
+          window.__lastRecognition = lastRecognition
+          console.info(`[voice] recognition took ${recognitionMs} ms for ${durationMs} ms audio → "${transcript}"`)
+        }
         const value = extractDistance(transcript, rangeMin, rangeMax)
         if (value === null) {
           onError?.(new Error(`Keine plausible Zahl erkannt („${transcript || 'nichts Verständliches'}“). Bitte wiederholen.`))
           onStatus?.(VOICE_STATES.IDLE)
         } else {
-          onResult?.({ value, transcript })
+          onResult?.({ value, transcript, recognitionMs })
           onStatus?.(VOICE_STATES.IDLE)
         }
       } catch (error) {

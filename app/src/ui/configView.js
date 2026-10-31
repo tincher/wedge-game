@@ -1,5 +1,5 @@
 import { displayValue } from '../logic/units.js'
-import { getVoiceStateLabel, VOICE_STATES, ASR_MODELS } from '../voice/voiceInput.js'
+import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
 
 export function renderConfigView({
   clubs,
@@ -9,7 +9,6 @@ export function renderConfigView({
   onDeleteClub,
   onUpdateSettings,
   onToggleVoiceEnabled,
-  onVoiceModelChange,
   onBack,
 }) {
   const el = document.createElement('section')
@@ -92,14 +91,7 @@ export function renderConfigView({
           <input id="settings-voice-enabled" type="checkbox" switch ${settings?.voiceEnabled ? 'checked' : ''}>
         </label>
 
-        <label for="settings-voice-model">Modell</label>
-        <select id="settings-voice-model" ${(voiceStatus?.state === VOICE_STATES.LOADING && !window.__E2E_VOICE_MOCK__) ? 'disabled' : ''}>
-          ${Object.keys(ASR_MODELS).map((key) => `
-            <option value="${key}" ${settings?.voiceModel === key ? 'selected' : ''}>
-              ${key === 'tiny' ? 'tiny (~39 MB)' : 'base (~75 MB)'}
-            </option>
-          `).join('')}
-        </select>
+        <p class="voice-model-label">Modell: <strong>Vosk de (1–250)</strong></p>
 
         <p class="hint">Das Modell wird einmal heruntergeladen und dann offline genutzt. Audio verlässt das Gerät nicht.</p>
         <p id="voice-status" class="voice-status ${voiceStatus?.state === VOICE_STATES.ERROR ? 'error' : ''}">
@@ -186,11 +178,6 @@ export function renderConfigView({
   const voiceToggle = el.querySelector('#settings-voice-enabled')
   voiceToggle?.addEventListener('change', () => {
     onToggleVoiceEnabled?.(voiceToggle.checked)
-  })
-
-  const voiceModelSelect = el.querySelector('#settings-voice-model')
-  voiceModelSelect?.addEventListener('change', () => {
-    onVoiceModelChange?.(voiceModelSelect.value)
   })
 
   el.querySelector('#config-back')?.addEventListener('click', onBack)

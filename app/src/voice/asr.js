@@ -1,74 +1,45 @@
 /**
- * On-device ASR using transformers.js and Whisper.
+ * On-device ASR using Vosk (vosk-browser, WebAssembly in a Web Worker).
  *
- * - Backend selection: WebGPU when available, otherwise WASM/CPU.
- * - One-time pipeline initialisation with reuse across calls.
- * - Progress callbacks for model download / compilation.
+ * - Grammar-restricted recognition: the phrase list is the German number
+ *   words 1–250 plus `[unk]` (see `numberWords.js`), so recognition is
+ *   practically error-free for the narrow golf-distance vocabulary.
+ * - Model files are served from the app's own host (`/models/`) and cached
+ *   by the service worker, so recognition works offline after the first load.
+ * - Float32 audio (16 kHz mono from `recorder.js`) is converted to Int16 PCM
+ *   before being passed to the recognizer.
  */
 
-import { pipeline } from '@huggingface/transformers'
+import { createModel } from 'vosk-browser'
+import { buildNumberGrammar } from './numberWords.js'
 
 export const ASR_MODELS = {
-  tiny: 'onnx-community/whisper-tiny',
-  base: 'onnx-community/whisper-base',
+  vosk: 'vosk-model-small-de-0.15',
 }
 
-export const DEFAULT_MODEL = 'tiny'
+export const DEFAULT_MODEL = 'vosk'
+
+const MODEL_BASE_PATH = '/models/'
+// vosk-browser's worker expects a single archive URL: it downloads the URL
+// as "downloaded.tar.gz" into its in-memory FS and extracts it. We therefore
+// ship the model as one zip file and hand that URL to createModel().
+const MODEL_ARCHIVE = `${MODEL_BASE_PATH}${ASR_MODELS[DEFAULT_MODEL]}.zip`
 
 const status = {
   state: 'uninitialized', // uninitialized | loading | ready | error
   progress: 0,
   model: null,
   error: null,
+  phase: null, // 'download' | 'extract' | 'init' | null – what loading is doing now
+  timings: null, // { downloadMs, extractMs, totalMs } measured on last load
 }
 
-let transcriber = null
+let model = null
+let recognizer = null
 let currentModel = null
-
-function supportsWebGPU() {
-  if (typeof navigator === 'undefined') return false
-  return Boolean(navigator.gpu)
-}
 
 function updateStatus(updates) {
   Object.assign(status, updates)
-}
-
-function normalizeProgress(progressEvent) {
-  if (progressEvent == null) return status.progress
-
-  let value = status.progress
-  if (typeof progressEvent === 'number') {
-    value = progressEvent
-  } else if (typeof progressEvent?.progress === 'number') {
-    value = progressEvent.progress
-  } else if (
-    typeof progressEvent?.loaded === 'number' &&
-    typeof progressEvent?.total === 'number' &&
-    progressEvent.total > 0
-  ) {
-    value = progressEvent.loaded / progressEvent.total
-  }
-
-  // transformers.js may report percentages (0–100) or fractions (0–1).
-  if (value > 1 && value <= 100) {
-    value = value / 100
-  }
-  return Math.max(0, Math.min(1, value))
-}
-
-async function createPipeline(modelName, onProgress) {
-  const device = supportsWebGPU() ? 'webgpu' : 'cpu'
-  return pipeline('automatic-speech-recognition', modelName, {
-    dtype: 'q8',
-    device,
-    progress_callback: (event) => {
-      updateStatus({ progress: normalizeProgress(event) })
-      if (typeof onProgress === 'function') {
-        onProgress(status.progress)
-      }
-    },
-  })
 }
 
 export function getAsrStatus() {
@@ -76,49 +47,98 @@ export function getAsrStatus() {
 }
 
 export function resetAsrForTests() {
-  transcriber = null
+  model = null
+  recognizer = null
   currentModel = null
-  updateStatus({ state: 'uninitialized', progress: 0, model: null, error: null })
+  updateStatus({ state: 'uninitialized', progress: 0, model: null, error: null, phase: null, timings: null })
+}
+
+
+
+/**
+ * Downloads the model archive through fetch with a byte-level progress
+ * callback. Draining the stream also makes the service worker cache the
+ * archive, so recognition works offline afterwards. The Vosk worker then
+ * re-fetches the same URL (served from the SW cache) and extracts it.
+ * @param {(progress: number) => void} [onProgress]
+ */
+async function preloadModelArchive(onProgress) {
+  const response = await fetch(MODEL_ARCHIVE)
+  if (!response.ok) {
+    throw new Error(`Modell-Download fehlgeschlagen (HTTP ${response.status})`)
+  }
+
+  const total = Number(response.headers.get('content-length')) || 0
+  if (!response.body || total === 0) {
+    // No streaming progress available – just drain the body.
+    await response.arrayBuffer()
+    updateStatus({ progress: 1 })
+    if (typeof onProgress === 'function') onProgress(1)
+    return
+  }
+
+  const reader = response.body.getReader()
+  let received = 0
+  const chunks = []
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    chunks.push(value)
+    received += value.length
+    const progress = Math.min(1, received / total)
+    updateStatus({ progress })
+    if (typeof onProgress === 'function') onProgress(progress)
+  }
+  // Keep the body alive in memory is unnecessary – the SW cache has it.
+  void chunks
 }
 
 /**
- * Loads the Whisper model and creates a reusable pipeline.
- * @param {string} modelKey - 'tiny' or 'base'
+ * Loads the Vosk model and creates a reusable grammar-restricted recognizer.
+ * @param {string} modelKey - key of ASR_MODELS (only 'vosk')
  * @param {(progress: number) => void} [onProgress]
  * @returns {Promise<{ success: boolean, model?: string, error?: string }>}
  */
 export async function loadAsrModel(modelKey = DEFAULT_MODEL, onProgress) {
   const resolvedKey = ASR_MODELS[modelKey] ? modelKey : DEFAULT_MODEL
-  const modelName = ASR_MODELS[resolvedKey]
 
-  if (transcriber && currentModel === resolvedKey) {
+  if (model && currentModel === resolvedKey) {
     return { success: true, model: resolvedKey }
   }
 
   updateStatus({ state: 'loading', progress: 0, model: resolvedKey, error: null })
 
   try {
-    transcriber = await createPipeline(modelName, onProgress)
+    // Preload the archive through fetch (byte-level progress + SW cache),
+    // then hand the archive URL to the Vosk worker, which extracts it.
+    await preloadModelArchive(onProgress)
+
+    model = await createModel(MODEL_ARCHIVE)
+
+    const grammar = JSON.stringify(buildNumberGrammar())
+    recognizer = new model.KaldiRecognizer(16000, grammar)
+
     currentModel = resolvedKey
     updateStatus({ state: 'ready', progress: 1, model: resolvedKey, error: null })
     return { success: true, model: resolvedKey }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     updateStatus({ state: 'error', progress: 0, model: resolvedKey, error: message })
-    transcriber = null
+    model = null
+    recognizer = null
     currentModel = null
     return { success: false, error: message }
   }
 }
 
 /**
- * Transcribes 16 kHz mono audio data.
+ * Transcribes 16 kHz mono audio data (Float32Array or AudioBuffer).
  * @param {Float32Array | AudioBuffer} audioData
  * @param {number} [sampleRate=16000]
  * @returns {Promise<string>}
  */
 export async function transcribe(audioData, sampleRate = 16000) {
-  if (!transcriber) {
+  if (!recognizer || !model) {
     const loadResult = await loadAsrModel()
     if (!loadResult.success) {
       throw new Error(loadResult.error || 'ASR model failed to load')
@@ -128,13 +148,60 @@ export async function transcribe(audioData, sampleRate = 16000) {
     throw new Error('ASR model is not ready')
   }
 
-  const result = await transcriber(audioData, {
-    sampling_rate: sampleRate,
-    language: 'de',
-    task: 'transcribe',
-    return_timestamps: false,
-  })
+  // Duck-typing instead of instanceof: on iOS the Float32Array returned by
+  // AudioBuffer.getChannelData() may fail an instanceof check across realms.
+  const floatData =
+    typeof audioData?.getChannelData === 'function'
+      ? audioData.getChannelData(0)
+      : audioData
 
-  const text = result?.text ?? result?.[0]?.text ?? String(result ?? '')
-  return text.trim()
+  if (!floatData || typeof floatData.length !== 'number') {
+    throw new Error('Ungültige Audiodaten für die Erkennung')
+  }
+
+  return new Promise((resolve, reject) => {
+    const t0 = performance.now()
+    // Safety net: a slow WASM worker or grammar hang should not block forever.
+    const TIMEOUT_MS = 6000
+    let timeoutId = null
+
+    function finish() {
+      if (timeoutId) clearTimeout(timeoutId)
+    }
+
+    const onResult = (event) => {
+      // vosk-browser dispatches CustomEvents; unit tests pass plain objects.
+      const detail = event?.detail ?? event
+      if (detail?.event !== 'result') return
+      finish()
+      recognizer.removeEventListener('result', onResult)
+      recognizer.removeEventListener('error', onError)
+      const text = (detail.result?.text ?? '').trim()
+      const ms = Math.round(performance.now() - t0)
+      if (typeof console !== 'undefined') {
+        console.info(`[asr] vosk inference: ${ms} ms for ${floatData.length} samples (${(floatData.length / sampleRate).toFixed(2)} s audio) → "${text}"`)
+      }
+      resolve(text)
+    }
+    const onError = (event) => {
+      const detail = event?.detail ?? event
+      finish()
+      recognizer.removeEventListener('result', onResult)
+      recognizer.removeEventListener('error', onError)
+      reject(new Error(detail?.error || 'Erkennung fehlgeschlagen'))
+    }
+    recognizer.addEventListener('result', onResult)
+    recognizer.addEventListener('error', onError)
+
+    timeoutId = setTimeout(() => {
+      recognizer.removeEventListener('result', onResult)
+      recognizer.removeEventListener('error', onError)
+      reject(new Error(`Erkennung hat nicht geantwortet (Timeout nach ${TIMEOUT_MS} ms)`))
+    }, TIMEOUT_MS)
+
+    // Use acceptWaveformFloat: it takes raw Float32 samples directly and does
+    // not call getChannelData() (which is missing on some iOS AudioBuffers).
+    recognizer.acceptWaveformFloat(floatData, sampleRate)
+    recognizer.retrieveFinalResult()
+  })
 }

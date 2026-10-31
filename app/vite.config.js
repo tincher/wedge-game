@@ -34,14 +34,17 @@ export default defineConfig({
       registerType: 'autoUpdate',
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+        // vosk-browser bundles the WASM binary inline (~5.5 MB); exclude the
+        // main bundle from precache and let the runtime wasm rule handle the rest.
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/huggingface\.co\/.*/i,
+            urlPattern: /\/models\/.*/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'whisper-models',
+              cacheName: 'vosk-models',
               expiration: {
-                maxEntries: 50,
+                maxEntries: 10,
                 maxAgeSeconds: 60 * 60 * 24 * 365,
               },
               cacheableResponse: {

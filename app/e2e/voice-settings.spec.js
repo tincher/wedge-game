@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test('voice settings show model toggle and selection, and persist after reload', async ({ page }) => {
+test('voice settings show enable toggle and Vosk model label, and persist after reload', async ({ page }) => {
   await page.goto('/')
 
   // Navigate to settings
@@ -9,15 +9,12 @@ test('voice settings show model toggle and selection, and persist after reload',
   // Voice section should be visible
   await expect(page.locator('h2:has-text("Spracheingabe")')).toBeVisible()
   await expect(page.locator('#settings-voice-enabled')).toBeVisible()
-  await expect(page.locator('#settings-voice-model')).toBeVisible()
 
-  // Default: disabled, model set to tiny
+  // Model label shows the single Vosk model (no dropdown anymore)
+  await expect(page.locator('.voice-model-label')).toContainText('Vosk de (1–250)')
+
+  // Default: disabled
   await expect(page.locator('#settings-voice-enabled')).not.toBeChecked()
-  await expect(page.locator('#settings-voice-model')).toHaveValue('tiny')
-
-  // Change model before enabling voice (select is disabled while loading)
-  await page.selectOption('#settings-voice-model', 'base')
-  await expect(page.locator('#settings-voice-model')).toHaveValue('base')
 
   // Enable voice input – this triggers a background model load that may fail in the test browser
   await page.check('#settings-voice-enabled')
@@ -30,5 +27,4 @@ test('voice settings show model toggle and selection, and persist after reload',
   await page.reload()
   await page.click('text=Einstellungen')
   await expect(page.locator('#settings-voice-enabled')).toBeChecked()
-  await expect(page.locator('#settings-voice-model')).toHaveValue('base')
 })

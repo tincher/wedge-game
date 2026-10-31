@@ -3,8 +3,8 @@
  *
  * Supports:
  *   - Digits (e.g. "73", "105")
- *   - German number words 1–999, including compound forms such as
- *     "dreiundsiebzig", "hundertfünf", "neunhundertneunundneunzig"
+ *   - German number words 1–250, including compound forms such as
+ *     "dreiundsiebzig", "hundertfünf", "zweihundertfünfzig"
  *
  * The parser is intentionally deterministic and runs locally. It does not
  * handle arbitrary spoken language beyond numbers and a small set of filler
@@ -113,6 +113,8 @@ const TENS = {
 
 const ORDINAL_SUFFIX = /(te|ste)$/i
 
+const MAX_VALUE = 250
+
 function normalize(transcript) {
   return transcript
     .toLowerCase()
@@ -142,7 +144,7 @@ function parseWord(word) {
     const remainder = after.length === 0 ? 0 : parseWord(after)
     if (hundreds === null || remainder === null) return null
     const value = hundreds * 100 + remainder
-    return value <= 999 ? value : null
+    return value <= MAX_VALUE ? value : null
   }
 
   if (base.includes('und')) {
@@ -153,7 +155,7 @@ function parseWord(word) {
     const high = parseWord(after)
     if (low === null || high === null) return null
     const value = low + high
-    return value <= 999 ? value : null
+    return value <= MAX_VALUE ? value : null
   }
 
   return null
@@ -176,14 +178,14 @@ export function extractCandidates(transcript) {
     const digitMatch = token.match(/\d+/)
     if (digitMatch) {
       const value = Number(digitMatch[0])
-      if (value > 0 && value <= 999) {
+      if (value > 0 && value <= MAX_VALUE) {
         candidates.push(value)
       }
       continue
     }
 
     const parsed = parseWord(token)
-    if (parsed !== null && parsed > 0 && parsed <= 999) {
+    if (parsed !== null && parsed > 0 && parsed <= MAX_VALUE) {
       candidates.push(parsed)
     }
   }

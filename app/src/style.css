@@ -441,6 +441,14 @@ body {
   color: var(--danger);
 }
 
+.voice-timing {
+  text-align: center;
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin: 0.25rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Stats view */
 .stats-cards {
   display: grid;

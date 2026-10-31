@@ -1,22 +1,85 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const pipelineMock = vi.fn()
+const createModelMock = vi.fn()
 
-vi.mock('@huggingface/transformers', () => ({
-  pipeline: (...args) => pipelineMock(...args),
+vi.mock('vosk-browser', () => ({
+  createModel: (...args) => createModelMock(...args),
 }))
 
-// Re-import after mocking so the module uses the mock.
+// Mock fetch for model file preloading.
+const fetchMock = vi.fn()
+vi.stubGlobal('fetch', (...args) => fetchMock(...args))
+
+// Re-import after mocking so the module uses the mocks.
 const { loadAsrModel, transcribe, getAsrStatus, resetAsrForTests, DEFAULT_MODEL, ASR_MODELS } = await import('./asr.js')
 
-describe('asr', () => {
+function makeFakeRecognizer(resultText = 'dreiundsiebzig') {
+  const listeners = { result: [], error: [] }
+  return {
+    id: 'fake-recognizer',
+    addEventListener(event, cb) {
+      listeners[event]?.push(cb)
+    },
+    removeEventListener(event, cb) {
+      listeners[event] = (listeners[event] ?? []).filter((l) => l !== cb)
+    },
+    acceptWaveform: vi.fn(() => {
+      throw new Error('acceptWaveform must not be used: it calls getChannelData (broken on iOS)')
+    }),
+    acceptWaveformFloat: vi.fn(),
+    retrieveFinalResult() {
+      // Simulate async result delivery as a CustomEvent-like object (detail).
+      queueMicrotask(() => {
+        listeners.result.forEach((cb) => cb({ detail: { event: 'result', result: { text: resultText } } }))
+      })
+    },
+    remove: vi.fn(),
+    _emitError(error) {
+      listeners.error.forEach((cb) => cb({ detail: { event: 'error', error } }))
+    },
+  }
+}
+
+/**
+ * Mocks fetch for the model archive preload: returns a small readable stream
+ * with a content-length header so the progress callback gets real values.
+ */
+function mockModelArchiveFetch(totalBytes = 6 * 1024 * 1024) {
+  const chunk = new Uint8Array(1024 * 1024)
+  let sent = 0
+  fetchMock.mockResolvedValue({
+    ok: true,
+    headers: { get: (name) => (name.toLowerCase() === 'content-length' ? String(totalBytes) : null) },
+    body: {
+      getReader: () => ({
+        read: () => {
+          if (sent >= totalBytes) return Promise.resolve({ done: true, value: undefined })
+          sent += chunk.length
+          return Promise.resolve({ done: false, value: chunk })
+        },
+      }),
+    },
+    arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+  })
+}
+
+function mockSuccessfulModelLoad(recognizer) {
+  createModelMock.mockResolvedValue({
+    KaldiRecognizer: vi.fn(() => recognizer),
+  })
+  mockModelArchiveFetch()
+}
+
+describe('asr (vosk)', () => {
   beforeEach(() => {
-    pipelineMock.mockReset()
+    createModelMock.mockReset()
+    fetchMock.mockReset()
     resetAsrForTests()
   })
 
   it('loads the default model and reports ready status', async () => {
-    pipelineMock.mockResolvedValue({ name: 'fake-pipeline' })
+    const recognizer = makeFakeRecognizer()
+    mockSuccessfulModelLoad(recognizer)
 
     const progressValues = []
     const result = await loadAsrModel(DEFAULT_MODEL, (p) => progressValues.push(p))
@@ -25,47 +88,149 @@ describe('asr', () => {
     expect(result.model).toBe(DEFAULT_MODEL)
     expect(getAsrStatus().state).toBe('ready')
     expect(getAsrStatus().model).toBe(DEFAULT_MODEL)
-    expect(pipelineMock).toHaveBeenCalledTimes(1)
-    const callArgs = pipelineMock.mock.calls[0]
-    expect(callArgs[0]).toBe('automatic-speech-recognition')
-    expect(callArgs[1]).toBe(ASR_MODELS[DEFAULT_MODEL])
-    expect(callArgs[2].dtype).toBe('q8')
-    expect(typeof callArgs[2].progress_callback).toBe('function')
+    expect(getAsrStatus().progress).toBe(1)
+    expect(createModelMock).toHaveBeenCalledTimes(1)
+    expect(createModelMock.mock.calls[0][0]).toContain(ASR_MODELS[DEFAULT_MODEL])
+    // Progress callback went from 0 towards 1.
+    expect(progressValues.length).toBeGreaterThan(0)
+    expect(progressValues[progressValues.length - 1]).toBe(1)
   })
 
-  it('reuses an already loaded pipeline', async () => {
-    pipelineMock.mockResolvedValue({ name: 'fake-pipeline' })
+  it('passes the number grammar to the recognizer', async () => {
+    const recognizer = makeFakeRecognizer()
+    let grammarArg = null
+    createModelMock.mockResolvedValue({
+      KaldiRecognizer: vi.fn((sampleRate, grammar) => {
+        grammarArg = grammar
+        return recognizer
+      }),
+    })
+    mockModelArchiveFetch()
 
     await loadAsrModel(DEFAULT_MODEL)
-    expect(pipelineMock).toHaveBeenCalledTimes(1)
+
+    const grammar = JSON.parse(grammarArg)
+    expect(Array.isArray(grammar)).toBe(true)
+    expect(grammar).toHaveLength(251)
+    expect(grammar).toContain('[unk]')
+    expect(grammar).toContain('zweihundertfünfzig')
+  })
+
+  it('reuses an already loaded model', async () => {
+    const recognizer = makeFakeRecognizer()
+    mockSuccessfulModelLoad(recognizer)
+
+    await loadAsrModel(DEFAULT_MODEL)
+    expect(createModelMock).toHaveBeenCalledTimes(1)
 
     const second = await loadAsrModel(DEFAULT_MODEL)
     expect(second.success).toBe(true)
-    expect(pipelineMock).toHaveBeenCalledTimes(1)
+    expect(createModelMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports progress 0→1 via mocked fetch', async () => {
+    const recognizer = makeFakeRecognizer()
+    mockSuccessfulModelLoad(recognizer)
+
+    const progressValues = []
+    await loadAsrModel(DEFAULT_MODEL, (p) => progressValues.push(p))
+
+    expect(progressValues[0]).toBeGreaterThan(0)
+    expect(progressValues[0]).toBeLessThan(1)
+    expect(progressValues[progressValues.length - 1]).toBe(1)
+    expect(getAsrStatus().state).toBe('ready')
   })
 
   it('reports errors and exposes them in status', async () => {
-    pipelineMock.mockRejectedValue(new Error('model failed'))
+    createModelMock.mockRejectedValue(new Error('model failed'))
+    mockModelArchiveFetch()
 
-    const result = await loadAsrModel('base')
+    const result = await loadAsrModel('vosk')
 
     expect(result.success).toBe(false)
     expect(result.error).toBe('model failed')
     expect(getAsrStatus().state).toBe('error')
   })
 
-  it('transcribes audio using the loaded pipeline', async () => {
-    const fakePipeline = vi.fn().mockResolvedValue({ text: 'dreiundsiebzig' })
-    pipelineMock.mockResolvedValue(fakePipeline)
+  it('reports fetch errors during model preload', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 404 })
+
+    const result = await loadAsrModel(DEFAULT_MODEL)
+
+    expect(result.success).toBe(false)
+    expect(getAsrStatus().state).toBe('error')
+    expect(result.error).toContain('404')
+  })
+
+  it('preloads the model archive zip via fetch before createModel', async () => {
+    const recognizer = makeFakeRecognizer()
+    mockSuccessfulModelLoad(recognizer)
 
     await loadAsrModel(DEFAULT_MODEL)
-    const text = await transcribe(new Float32Array(16000), 16000)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(String(fetchMock.mock.calls[0][0])).toContain('.zip')
+    expect(createModelMock.mock.calls[0][0]).toContain('.zip')
+  })
+
+  it('transcribes audio using the loaded recognizer via acceptWaveformFloat', async () => {
+    const recognizer = makeFakeRecognizer('dreiundsiebzig')
+    mockSuccessfulModelLoad(recognizer)
+
+    await loadAsrModel(DEFAULT_MODEL)
+    const input = new Float32Array(16000).fill(0.1)
+    const text = await transcribe(input, 16000)
 
     expect(text).toBe('dreiundsiebzig')
-    expect(fakePipeline).toHaveBeenCalledTimes(1)
-    const options = fakePipeline.mock.calls[0][1]
-    expect(options.language).toBe('de')
-    expect(options.task).toBe('transcribe')
-    expect(options.sampling_rate).toBe(16000)
+    // Must use acceptWaveformFloat (raw Float32), never acceptWaveform
+    // (which calls getChannelData and is broken on some iOS AudioBuffers).
+    expect(recognizer.acceptWaveformFloat).toHaveBeenCalledTimes(1)
+    expect(recognizer.acceptWaveform).not.toHaveBeenCalled()
+    const [data, rate] = recognizer.acceptWaveformFloat.mock.calls[0]
+    expect(data).toBeInstanceOf(Float32Array)
+    expect(data.length).toBe(16000)
+    expect(rate).toBe(16000)
+  })
+
+  it('accepts an AudioBuffer-like object via duck-typed getChannelData', async () => {
+    const recognizer = makeFakeRecognizer('hundertfünf')
+    mockSuccessfulModelLoad(recognizer)
+
+    await loadAsrModel(DEFAULT_MODEL)
+    // Float32Array subclass check must not be required – plain object with
+    // getChannelData works (iOS realm quirk).
+    const audioBufferLike = {
+      getChannelData: (ch) => {
+        expect(ch).toBe(0)
+        return new Float32Array(8000).fill(0.1)
+      },
+    }
+    const text = await transcribe(audioBufferLike, 16000)
+
+    expect(text).toBe('hundertfünf')
+    const [data] = recognizer.acceptWaveformFloat.mock.calls[0]
+    expect(data).toBeInstanceOf(Float32Array)
+    expect(data.length).toBe(8000)
+  })
+
+  it('rejects invalid audio data without getChannelData', async () => {
+    const recognizer = makeFakeRecognizer()
+    mockSuccessfulModelLoad(recognizer)
+
+    await loadAsrModel(DEFAULT_MODEL)
+    await expect(transcribe({ foo: 'bar' }, 16000)).rejects.toThrow('Ungültige Audiodaten')
+  })
+
+  it('rejects when the recognizer reports an error', async () => {
+    const recognizer = makeFakeRecognizer()
+    mockSuccessfulModelLoad(recognizer)
+
+    await loadAsrModel(DEFAULT_MODEL)
+    // Override retrieveFinalResult to emit an error instead.
+    recognizer.retrieveFinalResult = function () {
+      queueMicrotask(() => recognizer._emitError('vosk failure'))
+    }
+
+    await expect(transcribe(new Float32Array(16000), 16000)).rejects.toThrow('vosk failure')
   })
 })

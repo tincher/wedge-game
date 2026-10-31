@@ -12,7 +12,7 @@ export function defaultSettings() {
     serverUrl: 'http://wedge.internal',
     syncStatus: 'pending',
     voiceEnabled: false,
-    voiceModel: 'tiny',
+    voiceModel: 'vosk',
   }
 }
 
