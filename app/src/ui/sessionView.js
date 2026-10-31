@@ -1,0 +1,173 @@
+import { states } from '../state/sessionMachine.js'
+import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
+
+export function renderSessionView({
+  machine,
+  settings,
+  sessionShots,
+  voiceState,
+  voiceEnabled,
+  onBeginInput,
+  onInputValue,
+  onConfirmShot,
+  onCorrectShot,
+  onUndoShot,
+  onEndSession,
+  onVoiceButtonClick,
+}) {
+  const el = document.createElement('section')
+  el.className = 'view session-view'
+
+  const unit = settings?.unit ?? 'yd'
+  const { session, targetDistance, inputValue } = machine.context
+
+  const header = `
+    <header class="view-header session-header">
+      <span class="session-meta">${session.clubName} · ${session.mode === 'carry' ? 'Carry' : 'Total'}</span>
+      <span class="session-meta">${sessionShots.length} Schläge</span>
+    </header>
+  `
+
+  if (machine.state === states.ANNOUNCING) {
+    el.innerHTML = `
+      ${header}
+      <div class="target-display">
+        <div class="target-label">Ziel-Distanz</div>
+        <div class="target-value">${targetDistance} <span class="target-unit">${unit}</span></div>
+      </div>
+      <div class="session-actions">
+        <button type="button" class="btn btn-primary btn-large" id="begin-input">Eingeben</button>
+        <div class="secondary-actions">
+          <button type="button" class="btn btn-secondary" id="undo-shot" ${sessionShots.length === 0 ? 'disabled' : ''}>↩ Rückgängig</button>
+          <button type="button" class="btn btn-secondary" id="end-session">Beenden</button>
+        </div>
+      </div>
+    `
+    el.querySelector('#begin-input')?.addEventListener('click', onBeginInput)
+    el.querySelector('#undo-shot')?.addEventListener('click', onUndoShot)
+    el.querySelector('#end-session')?.addEventListener('click', onEndSession)
+    return el
+  }
+
+  if (machine.state === states.AWAITING_RESULT) {
+    // Pre-fill with the target distance so the user can adjust with ± buttons.
+    // Number keys replace the pre-filled value on first use, then append as usual.
+    let currentInput = inputValue ?? String(targetDistance)
+    let touched = false
+
+    el.innerHTML = `
+      ${header}
+      <div class="input-display">${currentInput} <span class="target-unit">${unit}</span></div>
+      <div class="numpad">
+        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" class="numpad-key" data-key="${n}">${n}</button>`).join('')}
+        <button type="button" class="numpad-key" data-key="back">⌫</button>
+        <button type="button" class="numpad-key" data-key="0">0</button>
+        <button type="button" class="numpad-key" data-key="clear">C</button>
+      </div>
+      <div class="quick-actions">
+        <button type="button" class="btn btn-secondary" data-delta="-5">−5</button>
+        <button type="button" class="btn btn-secondary" data-delta="-1">−1</button>
+        <button type="button" class="btn btn-secondary" data-delta="+1">+1</button>
+        <button type="button" class="btn btn-secondary" data-delta="+5">+5</button>
+      </div>
+      <button type="button" class="btn btn-primary btn-large" id="submit-input">Weiter</button>
+      ${voiceEnabled ? `
+        <button type="button" class="btn btn-secondary btn-large voice-button ${voiceState === VOICE_STATES.LISTENING ? 'voice-listening' : ''}" id="voice-input" aria-live="polite">
+          <span class="voice-icon">${voiceState === VOICE_STATES.LISTENING ? '⏹' : '🎤'}</span>
+          <span class="voice-label">${getVoiceButtonLabel(voiceState)}</span>
+        </button>
+        ${voiceState && voiceState !== VOICE_STATES.IDLE ? `<p class="voice-status">${getVoiceStateLabel(voiceState)}</p>` : ''}
+      ` : ''}
+    `
+
+    const display = el.querySelector('.input-display')
+    const submitBtn = el.querySelector('#submit-input')
+
+    function updateDisplay() {
+      display.innerHTML = `${currentInput || '0'} <span class="target-unit">${unit}</span>`
+      submitBtn.disabled = !currentInput || Number(currentInput) <= 0
+    }
+
+    el.querySelectorAll('.numpad-key').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.key
+        if (key === 'back') {
+          if (!touched) {
+            currentInput = ''
+            touched = true
+          } else {
+            currentInput = currentInput.slice(0, -1)
+          }
+        } else if (key === 'clear') {
+          currentInput = String(targetDistance)
+          touched = false
+        } else {
+          if (!touched) {
+            currentInput = key
+            touched = true
+          } else {
+            currentInput += key
+          }
+        }
+        updateDisplay()
+      })
+    })
+
+    el.querySelectorAll('.quick-actions button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const delta = Number(btn.dataset.delta)
+        const value = Number(currentInput || '0') + delta
+        currentInput = String(Math.max(0, value))
+        touched = true
+        updateDisplay()
+      })
+    })
+
+    submitBtn.addEventListener('click', () => {
+      onInputValue(currentInput)
+    })
+
+    function getVoiceButtonLabel(state) {
+      switch (state) {
+        case VOICE_STATES.LOADING:
+          return 'Modell laden …'
+        case VOICE_STATES.LISTENING:
+          return 'Aufnahme beenden'
+        case VOICE_STATES.RECOGNIZING:
+          return 'Erkennt …'
+        case VOICE_STATES.ERROR:
+          return 'Fehler – erneut versuchen'
+        default:
+          return 'Spracheingabe'
+      }
+    }
+
+    el.querySelector('#voice-input')?.addEventListener('click', () => {
+      onVoiceButtonClick?.()
+    })
+
+    updateDisplay()
+    return el
+  }
+
+  if (machine.state === states.CONFIRMING) {
+    el.innerHTML = `
+      ${header}
+      <div class="confirm-display">
+        <div class="confirm-label">Eingegebene Distanz</div>
+        <div class="confirm-value">${inputValue} <span class="target-unit">${unit}</span></div>
+      </div>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-primary btn-large" id="confirm-shot">Bestätigen</button>
+        <button type="button" class="btn btn-secondary btn-large" id="correct-shot">Korrigieren</button>
+      </div>
+    `
+    el.querySelector('#confirm-shot')?.addEventListener('click', onConfirmShot)
+    el.querySelector('#correct-shot')?.addEventListener('click', onCorrectShot)
+    return el
+  }
+
+  // Fallback for unexpected states
+  el.innerHTML = header + '<p>Unbekannter Zustand</p>'
+  return el
+}

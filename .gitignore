@@ -3,6 +3,9 @@ dist
 .venv
 __pycache__
 *.pyc
-server/data
-server/models
+server/data/*
+!server/data/.gitkeep
+server/models/*
+!server/models/.gitkeep
 .DS_Store
+app/certs/

@@ -1,0 +1,52 @@
+# Spec Delta
+
+## Purpose
+
+Speichert alle Übungsdaten offline-first und verlustfrei auf dem Gerät, damit sie später zuverlässig zum Server synchronisiert und erst nach Bestätigung lokal gelöscht werden können.
+
+## ADDED Requirements
+
+### Requirement: Dauerhafte lokale Persistenz
+
+Sessions und Schläge MUST in IndexedDB auf dem Gerät gespeichert werden und App-Neustarts sowie Neuladen überstehen. Jeder Datensatz erhält eine client-generierte, eindeutige ID (UUID).
+
+#### Scenario: Daten überstehen Neustart
+
+- **WHEN** die App nach aufgezeichneten Schlägen geschlossen und wieder geöffnet wird
+- **THEN** sind alle Sessions und Schläge mit denselben IDs wieder verfügbar
+
+### Requirement: Vollständigkeit der Schlagdaten
+
+Die App SHALL jeden Schlag vollständig speichern mit: Schlag-ID, Session-ID, Schläger-ID, Ziel-Distanz, Ist-Distanz, Einheit der Distanzen, Modus (Carry/Total), Zeitpunkt und Sync-Status.
+
+#### Scenario: Gespeicherter Schlag ist vollständig
+
+- **WHEN** ein bestätigter Schlag gespeichert wird
+- **THEN** enthält der Datensatz alle genannten Felder mit korrekten Werten
+
+### Requirement: Einheitentreue
+
+Distanz-Werte MUST in der Einheit gespeichert werden, in der sie eingegeben bzw. angesagt wurden, ohne Umrechnung. Umrechnungen erfolgen ausschließlich zur Anzeige.
+
+#### Scenario: Yards bleiben Yards
+
+- **WHEN** ein Schlag mit 75 Yards bei aktiver Einheit Yards gespeichert und später bei Einheit Meter gelesen wird
+- **THEN** enthält der gespeicherte Datensatz weiterhin exakt den Wert 75 mit Einheit Yards
+
+### Requirement: Sync-Status-Lebenszyklus
+
+Neue Datensätze erhalten den Sync-Status `pending`. Der Übergang auf `synchronisiert` bzw. die lokale Löschung erfolgt ausschließlich durch den expliziten Sync-Vorgang (Capability `shot-sync`); diese Capability SHALL niemals selbstständig Daten löschen.
+
+#### Scenario: Neue Schläge sind ausstehend
+
+- **WHEN** ein Schlag gespeichert wird
+- **THEN** trägt er den Sync-Status `pending` und zählt als ausstehender Datensatz
+
+### Requirement: Referentielle Integrität
+
+Jeder Schlag MUSS einer existierenden laufenden oder beendeten Session zugeordnet sein. Das Löschen einzelner Schläge (Undo) SHALL andere Datensätze nicht beeinflussen.
+
+#### Scenario: Schlag ohne Session ist nicht möglich
+
+- **WHEN** kein Session-Kontext besteht
+- **THEN** kann kein Schlag gespeichert werden

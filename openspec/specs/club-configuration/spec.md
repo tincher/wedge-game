@@ -1,0 +1,62 @@
+# Club Configuration Specification
+
+## Purpose
+
+Ermöglicht dem Nutzer, seine Schläger samt individueller Distanz-Ranges und zentrale Spieleinstellungen (Anzeige-Einheit, Fehlschlag-Schwelle) dauerhaft lokal auf dem Gerät zu verwalten.
+
+## Requirements
+
+### Requirement: Schläger anlegen
+
+Die App SHALL das Anlegen eines Schlägers mit Name und Distanz-Range (Mindest- und Maximaldistanz in der aktiven Anzeige-Einheit) ermöglichen. Die Range MUSS validiert werden: beide Werte größer als 0 und Mindestdistanz kleiner als Maximaldistanz.
+
+#### Scenario: Erfolgreiches Anlegen
+
+- **WHEN** der Nutzer einen Schläger mit Name "SW", Mindestdistanz 60 und Maximaldistanz 110 anlegt
+- **THEN** erscheint der Schläger in der Schlägerliste und steht im Spielflow zur Auswahl
+
+#### Scenario: Ungültige Range wird abgewiesen
+
+- **WHEN** der Nutzer eine Range eingibt, bei der die Mindestdistanz größer oder gleich der Maximaldistanz ist
+- **THEN** zeigt die App eine Fehlermeldung und speichert den Schläger nicht
+
+### Requirement: Schläger bearbeiten und löschen
+
+Die App SHALL das Bearbeiten von Name und Range eines Schlägers sowie das Löschen eines Schlägers ermöglichen. Bereits aufgezeichnete Sessions und Schläge eines gelöschten Schlägers MUST erhalten bleiben.
+
+#### Scenario: Range nachträglich anpassen
+
+- **WHEN** der Nutzer die Maximaldistanz eines vorhandenen Schlägers ändert und speichert
+- **THEN** verwendet der nächste Session-Start die neue Range
+
+#### Scenario: Schläger mit Historie löschen
+
+- **WHEN** der Nutzer einen Schläger löscht, zu dem bereits Schläge aufgezeichnet wurden
+- **THEN** verschwindet der Schläger aus der Auswahl, die aufgezeichneten Schläge bleiben unverändert gespeichert
+
+### Requirement: Anzeige-Einheit umschalten
+
+Die App SHALL eine umschaltbare Anzeige-Einheit (Yards oder Meter, Default Yards) bereitstellen. Gespeicherte Werte MUST in ihrer Eingabeeinheit unverändert bleiben; die Umrechnung (1 Yard = 0,9144 m) erfolgt nur zur Anzeige, gerundet auf ganze Zahlen.
+
+#### Scenario: Wechsel von Yards auf Meter
+
+- **WHEN** die Anzeige-Einheit von Yards auf Meter umgeschaltet wird
+- **THEN** zeigt die App alle Distanzangaben umgerechnet in Metern an, ohne die gespeicherten Werte zu verändern
+
+### Requirement: Fehlschlag-Schwelle konfigurieren
+
+Die App SHALL eine feste (nicht relative) Fehlschlag-Schwelle in der aktiven Anzeige-Einheit konfigurierbar machen (Default 5 m). Die Schwelle dient der Statistik-Auswertung und später der Fehlschlag-Definition im Training.
+
+#### Scenario: Schwelle ändern
+
+- **WHEN** der Nutzer die Fehlschlag-Schwelle auf einen neuen Wert setzt
+- **THEN** verwendet die Session-Statistik ab sofort die neue Schwelle
+
+### Requirement: Lokale Persistenz der Konfiguration
+
+Schläger und Einstellungen MUST lokal und dauerhaft auf dem Gerät gespeichert werden, ohne Netzwerkverbindung.
+
+#### Scenario: Konfiguration überlebt App-Neustart
+
+- **WHEN** die App nach dem Anlegen von Schlägern und dem Ändern von Einstellungen vollständig geschlossen und offline wieder geöffnet wird
+- **THEN** sind alle Schläger und Einstellungen unverändert verfügbar

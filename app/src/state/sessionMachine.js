@@ -1,0 +1,126 @@
+/**
+ * Pure state machine for the practice session flow.
+ *
+ * States:
+ *   setup
+ *   announcing
+ *   awaiting-result
+ *   confirming
+ *   session-ended
+ *
+ * Context fields:
+ *   session  – the active session object
+ *   targetDistance – currently announced target (number)
+ *   inputValue     – current user input (string)
+ *   lastShot       – the shot created by the last confirm (for undo)
+ */
+
+export const states = {
+  SETUP: 'setup',
+  ANNOUNCING: 'announcing',
+  AWAITING_RESULT: 'awaiting-result',
+  CONFIRMING: 'confirming',
+  SESSION_ENDED: 'session-ended',
+}
+
+export function createMachine(initialState = states.SETUP, initialContext = {}) {
+  return {
+    state: initialState,
+    context: initialContext,
+  }
+}
+
+export function transition(machine, event) {
+  const { state, context } = machine
+
+  switch (state) {
+    case states.SETUP: {
+      if (event.type === 'startSession') {
+        return {
+          state: states.ANNOUNCING,
+          context: {
+            session: event.session,
+            targetDistance: event.targetDistance ?? null,
+            inputValue: null,
+            lastShot: null,
+          },
+        }
+      }
+      break
+    }
+
+    case states.ANNOUNCING: {
+      if (event.type === 'beginInput') {
+        return {
+          state: states.AWAITING_RESULT,
+          context: { ...context, inputValue: null },
+        }
+      }
+      if (event.type === 'undoShot') {
+        return {
+          state: states.ANNOUNCING,
+          context: { ...context, lastShot: null },
+        }
+      }
+      if (event.type === 'endSession') {
+        return {
+          state: states.SESSION_ENDED,
+          context: { ...context },
+        }
+      }
+      break
+    }
+
+    case states.AWAITING_RESULT: {
+      if (event.type === 'inputValue') {
+        return {
+          state: states.CONFIRMING,
+          context: { ...context, inputValue: event.value },
+        }
+      }
+      if (event.type === 'endSession') {
+        return {
+          state: states.SESSION_ENDED,
+          context: { ...context },
+        }
+      }
+      break
+    }
+
+    case states.CONFIRMING: {
+      if (event.type === 'confirmShot') {
+        return {
+          state: states.ANNOUNCING,
+          context: {
+            ...context,
+            targetDistance: event.nextTargetDistance ?? context.targetDistance,
+            inputValue: null,
+            lastShot: event.shot ?? null,
+          },
+        }
+      }
+      if (event.type === 'correctShot') {
+        return {
+          state: states.AWAITING_RESULT,
+          context: { ...context, inputValue: null },
+        }
+      }
+      if (event.type === 'endSession') {
+        return {
+          state: states.SESSION_ENDED,
+          context: { ...context },
+        }
+      }
+      break
+    }
+
+    case states.SESSION_ENDED: {
+      if (event.type === 'newSession') {
+        return createMachine()
+      }
+      break
+    }
+  }
+
+  return machine
+}
