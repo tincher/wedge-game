@@ -1,6 +1,6 @@
 import { computeStats } from '../logic/stats.js'
 
-export function renderStatsView({ session, shots, settings, onNewSession, onConfig, onUpdateShot, onDeleteShot }) {
+export function renderStatsView({ session, shots, settings, onNewSession, onConfig, onOpenSessions, onUpdateShot, onDeleteShot }) {
   const el = document.createElement('section')
   el.className = 'view stats-view'
 
@@ -15,7 +15,7 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
     .map(
       (c) => `
         <tr>
-          <td>${c.clubName}</td>
+          <td>${c.clubName ?? 'Unbekannter Schläger'}</td>
           <td>${c.count}</td>
           <td>${c.withinThresholdPercent} %</td>
           <td>${c.averageDeviation} ${unit}</td>
@@ -96,11 +96,13 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
 
     <div class="stats-actions">
       <button type="button" class="btn btn-primary btn-large" id="new-session">Neue Session</button>
+      <button type="button" class="btn btn-secondary" id="open-sessions">Alle Sessions</button>
       <button type="button" class="btn btn-secondary" id="open-config">Einstellungen</button>
     </div>
   `
 
   el.querySelector('#new-session')?.addEventListener('click', onNewSession)
+  el.querySelector('#open-sessions')?.addEventListener('click', onOpenSessions)
   el.querySelector('#open-config')?.addEventListener('click', onConfig)
 
   el.querySelectorAll('.shot-row').forEach((row) => {

@@ -83,6 +83,7 @@ describe('shotsRepo', () => {
     const shot = await createShot({
       sessionId: session.id,
       clubId: 'club-1',
+      clubName: 'SW',
       targetDistance: 75,
       actualDistance: 73,
       unit: 'yd',
@@ -90,6 +91,7 @@ describe('shotsRepo', () => {
     })
     expect(shot.targetDistance).toBe(75)
     expect(shot.actualDistance).toBe(73)
+    expect(shot.clubName).toBe('SW')
     expect(shot.syncStatus).toBe('pending')
 
     const fetched = await getShot(shot.id)

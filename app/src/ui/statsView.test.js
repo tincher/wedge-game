@@ -23,6 +23,7 @@ function render(props) {
     settings: { unit: 'yd', threshold: 5, thresholdUnit: 'yd' },
     onNewSession: vi.fn(),
     onConfig: vi.fn(),
+    onOpenSessions: vi.fn(),
     onUpdateShot: vi.fn(),
     onDeleteShot: vi.fn(),
     ...props,
@@ -35,6 +36,25 @@ describe('statsView', () => {
     expect(el.textContent).toContain('Session-Zusammenfassung')
     expect(el.textContent).toContain('75 yd')
     expect(el.textContent).toContain('73 yd')
+  })
+
+  it('renders the club name from the shot, not undefined', () => {
+    const el = render()
+    const clubCell = el.querySelector('.stats-table tbody td')
+    expect(clubCell.textContent).toBe('SW')
+    expect(el.textContent).not.toContain('undefined')
+  })
+
+  it('falls back to a placeholder when the shot has no club name', () => {
+    const el = render({ shots: [makeShot({ clubName: undefined, clubId: 'club-x' })] })
+    expect(el.textContent).not.toContain('undefined')
+  })
+
+  it('calls onOpenSessions when the sessions button is clicked', () => {
+    const onOpenSessions = vi.fn()
+    const el = render({ onOpenSessions })
+    el.querySelector('#open-sessions').click()
+    expect(onOpenSessions).toHaveBeenCalled()
   })
 
   it('calls onDeleteShot when delete is clicked', () => {

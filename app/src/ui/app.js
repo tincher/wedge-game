@@ -1,7 +1,7 @@
 import { getAllClubs, createClub, updateClub, deleteClub } from '../repos/clubsRepo.js'
 import { getSettings, updateSettings } from '../repos/settingsRepo.js'
-import { createSession, endSession } from '../repos/sessionsRepo.js'
-import { createShot, deleteShot, getShotsBySession, updateShot } from '../repos/shotsRepo.js'
+import { createSession, endSession, getAllSessions } from '../repos/sessionsRepo.js'
+import { createShot, deleteShot, getShotsBySession, getAllShots, updateShot } from '../repos/shotsRepo.js'
 import { createMachine, transition, states } from '../state/sessionMachine.js'
 import { randomInteger } from '../logic/randomTarget.js'
 import { computeStats } from '../logic/stats.js'
@@ -9,6 +9,7 @@ import { renderSetupView } from './setupView.js'
 import { renderSessionView } from './sessionView.js'
 import { renderConfigView } from './configView.js'
 import { renderStatsView } from './statsView.js'
+import { renderSessionsView } from './sessionsView.js'
 import {
   prepareVoiceModel,
   startContinuousVoiceCapture,
@@ -28,11 +29,12 @@ const SPEAK_WATCHDOG_MS = 3500
 
 export async function initApp(container) {
   const state = {
-    view: 'setup', // 'setup' | 'config' | 'session' | 'stats'
+    view: 'setup', // 'setup' | 'config' | 'session' | 'stats' | 'sessions'
     machine: createMachine(),
     clubs: [],
     settings: null,
     sessionShots: [],
+    sessions: [],
     error: null,
     voiceState: VOICE_STATES.IDLE,
     voiceRecognized: false,
@@ -54,9 +56,29 @@ export async function initApp(container) {
     state.settings = settings
   }
 
+  async function loadSessions() {
+    const [sessions, allShots] = await Promise.all([getAllSessions(), getAllShots()])
+    const shotCountBySession = new Map()
+    for (const shot of allShots) {
+      shotCountBySession.set(shot.sessionId, (shotCountBySession.get(shot.sessionId) ?? 0) + 1)
+    }
+    // Newest first.
+    state.sessions = sessions
+      .map((session) => ({ ...session, shotCount: shotCountBySession.get(session.id) ?? 0 }))
+      .sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))
+  }
+
   async function refreshSessionShots() {
     if (state.machine.context.session) {
-      state.sessionShots = await getShotsBySession(state.machine.context.session.id)
+      const shots = await getShotsBySession(state.machine.context.session.id)
+      // Shots created before clubName was stored get the name from the session,
+      // so the stats view never renders "undefined".
+      const { clubId, clubName } = state.machine.context.session
+      state.sessionShots = shots.map((shot) => ({
+        clubId: clubId,
+        clubName: clubName,
+        ...shot,
+      }))
     } else {
       state.sessionShots = []
     }
@@ -148,8 +170,36 @@ export async function initApp(container) {
             state.view = 'config'
             render()
           },
+          onOpenSessions: async () => {
+            await run(loadSessions())
+            state.view = 'sessions'
+            render()
+          },
           onUpdateShot: handleUpdateShot,
           onDeleteShot: handleDeleteShotFromStats,
+        })
+      )
+      return
+    }
+
+    if (state.view === 'sessions') {
+      container.appendChild(
+        renderSessionsView({
+          sessions: state.sessions,
+          settings: state.settings,
+          onOpenSession: (session) => {
+            openSessionReview(session)
+          },
+          onNewSession: () => {
+            state.machine = createMachine()
+            state.sessionShots = []
+            state.view = 'setup'
+            render()
+          },
+          onBack: () => {
+            state.view = 'setup'
+            render()
+          },
         })
       )
       return
@@ -163,6 +213,11 @@ export async function initApp(container) {
           onStartSession: handleStartSession,
           onOpenConfig: () => {
             state.view = 'config'
+            render()
+          },
+          onOpenSessions: async () => {
+            await run(loadSessions())
+            state.view = 'sessions'
             render()
           },
         })
@@ -188,14 +243,18 @@ export async function initApp(container) {
           state.machine = transition(state.machine, { type: 'inputValue', value })
           state.voiceRecognized = false
           startConfirmCountdown()
-          announceValue(value)
           render()
+          announceWhileMuted(() => announceValue(value))
         },
         onConfirmShot: handleConfirmShot,
         onCorrectShot: () => {
           clearConfirmCountdown()
           state.machine = transition(state.machine, { type: 'correctShot' })
           state.voiceRecognized = false
+          // The capture may have died while the previous value was announced
+          // (iOS kills the recorder when TTS takes over the audio session) –
+          // restart listening so the corrected value can be spoken again.
+          startVoiceCaptureIfEnabled()
           render()
         },
         onUndoShot: handleUndoShot,
@@ -274,7 +333,7 @@ export async function initApp(container) {
 
   function startVoiceCaptureIfEnabled() {
     if (!state.settings?.voiceEnabled) return
-    if (state.machine.state !== states.AWAITING_RESULT) return
+    if (state.machine.state !== states.AWAITING_RESULT && state.machine.state !== states.CONFIRMING_COUNTDOWN) return
     if (isContinuousVoiceCaptureActive()) return
 
     const session = state.machine.context.session
@@ -303,9 +362,13 @@ export async function initApp(container) {
         }
         state.voiceRecognized = true
         state.machine = transition(state.machine, { type: 'inputValue', value: String(value) })
-        announceValue(value)
         startConfirmCountdown()
         render()
+        // The recorder must be stopped while the value is announced: iOS
+        // hands the audio session to speech output, which kills the active
+        // MediaRecorder and silences the utterance. Capture restarts after
+        // the announcement (see announceWhileMuted).
+        announceWhileMuted(() => announceValue(value))
         if (typeof window !== 'undefined') {
           console.info(`[voice] recognized "${transcript}" → ${value}`)
         }
@@ -360,6 +423,7 @@ export async function initApp(container) {
         const shot = await createShot({
           sessionId: session.id,
           clubId: session.clubId,
+          clubName: session.clubName,
           targetDistance,
           actualDistance,
           unit: session.unit,
@@ -375,12 +439,15 @@ export async function initApp(container) {
           nextTargetDistance,
         })
         clearConfirmCountdown()
-        render()
-        playConfirmationTone()
-        announceTarget(nextTargetDistance)
         // Auto-advance back to hands-free listening for the next shot.
         state.machine = transition(state.machine, { type: 'beginInput' })
-        startVoiceCaptureIfEnabled()
+        render()
+        playConfirmationTone()
+        // Announce the new target with the microphone stopped, then restart
+        // listening. Starting getUserMedia while TTS is playing makes iOS
+        // switch the audio session to record mode: the announcement would be
+        // silenced and the fresh recorder killed (mic stays dead afterwards).
+        await announceWhileMuted(() => announceTarget(nextTargetDistance))
         render()
       })()
     )
@@ -427,6 +494,29 @@ export async function initApp(container) {
   function announceTarget(distance) {
     const unit = state.settings?.unit ?? 'yd'
     return speak(`${distance} ${unit}`)
+  }
+
+  /**
+   * Stops the microphone, speaks the announcement, then restarts listening.
+   *
+   * iOS Safari switches the shared audio session to playback while TTS is
+   * active: an active MediaRecorder gets killed (and the utterance can be
+   * silenced if getUserMedia runs during playback). Stopping the capture
+   * before `speak()` and restarting it afterwards keeps both working.
+   */
+  async function announceWhileMuted(announce) {
+    const wasListening = isContinuousVoiceCaptureActive()
+    if (wasListening) stopContinuousVoiceCapture()
+    try {
+      await announce()
+    } finally {
+      if (
+        wasListening &&
+        (state.machine.state === states.AWAITING_RESULT || state.machine.state === states.CONFIRMING_COUNTDOWN)
+      ) {
+        startVoiceCaptureIfEnabled()
+      }
+    }
   }
 
   function getFeedbackAudioContext() {
@@ -539,6 +629,23 @@ export async function initApp(container) {
     )
   }
 
+  async function openSessionReview(session) {
+    await run(
+      (async () => {
+        state.machine = createMachine(states.SESSION_ENDED, { session })
+        state.sessionShots = await getShotsBySession(session.id)
+        // Older shots may lack clubName – fall back to the session's club.
+        state.sessionShots = state.sessionShots.map((shot) => ({
+          clubId: session.clubId,
+          clubName: session.clubName,
+          ...shot,
+        }))
+        state.view = 'stats'
+        render()
+      })()
+    )
+  }
+
   async function handleUpdateShot(id, updates) {
     await run(
       (async () => {
@@ -566,6 +673,7 @@ export async function initApp(container) {
   }
 
   await loadData()
+  await run(loadSessions())
   render()
 
   if (state.settings?.voiceEnabled && !window.__E2E_VOICE_MOCK__) {

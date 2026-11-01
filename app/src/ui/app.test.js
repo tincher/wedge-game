@@ -6,6 +6,7 @@ let capturedSetupViewProps = null
 
 const mockShots = []
 let mockShotId = 0
+const mockSessions = []
 
 vi.mock('../repos/clubsRepo.js', () => ({
   getAllClubs: vi.fn(() => Promise.resolve([{ id: 'club-1', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd' }])),
@@ -20,10 +21,13 @@ vi.mock('../repos/settingsRepo.js', () => ({
 }))
 
 vi.mock('../repos/sessionsRepo.js', () => ({
-  createSession: vi.fn(({ clubId, clubName, mode, rangeMin, rangeMax, unit }) =>
-    Promise.resolve({ id: 'session-1', clubId, clubName, mode, rangeMin, rangeMax, unit, startedAt: new Date().toISOString(), endedAt: null })
-  ),
+  createSession: vi.fn((data) => {
+    const session = { id: 'session-1', ...data, startedAt: new Date().toISOString(), endedAt: null }
+    mockSessions.push(session)
+    return Promise.resolve(session)
+  }),
   endSession: vi.fn((id) => Promise.resolve({ id, endedAt: new Date().toISOString() })),
+  getAllSessions: vi.fn(() => Promise.resolve([...mockSessions])),
 }))
 
 vi.mock('../repos/shotsRepo.js', () => ({
@@ -35,6 +39,7 @@ vi.mock('../repos/shotsRepo.js', () => ({
   }),
   deleteShot: vi.fn(),
   getShotsBySession: vi.fn(() => Promise.resolve([...mockShots])),
+  getAllShots: vi.fn(() => Promise.resolve([...mockShots])),
   updateShot: vi.fn((id, updates) => Promise.resolve({ id, ...updates })),
 }))
 
@@ -51,6 +56,17 @@ vi.mock('./setupView.js', () => ({
     capturedSetupViewProps = props
     const el = document.createElement('div')
     el.id = 'setup-view'
+    return el
+  }),
+}))
+
+let capturedSessionsViewProps = null
+
+vi.mock('./sessionsView.js', () => ({
+  renderSessionsView: vi.fn((props) => {
+    capturedSessionsViewProps = props
+    const el = document.createElement('div')
+    el.id = 'sessions-view'
     return el
   }),
 }))
@@ -159,10 +175,12 @@ describe('app', () => {
     capturedSessionViewProps = null
     capturedStatsViewProps = null
     capturedSetupViewProps = null
+    capturedSessionsViewProps = null
     continuousCaptureOptions.length = 0
     continuousCaptureActive = false
     mockShots.length = 0
     mockShotId = 0
+    mockSessions.length = 0
     vi.useFakeTimers()
 
     originalSpeechSynthesis = globalThis.speechSynthesis
@@ -292,6 +310,64 @@ describe('app', () => {
     expect(capturedSessionViewProps.machine.context.inputValue).toBe('85')
   })
 
+  it('stops the microphone during the value announcement and restarts it afterwards', async () => {
+    await initApp(container)
+    await startSession()
+    expect(continuousCaptureActive).toBe(true)
+
+    // Keep the value announcement hanging so the muted phase is observable.
+    globalThis.speechSynthesis.speak.mockImplementationOnce(() => {})
+
+    continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
+
+    // While TTS is speaking the recorder must be stopped (iOS kills it
+    // otherwise when the audio session switches to playback).
+    expect(continuousCaptureActive).toBe(false)
+
+    // After the announcement finishes (watchdog at 3.5 s) listening restarts.
+    await vi.advanceTimersByTimeAsync(3600)
+    await vi.waitFor(() => continuousCaptureOptions.length === 2)
+    expect(continuousCaptureActive).toBe(true)
+  })
+
+  it('announces the next target after auto-confirm with the mic stopped, then restarts listening', async () => {
+    await initApp(container)
+    await startSession()
+
+    continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
+    // Wait until the value announcement finished and capture restarted.
+    await vi.waitFor(() => continuousCaptureOptions.length === 2)
+
+    await vi.advanceTimersByTimeAsync(3000)
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
+
+    // Session-start target, recognized value, next target – all spoken.
+    const spoken = globalThis.speechSynthesis.speak.mock.calls.map((call) => call[0].text)
+    expect(spoken).toEqual(['80 yd', '73 yd', '80 yd'])
+    // Listening for the next shot is active again.
+    await vi.waitFor(() => continuousCaptureOptions.length === 3)
+    expect(continuousCaptureActive).toBe(true)
+  })
+
+  it('restarts listening when the user corrects a shot after the capture died', async () => {
+    await initApp(container)
+    await startSession()
+
+    continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
+    await vi.waitFor(() => continuousCaptureOptions.length === 2)
+
+    // Simulate the recorder having died (e.g. killed by the audio session).
+    continuousCaptureActive = false
+
+    capturedSessionViewProps.onCorrectShot()
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
+    await vi.waitFor(() => continuousCaptureOptions.length === 3)
+    expect(continuousCaptureActive).toBe(true)
+  })
+
   it('plays a confirmation tone on auto-confirm', async () => {
     await initApp(container)
     await startSession()
@@ -374,5 +450,72 @@ describe('app', () => {
     capturedStatsViewProps.onDeleteShot('shot-1')
     await vi.waitFor(() => deleteShot.mock.calls.length > 0)
     expect(deleteShot).toHaveBeenCalledWith('shot-1')
+  })
+
+  it('stores the club name on each shot so the stats view never shows undefined', async () => {
+    await initApp(container)
+    await startSession()
+
+    continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
+    await vi.advanceTimersByTimeAsync(3000)
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
+
+    expect(mockShots).toHaveLength(1)
+    expect(mockShots[0].clubId).toBe('club-1')
+    expect(mockShots[0].clubName).toBe('SW')
+
+    // The stats view receives shots enriched with the session's club name.
+    capturedSessionViewProps.onEndSession()
+    await vi.waitFor(() => capturedStatsViewProps !== null)
+    const shotForStats = capturedStatsViewProps.shots[0]
+    expect(shotForStats.clubName).toBe('SW')
+  })
+
+  it('opens the sessions overview from the setup view and lists sessions with shot counts', async () => {
+    await initApp(container)
+    await startSession()
+
+    continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
+    await vi.advanceTimersByTimeAsync(3000)
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
+
+    capturedSessionViewProps.onEndSession()
+    await vi.waitFor(() => capturedStatsViewProps !== null)
+
+    // "Alle Sessions" from the stats view.
+    await capturedStatsViewProps.onOpenSessions()
+    await vi.waitFor(() => capturedSessionsViewProps !== null)
+    expect(capturedSessionsViewProps.sessions).toHaveLength(1)
+    expect(capturedSessionsViewProps.sessions[0].clubName).toBe('SW')
+    expect(capturedSessionsViewProps.sessions[0].shotCount).toBe(1)
+  })
+
+  it('opens a past session from the sessions overview in the stats view', async () => {
+    const pastSession = {
+      id: 'session-past',
+      clubId: 'club-1',
+      clubName: 'SW',
+      mode: 'carry',
+      rangeMin: 60,
+      rangeMax: 110,
+      unit: 'yd',
+      startedAt: '2026-10-30T10:00:00.000Z',
+      endedAt: '2026-10-30T10:30:00.000Z',
+    }
+    mockSessions.push(pastSession)
+    mockShots.push({ id: 'shot-old', sessionId: 'session-past', clubId: 'club-1', targetDistance: 80, actualDistance: 78, unit: 'yd', mode: 'carry' })
+
+    await initApp(container)
+
+    await capturedSetupViewProps.onOpenSessions()
+    await vi.waitFor(() => capturedSessionsViewProps !== null)
+    expect(capturedSessionsViewProps.sessions[0].id).toBe('session-past')
+    expect(capturedSessionsViewProps.sessions[0].shotCount).toBe(1)
+
+    capturedSessionsViewProps.onOpenSession(pastSession)
+    await vi.waitFor(() => capturedStatsViewProps !== null)
+    expect(capturedStatsViewProps.session.id).toBe('session-past')
+    // Old shot without clubName gets the name from the session (no undefined).
+    expect(capturedStatsViewProps.shots[0].clubName).toBe('SW')
   })
 })

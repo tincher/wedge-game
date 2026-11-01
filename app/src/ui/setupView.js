@@ -1,6 +1,6 @@
 import { displayValue } from '../logic/units.js'
 
-export function renderSetupView({ clubs, settings, onStartSession, onOpenConfig }) {
+export function renderSetupView({ clubs, settings, onStartSession, onOpenConfig, onOpenSessions }) {
   const el = document.createElement('section')
   el.className = 'view setup-view'
 
@@ -9,7 +9,10 @@ export function renderSetupView({ clubs, settings, onStartSession, onOpenConfig 
   el.innerHTML = `
     <header class="view-header">
       <h1>Neue Session</h1>
-      <button type="button" class="btn btn-secondary" id="open-config">Einstellungen</button>
+      <div class="header-actions">
+        <button type="button" class="btn btn-secondary" id="open-sessions">Sessions</button>
+        <button type="button" class="btn btn-secondary" id="open-config">Einstellungen</button>
+      </div>
     </header>
 
     <div class="setup-form">
@@ -54,6 +57,7 @@ export function renderSetupView({ clubs, settings, onStartSession, onOpenConfig 
   })
 
   el.querySelector('#open-config')?.addEventListener('click', onOpenConfig)
+  el.querySelector('#open-sessions')?.addEventListener('click', onOpenSessions)
 
   el.querySelector('#start-session')?.addEventListener('click', () => {
     const selected = clubSelect.selectedOptions[0]

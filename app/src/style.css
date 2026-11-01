@@ -84,6 +84,17 @@ body {
   text-align: center;
 }
 
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.header-actions .btn {
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
 .btn {
   appearance: none;
   border: none;
@@ -497,6 +508,56 @@ body {
   text-align: center;
   color: #9ca3af;
   padding: 24px;
+}
+
+/* Sessions overview */
+.sessions-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.session-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.session-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.session-item-title {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.session-item-meta {
+  font-size: 0.8125rem;
+  color: #9ca3af;
+}
+
+.session-item-count {
+  font-size: 0.875rem;
+  color: var(--text);
+  white-space: nowrap;
 }
 
 .stats-actions {

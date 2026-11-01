@@ -25,12 +25,13 @@ export async function getPendingShots() {
   return db.getAllFromIndex('shots', 'bySyncStatus', 'pending')
 }
 
-export async function createShot({ sessionId, clubId, targetDistance, actualDistance, unit, mode }) {
+export async function createShot({ sessionId, clubId, clubName, targetDistance, actualDistance, unit, mode }) {
   const db = await getDB()
   const shot = {
     id: newId(),
     sessionId,
     clubId,
+    clubName,
     targetDistance,
     actualDistance,
     unit,

@@ -10,7 +10,7 @@ const DB_VERSION = 1
  *  - clubs:    { id, name, minDistance, maxDistance, unit }
  *  - settings: { id: "global", unit, threshold, thresholdUnit, ttsLang, serverUrl }
  *  - sessions: { id, clubId, clubName, mode, rangeMin, rangeMax, unit, startedAt, endedAt, syncStatus }
- *  - shots:    { id, sessionId, clubId, targetDistance, actualDistance, unit, mode, createdAt, syncStatus }
+ *  - shots:    { id, sessionId, clubId, clubName, targetDistance, actualDistance, unit, mode, createdAt, syncStatus }
  */
 export async function openWedgeDB() {
   return openDB(DB_NAME, DB_VERSION, {
