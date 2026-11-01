@@ -1,8 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { isRecording, startRecording, stopRecording, createPlaybackUrl } from './recorder.js'
+import {
+  isRecording,
+  isStreaming,
+  startRecording,
+  stopRecording,
+  startStreamingRecording,
+  stopStreamingRecording,
+  createPlaybackUrl,
+} from './recorder.js'
 
 describe('recorder', () => {
   beforeEach(() => {
+    // Stop any leaked recording/streaming state from a previously failed test.
+    stopStreamingRecording()
+    stopRecording()
     vi.useFakeTimers()
     Object.defineProperty(globalThis, 'navigator', {
       value: {
@@ -28,6 +39,9 @@ describe('recorder', () => {
         this.state = 'inactive'
         this.ondataavailable?.({ data: new Blob(['fake-audio']) })
         this.onstop?.()
+      })
+      this.requestData = vi.fn(() => {
+        this.ondataavailable?.({ data: new Blob(['fake-audio']) })
       })
     })
 
@@ -162,5 +176,89 @@ describe('recorder', () => {
     expect(result.audioData).toBeInstanceOf(Float32Array)
     // 1 s at 48 kHz source → 16000 samples at 16 kHz.
     expect(result.audioData.length).toBe(16000)
+  })
+
+  describe('streaming', () => {
+    it('emits audio chunks while recording and stops cleanly', async () => {
+      const stream = { getTracks: vi.fn(() => [{ stop: vi.fn() }]) }
+      navigator.mediaDevices.getUserMedia.mockResolvedValue(stream)
+      const onChunk = vi.fn()
+      const onError = vi.fn()
+
+      await startStreamingRecording({ onChunk, onError, intervalMs: 200 })
+      expect(isStreaming()).toBe(true)
+
+      // Simulate a dataavailable event with a Blob.
+      const blob = new Blob(['fake-audio'], { type: 'audio/mp4' })
+      const recorderInstance = MediaRecorder.mock.results[MediaRecorder.mock.results.length - 1].value
+      recorderInstance.ondataavailable({ data: blob })
+
+      // Advance timers so the interval triggers accumulation + decode.
+      await vi.advanceTimersByTimeAsync(200)
+      await vi.waitFor(() => expect(onChunk).toHaveBeenCalledTimes(1))
+      expect(onError).not.toHaveBeenCalled()
+
+      const chunk = onChunk.mock.calls[0][0]
+      expect(chunk.sampleRate).toBe(16000)
+      expect(chunk.audioData).toBeInstanceOf(Float32Array)
+
+      stopStreamingRecording()
+      await vi.waitFor(() => expect(isStreaming()).toBe(false))
+      expect(onError).not.toHaveBeenCalled()
+    })
+
+    it('only emits newly recorded samples across multiple chunks', async () => {
+      const stream = { getTracks: vi.fn(() => [{ stop: vi.fn() }]) }
+      navigator.mediaDevices.getUserMedia.mockResolvedValue(stream)
+      const onChunk = vi.fn()
+      const onError = vi.fn()
+
+      let decodeCount = 0
+      global.AudioContext = vi.fn(function MockAudioContext() {
+        this.decodeAudioData = vi.fn(async () => {
+          decodeCount++
+          const duration = decodeCount * 0.5
+          const sampleRate = 48000
+          return {
+            duration,
+            numberOfChannels: 1,
+            sampleRate,
+            getChannelData: () => new Float32Array(Math.floor(duration * sampleRate)).fill(0.1),
+          }
+        })
+        this.close = vi.fn(() => Promise.resolve())
+      })
+
+      await startStreamingRecording({ onChunk, onError, intervalMs: 200 })
+      expect(isStreaming()).toBe(true)
+
+      const recorderInstance = MediaRecorder.mock.results[MediaRecorder.mock.results.length - 1].value
+      recorderInstance.ondataavailable({ data: new Blob(['first'], { type: 'audio/mp4' }) })
+      await vi.advanceTimersByTimeAsync(200)
+      await vi.waitFor(() => expect(onChunk).toHaveBeenCalledTimes(1))
+
+      recorderInstance.ondataavailable({ data: new Blob(['second'], { type: 'audio/mp4' }) })
+      await vi.advanceTimersByTimeAsync(200)
+      await vi.waitFor(() => expect(onChunk).toHaveBeenCalledTimes(2))
+
+      expect(onError).not.toHaveBeenCalled()
+      expect(onChunk.mock.calls[0][0].audioData.length).toBe(8000)
+      expect(onChunk.mock.calls[1][0].audioData.length).toBe(8000)
+
+      stopStreamingRecording()
+      await vi.waitFor(() => expect(isStreaming()).toBe(false))
+    })
+
+    it('reports permission denied for streaming', async () => {
+      navigator.mediaDevices.getUserMedia.mockRejectedValue(new Error('denied'))
+      const onChunk = vi.fn()
+      const onError = vi.fn()
+
+      await startStreamingRecording({ onChunk, onError })
+
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(onError.mock.calls[0][0].message).toContain('verweigert')
+      expect(isStreaming()).toBe(false)
+    })
   })
 })

@@ -1,17 +1,28 @@
 /**
- * Push-to-talk audio recorder.
+ * Push-to-talk and streaming audio recorder.
  *
  * Records from the device microphone, resamples the result to 16 kHz mono
- * and enforces a maximum clip length of 6 seconds.
+ * and enforces a maximum clip length of 6 seconds for push-to-talk.
+ * The streaming variant emits 16 kHz mono Float32Array chunks while recording.
  */
 
 const MAX_DURATION_MS = 6000
+const DEFAULT_CHUNK_MS = 500
 
 let mediaRecorder = null
 let audioChunks = []
 let stream = null
 let autoStopTimer = null
 let activeCallbacks = null
+
+let streamingRecorder = null
+let streamingStream = null
+let streamingInterval = null
+let streamingCallbacks = null
+let streamingAudioContext = null
+let streamingBlobs = []
+let streamingLastEmittedSamples = 0
+let streamingIsProcessing = false
 
 function reset() {
   mediaRecorder = null
@@ -21,8 +32,23 @@ function reset() {
   activeCallbacks = null
 }
 
+function resetStreaming() {
+  streamingRecorder = null
+  streamingStream = null
+  streamingInterval = null
+  streamingCallbacks = null
+  streamingAudioContext = null
+  streamingBlobs = []
+  streamingLastEmittedSamples = 0
+  streamingIsProcessing = false
+}
+
 export function isRecording() {
   return mediaRecorder?.state === 'recording'
+}
+
+export function isStreaming() {
+  return streamingRecorder?.state === 'recording'
 }
 
 function getChannel0(buffer) {
@@ -113,7 +139,7 @@ async function finalizeRecording() {
  * @param {(error: Error) => void} callbacks.onError
  */
 export async function startRecording({ onComplete, onError }) {
-  if (isRecording()) {
+  if (isRecording() || isStreaming()) {
     onError?.(new Error('Bereits am Aufnehmen'))
     return
   }
@@ -169,6 +195,130 @@ export function stopRecording() {
   if (isRecording()) {
     clearTimeout(autoStopTimer)
     mediaRecorder.stop()
+  }
+}
+
+/**
+ * Starts a continuous streaming recording that emits resampled 16 kHz mono
+ * audio chunks while recording.
+ * @param {Object} callbacks
+ * @param {(chunk: { audioData: Float32Array, sampleRate: number, durationMs: number }) => void} callbacks.onChunk
+ * @param {(error: Error) => void} callbacks.onError
+ * @param {number} [callbacks.intervalMs=500] - approximate ms between chunks
+ */
+export async function startStreamingRecording({ onChunk, onError, intervalMs = DEFAULT_CHUNK_MS }) {
+  if (isRecording() || isStreaming()) {
+    onError?.(new Error('Bereits am Aufnehmen'))
+    return
+  }
+
+  try {
+    streamingStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  } catch (error) {
+    onError?.(new Error('Mikrofon-Zugriff verweigert. Bitte erlaube den Zugriff in den Einstellungen.'))
+    resetStreaming()
+    return
+  }
+
+  streamingCallbacks = { onChunk, onError }
+
+  try {
+    streamingAudioContext = new AudioContext()
+  } catch (error) {
+    onError?.(new Error('Audio-Context konnte nicht erstellt werden.'))
+    streamingStream.getTracks().forEach((track) => track.stop())
+    resetStreaming()
+    return
+  }
+
+  try {
+    streamingRecorder = new MediaRecorder(streamingStream)
+  } catch (error) {
+    onError?.(new Error('Audio-Recorder konnte nicht erstellt werden.'))
+    streamingStream.getTracks().forEach((track) => track.stop())
+    streamingAudioContext.close().catch(() => {})
+    resetStreaming()
+    return
+  }
+
+  streamingRecorder.ondataavailable = (event) => {
+    if (event.data && event.data.size > 0) {
+      streamingBlobs.push(event.data)
+    }
+  }
+
+  streamingRecorder.onerror = () => {
+    streamingCallbacks?.onError?.(new Error('Streaming-Aufnahme fehlgeschlagen.'))
+    cleanupStreaming()
+  }
+
+  streamingRecorder.onstop = () => {
+    cleanupStreaming()
+  }
+
+  streamingRecorder.start(intervalMs)
+
+  streamingInterval = setInterval(() => {
+    if (streamingRecorder?.state === 'recording') {
+      streamingRecorder.requestData()
+      processStreaming()
+    }
+  }, intervalMs)
+}
+
+async function processStreaming() {
+  if (streamingIsProcessing || streamingBlobs.length === 0) return
+  streamingIsProcessing = true
+  try {
+    const blob = new Blob(streamingBlobs, { type: streamingRecorder?.mimeType || 'audio/mp4' })
+    const arrayBuffer = await blob.arrayBuffer()
+    const decoded = await streamingAudioContext.decodeAudioData(arrayBuffer)
+    const audioData = await resampleTo16kMono(decoded)
+    if (audioData.length > streamingLastEmittedSamples) {
+      const delta = audioData.slice(streamingLastEmittedSamples)
+      streamingLastEmittedSamples = audioData.length
+      streamingCallbacks?.onChunk?.({
+        audioData: delta,
+        sampleRate: 16000,
+        durationMs: (delta.length / 16000) * 1000,
+      })
+    }
+  } catch (error) {
+    const totalSize = streamingBlobs.reduce((sum, blob) => sum + blob.size, 0)
+    if (totalSize > 50000) {
+      const message = error instanceof Error ? error.message : String(error)
+      streamingCallbacks?.onError?.(new Error(`Chunk-Verarbeitung fehlgeschlagen: ${message}`))
+      stopStreamingRecording()
+    }
+  } finally {
+    streamingIsProcessing = false
+  }
+}
+
+function cleanupStreaming() {
+  if (streamingInterval) {
+    clearInterval(streamingInterval)
+    streamingInterval = null
+  }
+  if (streamingStream) {
+    streamingStream.getTracks().forEach((track) => track.stop())
+    streamingStream = null
+  }
+  if (streamingAudioContext) {
+    streamingAudioContext.close().catch(() => {})
+    streamingAudioContext = null
+  }
+  resetStreaming()
+}
+
+/**
+ * Stops the active streaming recording.
+ */
+export function stopStreamingRecording() {
+  if (isStreaming()) {
+    clearInterval(streamingInterval)
+    streamingInterval = null
+    streamingRecorder.stop()
   }
 }
 

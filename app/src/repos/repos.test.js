@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createClub, getClub, getAllClubs, updateClub, deleteClub } from './clubsRepo.js'
 import { getSettings, updateSettings, defaultSettings } from './settingsRepo.js'
 import { createSession, getSession, endSession, deleteSession } from './sessionsRepo.js'
-import { createShot, getShot, getShotsBySession, deleteShot } from './shotsRepo.js'
+import { createShot, getShot, getShotsBySession, updateShot, deleteShot } from './shotsRepo.js'
 
 describe('clubsRepo', () => {
   it('creates, reads, updates and deletes clubs', async () => {
@@ -70,7 +70,7 @@ describe('sessionsRepo', () => {
 })
 
 describe('shotsRepo', () => {
-  it('creates, reads by session and deletes shots', async () => {
+  it('creates, reads, updates and deletes shots', async () => {
     const session = await createSession({
       clubId: 'club-1',
       clubName: 'SW',
@@ -94,6 +94,13 @@ describe('shotsRepo', () => {
 
     const fetched = await getShot(shot.id)
     expect(fetched.actualDistance).toBe(73)
+
+    const updated = await updateShot(shot.id, { actualDistance: 75 })
+    expect(updated.actualDistance).toBe(75)
+    expect(updated.syncStatus).toBe('pending')
+
+    const updatedFetched = await getShot(shot.id)
+    expect(updatedFetched.actualDistance).toBe(75)
 
     const bySession = await getShotsBySession(session.id)
     expect(bySession).toHaveLength(1)

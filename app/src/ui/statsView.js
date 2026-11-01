@@ -1,6 +1,6 @@
 import { computeStats } from '../logic/stats.js'
 
-export function renderStatsView({ session, shots, settings, onNewSession, onConfig }) {
+export function renderStatsView({ session, shots, settings, onNewSession, onConfig, onUpdateShot, onDeleteShot }) {
   const el = document.createElement('section')
   el.className = 'view stats-view'
 
@@ -19,6 +19,22 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
           <td>${c.count}</td>
           <td>${c.withinThresholdPercent} %</td>
           <td>${c.averageDeviation} ${unit}</td>
+        </tr>
+      `
+    )
+    .join('')
+
+  const shotRows = shots
+    .map(
+      (shot, index) => `
+        <tr class="shot-row" data-shot-id="${shot.id}">
+          <td>${index + 1}</td>
+          <td class="shot-target">${shot.targetDistance} ${unit}</td>
+          <td class="shot-actual">${shot.actualDistance} ${unit}</td>
+          <td class="shot-actions">
+            <button type="button" class="btn btn-secondary btn-small" data-action="edit">Bearbeiten</button>
+            <button type="button" class="btn btn-danger btn-small" data-action="delete">Löschen</button>
+          </td>
         </tr>
       `
     )
@@ -60,6 +76,21 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
             ${byClubRows}
           </tbody>
         </table>
+
+        <h2 class="shots-heading">Schläge</h2>
+        <table class="shots-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Ziel</th>
+              <th>Ist</th>
+              <th>Aktionen</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${shotRows}
+          </tbody>
+        </table>
       `
     }
 
@@ -71,6 +102,46 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
 
   el.querySelector('#new-session')?.addEventListener('click', onNewSession)
   el.querySelector('#open-config')?.addEventListener('click', onConfig)
+
+  el.querySelectorAll('.shot-row').forEach((row) => {
+    const shotId = row.dataset.shotId
+    const shot = shots.find((s) => s.id === shotId)
+    if (!shot) return
+
+    row.querySelector('[data-action="delete"]')?.addEventListener('click', () => {
+      onDeleteShot?.(shotId)
+    })
+
+    row.querySelector('[data-action="edit"]')?.addEventListener('click', () => {
+      const actualCell = row.querySelector('.shot-actual')
+      const actionsCell = row.querySelector('.shot-actions')
+      const originalValue = shot.actualDistance
+
+      actualCell.innerHTML = `<input type="number" class="shot-edit-input" value="${originalValue}" min="1" />`
+      actionsCell.innerHTML = `
+        <button type="button" class="btn btn-primary btn-small" data-action="save">Speichern</button>
+        <button type="button" class="btn btn-secondary btn-small" data-action="cancel">Abbrechen</button>
+      `
+
+      const input = actualCell.querySelector('input')
+      input.focus()
+
+      actionsCell.querySelector('[data-action="save"]')?.addEventListener('click', () => {
+        const newValue = Number(input.value)
+        if (Number.isFinite(newValue) && newValue > 0) {
+          onUpdateShot?.(shotId, { actualDistance: newValue })
+        }
+      })
+
+      actionsCell.querySelector('[data-action="cancel"]')?.addEventListener('click', () => {
+        actualCell.textContent = `${originalValue} ${unit}`
+        actionsCell.innerHTML = `
+          <button type="button" class="btn btn-secondary btn-small" data-action="edit">Bearbeiten</button>
+          <button type="button" class="btn btn-danger btn-small" data-action="delete">Löschen</button>
+        `
+      })
+    })
+  })
 
   return el
 }

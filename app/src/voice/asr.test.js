@@ -11,12 +11,13 @@ const fetchMock = vi.fn()
 vi.stubGlobal('fetch', (...args) => fetchMock(...args))
 
 // Re-import after mocking so the module uses the mocks.
-const { loadAsrModel, transcribe, getAsrStatus, resetAsrForTests, DEFAULT_MODEL, ASR_MODELS } = await import('./asr.js')
+const { loadAsrModel, transcribe, createStreamingRecognizer, getAsrStatus, resetAsrForTests, DEFAULT_MODEL, ASR_MODELS } = await import('./asr.js')
 
 function makeFakeRecognizer(resultText = 'dreiundsiebzig') {
-  const listeners = { result: [], error: [] }
-  return {
+  const listeners = { result: [], error: [], partialresult: [] }
+  const recognizer = {
     id: 'fake-recognizer',
+    _listeners: listeners,
     addEventListener(event, cb) {
       listeners[event]?.push(cb)
     },
@@ -37,7 +38,14 @@ function makeFakeRecognizer(resultText = 'dreiundsiebzig') {
     _emitError(error) {
       listeners.error.forEach((cb) => cb({ detail: { event: 'error', error } }))
     },
+    _emitPartialResult(partial) {
+      listeners.partialresult.forEach((cb) => cb({ detail: { event: 'partial', result: { partial } } }))
+    },
+    _emitResult(text) {
+      listeners.result.forEach((cb) => cb({ detail: { event: 'result', result: { text } } }))
+    },
   }
+  return recognizer
 }
 
 /**
@@ -232,5 +240,45 @@ describe('asr (vosk)', () => {
     }
 
     await expect(transcribe(new Float32Array(16000), 16000)).rejects.toThrow('vosk failure')
+  })
+
+  it('creates a streaming recognizer that emits partial and final results', async () => {
+    const baseRecognizer = makeFakeRecognizer('dreiundsiebzig')
+    const streamingRecognizer = makeFakeRecognizer('fünfundachtzig')
+    let created = 0
+    createModelMock.mockResolvedValue({
+      KaldiRecognizer: vi.fn(() => {
+        created += 1
+        return created === 1 ? baseRecognizer : streamingRecognizer
+      }),
+    })
+    mockModelArchiveFetch()
+
+    await loadAsrModel(DEFAULT_MODEL)
+
+    const onPartial = vi.fn()
+    const onResult = vi.fn()
+    const onError = vi.fn()
+
+    const recognizer = createStreamingRecognizer()
+    recognizer.on('partialresult', onPartial).on('result', onResult).on('error', onError)
+
+    recognizer.acceptChunk({ audioData: new Float32Array(8000).fill(0.1), sampleRate: 16000 })
+
+    // Emit a partial result event.
+    queueMicrotask(() => streamingRecognizer._emitPartialResult('dreiund'))
+
+    await vi.waitFor(() => expect(onPartial).toHaveBeenCalledTimes(1))
+    expect(onPartial.mock.calls[0][0]).toMatchObject({ event: 'partial', result: { partial: 'dreiund' } })
+
+    // Emit a final result event.
+    queueMicrotask(() => streamingRecognizer._emitResult('fünfundachtzig'))
+
+    await vi.waitFor(() => expect(onResult).toHaveBeenCalledTimes(1))
+    expect(onResult.mock.calls[0][0]).toMatchObject({ event: 'result', result: { text: 'fünfundachtzig' } })
+
+    expect(onError).not.toHaveBeenCalled()
+
+    recognizer.close()
   })
 })

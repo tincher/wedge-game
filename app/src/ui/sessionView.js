@@ -1,5 +1,5 @@
 import { states } from '../state/sessionMachine.js'
-import { getVoiceStateLabel, getLastRecognition, VOICE_STATES } from '../voice/voiceInput.js'
+import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
 
 export function renderSessionView({
   machine,
@@ -7,13 +7,13 @@ export function renderSessionView({
   sessionShots,
   voiceState,
   voiceEnabled,
+  countdownRemaining,
   onBeginInput,
   onInputValue,
   onConfirmShot,
   onCorrectShot,
   onUndoShot,
   onEndSession,
-  onVoiceButtonClick,
 }) {
   const el = document.createElement('section')
   el.className = 'view session-view'
@@ -28,6 +28,10 @@ export function renderSessionView({
     </header>
   `
 
+  function renderEndSessionButton() {
+    return `<button type="button" class="btn btn-secondary" id="end-session">Beenden</button>`
+  }
+
   if (machine.state === states.ANNOUNCING) {
     el.innerHTML = `
       ${header}
@@ -39,9 +43,10 @@ export function renderSessionView({
         <button type="button" class="btn btn-primary btn-large" id="begin-input">Eingeben</button>
         <div class="secondary-actions">
           <button type="button" class="btn btn-secondary" id="undo-shot" ${sessionShots.length === 0 ? 'disabled' : ''}>↩ Rückgängig</button>
-          <button type="button" class="btn btn-secondary" id="end-session">Beenden</button>
+          ${renderEndSessionButton()}
         </div>
       </div>
+      ${voiceEnabled && voiceState && voiceState !== VOICE_STATES.IDLE ? `<p class="voice-status">${getVoiceStateLabel(voiceState)}</p>` : ''}
     `
     el.querySelector('#begin-input')?.addEventListener('click', onBeginInput)
     el.querySelector('#undo-shot')?.addEventListener('click', onUndoShot)
@@ -71,14 +76,10 @@ export function renderSessionView({
         <button type="button" class="btn btn-secondary" data-delta="+5">+5</button>
       </div>
       <button type="button" class="btn btn-primary btn-large" id="submit-input">Weiter</button>
-      ${voiceEnabled ? `
-        <button type="button" class="btn btn-secondary btn-large voice-button ${voiceState === VOICE_STATES.LISTENING ? 'voice-listening' : ''}" id="voice-input" aria-live="polite">
-          <span class="voice-icon">${voiceState === VOICE_STATES.LISTENING ? '⏹' : '🎤'}</span>
-          <span class="voice-label">${getVoiceButtonLabel(voiceState)}</span>
-        </button>
-        ${voiceState && voiceState !== VOICE_STATES.IDLE ? `<p class="voice-status">${getVoiceStateLabel(voiceState)}</p>` : ''}
-        ${renderRecognitionTiming()}
-      ` : ''}
+      <div class="secondary-actions">
+        ${renderEndSessionButton()}
+      </div>
+      ${voiceEnabled && voiceState && voiceState !== VOICE_STATES.IDLE ? `<p class="voice-status">${getVoiceStateLabel(voiceState)}</p>` : ''}
     `
 
     const display = el.querySelector('.input-display')
@@ -128,33 +129,33 @@ export function renderSessionView({
       onInputValue(currentInput)
     })
 
-    function getVoiceButtonLabel(state) {
-      switch (state) {
-        case VOICE_STATES.LOADING:
-          return 'Modell laden …'
-        case VOICE_STATES.LISTENING:
-          return 'Aufnahme beenden'
-        case VOICE_STATES.RECOGNIZING:
-          return 'Erkennt …'
-        case VOICE_STATES.ERROR:
-          return 'Fehler – erneut versuchen'
-        default:
-          return 'Spracheingabe'
-      }
-    }
-
-    function renderRecognitionTiming() {
-      const last = getLastRecognition()
-      if (!last) return ''
-      const seconds = (last.recognitionMs / 1000).toFixed(2)
-      return `<p class="voice-timing">Letzte Erkennung: ${seconds} s („${last.transcript || '–'}“, ${(last.durationMs / 1000).toFixed(1)} s Audio)</p>`
-    }
-
-    el.querySelector('#voice-input')?.addEventListener('click', () => {
-      onVoiceButtonClick?.()
-    })
+    el.querySelector('#end-session')?.addEventListener('click', onEndSession)
 
     updateDisplay()
+    return el
+  }
+
+  if (machine.state === states.CONFIRMING_COUNTDOWN) {
+    const seconds = Math.ceil(countdownRemaining / 1000)
+    el.innerHTML = `
+      ${header}
+      <div class="confirm-display">
+        <div class="confirm-label">Erkannte Distanz</div>
+        <div class="confirm-value">${inputValue} <span class="target-unit">${unit}</span></div>
+        <div class="countdown">Wird in ${seconds} Sekunde${seconds === 1 ? '' : 'n'} gespeichert …</div>
+      </div>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-primary btn-large" id="confirm-shot">Bestätigen</button>
+        <button type="button" class="btn btn-secondary btn-large" id="correct-shot">Korrigieren</button>
+      </div>
+      <div class="secondary-actions">
+        ${renderEndSessionButton()}
+      </div>
+      ${voiceEnabled && voiceState && voiceState !== VOICE_STATES.IDLE ? `<p class="voice-status">${getVoiceStateLabel(voiceState)}</p>` : ''}
+    `
+    el.querySelector('#confirm-shot')?.addEventListener('click', onConfirmShot)
+    el.querySelector('#correct-shot')?.addEventListener('click', onCorrectShot)
+    el.querySelector('#end-session')?.addEventListener('click', onEndSession)
     return el
   }
 
@@ -169,9 +170,25 @@ export function renderSessionView({
         <button type="button" class="btn btn-primary btn-large" id="confirm-shot">Bestätigen</button>
         <button type="button" class="btn btn-secondary btn-large" id="correct-shot">Korrigieren</button>
       </div>
+      <div class="secondary-actions">
+        ${renderEndSessionButton()}
+      </div>
     `
     el.querySelector('#confirm-shot')?.addEventListener('click', onConfirmShot)
     el.querySelector('#correct-shot')?.addEventListener('click', onCorrectShot)
+    el.querySelector('#end-session')?.addEventListener('click', onEndSession)
+    return el
+  }
+
+  if (machine.state === states.SESSION_ENDED) {
+    el.innerHTML = `
+      ${header}
+      <p class="session-ended">Session beendet.</p>
+      <div class="secondary-actions">
+        ${renderEndSessionButton()}
+      </div>
+    `
+    el.querySelector('#end-session')?.addEventListener('click', onEndSession)
     return el
   }
 

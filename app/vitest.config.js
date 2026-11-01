@@ -2,9 +2,9 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
-    environment: 'node',
-    setupFiles: ['./src/test-setup.js'],
+    environment: 'jsdom',
     globals: true,
-    exclude: ['node_modules', 'e2e'],
+    setupFiles: ['./src/test-setup.js'],
+    include: ['src/**/*.test.js'],
   },
 })

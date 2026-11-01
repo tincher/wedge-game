@@ -20,6 +20,7 @@ export const states = {
   ANNOUNCING: 'announcing',
   AWAITING_RESULT: 'awaiting-result',
   CONFIRMING: 'confirming',
+  CONFIRMING_COUNTDOWN: 'confirming-countdown',
   SESSION_ENDED: 'session-ended',
 }
 
@@ -74,8 +75,41 @@ export function transition(machine, event) {
     case states.AWAITING_RESULT: {
       if (event.type === 'inputValue') {
         return {
-          state: states.CONFIRMING,
+          state: states.CONFIRMING_COUNTDOWN,
           context: { ...context, inputValue: event.value },
+        }
+      }
+      if (event.type === 'endSession') {
+        return {
+          state: states.SESSION_ENDED,
+          context: { ...context },
+        }
+      }
+      break
+    }
+
+    case states.CONFIRMING_COUNTDOWN: {
+      if (event.type === 'inputValue') {
+        return {
+          state: states.CONFIRMING_COUNTDOWN,
+          context: { ...context, inputValue: event.value },
+        }
+      }
+      if (event.type === 'timeout') {
+        return {
+          state: states.ANNOUNCING,
+          context: {
+            ...context,
+            targetDistance: event.nextTargetDistance ?? context.targetDistance,
+            inputValue: null,
+            lastShot: event.shot ?? null,
+          },
+        }
+      }
+      if (event.type === 'correctShot') {
+        return {
+          state: states.AWAITING_RESULT,
+          context: { ...context, inputValue: null },
         }
       }
       if (event.type === 'endSession') {

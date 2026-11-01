@@ -29,7 +29,7 @@ describe('sessionMachine', () => {
     expect(machine.state).toBe(states.AWAITING_RESULT)
   })
 
-  it('transitions awaiting-result -> confirming on inputValue', () => {
+  it('transitions awaiting-result -> confirming-countdown on inputValue', () => {
     let machine = transition(createMachine(), {
       type: 'startSession',
       session: { id: 's1' },
@@ -37,18 +37,17 @@ describe('sessionMachine', () => {
     })
     machine = transition(machine, { type: 'beginInput' })
     machine = transition(machine, { type: 'inputValue', value: '73' })
-    expect(machine.state).toBe(states.CONFIRMING)
+    expect(machine.state).toBe(states.CONFIRMING_COUNTDOWN)
     expect(machine.context.inputValue).toBe('73')
   })
 
   it('transitions confirming -> announcing on confirmShot', () => {
-    let machine = transition(createMachine(), {
-      type: 'startSession',
+    let machine = createMachine(states.CONFIRMING, {
       session: { id: 's1' },
       targetDistance: 75,
+      inputValue: '73',
+      lastShot: null,
     })
-    machine = transition(machine, { type: 'beginInput' })
-    machine = transition(machine, { type: 'inputValue', value: '73' })
     machine = transition(machine, {
       type: 'confirmShot',
       shot: { id: 'shot1' },
@@ -59,7 +58,7 @@ describe('sessionMachine', () => {
     expect(machine.context.lastShot.id).toBe('shot1')
   })
 
-  it('transitions confirming -> awaiting-result on correctShot', () => {
+  it('transitions confirming-countdown -> awaiting-result on correctShot', () => {
     let machine = transition(createMachine(), {
       type: 'startSession',
       session: { id: 's1' },
@@ -69,6 +68,50 @@ describe('sessionMachine', () => {
     machine = transition(machine, { type: 'inputValue', value: '73' })
     machine = transition(machine, { type: 'correctShot' })
     expect(machine.state).toBe(states.AWAITING_RESULT)
+  })
+
+  it('resets timer on new inputValue in confirming-countdown', () => {
+    let machine = transition(createMachine(), {
+      type: 'startSession',
+      session: { id: 's1' },
+      targetDistance: 75,
+    })
+    machine = transition(machine, { type: 'beginInput' })
+    machine = transition(machine, { type: 'inputValue', value: '73' })
+    machine = transition(machine, { type: 'inputValue', value: '85' })
+    expect(machine.state).toBe(states.CONFIRMING_COUNTDOWN)
+    expect(machine.context.inputValue).toBe('85')
+  })
+
+  it('transitions confirming-countdown -> announcing on timeout', () => {
+    let machine = transition(createMachine(), {
+      type: 'startSession',
+      session: { id: 's1' },
+      targetDistance: 75,
+    })
+    machine = transition(machine, { type: 'beginInput' })
+    machine = transition(machine, { type: 'inputValue', value: '73' })
+    machine = transition(machine, {
+      type: 'timeout',
+      shot: { id: 'shot1' },
+      nextTargetDistance: 80,
+    })
+    expect(machine.state).toBe(states.ANNOUNCING)
+    expect(machine.context.targetDistance).toBe(80)
+    expect(machine.context.lastShot.id).toBe('shot1')
+    expect(machine.context.inputValue).toBeNull()
+  })
+
+  it('transitions confirming-countdown -> session-ended on endSession', () => {
+    let machine = transition(createMachine(), {
+      type: 'startSession',
+      session: { id: 's1' },
+      targetDistance: 75,
+    })
+    machine = transition(machine, { type: 'beginInput' })
+    machine = transition(machine, { type: 'inputValue', value: '73' })
+    machine = transition(machine, { type: 'endSession' })
+    expect(machine.state).toBe(states.SESSION_ENDED)
   })
 
   it('transitions announcing -> session-ended on endSession', () => {

@@ -1,7 +1,7 @@
 import { getAllClubs, createClub, updateClub, deleteClub } from '../repos/clubsRepo.js'
 import { getSettings, updateSettings } from '../repos/settingsRepo.js'
 import { createSession, endSession } from '../repos/sessionsRepo.js'
-import { createShot, deleteShot, getShotsBySession } from '../repos/shotsRepo.js'
+import { createShot, deleteShot, getShotsBySession, updateShot } from '../repos/shotsRepo.js'
 import { createMachine, transition, states } from '../state/sessionMachine.js'
 import { randomInteger } from '../logic/randomTarget.js'
 import { computeStats } from '../logic/stats.js'
@@ -11,13 +11,15 @@ import { renderConfigView } from './configView.js'
 import { renderStatsView } from './statsView.js'
 import {
   prepareVoiceModel,
-  startVoiceCapture,
-  stopVoiceCapture,
+  startContinuousVoiceCapture,
+  stopContinuousVoiceCapture,
   getVoiceStateLabel,
   VOICE_STATES,
   DEFAULT_MODEL,
 } from '../voice/voiceInput.js'
 import { getAsrStatus } from '../voice/asr.js'
+
+const CONFIRM_DELAY_MS = 3000
 
 export async function initApp(container) {
   const state = {
@@ -29,7 +31,12 @@ export async function initApp(container) {
     error: null,
     voiceState: VOICE_STATES.IDLE,
     voiceRecognized: false,
+    countdownRemaining: 0,
   }
+
+  let confirmTimer = null
+  let countdownInterval = null
+  let isSpeaking = false
 
   async function loadData() {
     const [clubs, settings] = await Promise.all([getAllClubs(), getSettings()])
@@ -131,6 +138,8 @@ export async function initApp(container) {
             state.view = 'config'
             render()
           },
+          onUpdateShot: handleUpdateShot,
+          onDeleteShot: handleDeleteShotFromStats,
         })
       )
       return
@@ -151,7 +160,7 @@ export async function initApp(container) {
       return
     }
 
-    // session view handles announcing / awaiting-result / confirming / session-ended
+    // session view handles announcing / awaiting-result / confirming-countdown / confirming / session-ended
     container.appendChild(
       renderSessionView({
         machine: state.machine,
@@ -159,24 +168,28 @@ export async function initApp(container) {
         sessionShots: state.sessionShots,
         voiceState: state.voiceState,
         voiceEnabled: Boolean(state.settings?.voiceEnabled),
+        countdownRemaining: state.countdownRemaining,
         onBeginInput: () => {
           state.machine = transition(state.machine, { type: 'beginInput' })
+          startVoiceCaptureIfEnabled()
           render()
         },
         onInputValue: (value) => {
           state.machine = transition(state.machine, { type: 'inputValue', value })
           state.voiceRecognized = false
+          startConfirmCountdown()
+          announceValue(value)
           render()
         },
         onConfirmShot: handleConfirmShot,
         onCorrectShot: () => {
+          clearConfirmCountdown()
           state.machine = transition(state.machine, { type: 'correctShot' })
           state.voiceRecognized = false
           render()
         },
         onUndoShot: handleUndoShot,
         onEndSession: handleEndSession,
-        onVoiceButtonClick: handleVoiceButtonClick,
       })
     )
   }
@@ -249,62 +262,166 @@ export async function initApp(container) {
     render()
   }
 
-  async function handleVoiceButtonClick() {
-    if (state.voiceState === VOICE_STATES.LISTENING) {
-      setVoiceState(VOICE_STATES.RECOGNIZING)
-      stopVoiceCapture()
-      return
-    }
-
-    if (state.voiceState === VOICE_STATES.RECOGNIZING) return
+  function startVoiceCaptureIfEnabled() {
+    if (!state.settings?.voiceEnabled) return
+    if (state.machine.state !== states.AWAITING_RESULT) return
 
     const session = state.machine.context.session
     const rangeMin = session?.rangeMin ?? 1
     const rangeMax = session?.rangeMax ?? 999
 
-    try {
-      if (getAsrStatus().state !== 'ready' && !window.__E2E_VOICE_MOCK__) {
-        setVoiceState(VOICE_STATES.LOADING)
-        await prepareVoiceModel(state.settings?.voiceModel ?? DEFAULT_MODEL, () => {
-          setVoiceState(VOICE_STATES.LOADING)
-        })
-      }
+    state.voiceState = VOICE_STATES.LISTENING
 
-      startVoiceCapture({
-        rangeMin,
-        rangeMax,
-        onStatus: (status) => setVoiceState(status),
-        onResult: ({ value }) => {
-          state.voiceRecognized = true
-          state.machine = transition(state.machine, { type: 'inputValue', value: String(value) })
-          announceConfirmation(value)
-          render()
-        },
-        onError: (error) => {
-          state.voiceState = VOICE_STATES.ERROR
-          setError(error.message)
-          render() // re-render so the recognition timing stays visible
-        },
-      })
-    } catch (error) {
-      state.voiceState = VOICE_STATES.ERROR
-      setError(error instanceof Error ? error.message : String(error))
-    }
+    startContinuousVoiceCapture({
+      rangeMin,
+      rangeMax,
+      onPartialResult: ({ transcript }) => {
+        if (state.machine.state !== states.AWAITING_RESULT && state.machine.state !== states.CONFIRMING_COUNTDOWN) {
+          return
+        }
+        state.voiceState = VOICE_STATES.LISTENING
+        // Expose partial transcript for debugging / UI extensions.
+        if (typeof window !== 'undefined') {
+          window.__lastPartialTranscript = transcript
+        }
+      },
+      onResult: ({ value, transcript }) => {
+        if (isSpeaking) return
+        if (state.machine.state !== states.AWAITING_RESULT && state.machine.state !== states.CONFIRMING_COUNTDOWN) {
+          return
+        }
+        state.voiceRecognized = true
+        state.machine = transition(state.machine, { type: 'inputValue', value: String(value) })
+        announceValue(value)
+        startConfirmCountdown()
+        render()
+        if (typeof window !== 'undefined') {
+          console.info(`[voice] recognized "${transcript}" → ${value}`)
+        }
+      },
+      onError: (error) => {
+        state.voiceState = VOICE_STATES.ERROR
+        setError(error.message)
+        render()
+      },
+    })
   }
 
-  function announceConfirmation(value) {
+  function stopVoiceCaptureIfEnabled() {
+    if (!state.settings?.voiceEnabled) return
+    stopContinuousVoiceCapture()
+    state.voiceState = VOICE_STATES.IDLE
+  }
+
+  function startConfirmCountdown() {
+    clearConfirmCountdown()
+    state.countdownRemaining = CONFIRM_DELAY_MS
+    confirmTimer = setTimeout(() => {
+      handleConfirmTimeout()
+    }, CONFIRM_DELAY_MS)
+    countdownInterval = setInterval(() => {
+      state.countdownRemaining = Math.max(0, state.countdownRemaining - 250)
+      if (state.machine.state === states.CONFIRMING_COUNTDOWN) {
+        render()
+      }
+    }, 250)
+  }
+
+  function clearConfirmCountdown() {
+    if (confirmTimer) {
+      clearTimeout(confirmTimer)
+      confirmTimer = null
+    }
+    if (countdownInterval) {
+      clearInterval(countdownInterval)
+      countdownInterval = null
+    }
+    state.countdownRemaining = 0
+  }
+
+  async function handleConfirmTimeout() {
+    await run(
+      (async () => {
+        const { session, targetDistance, inputValue } = state.machine.context
+        const actualDistance = Number(inputValue)
+        if (!Number.isFinite(actualDistance) || actualDistance <= 0) return
+
+        const shot = await createShot({
+          sessionId: session.id,
+          clubId: session.clubId,
+          targetDistance,
+          actualDistance,
+          unit: session.unit,
+          mode: session.mode,
+        })
+
+        await refreshSessionShots()
+
+        const nextTargetDistance = randomInteger(session.rangeMin, session.rangeMax)
+        state.machine = transition(state.machine, {
+          type: 'timeout',
+          shot,
+          nextTargetDistance,
+        })
+        clearConfirmCountdown()
+        render()
+        playConfirmationTone()
+        announceTarget(nextTargetDistance)
+        // Auto-advance back to hands-free listening for the next shot.
+        state.machine = transition(state.machine, { type: 'beginInput' })
+        startVoiceCaptureIfEnabled()
+        render()
+      })()
+    )
+  }
+
+  function speak(text) {
     if (!window.speechSynthesis) return
     try {
       window.speechSynthesis.cancel()
-      const unit = state.settings?.unit ?? 'yd'
-      const utterance = new SpeechSynthesisUtterance(`${value} ${unit} – bestätigen?`)
+      isSpeaking = true
+      const utterance = new SpeechSynthesisUtterance(text)
       utterance.lang = state.settings?.ttsLang ?? 'de-DE'
       const voices = window.speechSynthesis.getVoices()
       const deVoice = voices.find((v) => v.lang.startsWith('de'))
       if (deVoice) utterance.voice = deVoice
+      utterance.onend = () => {
+        isSpeaking = false
+      }
+      utterance.onerror = () => {
+        isSpeaking = false
+      }
       window.speechSynthesis.speak(utterance)
     } catch {
-      // TTS is best-effort.
+      isSpeaking = false
+    }
+  }
+
+  function announceValue(value) {
+    const unit = state.settings?.unit ?? 'yd'
+    speak(`${value} ${unit}`)
+  }
+
+  function announceTarget(distance) {
+    const unit = state.settings?.unit ?? 'yd'
+    speak(`${distance} ${unit}`)
+  }
+
+  function playConfirmationTone() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)()
+      const oscillator = ctx.createOscillator()
+      const gain = ctx.createGain()
+      oscillator.type = 'sine'
+      oscillator.frequency.value = 220
+      oscillator.connect(gain)
+      gain.connect(ctx.destination)
+      oscillator.start()
+      gain.gain.setValueAtTime(0.3, ctx.currentTime)
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15)
+      oscillator.stop(ctx.currentTime + 0.15)
+    } catch {
+      // Audio feedback is best-effort.
     }
   }
 
@@ -330,41 +447,20 @@ export async function initApp(container) {
           session,
           targetDistance,
         })
+        // Hands-free: immediately switch to input mode and start listening.
+        state.machine = transition(state.machine, { type: 'beginInput' })
         state.view = 'session'
         state.sessionShots = []
+        startVoiceCaptureIfEnabled()
         render()
       })()
     )
   }
 
   async function handleConfirmShot() {
-    await run(
-      (async () => {
-        const { session, targetDistance, inputValue } = state.machine.context
-        const actualDistance = Number(inputValue)
-        if (!Number.isFinite(actualDistance) || actualDistance <= 0) return
-
-        const shot = await createShot({
-          sessionId: session.id,
-          clubId: session.clubId,
-          targetDistance,
-          actualDistance,
-          unit: session.unit,
-          mode: session.mode,
-        })
-
-        await refreshSessionShots()
-
-        const nextTargetDistance = randomInteger(session.rangeMin, session.rangeMax)
-        state.machine = transition(state.machine, {
-          type: 'confirmShot',
-          shot,
-          nextTargetDistance,
-        })
-        render()
-        announceTarget(nextTargetDistance)
-      })()
-    )
+    // Manual confirmation short-circuits the countdown.
+    clearConfirmCountdown()
+    await handleConfirmTimeout()
   }
 
   async function handleUndoShot() {
@@ -384,6 +480,8 @@ export async function initApp(container) {
     await run(
       (async () => {
         const session = state.machine.context.session
+        clearConfirmCountdown()
+        stopVoiceCaptureIfEnabled()
         await endSession(session.id)
         state.machine = transition(state.machine, { type: 'endSession' })
         state.view = 'stats'
@@ -392,22 +490,24 @@ export async function initApp(container) {
     )
   }
 
-  function announceTarget(distance) {
-    if (!window.speechSynthesis) return
-    try {
-      window.speechSynthesis.cancel()
-      const unit = state.settings?.unit ?? 'yd'
-      const utterance = new SpeechSynthesisUtterance(`${distance} ${unit}`)
-      utterance.lang = state.settings?.ttsLang ?? 'de-DE'
-      const voices = window.speechSynthesis.getVoices()
-      const deVoice = voices.find((v) => v.lang.startsWith('de'))
-      if (deVoice) {
-        utterance.voice = deVoice
-      }
-      window.speechSynthesis.speak(utterance)
-    } catch {
-      // TTS is best-effort; visual display is the primary source.
-    }
+  async function handleUpdateShot(id, updates) {
+    await run(
+      (async () => {
+        await updateShot(id, updates)
+        await refreshSessionShots()
+        render()
+      })()
+    )
+  }
+
+  async function handleDeleteShotFromStats(id) {
+    await run(
+      (async () => {
+        await deleteShot(id)
+        await refreshSessionShots()
+        render()
+      })()
+    )
   }
 
   window.addEventListener('online', render)

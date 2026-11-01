@@ -42,6 +42,11 @@ function updateStatus(updates) {
   Object.assign(status, updates)
 }
 
+function createModelRecognizer() {
+  const grammar = JSON.stringify(buildNumberGrammar())
+  return new model.KaldiRecognizer(16000, grammar)
+}
+
 export function getAsrStatus() {
   return { ...status }
 }
@@ -115,8 +120,7 @@ export async function loadAsrModel(modelKey = DEFAULT_MODEL, onProgress) {
 
     model = await createModel(MODEL_ARCHIVE)
 
-    const grammar = JSON.stringify(buildNumberGrammar())
-    recognizer = new model.KaldiRecognizer(16000, grammar)
+    recognizer = createModelRecognizer()
 
     currentModel = resolvedKey
     updateStatus({ state: 'ready', progress: 1, model: resolvedKey, error: null })
@@ -128,6 +132,74 @@ export async function loadAsrModel(modelKey = DEFAULT_MODEL, onProgress) {
     recognizer = null
     currentModel = null
     return { success: false, error: message }
+  }
+}
+
+/**
+ * Creates a streaming recognizer that accepts audio chunks while a session is
+ * running and emits `partialresult` and `result` events. The recognizer has its
+ * own Vosk instance so it does not interfere with one-shot `transcribe()`.
+ * @returns {{
+ *   acceptChunk: (chunk: { audioData: Float32Array, sampleRate?: number }) => void,
+ *   on: (event: 'partialresult' | 'result' | 'error', callback: (detail: any) => void) => { close: () => void },
+ *   off: (event: 'partialresult' | 'result' | 'error', callback: (detail: any) => void) => void,
+ *   close: () => void
+ * }}
+ */
+export function createStreamingRecognizer() {
+  if (!model) {
+    throw new Error('ASR model is not loaded')
+  }
+
+  const instance = createModelRecognizer()
+  const listeners = { partialresult: [], result: [], error: [] }
+
+  function emit(event, detail) {
+    listeners[event].forEach((cb) => cb(detail))
+  }
+
+  function onPartialResult(event) {
+    const detail = event?.detail ?? event
+    if (detail?.event !== 'partial') return
+    emit('partialresult', detail)
+  }
+
+  function onResult(event) {
+    const detail = event?.detail ?? event
+    if (detail?.event !== 'result') return
+    emit('result', detail)
+  }
+
+  function onError(event) {
+    const detail = event?.detail ?? event
+    if (detail?.event !== 'error') return
+    emit('error', detail)
+  }
+
+  instance.addEventListener('partialresult', onPartialResult)
+  instance.addEventListener('result', onResult)
+  instance.addEventListener('error', onError)
+
+  return {
+    acceptChunk({ audioData, sampleRate = 16000 }) {
+      instance.acceptWaveformFloat(audioData, sampleRate)
+    },
+    on(event, callback) {
+      listeners[event]?.push(callback)
+      return this
+    },
+    off(event, callback) {
+      listeners[event] = (listeners[event] ?? []).filter((cb) => cb !== callback)
+      return this
+    },
+    close() {
+      instance.removeEventListener('partialresult', onPartialResult)
+      instance.removeEventListener('result', onResult)
+      instance.removeEventListener('error', onError)
+      listeners.partialresult = []
+      listeners.result = []
+      listeners.error = []
+    },
   }
 }
 

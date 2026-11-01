@@ -43,7 +43,7 @@ cd app && npm run preview
 cd app && npm run preview:https       # HTTPS-Preview für iPhone-Offline-Tests
 
 # App-Tests
-cd app && npm test                 # Unit-Tests (vitest + fake-indexeddb)
+cd app && npm test                 # Unit-Tests (vitest + jsdom + fake-indexeddb)
 cd app && npm run test:e2e         # End-to-End-Tests (Playwright)
 
 # Server
