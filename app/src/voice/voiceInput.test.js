@@ -17,6 +17,8 @@ vi.mock('./recorder.js', () => ({
   isStreaming: vi.fn(() => streamingActive),
 }))
 
+let continuousCaptureActive = false
+
 const recognizerListeners = { partialresult: [], result: [], error: [] }
 const fakeRecognizer = {
   on(event, cb) {
@@ -56,12 +58,14 @@ vi.mock('./asr.js', () => ({
 const {
   startContinuousVoiceCapture,
   stopContinuousVoiceCapture,
+  isContinuousVoiceCaptureActive,
 } = await import('./voiceInput.js')
 
 describe('voiceInput continuous capture', () => {
   beforeEach(() => {
     streamingCallbacks.length = 0
     streamingActive = false
+    continuousCaptureActive = false
     recognizerListeners.partialresult = []
     recognizerListeners.result = []
     recognizerListeners.error = []
@@ -143,5 +147,67 @@ describe('voiceInput continuous capture', () => {
 
     expect(fakeRecognizer.close).toHaveBeenCalled()
     expect(streamingActive).toBe(false)
+  })
+
+  it('reports active state while running and idle after stop', async () => {
+    startContinuousVoiceCapture({
+      rangeMin: 1,
+      rangeMax: 250,
+      onResult: vi.fn(),
+      onError: vi.fn(),
+    })
+
+    await vi.waitFor(() => expect(streamingCallbacks.length).toBe(1))
+    expect(isContinuousVoiceCaptureActive()).toBe(true)
+
+    stopContinuousVoiceCapture()
+    expect(isContinuousVoiceCaptureActive()).toBe(false)
+  })
+
+  it('restarts the recorder after an interruption and keeps listening', async () => {
+    vi.useFakeTimers()
+    try {
+      const onResult = vi.fn()
+      const onError = vi.fn()
+
+      startContinuousVoiceCapture({ rangeMin: 1, rangeMax: 250, onResult, onError })
+      await vi.waitFor(() => expect(streamingCallbacks.length).toBe(1))
+
+      streamingCallbacks[0].onError(Object.assign(new Error('interrupted'), { code: 'recording-interrupted' }))
+      expect(onError).not.toHaveBeenCalled()
+      expect(isContinuousVoiceCaptureActive()).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(400)
+      expect(streamingCallbacks.length).toBe(2)
+
+      // The restarted stream still feeds the recognizer and emits results.
+      streamingCallbacks[1].onChunk({ audioData: new Float32Array(8000), sampleRate: 16000 })
+      expect(fakeRecognizer.acceptChunk).toHaveBeenCalled()
+      emitResult('dreiundsiebzig')
+      expect(onResult).toHaveBeenCalledWith({ value: 73, transcript: 'dreiundsiebzig' })
+      expect(onError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives up after repeated interruptions and reports an error', async () => {
+    vi.useFakeTimers()
+    try {
+      const onError = vi.fn()
+      startContinuousVoiceCapture({ rangeMin: 1, rangeMax: 250, onResult: vi.fn(), onError })
+      await vi.waitFor(() => expect(streamingCallbacks.length).toBe(1))
+
+      for (let i = 0; i < 4; i++) {
+        const callbacks = streamingCallbacks[streamingCallbacks.length - 1]
+        callbacks.onError(Object.assign(new Error('interrupted'), { code: 'recording-interrupted' }))
+        await vi.advanceTimersByTimeAsync(450)
+      }
+
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(isContinuousVoiceCaptureActive()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

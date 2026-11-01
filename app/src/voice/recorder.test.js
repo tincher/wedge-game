@@ -249,6 +249,37 @@ describe('recorder', () => {
       await vi.waitFor(() => expect(isStreaming()).toBe(false))
     })
 
+    it('reports an interruption when the recorder stops on its own', async () => {
+      const stream = { getTracks: vi.fn(() => [{ stop: vi.fn(), addEventListener: vi.fn() }]) }
+      navigator.mediaDevices.getUserMedia.mockResolvedValue(stream)
+      const onChunk = vi.fn()
+      const onError = vi.fn()
+
+      await startStreamingRecording({ onChunk, onError, intervalMs: 200 })
+      expect(isStreaming()).toBe(true)
+
+      const recorderInstance = MediaRecorder.mock.results[MediaRecorder.mock.results.length - 1].value
+      // Simulate iOS killing the recording (audio-session interruption).
+      recorderInstance.state = 'inactive'
+      recorderInstance.onstop()
+
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(onError.mock.calls[0][0].code).toBe('recording-interrupted')
+      expect(isStreaming()).toBe(false)
+    })
+
+    it('does not report an error on intentional stop', async () => {
+      const stream = { getTracks: vi.fn(() => [{ stop: vi.fn(), addEventListener: vi.fn() }]) }
+      navigator.mediaDevices.getUserMedia.mockResolvedValue(stream)
+      const onError = vi.fn()
+
+      await startStreamingRecording({ onChunk: vi.fn(), onError, intervalMs: 200 })
+      stopStreamingRecording()
+
+      expect(onError).not.toHaveBeenCalled()
+      expect(isStreaming()).toBe(false)
+    })
+
     it('reports permission denied for streaming', async () => {
       navigator.mediaDevices.getUserMedia.mockRejectedValue(new Error('denied'))
       const onChunk = vi.fn()

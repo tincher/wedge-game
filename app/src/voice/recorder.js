@@ -23,6 +23,10 @@ let streamingAudioContext = null
 let streamingBlobs = []
 let streamingLastEmittedSamples = 0
 let streamingIsProcessing = false
+// True once stopStreamingRecording() was called – distinguishes an intentional
+// stop from the system killing the recorder (e.g. iOS audio-session
+// interruption when TTS plays while recording).
+let streamingStopRequested = false
 
 function reset() {
   mediaRecorder = null
@@ -41,6 +45,13 @@ function resetStreaming() {
   streamingBlobs = []
   streamingLastEmittedSamples = 0
   streamingIsProcessing = false
+  streamingStopRequested = false
+}
+
+function createInterruptedError() {
+  const error = new Error('Aufnahme wurde unterbrochen (z. B. durch die System-Audioausgabe).')
+  error.code = 'recording-interrupted'
+  return error
 }
 
 export function isRecording() {
@@ -222,8 +233,27 @@ export async function startStreamingRecording({ onChunk, onError, intervalMs = D
 
   streamingCallbacks = { onChunk, onError }
 
+  // Watch for the system ending a track (iOS mutes/ends the mic track when the
+  // audio session is interrupted, e.g. by speech output starting).
+  streamingStream.getTracks().forEach((track) => {
+    track.addEventListener?.('ended', () => {
+      if (streamingStopRequested) return
+      if (isStreaming()) {
+        // Route through the normal stop path so onstop reports the interruption.
+        try {
+          streamingRecorder.stop()
+        } catch {
+          // Recorder already dead – onstop/onerror handling takes over.
+        }
+      }
+    })
+  })
+
   try {
     streamingAudioContext = new AudioContext()
+    // The context may start suspended (created outside a user gesture after an
+    // async model load); only decoding is needed, but resume best-effort.
+    streamingAudioContext.resume?.().catch(() => {})
   } catch (error) {
     onError?.(new Error('Audio-Context konnte nicht erstellt werden.'))
     streamingStream.getTracks().forEach((track) => track.stop())
@@ -248,14 +278,26 @@ export async function startStreamingRecording({ onChunk, onError, intervalMs = D
   }
 
   streamingRecorder.onerror = () => {
-    streamingCallbacks?.onError?.(new Error('Streaming-Aufnahme fehlgeschlagen.'))
+    const callbacks = streamingCallbacks
+    // Error already reported here – prevent onstop from reporting a second one.
+    streamingStopRequested = true
+    callbacks?.onError?.(new Error('Streaming-Aufnahme fehlgeschlagen.'))
     cleanupStreaming()
   }
 
   streamingRecorder.onstop = () => {
+    const wasRequested = streamingStopRequested
+    const callbacks = streamingCallbacks
     cleanupStreaming()
+    if (!wasRequested) {
+      // The recorder stopped on its own (iOS audio-session interruption). The
+      // caller needs to know so it can restart the capture – otherwise the mic
+      // silently stays dead for the rest of the session.
+      callbacks?.onError?.(createInterruptedError())
+    }
   }
 
+  streamingStopRequested = false
   streamingRecorder.start(intervalMs)
 
   streamingInterval = setInterval(() => {
@@ -316,6 +358,7 @@ function cleanupStreaming() {
  */
 export function stopStreamingRecording() {
   if (isStreaming()) {
+    streamingStopRequested = true
     clearInterval(streamingInterval)
     streamingInterval = null
     streamingRecorder.stop()

@@ -89,6 +89,7 @@ vi.mock('../voice/voiceInput.js', () => ({
   stopContinuousVoiceCapture: vi.fn(() => {
     continuousCaptureActive = false
   }),
+  isContinuousVoiceCaptureActive: vi.fn(() => continuousCaptureActive),
   getVoiceStateLabel: vi.fn((state) => state),
   VOICE_STATES: {
     IDLE: 'idle',
@@ -208,7 +209,11 @@ describe('app', () => {
 
   async function startSession(app) {
     capturedSetupViewProps.onStartSession({ clubId: 'club-1', rangeMin: 60, rangeMax: 110, mode: 'carry' })
-    await vi.waitFor(() => capturedSessionViewProps !== null)
+    // vi.waitFor only keeps polling while the callback throws – a falsy return
+    // resolves it immediately.
+    await vi.waitFor(() => {
+      if (capturedSessionViewProps === null) throw new Error('session view not rendered yet')
+    })
   }
 
   it('starts continuous voice capture when a session starts', async () => {
@@ -264,6 +269,27 @@ describe('app', () => {
 
     expect(capturedSessionViewProps?.machine?.state).toBe('confirming-countdown')
     expect(capturedSessionViewProps?.machine?.context?.inputValue).toBe('73')
+  })
+
+  it('accepts voice results again after the TTS watchdog expires', async () => {
+    await initApp(container)
+    await startSession()
+
+    // Simulate iOS never firing onend/onerror for this utterance.
+    globalThis.speechSynthesis.speak.mockImplementationOnce(() => {})
+
+    continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
+
+    // Advancing past the watchdog (3.5 s) also fires the 3 s confirm timer,
+    // which saves the shot and returns to awaiting-result.
+    await vi.advanceTimersByTimeAsync(3600)
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
+
+    // isSpeaking must have recovered: a new result is accepted again.
+    continuousCaptureOptions[0].onResult({ value: 85, transcript: 'fünfundachtzig' })
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
+    expect(capturedSessionViewProps.machine.context.inputValue).toBe('85')
   })
 
   it('plays a confirmation tone on auto-confirm', async () => {

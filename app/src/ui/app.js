@@ -13,6 +13,7 @@ import {
   prepareVoiceModel,
   startContinuousVoiceCapture,
   stopContinuousVoiceCapture,
+  isContinuousVoiceCaptureActive,
   getVoiceStateLabel,
   VOICE_STATES,
   DEFAULT_MODEL,
@@ -20,6 +21,10 @@ import {
 import { getAsrStatus } from '../voice/asr.js'
 
 const CONFIRM_DELAY_MS = 3000
+// iOS sometimes never fires utterance onend/onerror (e.g. when the audio
+// session is taken over by the microphone). Without a fallback, isSpeaking
+// would stay true forever and all further voice results would be dropped.
+const SPEAK_WATCHDOG_MS = 3500
 
 export async function initApp(container) {
   const state = {
@@ -37,6 +42,11 @@ export async function initApp(container) {
   let confirmTimer = null
   let countdownInterval = null
   let isSpeaking = false
+  let speakWatchdog = null
+  // Single shared AudioContext for feedback tones. Creating a new context per
+  // shot leaks contexts (iOS kills/suspends them after a few) and contexts
+  // created outside a user gesture start suspended, i.e. silent.
+  let feedbackAudioContext = null
 
   async function loadData() {
     const [clubs, settings] = await Promise.all([getAllClubs(), getSettings()])
@@ -265,6 +275,7 @@ export async function initApp(container) {
   function startVoiceCaptureIfEnabled() {
     if (!state.settings?.voiceEnabled) return
     if (state.machine.state !== states.AWAITING_RESULT) return
+    if (isContinuousVoiceCaptureActive()) return
 
     const session = state.machine.context.session
     const rangeMin = session?.rangeMin ?? 1
@@ -376,40 +387,71 @@ export async function initApp(container) {
   }
 
   function speak(text) {
-    if (!window.speechSynthesis) return
-    try {
-      window.speechSynthesis.cancel()
-      isSpeaking = true
-      const utterance = new SpeechSynthesisUtterance(text)
-      utterance.lang = state.settings?.ttsLang ?? 'de-DE'
-      const voices = window.speechSynthesis.getVoices()
-      const deVoice = voices.find((v) => v.lang.startsWith('de'))
-      if (deVoice) utterance.voice = deVoice
-      utterance.onend = () => {
-        isSpeaking = false
+    return new Promise((resolve) => {
+      if (!window.speechSynthesis) {
+        resolve()
+        return
       }
-      utterance.onerror = () => {
+      const finish = () => {
+        if (speakWatchdog) {
+          clearTimeout(speakWatchdog)
+          speakWatchdog = null
+        }
         isSpeaking = false
+        resolve()
       }
-      window.speechSynthesis.speak(utterance)
-    } catch {
-      isSpeaking = false
-    }
+      try {
+        window.speechSynthesis.cancel()
+        isSpeaking = true
+        const utterance = new SpeechSynthesisUtterance(text)
+        utterance.lang = state.settings?.ttsLang ?? 'de-DE'
+        const voices = window.speechSynthesis.getVoices()
+        const deVoice = voices.find((v) => v.lang.startsWith('de'))
+        if (deVoice) utterance.voice = deVoice
+        utterance.onend = finish
+        utterance.onerror = finish
+        // Fallback in case iOS never fires onend/onerror.
+        speakWatchdog = setTimeout(finish, SPEAK_WATCHDOG_MS)
+        window.speechSynthesis.speak(utterance)
+      } catch {
+        finish()
+      }
+    })
   }
 
   function announceValue(value) {
     const unit = state.settings?.unit ?? 'yd'
-    speak(`${value} ${unit}`)
+    return speak(`${value} ${unit}`)
   }
 
   function announceTarget(distance) {
     const unit = state.settings?.unit ?? 'yd'
-    speak(`${distance} ${unit}`)
+    return speak(`${distance} ${unit}`)
+  }
+
+  function getFeedbackAudioContext() {
+    if (feedbackAudioContext) return feedbackAudioContext
+    try {
+      const Ctor = window.AudioContext || window.webkitAudioContext
+      if (!Ctor) return null
+      feedbackAudioContext = new Ctor()
+    } catch {
+      return null
+    }
+    return feedbackAudioContext
+  }
+
+  function unlockFeedbackAudio() {
+    // Called inside a user gesture (session start) so iOS marks the shared
+    // context as allowed; later timer-driven tones can then actually play.
+    getFeedbackAudioContext()?.resume?.().catch(() => {})
   }
 
   function playConfirmationTone() {
+    const ctx = getFeedbackAudioContext()
+    if (!ctx) return
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)()
+      ctx.resume?.().catch(() => {})
       const oscillator = ctx.createOscillator()
       const gain = ctx.createGain()
       oscillator.type = 'sine'
@@ -431,8 +473,15 @@ export async function initApp(container) {
         const club = state.clubs.find((c) => c.id === clubId)
         const targetDistance = randomInteger(rangeMin, rangeMax)
 
-        // Initialize and perform first TTS synchronously inside the user gesture for iOS Safari.
-        announceTarget(targetDistance)
+        // Unlock the shared feedback AudioContext inside the user gesture.
+        unlockFeedbackAudio()
+
+        // Initialize and perform first TTS synchronously inside the user
+        // gesture for iOS Safari, and wait for the announcement to finish
+        // before activating the microphone. Starting getUserMedia while TTS is
+        // speaking makes iOS switch the audio session to record mode, which
+        // silences the announcement and can kill the just-started recorder.
+        await announceTarget(targetDistance)
 
         const session = await createSession({
           clubId: club.id,

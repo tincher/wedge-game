@@ -173,21 +173,55 @@ export function startContinuousVoiceCapture({ rangeMin, rangeMax, onPartialResul
   const capture = { stopped: false }
   activeContinuousCapture = capture
 
+  // The system (iOS audio session) can kill the MediaRecorder mid-session,
+  // e.g. when TTS output starts. Restart the recorder a few times instead of
+  // leaving the mic silently dead.
+  const MAX_RECORDER_RESTARTS = 3
+  let recorderRestarts = 0
+  let restartTimer = null
+
   function cleanup() {
     capture.stopped = true
+    if (restartTimer) {
+      clearTimeout(restartTimer)
+      restartTimer = null
+    }
     capture.recognizer?.close()
     stopStreamingRecording()
     if (activeContinuousCapture === capture) {
       activeContinuousCapture = null
     }
   }
+  capture.cleanup = cleanup
 
-  const start = async () => {
+  function handleRecorderError(error) {
+    if (capture.stopped) return
+    if (error?.code === 'recording-interrupted' && recorderRestarts < MAX_RECORDER_RESTARTS) {
+      recorderRestarts += 1
+      if (typeof window !== 'undefined') {
+        console.info(`[voice] recorder interrupted, restarting (${recorderRestarts}/${MAX_RECORDER_RESTARTS})`)
+      }
+      restartTimer = setTimeout(() => {
+        restartTimer = null
+        if (capture.stopped) return
+        startStreaming().catch((error) => {
+          cleanup()
+          onError?.(error)
+        })
+      }, 400)
+      return
+    }
+    cleanup()
+    onError?.(error)
+  }
+
+  const startStreaming = async () => {
     if (e2eMockEnabled()) {
       // E2E mock path: use the mock transcribe pipeline for full chunks.
       await startStreamingRecording({
         onChunk: async (chunk) => {
           if (capture.stopped) return
+          recorderRestarts = 0
           if (typeof window.__e2eTranscribe === 'function') {
             const transcript = await window.__e2eTranscribe(chunk.audioData, chunk.sampleRate)
             const value = extractDistance(transcript, rangeMin, rangeMax)
@@ -196,23 +230,14 @@ export function startContinuousVoiceCapture({ rangeMin, rangeMax, onPartialResul
             }
           }
         },
-        onError: (error) => {
-          if (capture.stopped) return
-          onError?.(error)
-        },
+        onError: handleRecorderError,
       })
       return
     }
 
-    if (getAsrStatus().state !== 'ready') {
-      const result = await loadAsrModel(DEFAULT_MODEL)
-      if (!result.success) {
-        throw new Error(result.error || 'Sprachmodell konnte nicht geladen werden')
-      }
-    }
-
-    if (capture.stopped) return
-
+    // Fresh recognizer on every (re)start so a partial utterance from before
+    // an interruption does not corrupt the next result.
+    capture.recognizer?.close()
     const recognizer = createStreamingRecognizer()
     capture.recognizer = recognizer
 
@@ -243,14 +268,24 @@ export function startContinuousVoiceCapture({ rangeMin, rangeMax, onPartialResul
     await startStreamingRecording({
       onChunk: (chunk) => {
         if (capture.stopped) return
+        recorderRestarts = 0
         recognizer.acceptChunk(chunk)
       },
-      onError: (error) => {
-        if (capture.stopped) return
-        cleanup()
-        onError?.(error)
-      },
+      onError: handleRecorderError,
     })
+  }
+
+  const start = async () => {
+    if (!e2eMockEnabled() && getAsrStatus().state !== 'ready') {
+      const result = await loadAsrModel(DEFAULT_MODEL)
+      if (!result.success) {
+        throw new Error(result.error || 'Sprachmodell konnte nicht geladen werden')
+      }
+    }
+
+    if (capture.stopped) return
+
+    await startStreaming()
   }
 
   start().catch((error) => {
@@ -264,10 +299,22 @@ export function startContinuousVoiceCapture({ rangeMin, rangeMax, onPartialResul
  */
 export function stopContinuousVoiceCapture() {
   if (!activeContinuousCapture) return
-  activeContinuousCapture.stopped = true
-  activeContinuousCapture.recognizer?.close()
+  const capture = activeContinuousCapture
+  if (typeof capture.cleanup === 'function') {
+    capture.cleanup()
+    return
+  }
+  capture.stopped = true
+  capture.recognizer?.close()
   stopStreamingRecording()
   activeContinuousCapture = null
+}
+
+/**
+ * Returns true while a continuous capture is currently active.
+ */
+export function isContinuousVoiceCaptureActive() {
+  return activeContinuousCapture !== null && !activeContinuousCapture.stopped
 }
 
 export { DEFAULT_MODEL, ASR_MODELS }
