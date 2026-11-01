@@ -136,13 +136,19 @@ export function renderSessionView({
   }
 
   if (machine.state === states.CONFIRMING_COUNTDOWN) {
-    const seconds = Math.ceil(countdownRemaining / 1000)
+    // While the value is still being announced the countdown has not started
+    // yet (countdownRemaining is 0) – show a speaking hint instead of a
+    // misleading "0 seconds" countdown.
+    const countdownText =
+      countdownRemaining > 0
+        ? `Wird in ${Math.ceil(countdownRemaining / 1000)} Sekunde${Math.ceil(countdownRemaining / 1000) === 1 ? '' : 'n'} gespeichert …`
+        : 'Ansage läuft …'
     el.innerHTML = `
       ${header}
       <div class="confirm-display">
         <div class="confirm-label">Erkannte Distanz</div>
         <div class="confirm-value">${inputValue} <span class="target-unit">${unit}</span></div>
-        <div class="countdown">Wird in ${seconds} Sekunde${seconds === 1 ? '' : 'n'} gespeichert …</div>
+        <div class="countdown">${countdownText}</div>
       </div>
       <div class="confirm-actions">
         <button type="button" class="btn btn-primary btn-large" id="confirm-shot">Bestätigen</button>

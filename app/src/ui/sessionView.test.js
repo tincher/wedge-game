@@ -40,10 +40,19 @@ describe('sessionView', () => {
   it('shows countdown and recognized value in confirming-countdown', () => {
     const el = render({
       machine: { state: states.CONFIRMING_COUNTDOWN, context: { session: { clubName: 'SW', mode: 'carry' }, targetDistance: 75, inputValue: '73' } },
-      countdownRemaining: 2500,
+      countdownRemaining: 4500,
     })
     expect(el.textContent).toContain('73')
-    expect(el.textContent).toContain('Wird in 3 Sekunden gespeichert')
+    expect(el.textContent).toContain('Wird in 5 Sekunden gespeichert')
+  })
+
+  it('shows a speaking hint instead of a countdown while the announcement is still running', () => {
+    const el = render({
+      machine: { state: states.CONFIRMING_COUNTDOWN, context: { session: { clubName: 'SW', mode: 'carry' }, targetDistance: 75, inputValue: '73' } },
+      countdownRemaining: 0,
+    })
+    expect(el.textContent).toContain('Ansage läuft')
+    expect(el.textContent).not.toContain('Wird in')
   })
 
   it('shows voice listening status in awaiting-result', () => {

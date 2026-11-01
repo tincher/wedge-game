@@ -21,11 +21,20 @@ import {
 } from '../voice/voiceInput.js'
 import { getAsrStatus } from '../voice/asr.js'
 
-const CONFIRM_DELAY_MS = 3000
+const CONFIRM_DELAY_MS = 5000
 // iOS sometimes never fires utterance onend/onerror (e.g. when the audio
 // session is taken over by the microphone). Without a fallback, isSpeaking
 // would stay true forever and all further voice results would be dropped.
+// The watchdog therefore only finishes the utterance when speechSynthesis
+// reports it is no longer speaking – a long number ("hundertzwölf yards")
+// takes longer than one interval, so the watchdog re-arms instead of cutting
+// the announcement off mid-sentence (which would restart the mic while TTS
+// is still playing and get the recorder killed by iOS).
 const SPEAK_WATCHDOG_MS = 3500
+// Absolute fallback in case iOS never fires onend/onerror AND never clears
+// `speechSynthesis.speaking` – after this the utterance is considered done
+// no matter what.
+const SPEAK_HARD_CAP_MS = 15000
 
 export async function initApp(container) {
   const state = {
@@ -45,6 +54,10 @@ export async function initApp(container) {
   let countdownInterval = null
   let isSpeaking = false
   let speakWatchdog = null
+  let speakHardCap = null
+  // Generation counter so only the latest announcement starts the confirm
+  // countdown (a newer input while an announcement is still playing wins).
+  let announceGeneration = 0
   // Single shared AudioContext for feedback tones. Creating a new context per
   // shot leaks contexts (iOS kills/suspends them after a few) and contexts
   // created outside a user gesture start suspended, i.e. silent.
@@ -240,11 +253,13 @@ export async function initApp(container) {
           render()
         },
         onInputValue: (value) => {
+          // Stop a possibly running countdown immediately; the new one starts
+          // after the announcement finished (see startCountdownAfterAnnouncement).
+          clearConfirmCountdown()
           state.machine = transition(state.machine, { type: 'inputValue', value })
           state.voiceRecognized = false
-          startConfirmCountdown()
           render()
-          announceWhileMuted(() => announceValue(value))
+          startCountdownAfterAnnouncement(() => announceValue(value))
         },
         onConfirmShot: handleConfirmShot,
         onCorrectShot: () => {
@@ -361,14 +376,18 @@ export async function initApp(container) {
           return
         }
         state.voiceRecognized = true
+        // Stop a possibly running countdown immediately; the new one starts
+        // after the announcement finished (see startCountdownAfterAnnouncement).
+        clearConfirmCountdown()
         state.machine = transition(state.machine, { type: 'inputValue', value: String(value) })
-        startConfirmCountdown()
         render()
         // The recorder must be stopped while the value is announced: iOS
         // hands the audio session to speech output, which kills the active
         // MediaRecorder and silences the utterance. Capture restarts after
-        // the announcement (see announceWhileMuted).
-        announceWhileMuted(() => announceValue(value))
+        // the announcement (see announceWhileMuted). The countdown starts
+        // only once the announcement is done, so long numbers leave enough
+        // time to correct (see startCountdownAfterAnnouncement).
+        startCountdownAfterAnnouncement(() => announceValue(value))
         if (typeof window !== 'undefined') {
           console.info(`[voice] recognized "${transcript}" → ${value}`)
         }
@@ -387,6 +406,20 @@ export async function initApp(container) {
     state.voiceState = VOICE_STATES.IDLE
   }
 
+  /**
+   * Announces the recognized value (mic muted, see announceWhileMuted) and
+   * starts the confirm countdown only once the speech output has finished.
+   * Long numbers take longer to speak – starting the countdown immediately
+   * would auto-save the shot before the user could hear and correct it.
+   */
+  async function startCountdownAfterAnnouncement(announce) {
+    const generation = ++announceGeneration
+    await announceWhileMuted(announce)
+    if (generation !== announceGeneration) return
+    if (state.machine.state !== states.CONFIRMING_COUNTDOWN) return
+    startConfirmCountdown()
+  }
+
   function startConfirmCountdown() {
     clearConfirmCountdown()
     state.countdownRemaining = CONFIRM_DELAY_MS
@@ -402,6 +435,10 @@ export async function initApp(container) {
   }
 
   function clearConfirmCountdown() {
+    // Invalidate a pending startCountdownAfterAnnouncement so a stale
+    // announcement (e.g. after "Korrigieren" or session end) cannot start
+    // a countdown anymore.
+    announceGeneration += 1
     if (confirmTimer) {
       clearTimeout(confirmTimer)
       confirmTimer = null
@@ -459,13 +496,35 @@ export async function initApp(container) {
         resolve()
         return
       }
+      let settled = false
       const finish = () => {
+        if (settled) return
+        settled = true
         if (speakWatchdog) {
           clearTimeout(speakWatchdog)
           speakWatchdog = null
         }
+        if (speakHardCap) {
+          clearTimeout(speakHardCap)
+          speakHardCap = null
+        }
         isSpeaking = false
         resolve()
+      }
+      // Watchdog: only finish when TTS is actually silent. While
+      // speechSynthesis.speaking is still true (long numbers take longer
+      // than one interval), re-arm instead of cutting the announcement off.
+      // Cutting it off mid-sentence would let announceWhileMuted restart the
+      // mic while iOS still plays audio – the recorder gets killed and voice
+      // corrections during the countdown would stop working.
+      const armWatchdog = () => {
+        speakWatchdog = setTimeout(() => {
+          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+            armWatchdog()
+          } else {
+            finish()
+          }
+        }, SPEAK_WATCHDOG_MS)
       }
       try {
         window.speechSynthesis.cancel()
@@ -478,7 +537,8 @@ export async function initApp(container) {
         utterance.onend = finish
         utterance.onerror = finish
         // Fallback in case iOS never fires onend/onerror.
-        speakWatchdog = setTimeout(finish, SPEAK_WATCHDOG_MS)
+        armWatchdog()
+        speakHardCap = setTimeout(finish, SPEAK_HARD_CAP_MS)
         window.speechSynthesis.speak(utterance)
       } catch {
         finish()
