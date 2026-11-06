@@ -165,7 +165,11 @@ describe('app', () => {
     Object.defineProperty(globalThis, 'navigator', {
       value: {
         onLine: true,
-        serviceWorker: { addEventListener: vi.fn() },
+        serviceWorker: {
+          addEventListener: vi.fn(),
+          getRegistration: vi.fn(() => Promise.resolve({ active: { state: 'activated' } })),
+          ready: Promise.resolve({ active: { state: 'activated' } }),
+        },
         mediaDevices: { getUserMedia: vi.fn() },
       },
       configurable: true,

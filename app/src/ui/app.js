@@ -48,6 +48,10 @@ export async function initApp(container) {
     voiceState: VOICE_STATES.IDLE,
     voiceRecognized: false,
     countdownRemaining: 0,
+    // iOS home-screen PWAs often report navigator.serviceWorker.controller
+    // === null even while the worker is active and serving requests; the
+    // registration itself is the reliable signal there.
+    swReady: false,
   }
 
   let confirmTimer = null
@@ -119,7 +123,7 @@ export async function initApp(container) {
 
   function renderStatus() {
     const online = navigator.onLine
-    const swActive = Boolean(navigator.serviceWorker?.controller)
+    const swActive = state.swReady || Boolean(navigator.serviceWorker?.controller)
     const status = document.createElement('div')
     status.className = 'status-bar'
     status.setAttribute('role', 'status')
@@ -740,6 +744,18 @@ export async function initApp(container) {
         window.location.reload()
       }
     })
+    // Mark the app as offline-ready as soon as a worker is active – via the
+    // registration, not just via .controller (which iOS often leaves null).
+    const markSwReady = () => {
+      if (!state.swReady) {
+        state.swReady = true
+        render()
+      }
+    }
+    navigator.serviceWorker.getRegistration?.().then((reg) => {
+      if (reg?.active || reg?.installing || reg?.waiting) markSwReady()
+    }).catch(() => {})
+    navigator.serviceWorker.ready?.then(markSwReady).catch(() => {})
   }
 
   await loadData()
