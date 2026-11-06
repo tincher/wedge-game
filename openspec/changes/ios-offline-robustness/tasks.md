@@ -19,7 +19,7 @@
 
 - [x] 4.1 `npm test` (vitest) grün. Verify: 121 Tests passed
 - [x] 4.2 Manueller Verify: HTTPS-Preview (`npm run preview:https -- --host 0.0.0.0 --port 4173`) liefert `sw.js` mit 200, 0 importScripts, Precache enthält `/`
-- [ ] 4.3 Gerätetest iPhone: PWA löschen + Safari-Daten leeren → neu installieren → „Offline-fähig" abwarten → App killen → Flugmodus → öffnen (muss laden) → **iPhone neu starten** → Flugmodus → öffnen (muss laden). Protokoll in `device-test.md`
+- [x] 4.3 Gerätetest iPhone: PWA löschen + Safari-Daten leeren → neu installieren → „Offline-fähig" abwarten → App killen → Flugmodus → öffnen (muss laden) → **iPhone neu starten** → Flugmodus → öffnen (muss laden). Protokoll in `device-test.md` – bestanden am 2026-11-06
 
 ## Workflow follow-up
 
