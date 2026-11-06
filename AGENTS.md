@@ -10,7 +10,8 @@ Wedge Game ist eine offline-first Progressive Web App (PWA) für Golf-Distanztra
 .
 ├── app/                    # Vite-PWA (Vanilla-JS, kein Framework)
 │   ├── index.html          # App-Shell (lang=de, Viewport, noscript)
-│   ├── vite.config.js      # vite-plugin-pwa (generateSW)
+│   ├── vite.config.js      # vite-plugin-pwa (generateSW), HTTPS via certs/
+│   ├── certs/              # Lokale TLS-Zertifikate (gitignored)
 │   ├── public/             # Icons, Manifest-Assets
 │   └── src/                # App-Quellcode
 ├── server/                 # FastAPI + Trainings-Pipeline (Python via uv)
@@ -51,6 +52,50 @@ cd server && uv sync
 cd server && uv run uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
 cd server && uv run python -c "from server.api import create_app; print(create_app().title)"
 ```
+
+## Zertifikats-Setup (HTTPS-Preview)
+
+Für iPhone-Offline-Tests läuft die Preview über HTTPS (`npm run preview:https`). Vite lädt dabei `app/certs/key.pem` und `app/certs/cert.pem` (siehe `app/vite.config.js`, aktiviert via `HTTPS=true`). Der Ordner `app/certs/` ist gitignored.
+
+Aufbau: Eine eigene lokale CA (`ca-cert.pem`/`ca-key.pem`, CN=Wedge Game Local CA, 10 Jahre gültig) signiert das Server-Zertifikat (`cert.pem`/`key.pem`, CN=wedge.local, 365 Tage gültig). Die SANs stehen in `san.cnf`.
+
+### Zertifikate erzeugen
+
+```bash
+cd app/certs
+
+# 1. Lokale CA (einmalig)
+openssl genrsa -out ca-key.pem 2048
+openssl req -x509 -new -nodes -key ca-key.pem -sha256 -days 3650 \
+  -out ca-cert.pem -subj "/CN=Wedge Game Local CA"
+
+# 2. Server-Key und CSR
+openssl genrsa -out key.pem 2048
+openssl req -new -key key.pem -out csr.pem -subj "/CN=wedge.local"
+
+# 3. san.cnf anpassen (Hostname/LAN-IP des Dev-Rechners!)
+#    subjectAltName=DNS:localhost,DNS:wedge.local,DNS:fedora,IP:127.0.0.1,IP:192.168.178.198
+#    extendedKeyUsage=serverAuth
+
+# 4. Server-Zertifikat mit der CA signieren
+openssl x509 -req -in csr.pem -CA ca-cert.pem -CAkey ca-key.pem -CAcreateserial \
+  -out cert.pem -days 365 -sha256 -extfile san.cnf
+
+# 5. CA-Zertifikat für iOS als .cer exportieren
+openssl x509 -in ca-cert.pem -outform DER -out ca-cert.cer
+```
+
+### CA auf dem iPhone vertrauen
+
+1. `ca-cert.cer` aufs iPhone übertragen (z. B. per AirDrop) und das Profil installieren.
+2. **Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen** → volles Vertrauen für „Wedge Game Local CA“ aktivieren.
+
+Ohne Schritt 2 zeigt Safari trotz installiertem Profil eine Warnung, die den Service-Worker-Betrieb stört.
+
+### Hinweise
+
+- Bei Wechsel der LAN-IP oder des Hostnamens: `san.cnf` anpassen und Schritte 4–5 wiederholen (CA bleibt bestehen).
+- Das Server-Zertifikat läuft nach 365 Tagen ab → Schritt 4 wiederholen.
 
 ## OpenSpec-Workflow
 

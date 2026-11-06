@@ -44,14 +44,16 @@ npm run test:e2e    # Playwright-E2E-Tests für kritische UI-Flows
 
 iOS Safari lädt Service-Worker nur in einem **sicheren Kontext** (HTTPS oder `localhost`). Damit die App auf dem iPhone offline funktioniert, muss sie über HTTPS erreichbar sein.
 
-Für einen lokalen Test mit selbstsigniertem Zertifikat:
+Die HTTPS-Preview lädt Zertifikat und Key aus `app/certs/` (`cert.pem`/`key.pem`, gitignored). Falls noch keine Zertifikate existieren, zuerst die lokale CA und das Server-Zertifikat erzeugen – die Befehle stehen in [AGENTS.md](AGENTS.md#zertifikats-setup-https-preview).
 
 ```bash
 cd app
 npm run preview:https -- --host 0.0.0.0 --port 4173
 ```
 
-Dann im iPhone-Safari die HTTPS-Netzwerkadresse öffnen (z. B. `https://192.168.178.116:4173/`). Vor dem ersten Laden erscheint ein Zertifikats-Warnhinweis – für einen vollständig reibungslosen Offline-Betrieb empfiehlt sich ein vertrauenswürdiges Zertifikat, z. B. mit [mkcert](https://github.com/FiloSottile/mkcert).
+Damit Safari dem Zertifikat vertraut, einmalig `app/certs/ca-cert.cer` auf dem iPhone installieren (z. B. per AirDrop) und unter **Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen** das volle Vertrauen für „Wedge Game Local CA“ aktivieren.
+
+Dann im iPhone-Safari eine Adresse aus den SANs des Zertifikats öffnen, z. B. `https://wedge.local:4173/` oder `https://192.168.178.198:4173/` (siehe `app/certs/san.cnf`).
 
 Sobald die App einmal geladen wurde, installiert der Service-Worker alle Assets. Danach funktioniert sie im Flugmodus und nach App-Neustart.
 
