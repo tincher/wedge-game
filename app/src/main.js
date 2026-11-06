@@ -1,6 +1,18 @@
 import './style.css'
 import { initApp } from './ui/app.js'
 
+// Register the service worker ourselves instead of relying on the generated
+// registerSW.js: updateViaCache: 'none' makes iOS fetch sw.js (and its
+// imports) bypassing the HTTP cache on every update check. Without this, a
+// stale HTTP-cached sw.js can keep an outdated worker alive across reboots.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch((err) => {
+      console.error('[sw] registration failed:', err)
+    })
+  })
+}
+
 const app = document.querySelector('#app')
 if (app) {
   initApp(app).catch((err) => {

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "BROWSERSLIST='>= 0.5%, last 2 versions, not dead' vite build",
     "preview": "vite preview",
     "preview:https": "HTTPS=true vite preview",
     "test": "vitest run",

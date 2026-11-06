@@ -730,6 +730,16 @@ export async function initApp(container) {
   window.addEventListener('offline', render)
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('controllerchange', render)
+    // iOS home-screen PWAs keep the old worker in control until the page is
+    // reloaded; after the new worker claims the client the page is stale.
+    // Reload once, only when we just got a new controller and the app shell
+    // was already rendered (guard against a reload loop).
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!window.__swReloaded && container.childElementCount > 0) {
+        window.__swReloaded = true
+        window.location.reload()
+      }
+    })
   }
 
   await loadData()

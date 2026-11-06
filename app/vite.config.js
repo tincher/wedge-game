@@ -12,6 +12,16 @@ function loadCert(file) {
   }
 }
 
+// Pin browserslist targets explicitly. Without this, browserslist walks up
+// from the project root looking for a config (browserslist / .browserslistrc /
+// package.json#"browserslist") and can die with EPERM on directories it may
+// not stat (observed: $HOME/package.json on macOS in a sandboxed shell).
+// During `vite build`, workbox-build runs browserslist while bundling the
+// generated service worker – a failure there aborts the build with
+// "Unable to write the service worker file" and NO sw.js is emitted, which
+// silently disables offline support (the app then fails in airplane mode).
+process.env.BROWSERSLIST = process.env.BROWSERSLIST || '>= 0.5%, last 2 versions, not dead'
+
 export default defineConfig({
   server: useHttps
     ? {
@@ -31,11 +41,28 @@ export default defineConfig({
     : undefined,
   plugins: [
     VitePWA({
-      registerType: 'autoUpdate',
+      // main.js registers /sw.js itself with updateViaCache: 'none' (see
+      // src/main.js); disable the generated registerSW.js so there is exactly
+      // one registration path.
+      injectRegister: false,
       workbox: {
+        // Single self-contained sw.js with the Workbox runtime inlined.
+        // The default (inlineWorkboxRuntime: false) makes sw.js pull in a
+        // separate workbox-<hash>.js via importScripts(). iOS Safari does not
+        // reliably cache importScripts()'d files for home-screen PWAs, so a
+        // cold start in airplane mode after the app was killed fails with
+        // "Safari kann die Seite nicht öffnen" even though all precache entries
+        // are stored. One file avoids that class of bugs entirely.
+        inlineWorkboxRuntime: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
-        // vosk-browser bundles the WASM binary inline (~5.5 MB); exclude the
-        // main bundle from precache and let the runtime wasm rule handle the rest.
+        // globPatterns never matches "/" (no file extension), so the root URL
+        // would only be served offline via the NavigationRoute fallback.
+        // Precache it explicitly – on iOS cold starts after a reboot the
+        // navigation request should hit the precache, not a route handler.
+        additionalManifestEntries: [{ url: '/', revision: null }],
+        // vosk-browser bundles the WASM binary inline (~5.5 MB); the main
+        // bundle stays within the limit and is precached, so the app shell
+        // (incl. the ASR runtime) works offline from the first launch.
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         runtimeCaching: [
           {
