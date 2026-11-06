@@ -1,0 +1,65 @@
+## Purpose
+
+Die Playwright-E2E-Suite (`app/e2e/`) ist das ausführbare Regression-Netz für den offline-first Hands-Free-Session-Flow der PWA: Sie stellt sicher, dass der in `voice-shot-entry` und `practice-session` spezifizierte Flow (Auto-Listen nach der Ziel-Ansage, `confirming-countdown` mit Auto-Bestätigung, manuelle Übersteuerung, "Beenden" in allen States) in einem echten Browser gegen das gebaute Bundle funktioniert – ohne echtes Mikrofon, ohne TTS und ohne heruntergeladenes ASR-Modell.
+
+## ADDED Requirements
+
+### Requirement: E2E-Suite deckt den Hands-Free-Flow vollständig ab
+
+Die E2E-Suite SHALL den kompletten Session-Flow nach dem archivierten Change `hands-free-voice-input` abdecken: Session-Start wechselt automatisch in den Eingabe-Modus (`awaiting-result`) und startet das kontinuierliche Zuhören; ein per Sprache erkannter Wert erscheint im `confirming-countdown`-State und wird nach Ablauf des Countdowns automatisch gespeichert; manuelle Numpad-Eingaben überschreiben erkannte Sprachwerte; "Beenden" ist in jedem Session-State verfügbar und beendet die Session. Kein E2E-Test darf das alte Push-to-Talk-UI (`#voice-input`-Button, expliziter "Eingeben"-Klick nach Session-Start, `confirming`-State ohne Countdown) erwarten.
+
+#### Scenario: Alle E2E-Tests laufen grün
+- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
+- **THEN** bestehen alle Tests der Suite (0 failures), inklusive der Voice-Specs
+
+#### Scenario: Session-Start landet direkt im Eingabe-Modus
+- **WHEN** der E2E-Test eine Session startet (Club anlegen, "Session starten" klicken)
+- **THEN** ist ohne weiteren Klick das Numpad (`.numpad`) sichtbar und bei aktivierter Sprache der Status "Hört zu …" (`.voice-status`) angezeigt
+
+#### Scenario: Sprachwert ohne Button-Druck erkannt und auto-bestätigt
+- **WHEN** das Voice-Mock ein Transkript wie "dreiundsiebzig" liefert und die Session läuft
+- **THEN** erscheint der Wert 73 im `confirming-countdown`-State (`.confirm-value`, Label "Erkannte Distanz", `.countdown`) und nach Ablauf des Countdowns (5 s) wird der Schlag gespeichert (Header zählt "1 Schläge") und das nächste Ziel angezeigt
+
+#### Scenario: Manuelle Eingabe überschreibt Sprachwert
+- **WHEN** ein Sprachwert im Countdown angezeigt wird und der Test Numpad-Tasten tippt und "Weiter" klickt
+- **THEN** wird der manuelle Wert im `confirming-countdown`-State angezeigt und nach Countdown/"Bestätigen" gespeichert
+
+#### Scenario: "Beenden" in jedem Session-State
+- **WHEN** der Test in `awaiting-result` oder `confirming-countdown` auf "Beenden" (`#end-session`) klickt
+- **THEN** wechselt die App in die Session-Zusammenfassung (Stats-Ansicht)
+
+### Requirement: Deterministische Voice-/TTS-Mocks ohne externe Ressourcen
+
+Die E2E-Suite SHALL das Mikrofon, den ASR-Pipeline und die Sprachausgabe vollständig mocken, sodass Tests offline, schnell und deterministisch laufen: `window.__E2E_VOICE_MOCK__` überspringt das Modell-Laden, `window.__e2eTranscribe` liefert das Transkript (als Einzelwert oder Warteschlange für mehrere Erkennungen pro Session), `navigator.mediaDevices.getUserMedia` liefert einen Fake-Stream, `MediaRecorder` wird als Klasse mit `start(timeslice)`/`requestData()`/`stop()` gemockt, die periodisch wachsende Audio-Chunks an `ondataavailable` liefert, und `speechSynthesis`/`SpeechSynthesisUtterance` werden so gemockt, dass `speak()` sofort `onend` feuert (damit TTS-Ansagen den Countdown nicht über den Watchdog verzögern). Der `MediaRecorder`-Mock und die übrigen Mocks SHALL in einer gemeinsamen Hilfsdatei (z. B. `app/e2e/helpers/voiceMocks.js`) liegen und von allen Voice-Specs importiert werden.
+
+#### Scenario: Kein Netzwerkzugriff im Voice-Test
+- **WHEN** ein Voice-E2E-Test läuft
+- **THEN** wird kein ASR-Modell heruntergeladen und keine echte Mikrofon-/TTS-API verwendet (alle Zugriffe gehen über die installierten Mocks)
+
+#### Scenario: Mehrere Spracherkennungen pro Session
+- **WHEN** das Mock eine Transkript-Warteschlange erhält (z. B. ["dreiundsiebzig", "fünfundachtzig"])
+- **THEN** liefert jede empfangene Audio-Chunk-Sequenz das nächste Transkript der Warteschlange, sodass Korrektur-per-Sprache während des Countdowns testbar ist
+
+#### Scenario: TTS-Ansage blockiert den Countdown nicht
+- **WHEN** die App im Test eine Ziel-Ansage oder Wert-Ansage per `speechSynthesis.speak()` ausgibt
+- **THEN** feuert der Mock sofort `onend`, sodass `isSpeaking` zurückgesetzt wird und der Countdown deterministisch nach 5 s (bzw. nach Test-Konfiguration) abläuft
+
+### Requirement: Voice-deaktivierter Fallback ist E2E-getestet
+
+Die E2E-Suite SHALL abdecken, dass bei deaktivierter Spracheingabe kein Zuhören startet, kein Voice-Status angezeigt wird und die manuelle Eingabe (Numpad, ±, "Weiter", "Bestätigen"/Countdown, "Beenden") vollständig funktioniert.
+
+#### Scenario: Numpad-Flow ohne aktivierte Sprache
+- **WHEN** die Spracheingabe in den Einstellungen deaktiviert ist und der Test eine Session startet
+- **THEN** ist das Numpad sichtbar, kein `.voice-status` mit "Hört zu" erscheint, und eine Numpad-Eingabe mit "Weiter" landet im `confirming-countdown`-State und wird gespeichert
+
+### Requirement: E2E-Suite bleibt wartbar und schnell
+
+Die Voice-Specs SHALL gemeinsame Setup-Helfer verwenden (Club anlegen, Sprache aktivieren, Session starten), damit Änderungen am Setup nur an einer Stelle gepflegt werden. Die Countdown-Dauer (`CONFIRM_DELAY_MS`, 5000 ms) SHALL in den Tests nicht durch lange Real-Wartezeiten strapaziert werden – entweder wird der Countdown per "Bestätigen"-Klick übersprungen oder die Wartezeit wird explizit und großzügig getimeoutet (Playwright-Default-Timeouts erhöht, wo nötig).
+
+#### Scenario: Setup-Helfer zentral gepflegt
+- **WHEN** sich das Setup-UI ändert (z. B. neuer Button-Text)
+- **THEN** muss nur die gemeinsame Hilfsdatei angepasst werden, nicht jeder Spec einzeln
+
+#### Scenario: Countdown-Tests sind nicht flaky
+- **WHEN** ein Test auf die Auto-Bestätigung nach Countdown wartet
+- **THEN** verwendet er `expect(...).toHaveCount(..., { timeout: ... })` mit ausreichend Puffer (Countdown 5 s + TTS-Mock + Rendering) und ist in wiederholten Läufen stabil
