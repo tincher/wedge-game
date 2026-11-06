@@ -9,6 +9,7 @@
 
 - [x] 2.1 `injectRegister: false` in der VitePWA-Config; eigene Registrierung in `app/src/main.js`: `navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })`. Verify: `dist/index.html` enthält kein `registerSW.js` mehr; `dist/sw.js` existiert trotzdem
 - [x] 2.2 `controllerchange`-Listener in `app/src/ui/app.js`: einmaliger `location.reload()` bei neuem Controller (Guard gegen Schleife). Verify: Unit-Tests grün
+- [x] 2.3 Statusanzeige „Offline-fähig" über `serviceWorker.ready` / `getRegistration().active` statt nur `navigator.serviceWorker.controller` – iOS-Home-Screen-PWAs melden `controller` oft als `null`, obwohl der Worker aktiv ist (Status hing auf „Initialisieren …“, obwohl Flugmodus funktionierte). Verify: Unit-Tests grün, Gerätetest
 
 ## 3. Build-Robustheit (browserslist EPERM)
 

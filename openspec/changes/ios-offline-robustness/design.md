@@ -29,6 +29,8 @@ Zielgerät iPhone (Safari, Home-Screen-PWA). Kernanforderung: App-Shell nach Kal
 
 5. **`controllerchange` → einmaliger Reload** in `app.js`: iOS-Home-Screen-PWAs wechseln nicht automatisch auf einen neuen Worker; ohne Reload läuft die Seite mit dem alten SW weiter. Guard `window.__swReloaded` verhindert Reload-Schleifen.
 
+6. **SW-Status über `serviceWorker.ready` / `getRegistration().active`** statt nur `navigator.serviceWorker.controller`: iOS meldet `controller` in Home-Screen-PWAs nach dem Kaltstart oft als `null`, obwohl der Worker aktiv ist und Requests bedient. Ohne diese Korrektur hängt die Statusanzeige auf „Initialisieren …“, obwohl der Flugmodus längst funktioniert.
+
 ## Risks / Trade-offs
 
 - `revision: null` für `/` bedeutet: die Precache-URL `/` wird ohne Revision gecacht; bei `index.html` liegt zusätzlich ein revisionierter Eintrag vor. Workbox löst beides korrekt auf (NavigationRoute + direkter Precache-Hit).
