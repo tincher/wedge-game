@@ -65,8 +65,10 @@ MAX_WHITE_RUN_FRACTION = 0.05
 EDGE_CORNER_MARGIN = 0.25  # middle 50 % of each edge is checked
 
 # Target sizes and size corridors (bytes).
-ICON_SIZES = (192, 512)
-SIZE_CORRIDOR = {512: 150 * 1024, 192: 60 * 1024}
+# 180 is the classic apple-touch-icon size iOS expects for the home screen;
+# 192/512 cover the web manifest.
+ICON_SIZES = (180, 192, 512)
+SIZE_CORRIDOR = {512: 150 * 1024, 192: 60 * 1024, 180: 60 * 1024}
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SOURCE = REPO_ROOT / "Polished Golf Wedge on Lush Fairway.png"
@@ -233,7 +235,11 @@ def generate(source: Path, out_dir: Path) -> None:
         # keeps photo gradients smooth while staying well inside the size
         # corridor (palette PNGs compress far better than RGB PNGs here).
         icon = icon.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
-        out_path = out_dir / f"icon-{size}.png"
+        if size == 180:
+            # iOS home-screen classic: dedicated apple-touch-icon.png
+            out_path = out_dir / "apple-touch-icon.png"
+        else:
+            out_path = out_dir / f"icon-{size}.png"
         icon.save(out_path, format="PNG", optimize=True)
         nbytes = out_path.stat().st_size
         corridor = SIZE_CORRIDOR[size]
