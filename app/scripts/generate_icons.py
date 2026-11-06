@@ -68,7 +68,7 @@ EDGE_CORNER_MARGIN = 0.25  # middle 50 % of each edge is checked
 # 180 is the classic apple-touch-icon size iOS expects for the home screen;
 # 192/512 cover the web manifest.
 ICON_SIZES = (180, 192, 512)
-SIZE_CORRIDOR = {512: 150 * 1024, 192: 60 * 1024, 180: 60 * 1024}
+SIZE_CORRIDOR = {512: 150 * 1024, 192: 60 * 1024, 180: 80 * 1024}
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SOURCE = REPO_ROOT / "Polished Golf Wedge on Lush Fairway.png"
@@ -231,16 +231,20 @@ def generate(source: Path, out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     for size in ICON_SIZES:
         icon = square.resize((size, size), Image.LANCZOS)
-        # Palette (P-mode) PNG with 256 colours + Floyd-Steinberg dithering:
-        # keeps photo gradients smooth while staying well inside the size
-        # corridor (palette PNGs compress far better than RGB PNGs here).
-        icon = icon.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+        # Save as straight RGBA PNG (no palette quantization): iOS home-screen
+        # icons are picked up most reliably from full-color RGBA PNGs, and a
+        # palette-mode PNG without a tRNS chunk can make iOS render oddly.
         if size == 180:
-            # iOS home-screen classic: dedicated apple-touch-icon.png
+            # iOS home-screen classic: dedicated apple-touch-icon.png.
+            # Straight RGBA (no palette): iOS picks up full-color RGBA PNGs
+            # most reliably for the home-screen icon.
             out_path = out_dir / "apple-touch-icon.png"
+            icon.convert("RGBA").save(out_path, format="PNG", optimize=True)
         else:
+            # Manifest icons: palette PNG keeps them small for the precache.
+            icon = icon.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
             out_path = out_dir / f"icon-{size}.png"
-        icon.save(out_path, format="PNG", optimize=True)
+            icon.save(out_path, format="PNG", optimize=True)
         nbytes = out_path.stat().st_size
         corridor = SIZE_CORRIDOR[size]
         status = "ok" if nbytes <= corridor else "FAIL"
