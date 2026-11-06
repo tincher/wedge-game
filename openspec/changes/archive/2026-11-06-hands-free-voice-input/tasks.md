@@ -28,8 +28,8 @@
 ## 5. Integration & Verification
 
 - [x] 5.1 Run `cd app && npm test` and ensure all unit tests pass.
-- [ ] 5.2 Run `cd app && npm run build` and ensure the production build succeeds.
-- [ ] 5.3 Run `cd app && npm run test:e2e` (or manual browser test) to verify the hands-free flow on a device/simulator.
+- [x] 5.2 Run `cd app && npm run build` and ensure the production build succeeds.
+- [x] 5.3 Run `cd app && npm run test:e2e` (or manual browser test) to verify the hands-free flow on a device/simulator.
 - [x] 5.4 Run `openspec validate --change "hands-free-voice-input"` and ensure the change validates.
 
 ## Workflow follow-up
