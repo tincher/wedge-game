@@ -51,15 +51,17 @@ cd app && npm run test:e2e         # End-to-End-Tests (Playwright)
 
 # Server
 cd server && uv sync
-cd server && varlock run -- uv run uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
-cd server && varlock run -- uv run pytest
-cd server && varlock run -- uv run python -c "from server.api import create_app; print(create_app().title)"
+cd server && varlock run --path .. -- uv run uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
+cd server && varlock run --path .. -- uv run pytest
+cd server && varlock run --path .. -- uv run python -c "from server.api import create_app; print(create_app().title)"
 
 # Konfiguration
 varlock load                       # aufgelöste, validierte Konfiguration anzeigen
 varlock run -- <command>           # Prozess mit injizierter, validierter Konfiguration starten
 varlock encrypt --file .env.local  # sensible Werte lokal verschlüsseln
 ```
+
+varlock liest das Schema aus dem aktuellen Arbeitsverzeichnis (es läuft nicht in Elternverzeichnisse); deshalb aus `server/` immer `--path ..`.
 
 ## Konfiguration (varlock)
 
@@ -81,6 +83,7 @@ curl -sSfL https://varlock.dev/install.sh | sh
   ```
 
 - **Redaktion:** Prozesse unter `varlock run` geben `@sensitive`-Werte nur redigiert aus; das gilt auch für Server-/Container-Logs.
+- **Docker:** Self-Hoster-Default sind plain Umgebungsvariablen im Compose-File (kein varlock nötig). Optional schaltet `docker-compose.varlock.yml` (aus `docker-deployment`) den Entrypoint auf `varlock run --`, mountet `.env.schema` und die verschlüsselte Env-Datei und nutzt das versionierte `ghcr.io/dmno-dev/varlock`-Binary aus dem Server-Image – Validierung beim Start plus Log-Redaktion. Details siehe README.
 - **Agent-Skill:** `.opencode/skills/varlock/SKILL.md` (via `npx skills add dmno-dev/varlock -a opencode`) bringt Schema-Checkliste, CLI-Nutzung und `--agent`-Flags mit.
 
 ## Zertifikats-Setup (HTTPS-Preview)

@@ -22,7 +22,7 @@ Das Projekt ist als Monorepo aufgebaut:
 
 Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) – mit Typ, Default und Beschreibung, aber ohne geheime Werte. Diese Datei ist die Konfigurations-Oberfläche für Menschen, Tools und AI-Agents; neue Variablen werden dort deklariert, bevor Code sie liest.
 
-- **Server und Tests immer über `varlock run --` starten.** Das Präfix löst die Konfiguration auf, validiert sie und injiziert alle Variablen als plain Umgebungsvariablen. Ohne Präfix scheitert der Start mit einer klaren varlock-Meldung statt mit stillen Defaults.
+- **Server und Tests immer über `varlock run --` starten.** Das Präfix löst die Konfiguration auf, validiert sie und injiziert alle Variablen als plain Umgebungsvariablen. Ohne Präfix scheitert der Start mit einer klaren varlock-Meldung statt mit stillen Defaults. varlock sucht das Schema im aktuellen Arbeitsverzeichnis; da es im Repo-Root liegt, aus `server/` mit `--path ..` aufrufen.
 - **Lokale Overrides** gehören in die gitignored `.env.local`. Sensible Werte dort niemals im Klartext ablegen, sondern verschlüsseln:
 
   ```bash
@@ -90,7 +90,7 @@ Sobald die App einmal geladen wurde, installiert der Service-Worker alle Assets.
 ```bash
 cd server
 uv sync
-varlock run -- uv run uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
+varlock run --path .. -- uv run uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
 Der API-Server läuft unter http://localhost:8000/. Der Health-Check ist unter `/api/health` erreichbar. Host, Port und DB-Pfad lassen sich über die in `.env.schema` deklarierten Variablen (`WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_DB_PATH`) überschreiben – als plain Umgebungsvariablen vor dem `varlock run`-Aufruf.
@@ -99,8 +99,16 @@ Server-Tests:
 
 ```bash
 cd server
-varlock run -- uv run pytest
+varlock run --path .. -- uv run pytest
 ```
+
+### Docker (optionaler varlock-Modus)
+
+Der Compose-Stack entsteht mit dem Change `docker-deployment`. Für die Konfiguration im Container gilt:
+
+- **Default: plain Umgebungsvariablen.** Self-Hoster setzen `WEDGE_DB_PATH`, `WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_ENV` und `WEDGE_SYNC_SECRET` direkt in `docker-compose.yml` bzw. einer `.env`-Datei neben dem Compose-File. Der Container läuft ohne varlock-Installation mit denselben Werten; der App-Code ist in beiden Modi identisch.
+- **Optionaler varlock-Modus:** Das Compose-Override `docker-compose.varlock.yml` (aus `docker-deployment`) schaltet den Server-Entrypoint auf `varlock run -- uvicorn …`, mountet `.env.schema` und die verschlüsselte Env-Datei read-only und nutzt das varlock-Binary aus dem versionierten Image `ghcr.io/dmno-dev/varlock:<version>` (in das Server-Image kopiert, kein curl/Node nötig). Damit validiert der Container die Konfiguration beim Start und redigiert `WEDGE_SYNC_SECRET` in den Logs – nützlich für Agent-Debugging über die Schema statt über Klartext-Werte.
+- **Grenze:** Das Sync-Secret liegt zur Laufzeit im Prozessspeicher (unvermeidbar für ein inbound Secret); varlock schützt at-rest, in Logs und in der Agent-Oberfläche. Dev und Prod nutzen unterschiedliche Secret-Werte.
 
 ## Projektstruktur
 
