@@ -22,7 +22,7 @@ Das Projekt ist als Monorepo aufgebaut:
 
 Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) – mit Typ, Default und Beschreibung, aber ohne geheime Werte. Diese Datei ist die Konfigurations-Oberfläche für Menschen, Tools und AI-Agents; neue Variablen werden dort deklariert, bevor Code sie liest.
 
-- **Server und Tests immer über `varlock run --` starten.** Das Präfix löst die Konfiguration auf, validiert sie und injiziert alle Variablen als plain Umgebungsvariablen. Ohne Präfix scheitert der Start mit einer klaren varlock-Meldung statt mit stillen Defaults. varlock sucht das Schema im aktuellen Arbeitsverzeichnis; da es im Repo-Root liegt, aus `server/` mit `--path ..` aufrufen.
+- **Server und Tests immer über `varlock run --` starten.** Das Präfix löst die Konfiguration auf, validiert sie und injiziert alle Variablen als plain Umgebungsvariablen. Ohne Präfix scheitert der Start mit einer klaren varlock-Meldung statt mit stillen Defaults. Server-/Test-Kommandos laufen aus dem Repo-Root; varlock findet das Schema dort, und relative Pfade wie der `WEDGE_DB_PATH`-Default (`server/data/wedge.db`) werden relativ zum Repo-Root aufgelöst.
 - **Lokale Overrides** gehören in die gitignored `.env.local`. Sensible Werte dort niemals im Klartext ablegen, sondern verschlüsseln:
 
   ```bash
@@ -88,9 +88,9 @@ Sobald die App einmal geladen wurde, installiert der Service-Worker alle Assets.
 ### Server
 
 ```bash
-cd server
-uv sync
-varlock run --path .. -- uv run uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
+# aus dem Repo-Root
+uv sync --project server
+varlock run -- uv run --project server uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
 Der API-Server läuft unter http://localhost:8000/. Der Health-Check ist unter `/api/health` erreichbar. Host, Port und DB-Pfad lassen sich über die in `.env.schema` deklarierten Variablen (`WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_DB_PATH`) überschreiben – als plain Umgebungsvariablen vor dem `varlock run`-Aufruf.
@@ -98,8 +98,7 @@ Der API-Server läuft unter http://localhost:8000/. Der Health-Check ist unter `
 Server-Tests:
 
 ```bash
-cd server
-varlock run --path .. -- uv run pytest
+varlock run -- uv run --project server pytest
 ```
 
 ### Docker (optionaler varlock-Modus)

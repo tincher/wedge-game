@@ -49,11 +49,11 @@ cd app && npm run preview:https       # HTTPS-Preview für iPhone-Offline-Tests
 cd app && npm test                 # Unit-Tests (vitest + jsdom + fake-indexeddb)
 cd app && npm run test:e2e         # End-to-End-Tests (Playwright)
 
-# Server
-cd server && uv sync
-cd server && varlock run --path .. -- uv run uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
-cd server && varlock run --path .. -- uv run pytest
-cd server && varlock run --path .. -- uv run python -c "from server.api import create_app; print(create_app().title)"
+# Server (aus dem Repo-Root)
+uv sync --project server
+varlock run -- uv run --project server uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
+varlock run -- uv run --project server pytest
+varlock run -- uv run --project server python -c "from server.api import create_app; print(create_app().title)"
 
 # Konfiguration
 varlock load                       # aufgelöste, validierte Konfiguration anzeigen
@@ -61,7 +61,7 @@ varlock run -- <command>           # Prozess mit injizierter, validierter Konfig
 varlock encrypt --file .env.local  # sensible Werte lokal verschlüsseln
 ```
 
-varlock liest das Schema aus dem aktuellen Arbeitsverzeichnis (es läuft nicht in Elternverzeichnisse); deshalb aus `server/` immer `--path ..`.
+varlock liest das Schema aus dem aktuellen Arbeitsverzeichnis (es läuft nicht in Elternverzeichnisse); Server-/Test-Kommandos laufen deshalb aus dem Repo-Root. So wird auch der relative `WEDGE_DB_PATH`-Default (`server/data/wedge.db`) relativ zum Repo-Root aufgelöst.
 
 ## Konfiguration (varlock)
 
