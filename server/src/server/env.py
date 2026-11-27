@@ -17,8 +17,9 @@ if TYPE_CHECKING:
 class Env(TypedDict):
     """Coerced env schema (matches varlock coercion) — values are typed, not raw strings."""
     WEDGE_DB_PATH: str
-    """Pfad zur SQLite-Datenbank. Relativ zum Arbeitsverzeichnis des Servers;
-    der Default entspricht dem historischen Verhalten (server/data/wedge.db).
+    """Pfad zur SQLite-Datenbank, relativ zum Repo-Root (Server-Kommandos laufen
+    aus dem Repo-Root). Der Default entspricht dem historischen Verhalten
+    (server/data/wedge.db).
     """
     WEDGE_HOST: str
     """Host, an den der API-Server bindet. 127.0.0.1 = nur lokal,
@@ -54,8 +55,9 @@ class EnvAttrs:
 
     @property
     def WEDGE_DB_PATH(self) -> str:
-        """Pfad zur SQLite-Datenbank. Relativ zum Arbeitsverzeichnis des Servers;
-        der Default entspricht dem historischen Verhalten (server/data/wedge.db).
+        """Pfad zur SQLite-Datenbank, relativ zum Repo-Root (Server-Kommandos laufen
+        aus dem Repo-Root). Der Default entspricht dem historischen Verhalten
+        (server/data/wedge.db).
         """
         return self._values["WEDGE_DB_PATH"]
 
