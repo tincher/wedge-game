@@ -122,24 +122,42 @@ export async function initApp(container) {
     }
   }
 
-  function renderStatus() {
+  function getStatusInfo() {
     const online = navigator.onLine
     const swActive = state.swReady || Boolean(navigator.serviceWorker?.controller)
+    if (!online) {
+      return { className: 'status-bar offline', text: 'Offline – App funktioniert lokal weiter' }
+    }
+    if (swActive) {
+      return { className: 'status-bar ready', text: 'Offline-fähig' }
+    }
+    return { className: 'status-bar pending', text: 'Initialisieren …' }
+  }
+
+  function renderStatus() {
+    const info = getStatusInfo()
     const status = document.createElement('div')
-    status.className = 'status-bar'
+    status.className = info.className
     status.setAttribute('role', 'status')
     status.setAttribute('aria-live', 'polite')
-    if (!online) {
-      status.classList.add('offline')
-      status.textContent = 'Offline – App funktioniert lokal weiter'
-    } else if (swActive) {
-      status.classList.add('ready')
-      status.textContent = 'Offline-fähig'
-    } else {
-      status.classList.add('pending')
-      status.textContent = 'Initialisieren …'
-    }
+    status.textContent = info.text
     return status
+  }
+
+  /**
+   * Updates the status bar in place. Connectivity/service-worker changes must
+   * not re-render the whole app: a full render while the user is typing on the
+   * numpad would discard the transient input draft.
+   */
+  function updateStatusBar() {
+    const existing = container.querySelector?.('.status-bar')
+    if (!existing) {
+      render()
+      return
+    }
+    const info = getStatusInfo()
+    existing.className = info.className
+    existing.textContent = info.text
   }
 
   function render() {
@@ -747,10 +765,10 @@ export async function initApp(container) {
     )
   }
 
-  window.addEventListener('online', render)
-  window.addEventListener('offline', render)
+  window.addEventListener('online', updateStatusBar)
+  window.addEventListener('offline', updateStatusBar)
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.addEventListener('controllerchange', render)
+    navigator.serviceWorker.addEventListener('controllerchange', updateStatusBar)
     // iOS home-screen PWAs keep the old worker in control until the page is
     // reloaded; after the new worker claims the client the page is stale.
     // Reload once, only when we just got a new controller and the app shell
@@ -766,7 +784,7 @@ export async function initApp(container) {
     const markSwReady = () => {
       if (!state.swReady) {
         state.swReady = true
-        render()
+        updateStatusBar()
       }
     }
     navigator.serviceWorker.getRegistration?.().then((reg) => {
