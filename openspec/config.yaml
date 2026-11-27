@@ -18,6 +18,13 @@ schema: spec-driven
 #       - Always state what is out of scope
 #     tasks:
 #       - Break tasks into chunks of max 2 hours
+rules:
+  proposal:
+    - Changes that touch app UI or browser-visible behavior MUST declare an `e2e-tests` capability (Playwright, `app/e2e/`) with a delta spec at `specs/e2e-tests/spec.md`; pure server/config changes may cover E2E as CI/smoke steps in the same delta spec
+  tasks:
+    - Every change with an `e2e-tests` delta spec MUST have a task that adds the Playwright spec file(s) and verifies `cd app && npm run test:e2e` green including the new spec
+  specs:
+    - E2E delta specs SHALL follow the WHEN/THEN scenario style of `openspec/specs/e2e-tests/spec.md`, name the concrete spec file (e.g. `app/e2e/sync.spec.js`), reference shared helpers (`app/e2e/helpers/voiceMocks.js`), and include "all E2E tests green via `npm run test:e2e`" as a scenario
 
 # Per-operation guidance (optional)
 # Add advisory guidance for how apply and archive work should be conducted.
