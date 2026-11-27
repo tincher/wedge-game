@@ -1,0 +1,63 @@
+#!/bin/sh
+# Wedge Game pre-commit hook.
+#
+# Blockiert Commits, die aufgelöste @sensitive-Werte im Klartext enthalten.
+# Versionierte Quelle: scripts/git-hooks/pre-commit
+# Installation:      scripts/install-hooks.sh
+#
+# Der installierte Hook liegt im gemeinsamen Git-Verzeichnis und gilt damit
+# für master und alle Worktrees dieses Repositories.
+
+set -u
+
+# Bewusster Einzelfall: Commit ohne Leak-Scan (laut und dokumentiert).
+if [ "${WEDGE_SKIP_LEAK_SCAN:-}" = "1" ]; then
+  printf '\n' >&2
+  printf '!!! WARNUNG: Leak-Scan uebersprungen (WEDGE_SKIP_LEAK_SCAN=1).\n' >&2
+  printf '!!! Dieser Commit wurde NICHT auf aufgeloeste @sensitive-Werte geprueft.\n' >&2
+  printf '\n' >&2
+  exit 0
+fi
+
+print_remediation() {
+  # Bewusst nur printf (Shell-Builtin): die Remediation muss auch dann lesbar
+  # sein, wenn PATH kaputt ist und externe Kommandos wie cat fehlen.
+  printf '%s\n' \
+    '' \
+    'Der Commit wurde blockiert, weil der Leak-Scan nicht ausgefuehrt werden konnte.' \
+    'Fail closed: ohne Scan wird nicht committet.' \
+    '' \
+    '  varlock installieren (siehe AGENTS.md):' \
+    '    curl -sSfL https://varlock.dev/install.sh | sh' \
+    '' \
+    '  varlock vorhanden, aber die Umgebung verweigert die Ausfuehrung' \
+    '  (z. B. nono-Sandbox: "Permission denied")? Eine erlaubte Kopie liegt' \
+    '  oft unter ~/.cache/varlock/bin - dann fuer den Commit voranstellen:' \
+    '    PATH="$HOME/.cache/varlock/bin:$PATH" git commit ...' \
+    '' \
+    '  Dauerhaft in der Sandbox: opencode mit erlaubtem varlock-Verzeichnis starten:' \
+    '    nono run --allow "$HOME/.config/varlock" --allow "$HOME/.cache/varlock" -- opencode --standalone' \
+    '' \
+    '  Bewusster Einzelfall ohne Scan (nur dieser Commit, keine Secrets committen):' \
+    '    WEDGE_SKIP_LEAK_SCAN=1 git commit ...' >&2
+}
+
+varlock_bin=$(command -v varlock 2>/dev/null || true)
+if [ -z "$varlock_bin" ] || [ ! -x "$varlock_bin" ]; then
+  printf 'pre-commit: varlock nicht gefunden oder nicht ausfuehrbar.\n' >&2
+  print_remediation
+  exit 1
+fi
+
+"$varlock_bin" scan --staged
+status=$?
+
+# 126/127 bedeuten, dass varlock selbst nicht gestartet werden konnte
+# (Sandbox-/Rechte-Problem), nicht dass der Scan Funde gemeldet hat.
+if [ "$status" -eq 126 ] || [ "$status" -eq 127 ]; then
+  printf 'pre-commit: varlock scan --staged konnte nicht gestartet werden (Exit %s).\n' "$status" >&2
+  print_remediation
+  exit 1
+fi
+
+exit "$status"
