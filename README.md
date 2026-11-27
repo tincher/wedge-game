@@ -11,12 +11,14 @@ Das Projekt ist als Monorepo aufgebaut:
 
 - Node.js ≥ 20
 - [uv](https://docs.astral.sh/uv/) (Python-Package-Manager)
-- [varlock](https://varlock.dev) als Standalone-Binary (keine npm-/Python-Abhängigkeit):
+- [varlock](https://varlock.dev) als Standalone-Binary (keine npm-/Python-Abhängigkeit) – für Server, Tests und den optionalen Docker-varlock-Modus:
 
   ```bash
   curl -sSfL https://varlock.dev/install.sh | sh
   # alternativ: brew install dmno-dev/tap/varlock
   ```
+
+- Docker mit Compose v2 (nur für das Deployment, siehe unten)
 
 ## Konfiguration (varlock)
 
@@ -101,13 +103,50 @@ Server-Tests:
 varlock run -- uv run --project server pytest
 ```
 
-### Docker (optionaler varlock-Modus)
+### Deployment (Docker Compose)
 
-Der Compose-Stack entsteht mit dem Change `docker-deployment`. Für die Konfiguration im Container gilt:
+Der Stack besteht aus zwei Containern: **Caddy** liefert den Produktions-Build der PWA aus und proxyt `/api/*` same-origin an **FastAPI**. Die SQLite-Datei liegt im benannten Volume `wedge-data` (`WEDGE_DB_PATH=/data/wedge.db`). Voraussetzung ist Docker mit Compose v2.
 
-- **Default: plain Umgebungsvariablen.** Self-Hoster setzen `WEDGE_DB_PATH`, `WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_ENV` und `WEDGE_SYNC_SECRET` direkt in `docker-compose.yml` bzw. einer `.env`-Datei neben dem Compose-File. Der Container läuft ohne varlock-Installation mit denselben Werten; der App-Code ist in beiden Modi identisch.
-- **Optionaler varlock-Modus:** Das Compose-Override `docker-compose.varlock.yml` (aus `docker-deployment`) schaltet den Server-Entrypoint auf `varlock run -- uvicorn …`, mountet `.env.schema` und die verschlüsselte Env-Datei read-only und nutzt das varlock-Binary aus dem versionierten Image `ghcr.io/dmno-dev/varlock:<version>` (in das Server-Image kopiert, kein curl/Node nötig). Damit validiert der Container die Konfiguration beim Start und redigiert `WEDGE_SYNC_SECRET` in den Logs – nützlich für Agent-Debugging über die Schema statt über Klartext-Werte.
-- **Grenze:** Das Sync-Secret liegt zur Laufzeit im Prozessspeicher (unvermeidbar für ein inbound Secret); varlock schützt at-rest, in Logs und in der Agent-Oberfläche. Dev und Prod nutzen unterschiedliche Secret-Werte.
+```bash
+# aus dem Repo-Root
+docker compose build
+docker compose up -d
+curl http://localhost:8080/api/health   # {"status":"ok"}
+```
+
+- **Öffentlicher Port:** nur `WEDGE_HTTP_PORT` (Default `8080`, deklariert in `.env.schema`) wird auf dem Host veröffentlicht; der Server-Container bleibt intern. TLS terminiert extern (z. B. Cloudflare Tunnel), Caddy lauscht bewusst nur auf `:80` und erzwingt keine HTTPS-Weiterleitung – so entsteht hinter dem Terminierer kein Redirect-Loop.
+- **Konfiguration:** `WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_DB_PATH`, `WEDGE_ENV` als plain Umgebungsvariablen (Shell oder gitignorierte `.env` neben dem Compose-File). Ohne Overrides gelten container-taugliche Defaults: `0.0.0.0`, `8000`, `/data/wedge.db`, `production`.
+- **Secrets:** `WEDGE_SYNC_SECRET` in die gitignorierte `.env` schreiben (Compose reicht sie per `env_file` in den Server-Container) oder als Shell-Variable setzen. Weder Compose-Dateien noch Images enthalten einen Secret-Wert.
+- **Volume:** `docker compose down` behält das Volume, `docker compose down -v` löscht es. Persistenz prüfen:
+
+  ```bash
+  docker compose exec -T server python -c '
+  import sqlite3
+  con = sqlite3.connect("/data/wedge.db")
+  con.execute("CREATE TABLE IF NOT EXISTS probe (v TEXT)")
+  con.execute("INSERT INTO probe VALUES (\"persist\")")
+  con.commit()'
+  docker compose up -d --force-recreate server
+  docker compose exec -T server python -c '
+  import sqlite3
+  print(sqlite3.connect("/data/wedge.db").execute("SELECT * FROM probe").fetchall())'
+  ```
+
+- **Nach Codeänderungen:** `docker compose build && docker compose up -d`; `--force-recreate` ersetzt Container, ohne das Volume zu verlieren.
+
+**Optionaler varlock-Modus** (Schema-Validierung beim Start + Redaktion sensibler Werte in den Logs):
+
+```bash
+touch .env.local   # einmalig; lokale Werte/Overrides dort eintragen (gitignored)
+docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d --build
+```
+
+Das Override tauscht ausschließlich den Server-Entrypoint (`varlock run -- /usr/local/bin/wedge-server`) und mountet `.env.schema` + `.env.local` read-only. Ein ungültiger Wert verhindert den Start mit benannter Fehlermeldung; `@sensitive`-Werte erscheinen in den Logs redigiert (`▒`). Das varlock-Binary wird aus dem versionierten Image `ghcr.io/dmno-dev/varlock:1.25.0` ins Server-Image kopiert (kein curl/Node); die App-Images enthalten kein varlock. Im Plain-Modus arbeitet ein kleiner Entrypoint-Adapter (`server/src/server/container_entrypoint.py`) mit denselben Werten – der App-Code ist in beiden Modi identisch.
+
+- **Grenze der Verschlüsselung:** `varlock encrypt --file .env.local` verschlüsselt gerätegebunden. Der Container kann solche Werte nur entschlüsseln, wenn der varlock-Key-Store des Hosts im Container verfügbar ist (Linux/File-Fallback: das Verzeichnis `~/.config/varlock` read-only mounten); auf macOS (Secure Enclave) ist das nicht möglich. Dann den Plain-Modus nutzen oder unverschlüsselte, gitignorierte Overrides in `.env.local` akzeptieren.
+- **Grenze des Secrets:** Das Sync-Secret liegt zur Laufzeit im Prozessspeicher (unvermeidbar für ein inbound Secret); varlock schützt at-rest, in Logs und in der Agent-Oberfläche. Dev und Prod nutzen unterschiedliche Secret-Werte.
+
+**Cloudflare-ready:** Der Stack braucht genau einen HTTP-Port. Ein späterer Cloudflare Tunnel zeigt auf `http://localhost:8080`; TLS, DNS und Access-Policies bleiben außerhalb dieses Repos.
 
 ## Projektstruktur
 

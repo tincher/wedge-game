@@ -59,6 +59,12 @@ varlock run -- uv run --project server python -c "from server.api import create_
 varlock load                       # aufgelöste, validierte Konfiguration anzeigen
 varlock run -- <command>           # Prozess mit injizierter, validierter Konfiguration starten
 varlock encrypt --file .env.local  # sensible Werte lokal verschlüsseln
+
+# Docker-Deployment (aus dem Repo-Root)
+docker compose build
+docker compose up -d
+docker compose down
+docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d --build
 ```
 
 varlock liest das Schema aus dem aktuellen Arbeitsverzeichnis (es läuft nicht in Elternverzeichnisse); Server-/Test-Kommandos laufen deshalb aus dem Repo-Root. So wird auch der relative `WEDGE_DB_PATH`-Default (`server/data/wedge.db`) relativ zum Repo-Root aufgelöst.
@@ -85,6 +91,16 @@ curl -sSfL https://varlock.dev/install.sh | sh
 - **Redaktion:** Prozesse unter `varlock run` geben `@sensitive`-Werte nur redigiert aus; das gilt auch für Server-/Container-Logs.
 - **Docker:** Self-Hoster-Default sind plain Umgebungsvariablen im Compose-File (kein varlock nötig). Optional schaltet `docker-compose.varlock.yml` (aus `docker-deployment`) den Entrypoint auf `varlock run --`, mountet `.env.schema` und die verschlüsselte Env-Datei und nutzt das versionierte `ghcr.io/dmno-dev/varlock`-Binary aus dem Server-Image – Validierung beim Start plus Log-Redaktion. Details siehe README.
 - **Agent-Skill:** `.opencode/skills/varlock/SKILL.md` (via `npx skills add dmno-dev/varlock -a opencode`) bringt Schema-Checkliste, CLI-Nutzung und `--agent`-Flags mit.
+
+## Docker-Deployment
+
+`docker-compose.yml` startet zwei Container: `web` (Caddy, liefert den PWA-Build aus und proxyt `/api/*` an `server:8000`) und `server` (FastAPI, SQLite unter `/data/wedge.db` im benannten Volume `wedge-data`). Build-Kontext beider Images ist das Repo-Root; `.dockerignore` hält `node_modules`, `dist`, `.venv`, `data`, `models`, `certs` und alle `.env*`-Werte aus dem Kontext. `WEDGE_HTTP_PORT` (Default 8080) ist der einzige veröffentlichte Port.
+
+- **Plain-Modus (Default):** `docker compose up -d --build`; Konfiguration über `environment:` und optional eine gitignorierte `.env` (per `env_file`, z. B. für `WEDGE_SYNC_SECRET`). Der Entrypoint-Adapter `server/src/server/container_entrypoint.py` validiert die plain Werte und versorgt das generierte Env-Modul – der App-Code bleibt unverändert.
+- **varlock-Override:** `docker-compose.varlock.yml` tauscht nur Entrypoint (`varlock run -- /usr/local/bin/wedge-server`) und Mounts (`.env.schema`, `.env.local` read-only). Es validiert beim Start und redigiert `@sensitive`-Werte in den Logs. `.env.local` muss existieren; gerätegebundene `varlock(...)`-Werte brauchen den Host-Key-Store im Container (auf macOS nicht möglich → plain Modus).
+- **Persistenz:** `docker compose down` behält das Volume; `--force-recreate` ersetzt Container ohne Datenverlust. `docker compose down -v` löscht die Datenbank.
+- **Cloudflare-ready:** Caddy lauscht nur auf `:80` ohne Auto-HTTPS/Weiterleitung; TLS terminiert extern, ein Tunnel zeigt auf den veröffentlichten Port. Tunnel-/DNS-Konfiguration ist nicht Teil des Repos.
+- **E2E gegen den Stack:** `docker compose up -d`, dann `cd app && E2E_BASE_URL=http://localhost:8080 npx playwright test e2e/deployment.spec.js`. Ohne `E2E_BASE_URL` wird die Spec übersprungen; `npm run test:e2e` bleibt der lokale Preview-Lauf.
 
 ## Zertifikats-Setup (HTTPS-Preview)
 
