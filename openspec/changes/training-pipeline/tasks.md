@@ -27,3 +27,4 @@
 ## 6. End-to-End-Verifikation
 
 - [ ] 6.1 Realdaten-Pfad: Server-DB mit Beispiel-Schlägen füllen (oder echte Sync-Daten verwenden), `uv run train` ausführen, beide Endpunkte per curl abrufen. Verify: Modell-JSON vollständig und plausibel (höhere Gewichte bei höheren Fehlschlagraten)
+- [ ] 6.2 E2E: `app/e2e/training-pipeline.spec.js` (Playwright, `/api/model/*` via `page.route`-Mocks mit Modell-JSON im Export-Format) gemäß e2e-tests-Spec-DELTA – vom Training exportiertes Modell wird in der App geladen und steuert die Ziel-Ansagen; `/api/models`-Übersicht; 404 → Random-Fallback. Verify: `npm run test:e2e` grün, inkl. neuer Spec

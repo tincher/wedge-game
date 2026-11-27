@@ -18,6 +18,8 @@ Die Trainingsdaten sollen für externe Auswertung (Excel, Numbers, pandas) und a
 
 ### New Capabilities
 
+- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+
 - `session-export`: App-seitiger CSV-Export einzelner Sessions und aller lokal gespeicherten Sessions – rohwerttreu, self-describing und offline
 
 ### Modified Capabilities

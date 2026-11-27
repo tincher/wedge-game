@@ -16,6 +16,8 @@ Die auf dem Server trainierten Modelle sollen die Ziel-Ansagen in der App steuer
 
 ### New Capabilities
 
+- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+
 - `model-guided-targets`: Modellgestützte Auswahl der Ziel-Distanz mit lokalem Modell-Cache, Random-Fallback und transparenter Statusanzeige
 
 ### Modified Capabilities

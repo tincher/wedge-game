@@ -21,6 +21,8 @@ Die aufgezeichneten Schläge sollen dauerhaft auf einem Server gespeichert werde
 
 ### New Capabilities
 
+- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+
 - `shot-store`: Serverseitige Annahme, Validierung und dauerhafte Speicherung der Übungsdaten in SQLite, secret-geschützt und öffentlich betreibbar
 - `shot-sync`: App-seitiger, verlustfreier Sync (Auto + manuell) mit Keep-and-Mark, konfigurierbarem Speichermodus/Aufbewahrung und Shared-Secret-Konfiguration
 

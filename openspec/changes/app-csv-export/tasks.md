@@ -19,4 +19,5 @@
 ## 4. Verifikation
 
 - [ ] 4.1 App-Suite grün (`npm test`); Export-Datei in Tabellenkalkulation öffnen (Spalten, Header, Umlaute). Verify: Suite grün; Datei valide
-- [ ] 4.2 Manueller iPhone-Test: Einzel- und Alle-Export im Flugmodus, Download/Share-Verhalten prüfen. Verify: Dateien kommen vollständig an, Offline-Betrieb funktioniert
+- [ ] 4.2 E2E: `app/e2e/csv-export.spec.js` (Playwright) gemäß e2e-tests-Spec-DELTA – Einzel-Export in der Zusammenfassung und Alle-Export in den Einstellungen als Download-Events mit Dateinamen-Muster und CSV-Inhalt (Header + eine Zeile pro Schlag), Offline-Betrieb, Leerfall. Verify: `npm run test:e2e` grün, inkl. neuer Spec
+- [ ] 4.3 Manueller iPhone-Test: Einzel- und Alle-Export im Flugmodus, Download/Share-Verhalten prüfen. Verify: Dateien kommen vollständig an, Offline-Betrieb funktioniert

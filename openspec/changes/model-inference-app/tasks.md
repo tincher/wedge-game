@@ -17,4 +17,5 @@
 
 ## 4. End-to-End-Verifikation
 
-- [ ] 4.1 Kompletter Pfad auf dem iPhone: Training auf dem Server (`uv run train`) → Modell in der App laden → Session mit modellgestützten Ansagen im Flugmodus spielen → Schläge aufzeichnen → hochladen. Verify: Ansagen gewichtet (Stichprobe notieren), Schläge landen nach Upload in der Server-DB, lokale Löschung nach ACK wie bisher
+- [ ] 4.1 E2E: `app/e2e/model-inference.spec.js` (Playwright, `/api/model/*` via `page.route`-Mocks) gemäß e2e-tests-Spec-DELTA – Modell laden + Statusanzeige (inkl. Persistenz über Reload), 404/Netzfehler-Hinweise, modellgestützte Ansagen mit Badge, Random-Fallback ohne Modell, Aufzeichnung läuft weiter. Verify: `npm run test:e2e` grün, inkl. neuer Spec
+- [ ] 4.2 Kompletter Pfad auf dem iPhone: Training auf dem Server (`uv run train`) → Modell in der App laden → Session mit modellgestützten Ansagen im Flugmodus spielen → Schläge aufzeichnen → hochladen. Verify: Ansagen gewichtet (Stichprobe notieren), Schläge landen nach Upload in der Server-DB, lokale Löschung nach ACK wie bisher

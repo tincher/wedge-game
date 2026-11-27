@@ -18,4 +18,5 @@
 ## 4. Verifikation
 
 - [ ] 4.1 Server-Suite (`uv run pytest`) und App-Suite (`npm test`) grün. Verify: beide Läufe ohne Fehler
-- [ ] 4.2 End-to-End: Session aufzeichnen → syncen → Server-Export laden → mit App-Export derselben Session struktur- und wertvergleichen. Verify: Spalten und Werte identisch; Einzel-Export per API liefert nur diese Session; 401 ohne Secret
+- [ ] 4.2 E2E: `app/e2e/server-csv-export.spec.js` (Playwright, `/api/export` via `page.route`-Mocks) gemäß e2e-tests-Spec-DELTA – Button nur bei konfiguriertem Sync sichtbar, Alle-Export mit Bearer-Header als Download, 401- und Offline-Fehlermeldungen. Verify: `npm run test:e2e` grün, inkl. neuer Spec
+- [ ] 4.3 End-to-End: Session aufzeichnen → syncen → Server-Export laden → mit App-Export derselben Session struktur- und wertvergleichen. Verify: Spalten und Werte identisch; Einzel-Export per API liefert nur diese Session; 401 ohne Secret

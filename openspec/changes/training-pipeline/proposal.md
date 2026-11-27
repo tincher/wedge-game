@@ -16,6 +16,8 @@ Die Ziel-Ansagen sollen adaptiv werden: Distanzen, die der Nutzer häufig verfeh
 
 ### New Capabilities
 
+- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+
 - `distance-model-training`: Erzeugt aus den gespeicherten Schlägen pro Schläger eine reproduzierbare, gewichtete Distanz-Verteilung (Fehlschlag-Häufigkeit) und exportiert sie als Modell-Artefakt
 - `model-distribution`: Stellt das jeweils aktuelle Modell pro Schläger per HTTP zum Download bereit
 

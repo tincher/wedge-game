@@ -22,6 +22,7 @@
 
 - [ ] 4.1 Gesamtdurchlauf: `varlock run -- uv run uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000` startet, `GET /api/health` antwortet `{"status": "ok"}`. Verify: Health-Check grün; Server-Nutzung mit Sync aus dem laufenden `server-sync`-Change unverändert möglich
 - [ ] 4.2 Komplette Suite grün: `varlock run -- uv run pytest` (Server) und `npm test` im App-Verzeichnis (App unverändert). Verify: beide Läufe ohne Fehler; ein Start des Servers ohne `varlock run`-Präfix scheitert mit klarer varlock-Fehlermeldung statt stiller Defaults
+- [ ] 4.3 E2E-/CI-Smoke gemäß e2e-tests-Spec-DELTA: Server über `varlock run --` starten, `npm run test:e2e` (App-Suite) grün; Start mit ungültigem `WEDGE_PORT` bricht mit benannter Fehlermeldung ab; `WEDGE_SYNC_SECRET` erscheint redigiert in Logs. Verify: CI-Schritte bzw. `npm run test:e2e` grün
 
 ## 5. Sync-Secret und Docker-Koordination
 

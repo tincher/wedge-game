@@ -25,3 +25,4 @@
 
 - [ ] 5.1 README/AGENTS.md: Deployment-Kommandos (plain + varlock-Override), Volume-Hinweis, Cloud-ready-Notiz (ein HTTP-Port, TLS extern, `:80`-Konfiguration gegen Redirect-Loops). Verify: Kommandos copy-pastefähig
 - [ ] 5.2 End-to-End: Stack starten, PWA im Browser laden (Service Worker registriert, Assets aus dem Build), Sync-Health über same-origin prüfen, Container neu erstellen, Daten prüfen. Verify: alle Schritte grün; Dev-Workflow (`npm run dev`, `uv run uvicorn`) unverändert nutzbar
+- [ ] 5.3 E2E: `app/e2e/deployment.spec.js` (Playwright gegen den Compose-Stack, `E2E_BASE_URL` auf den Caddy-Test-Port, per Env-Guard übersprungen wenn kein Stack läuft) gemäß e2e-tests-Spec-DELTA – App-Shell + Service Worker + Vosk-Modelle aus dem Container, Offline nach `setOffline(true)`, same-origin `/api/health` über Caddy, Persistenz über `--force-recreate`. Verify: Spec gegen laufendem Stack grün; `npm run test:e2e` ohne Stack unverändert grün

@@ -16,6 +16,8 @@ Die vollständige Historie liegt auf dem Server (Sync löscht lokal nichts, aber
 
 ### New Capabilities
 
+- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+
 - `server-export`: Server-seitiger, secret-geschützter CSV-Export des gesamten Datenbestands oder einer einzelnen Session im einheitlichen, self-describing Schema – plus App-Button für den Alle-Export
 
 ### Modified Capabilities

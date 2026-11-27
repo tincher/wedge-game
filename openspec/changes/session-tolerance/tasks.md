@@ -18,4 +18,5 @@
 ## 4. Verifikation
 
 - [ ] 4.1 Gesamte App-Suite grün (`npm test`); E2E-Flow: Session mit prozentualer Schwelle starten, Schläge erfassen, Zusammenfassung prüfen. Verify: Suite grün; Trefferanzeige entspricht dem exakten modusabhängigen Check
-- [ ] 4.2 Manueller iPhone-Test: Setup-Override bedienen, Session beenden, Zusammenfassung offline prüfen. Verify: Schwelle bleibt mit der Session gespeichert und wird korrekt ausgewertet
+- [ ] 4.2 E2E: `app/e2e/session-tolerance.spec.js` (Playwright) gemäß e2e-tests-Spec-DELTA – Setup-Vorbefüllung, Override nur pro Session, exakte percent/absolute-Auswertung in der Zusammenfassung, Persistenz über Reload. Verify: `npm run test:e2e` grün, inkl. neuer Spec
+- [ ] 4.3 Manueller iPhone-Test: Setup-Override bedienen, Session beenden, Zusammenfassung offline prüfen. Verify: Schwelle bleibt mit der Session gespeichert und wird korrekt ausgewertet

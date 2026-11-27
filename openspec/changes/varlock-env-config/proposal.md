@@ -22,6 +22,8 @@ Keine **BREAKING**-Änderungen: `WEDGE_DB_PATH` bleibt als Umgebungsvariable wir
 
 ### New Capabilities
 
+- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+
 - `env-config`: Deklarierte, validierte und typisierte Projektkonfiguration über eine committete `.env.schema`; Werte niemals im Klartext im Repo, Validierung scheitert früh beim Prozessstart, Redaktion sensibler Werte in Log-Ausgaben
 
 ### Modified Capabilities

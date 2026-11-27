@@ -27,4 +27,5 @@
 
 - [ ] 5.1 Integrationstest: Server lokal (oder Stack aus `docker-deployment`) starten, Sync mit URL+Secret aktivieren, 3 Schläge aufzeichnen, Session beenden → Auto-Sync. Verify: Daten in SQLite (inkl. Toleranz), lokal als synced markiert und vorhanden, Wiederholung erzeugt keine Duplikate; Server aus → Daten bleiben pending
 - [ ] 5.2 Aufbewahrung End-to-End: "minimal-local" mit kurzer Frist, synced Session altern lassen (Test-Uhr), erfolgreichen Sync auslösen. Verify: alte synced Session lokal entfernt, neuere/unsynced bleiben; Server nicht erreichbar → nichts entfernt
-- [ ] 5.3 iPhone-Test gegen `tincher.de` (Dev): Sync aktivieren, Auto-Trigger beim Öffnen/Session-Ende, Flugmodus-Verhalten. Verify: Sync erfolgreich, Offline-Pfade unverändert nutzbar
+- [ ] 5.3 E2E: `app/e2e/sync.spec.js` (Playwright, Server via `page.route`-Mocks) gemäß e2e-tests-Spec-DELTA – Auto-Sync am Session-Ende mit Bearer-Header und ACK-Markierung (Keep-and-Mark), kein Sync bei deaktiviert/offline, 401/Offline lassen Daten pending, Verbindungstest, "minimal-local"-Cleanup, manueller Button. Verify: `npm run test:e2e` grün, inkl. neuer Spec
+- [ ] 5.4 iPhone-Test gegen `tincher.de` (Dev): Sync aktivieren, Auto-Trigger beim Öffnen/Session-Ende, Flugmodus-Verhalten. Verify: Sync erfolgreich, Offline-Pfade unverändert nutzbar

@@ -20,6 +20,8 @@ Keine **BREAKING**-Änderungen; der Dev-Workflow (`npm run dev`, `uv run uvicorn
 
 ### New Capabilities
 
+- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+
 - `container-deployment`: Reproduzierbares Deployment der App und des Servers als zwei Container mit same-origin-API-Routing, persistenter Datenhaltung, Konfiguration über Umgebungsvariablen und optionalem varlock-Modus
 
 ### Modified Capabilities

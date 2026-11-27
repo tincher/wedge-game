@@ -17,7 +17,7 @@ Die Fehlschlag-Schwelle ist heute eine feste absolute Distanz (Default 5 m), glo
 
 ### New Capabilities
 
-Keine.
+- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
 
 ### Modified Capabilities
 
