@@ -15,6 +15,7 @@ export function renderConfigView({
   el.className = 'view config-view'
 
   const unit = settings?.unit ?? 'yd'
+  const thresholdMode = settings?.thresholdMode ?? 'absolute'
   const threshold = settings?.threshold ?? 5
   const thresholdUnit = settings?.thresholdUnit ?? 'm'
   const serverUrl = settings?.serverUrl ?? 'http://wedge.internal'
@@ -71,8 +72,15 @@ export function renderConfigView({
           <option value="m" ${unit === 'm' ? 'selected' : ''}>Meter</option>
         </select>
 
-        <label for="settings-threshold">Fehlschlag-Schwelle (${thresholdUnit})</label>
-        <input id="settings-threshold" type="number" inputmode="numeric" min="1" value="${threshold}">
+        <label for="settings-threshold-mode">Schwellen-Modus</label>
+        <select id="settings-threshold-mode">
+          <option value="absolute" ${thresholdMode === 'absolute' ? 'selected' : ''}>Absolut (Distanz)</option>
+          <option value="percent" ${thresholdMode === 'percent' ? 'selected' : ''}>Prozentual vom Ziel</option>
+        </select>
+
+        <label for="settings-threshold" id="settings-threshold-label">Fehlschlag-Schwelle (${thresholdMode === 'percent' ? '%' : thresholdUnit})</label>
+        <input id="settings-threshold" type="number" inputmode="${thresholdMode === 'percent' ? 'decimal' : 'numeric'}" min="${thresholdMode === 'percent' ? '0.1' : '1'}" step="${thresholdMode === 'percent' ? 'any' : '1'}" value="${threshold}">
+        <p class="error hidden" id="settings-threshold-error">Die absolute Schwelle muss eine ganze Zahl größer als 0 sein.</p>
 
         <label for="settings-server">Server-URL</label>
         <input id="settings-server" type="url" value="${serverUrl}">
@@ -168,11 +176,45 @@ export function renderConfigView({
 
   el.querySelector('#settings-form')?.addEventListener('submit', (e) => {
     e.preventDefault()
+    const modeSelect = el.querySelector('#settings-threshold-mode')
+    const thresholdInput = el.querySelector('#settings-threshold')
+    const thresholdError = el.querySelector('#settings-threshold-error')
+
+    const mode = modeSelect.value
+    const rawValue = thresholdInput.value.trim()
+    const value = Number(rawValue)
+    const isPercent = mode === 'percent'
+
+    if (rawValue === '' || !Number.isFinite(value) || value <= 0) {
+      thresholdError.textContent = 'Die Fehlschlag-Schwelle muss größer als 0 sein.'
+      thresholdError.classList.remove('hidden')
+      return
+    }
+    if (!isPercent && !Number.isInteger(value)) {
+      thresholdError.textContent = 'Die absolute Schwelle muss eine ganze Zahl sein.'
+      thresholdError.classList.remove('hidden')
+      return
+    }
+    thresholdError.classList.add('hidden')
+
     onUpdateSettings({
       unit: el.querySelector('#settings-unit').value,
-      threshold: Number(el.querySelector('#settings-threshold').value),
+      thresholdMode: mode,
+      threshold: value,
       serverUrl: el.querySelector('#settings-server').value,
     })
+  })
+
+  el.querySelector('#settings-threshold-mode')?.addEventListener('change', (e) => {
+    const isPercent = e.target.value === 'percent'
+    const thresholdLabel = el.querySelector('#settings-threshold-label')
+    const thresholdInput = el.querySelector('#settings-threshold')
+    const thresholdError = el.querySelector('#settings-threshold-error')
+    thresholdLabel.textContent = `Fehlschlag-Schwelle (${isPercent ? '%' : thresholdUnit})`
+    thresholdInput.inputMode = isPercent ? 'decimal' : 'numeric'
+    thresholdInput.min = isPercent ? '0.1' : '1'
+    thresholdInput.step = isPercent ? 'any' : '1'
+    thresholdError.classList.add('hidden')
   })
 
   const voiceToggle = el.querySelector('#settings-voice-enabled')

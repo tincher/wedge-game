@@ -6,6 +6,10 @@ export function defaultSettings() {
   return {
     id: SETTINGS_ID,
     unit: 'yd',
+    // Default failure threshold for new sessions. `thresholdMode` selects how
+    // `threshold` is interpreted: 'absolute' = distance in `thresholdUnit`,
+    // 'percent' = share of the target distance (decimals allowed).
+    thresholdMode: 'absolute',
     threshold: 5,
     thresholdUnit: 'm',
     ttsLang: 'de-DE',

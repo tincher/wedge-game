@@ -37,10 +37,25 @@ describe('settingsRepo', () => {
     const updated = await updateSettings({ unit: 'm', threshold: 3 })
     expect(updated.unit).toBe('m')
     expect(updated.threshold).toBe(3)
+    expect(updated.thresholdMode).toBe('absolute')
     expect(updated.serverUrl).toBe(defaultSettings().serverUrl)
 
     const fetched = await getSettings()
     expect(fetched.unit).toBe('m')
+  })
+
+  it('defaults the threshold mode to absolute and updates it', async () => {
+    const settings = await getSettings()
+    expect(settings.thresholdMode).toBe('absolute')
+    expect(settings.threshold).toBe(5)
+
+    const updated = await updateSettings({ thresholdMode: 'percent', threshold: 7.5 })
+    expect(updated.thresholdMode).toBe('percent')
+    expect(updated.threshold).toBe(7.5)
+
+    const fetched = await getSettings()
+    expect(fetched.thresholdMode).toBe('percent')
+    expect(fetched.threshold).toBe(7.5)
   })
 })
 
