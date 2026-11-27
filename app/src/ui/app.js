@@ -21,7 +21,7 @@ import {
 } from '../voice/voiceInput.js'
 import { getAsrStatus } from '../voice/asr.js'
 
-const CONFIRM_DELAY_MS = 5000
+const CONFIRM_DELAY_MS = 3000
 // iOS sometimes never fires utterance onend/onerror (e.g. when the audio
 // session is taken over by the microphone). Without a fallback, isSpeaking
 // would stay true forever and all further voice results would be dropped.

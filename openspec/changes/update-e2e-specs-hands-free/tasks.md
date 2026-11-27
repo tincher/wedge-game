@@ -13,7 +13,7 @@
 ## 3. voice-input.spec.js umstellen
 
 - [ ] 3.1 Test "recognizes spoken distance …" auf neuen Flow: Session-Start mit Voice-Mock (Warteschlange mit "dreiundsiebzig") landet direkt in `awaiting-result` ("Hört zu …"); nach Chunk-Verarbeitung `.confirm-value` = 73, `.confirm-label` = "Erkannte Distanz", `.countdown` sichtbar; vor Countdown-Ende Header "0 Schläge"; dann Klick "Bestätigen" (`#confirm-shot`) → "1 Schläge" und `.target-display`/neues Ziel bzw. `awaiting-result`. Verify: Spec grün.
-- [ ] 3.2 Auto-Bestätigung per Countdown in einem Test durchwarten: nach Erkennung 73 mit `await expect(header).toContainText('1 Schläge', { timeout: 15000 })` auf die automatische Speicherung nach 5 s warten. Verify: Spec grün und in 3 aufeinanderfolgenden Läufen stabil (`npx playwright test e2e/voice-input.spec.js --repeat-each=3`).
+- [ ] 3.2 Auto-Bestätigung per Countdown in einem Test durchwarten: nach Erkennung 73 mit `await expect(header).toContainText('1 Schläge', { timeout: 15000 })` auf die automatische Speicherung nach 3 s warten. Verify: Spec grün und in 3 aufeinanderfolgenden Läufen stabil (`npx playwright test e2e/voice-input.spec.js --repeat-each=3`).
 - [ ] 3.3 Test "unrecognized speech": Mock liefert Unsinn → App bleibt in `awaiting-result` ("Hört zu …"), `.numpad` sichtbar; manuelle Eingabe 80 + "Weiter" → `confirming-countdown` mit `.confirm-value` 80. Verify: Spec grün.
 - [ ] 3.4 Test "voice disabled": nach Session-Start ohne Voice-Toggle `.numpad` sichtbar, kein "Hört zu"-Status. Test "voice toggle persists after reload" mit Helper umsetzen, Verhalten unverändert. Verify: Spec grün.
 

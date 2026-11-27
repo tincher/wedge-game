@@ -18,7 +18,7 @@ Die E2E-Suite SHALL den kompletten Session-Flow nach dem archivierten Change `ha
 
 #### Scenario: Sprachwert ohne Button-Druck erkannt und auto-bestätigt
 - **WHEN** das Voice-Mock ein Transkript wie "dreiundsiebzig" liefert und die Session läuft
-- **THEN** erscheint der Wert 73 im `confirming-countdown`-State (`.confirm-value`, Label "Erkannte Distanz", `.countdown`) und nach Ablauf des Countdowns (5 s) wird der Schlag gespeichert (Header zählt "1 Schläge") und das nächste Ziel angezeigt
+- **THEN** erscheint der Wert 73 im `confirming-countdown`-State (`.confirm-value`, Label "Erkannte Distanz", `.countdown`) und nach Ablauf des Countdowns (3 s) wird der Schlag gespeichert (Header zählt "1 Schläge") und das nächste Ziel angezeigt
 
 #### Scenario: Manuelle Eingabe überschreibt Sprachwert
 - **WHEN** ein Sprachwert im Countdown angezeigt wird und der Test Numpad-Tasten tippt und "Weiter" klickt
@@ -42,7 +42,7 @@ Die E2E-Suite SHALL das Mikrofon, den ASR-Pipeline und die Sprachausgabe vollst�
 
 #### Scenario: TTS-Ansage blockiert den Countdown nicht
 - **WHEN** die App im Test eine Ziel-Ansage oder Wert-Ansage per `speechSynthesis.speak()` ausgibt
-- **THEN** feuert der Mock sofort `onend`, sodass `isSpeaking` zurückgesetzt wird und der Countdown deterministisch nach 5 s (bzw. nach Test-Konfiguration) abläuft
+- **THEN** feuert der Mock sofort `onend`, sodass `isSpeaking` zurückgesetzt wird und der Countdown deterministisch nach 3 s (bzw. nach Test-Konfiguration) abläuft
 
 ### Requirement: Voice-deaktivierter Fallback ist E2E-getestet
 
@@ -54,7 +54,7 @@ Die E2E-Suite SHALL abdecken, dass bei deaktivierter Spracheingabe kein Zuhören
 
 ### Requirement: E2E-Suite bleibt wartbar und schnell
 
-Die Voice-Specs SHALL gemeinsame Setup-Helfer verwenden (Club anlegen, Sprache aktivieren, Session starten), damit Änderungen am Setup nur an einer Stelle gepflegt werden. Die Countdown-Dauer (`CONFIRM_DELAY_MS`, 5000 ms) SHALL in den Tests nicht durch lange Real-Wartezeiten strapaziert werden – entweder wird der Countdown per "Bestätigen"-Klick übersprungen oder die Wartezeit wird explizit und großzügig getimeoutet (Playwright-Default-Timeouts erhöht, wo nötig).
+Die Voice-Specs SHALL gemeinsame Setup-Helfer verwenden (Club anlegen, Sprache aktivieren, Session starten), damit Änderungen am Setup nur an einer Stelle gepflegt werden. Die Countdown-Dauer (`CONFIRM_DELAY_MS`, 3000 ms) SHALL in den Tests nicht durch lange Real-Wartezeiten strapaziert werden – entweder wird der Countdown per "Bestätigen"-Klick übersprungen oder die Wartezeit wird explizit und großzügig getimeoutet (Playwright-Default-Timeouts erhöht, wo nötig).
 
 #### Scenario: Setup-Helfer zentral gepflegt
 - **WHEN** sich das Setup-UI ändert (z. B. neuer Button-Text)
@@ -62,4 +62,4 @@ Die Voice-Specs SHALL gemeinsame Setup-Helfer verwenden (Club anlegen, Sprache a
 
 #### Scenario: Countdown-Tests sind nicht flaky
 - **WHEN** ein Test auf die Auto-Bestätigung nach Countdown wartet
-- **THEN** verwendet er `expect(...).toHaveCount(..., { timeout: ... })` mit ausreichend Puffer (Countdown 5 s + TTS-Mock + Rendering) und ist in wiederholten Läufen stabil
+- **THEN** verwendet er `expect(...).toHaveCount(..., { timeout: ... })` mit ausreichend Puffer (Countdown 3 s + TTS-Mock + Rendering) und ist in wiederholten Läufen stabil
