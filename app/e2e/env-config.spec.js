@@ -6,10 +6,6 @@ import { fileURLToPath } from 'node:url'
 
 import { test, expect } from '@playwright/test'
 
-// Die Smoke-Tests starten echte Server-/Python-Prozesse. Seriell ausführen,
-// damit sie die parallel laufenden Browser-Specs nicht durch CPU-Last stören.
-test.describe.configure({ mode: 'serial' })
-
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const serverDir = path.join(repoRoot, 'server')
 const redactionMarker = '\u2592'
@@ -106,6 +102,9 @@ function varlockServerArgs(port) {
 }
 
 test.describe('varlock-konfigurierter Server', () => {
+  // Echte Server-/Python-Prozesse: seriell im selben Worker starten, damit sie
+  // sich nicht gegenseitig die CPU für die Health-/Timeout-Prüfungen nehmen.
+  test.describe.configure({ mode: 'serial' })
   test.setTimeout(60_000)
 
   test('startet mit varlock, Health-Check grün und Secret redigiert', async () => {
