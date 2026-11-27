@@ -1,167 +1,95 @@
 import { test, expect } from '@playwright/test'
+import { installVoiceMocks, openSettings, addClub, enableVoice, startSession } from './helpers/voiceMocks.js'
 
-/**
- * Installs E2E mocks before any page script runs:
- * - skips the real Whisper model download/inference (`__E2E_VOICE_MOCK__`)
- * - `__e2eTranscribe` replaces the ASR pipeline and returns a fixed transcript
- * - `getUserMedia` / `MediaRecorder` / `AudioContext` are faked so recording
- *   produces a usable 16 kHz Float32Array without a real microphone
- */
-async function installVoiceMocks(page, transcript) {
-  await page.addInitScript((t) => {
-    window.__E2E_VOICE_MOCK__ = true
-    window.__e2eTranscribe = () => t
+test('spoken distance is recognized without a button click and saved on confirm', async ({ page }) => {
+  await installVoiceMocks(page, ['dreiundsiebzig'])
+  await openSettings(page)
+  await addClub(page)
+  await enableVoice(page)
+  await startSession(page)
 
-    const fakeStream = { getTracks: () => [{ stop: () => {} }] }
-    Object.defineProperty(navigator, 'mediaDevices', {
-      value: { getUserMedia: () => Promise.resolve(fakeStream) },
-      configurable: true,
-    })
+  // Hands-free streaming: the first mock chunk arrives within ~500 ms and the
+  // recognized value lands in the confirming-countdown state.
+  await expect(page.locator('.confirm-value')).toContainText('73', { timeout: 10000 })
+  await expect(page.locator('.confirm-label')).toHaveText('Erkannte Distanz')
+  await expect(page.locator('.countdown')).toBeVisible()
 
-    window.MediaRecorder = class {
-      constructor() {
-        this.state = 'inactive'
-        this.mimeType = 'audio/mp4'
-        this.ondataavailable = null
-        this.onstop = null
-        this.onerror = null
-      }
-      start() {
-        this.state = 'recording'
-      }
-      stop() {
-        this.state = 'inactive'
-        this.ondataavailable?.({ data: new Blob(['fake-audio']) })
-        this.onstop?.()
-      }
-    }
+  // Nothing saved yet: header still shows 0 shots.
+  const header = page.locator('.session-meta').nth(1)
+  await expect(header).toContainText('0 Schläge')
 
-    window.AudioContext = class {
-      decodeAudioData() {
-        return Promise.resolve({
-          duration: 0.5,
-          numberOfChannels: 1,
-          sampleRate: 48000,
-          getChannelData: () => new Float32Array(24000).fill(0.1),
-        })
-      }
-      close() {
-        return Promise.resolve()
-      }
-    }
-
-    window.OfflineAudioContext = class {
-      constructor(channels, length, sampleRate) {
-        this.sampleRate = sampleRate
-        this.destination = {}
-      }
-      createBufferSource() {
-        return { buffer: null, connect: () => {}, start: () => {} }
-      }
-      startRendering() {
-        return Promise.resolve({
-          duration: 0.5,
-          numberOfChannels: 1,
-          sampleRate: this.sampleRate,
-          getChannelData: () => new Float32Array(8000).fill(0.1),
-        })
-      }
-    }
-  }, transcript)
-}
-
-async function enableVoiceAndAddClub(page) {
-  await page.goto('/')
-  await page.click('text=Einstellungen')
-  await page.fill('#club-name', 'SW')
-  await page.fill('#club-min', '60')
-  await page.fill('#club-max', '110')
-  await page.click('#save-club')
-  await expect(page.locator('.club-list li')).toHaveCount(1, { timeout: 10000 })
-  await page.check('#settings-voice-enabled')
-  await expect(page.locator('#voice-status')).toContainText('Nicht geladen')
-}
-
-async function addClubAndStartSession(page) {
-  await page.goto('/')
-  await page.click('text=Einstellungen')
-  await page.fill('#club-name', 'SW')
-  await page.fill('#club-min', '60')
-  await page.fill('#club-max', '110')
-  await page.click('#save-club')
-  await expect(page.locator('.club-list li')).toHaveCount(1, { timeout: 10000 })
-  await page.click('text=Zurück')
-  await page.click('text=Session starten')
-  await page.click('text=Eingeben')
-}
-
-test('voice input recognizes spoken distance and saves shot only after confirm', async ({ page }) => {
-  await installVoiceMocks(page, 'dreiundsiebzig')
-  await enableVoiceAndAddClub(page)
-  await page.click('text=Zurück')
-  await page.click('text=Session starten')
-  await page.click('text=Eingeben')
-
-  // Mic button is visible in awaiting-result
-  const voiceBtn = page.locator('#voice-input')
-  await expect(voiceBtn).toBeVisible()
-  await expect(voiceBtn).toContainText('Spracheingabe')
-
-  // Start recording
-  await voiceBtn.click()
-  await expect(voiceBtn).toContainText('Aufnahme beenden')
-  await expect(page.locator('.voice-status')).toContainText('Hört zu')
-
-  // Stop recording -> recognition runs -> confirming view with 73
-  await voiceBtn.click()
-  await expect(page.locator('.confirm-value')).toContainText('73')
-  await expect(page.locator('.confirm-label')).toContainText('Eingegebene Distanz')
-
-  // Nothing saved yet: still in confirming, header shows 0 shots
-  await expect(page.locator('.session-meta').nth(1)).toContainText('0 Schläge')
-
-  // Confirm -> shot saved, back to announcing
-  await page.click('text=Bestätigen')
-  await expect(page.locator('.session-meta').nth(1)).toContainText('1 Schläge')
-  await expect(page.locator('.target-display')).toBeVisible()
+  // Manual "Bestätigen" short-circuits the 3 s countdown and saves the shot.
+  await page.click('#confirm-shot')
+  await expect(header).toContainText('1 Schläge')
+  // The new target is announced and input mode (numpad) is active again.
+  await expect(page.locator('.numpad')).toBeVisible()
 })
 
-test('unrecognized speech shows error and keeps manual input available', async ({ page }) => {
-  await installVoiceMocks(page, 'ähm das war nix verständliches')
-  await enableVoiceAndAddClub(page)
-  await page.click('text=Zurück')
-  await page.click('text=Session starten')
-  await page.click('text=Eingeben')
+test('recognized value is auto-confirmed after the countdown', async ({ page }) => {
+  await installVoiceMocks(page, ['dreiundsiebzig'])
+  await openSettings(page)
+  await addClub(page)
+  await enableVoice(page)
+  await startSession(page)
 
-  const voiceBtn = page.locator('#voice-input')
-  await voiceBtn.click()
-  await expect(voiceBtn).toContainText('Aufnahme beenden')
-  await voiceBtn.click()
+  await expect(page.locator('.confirm-value')).toContainText('73', { timeout: 10000 })
+  const header = page.locator('.session-meta').nth(1)
+  await expect(header).toContainText('0 Schläge')
 
-  // Error banner appears, still in awaiting-result (numpad visible)
-  await expect(page.locator('.error-banner')).toContainText('Keine plausible Zahl')
+  // Wait out the real 3 s countdown (generous timeout: countdown + TTS mock
+  // + 250 ms render interval + chunk scheduling).
+  await expect(header).toContainText('1 Schläge', { timeout: 15000 })
+  await expect(page.locator('.numpad')).toBeVisible()
+})
+
+test('unrecognized speech keeps listening and manual input available', async ({ page }) => {
+  await installVoiceMocks(page, ['ähm das war nix verständliches'])
+  await openSettings(page)
+  await addClub(page)
+  await enableVoice(page)
+  await startSession(page)
+
+  // Let at least one chunk be processed – implausible transcripts are ignored
+  // in the streaming path (no error banner), the app stays in awaiting-result.
+  await page.waitForTimeout(700)
+  await expect(page.locator('.voice-status')).toContainText('Hört zu')
+  await expect(page.locator('.confirm-value')).toHaveCount(0)
   await expect(page.locator('.numpad')).toBeVisible()
 
-  // Manual input still works
+  // Manual input works and overrides the voice flow.
   await page.click('.numpad-key[data-key="8"]')
   await page.click('.numpad-key[data-key="0"]')
   await page.click('text=Weiter')
   await expect(page.locator('.confirm-value')).toContainText('80')
+  await expect(page.locator('.confirm-label')).toHaveText('Erkannte Distanz')
+
+  await page.click('#confirm-shot')
+  await expect(page.locator('.session-meta').nth(1)).toContainText('1 Schläge')
 })
 
-test('mic button is hidden when voice is disabled', async ({ page }) => {
-  await installVoiceMocks(page, 'dreiundsiebzig')
-  await addClubAndStartSession(page)
-  await expect(page.locator('#voice-input')).toHaveCount(0)
-  // Manual numpad is still there
+test('voice disabled: numpad flow without listening', async ({ page }) => {
+  await installVoiceMocks(page)
+  await openSettings(page)
+  await addClub(page)
+  // No enableVoice() – the session must not start listening.
+  await startSession(page)
+
   await expect(page.locator('.numpad')).toBeVisible()
+  await expect(page.locator('.voice-status', { hasText: 'Hört zu' })).toHaveCount(0)
+
+  // Manual numpad flow reaches confirming-countdown and saves.
+  await page.click('.numpad-key[data-key="8"]')
+  await page.click('.numpad-key[data-key="0"]')
+  await page.click('text=Weiter')
+  await expect(page.locator('.confirm-value')).toContainText('80')
+  await page.click('#confirm-shot')
+  await expect(page.locator('.session-meta').nth(1)).toContainText('1 Schläge')
 })
 
 test('voice toggle persists after reload', async ({ page }) => {
-  await installVoiceMocks(page, 'eins')
-  await page.goto('/')
-  await page.click('text=Einstellungen')
-  await page.check('#settings-voice-enabled')
+  await installVoiceMocks(page)
+  await openSettings(page)
+  await enableVoice(page)
 
   // Wait for the IndexedDB write to complete before reloading
   await page.waitForFunction(() => {

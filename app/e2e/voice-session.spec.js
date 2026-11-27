@@ -1,56 +1,27 @@
 import { test, expect } from '@playwright/test'
+import { installVoiceMocks, openSettings, addClub, enableVoice, startSession } from './helpers/voiceMocks.js'
 
-test('voice input button appears when voice is enabled', async ({ page }) => {
-  await page.goto('/')
+test('hands-free listening starts automatically when voice is enabled', async ({ page }) => {
+  await installVoiceMocks(page, ['dreiundsiebzig'])
+  await openSettings(page)
+  await addClub(page)
+  await enableVoice(page)
 
-  // Add a club and wait until it appears
-  await page.click('text=Einstellungen')
-  await page.fill('#club-name', 'SW')
-  await page.fill('#club-min', '60')
-  await page.fill('#club-max', '110')
-  await page.click('#save-club')
-  await expect(page.locator('.club-list li')).toHaveCount(1)
+  // Session start lands directly in awaiting-result – no "Eingeben" click.
+  await startSession(page)
 
-  // Enable voice input and give the background settings save time to complete
-  await page.check('#settings-voice-enabled')
-  await expect(page.locator('#settings-voice-enabled')).toBeChecked()
-  await page.waitForTimeout(500)
-
-  // Go back and start session
-  await page.click('text=Zurück')
-  await page.click('text=Session starten')
-
-  // Enter input mode
-  await page.click('text=Eingeben')
-
-  // Voice button should be visible (label depends on current model load state)
-  await expect(page.locator('#voice-input')).toBeVisible()
+  // Auto-listen: the hands-free status appears without any further click.
+  await expect(page.locator('.voice-status')).toContainText('Hört zu')
 })
 
-test('voice input button is hidden when voice is disabled', async ({ page }) => {
-  await page.goto('/')
+test('no listening status when voice is disabled', async ({ page }) => {
+  await installVoiceMocks(page)
+  await openSettings(page)
+  await addClub(page)
 
-  // Add a club
-  await page.click('text=Einstellungen')
-  await page.fill('#club-name', 'SW')
-  await page.fill('#club-min', '60')
-  await page.fill('#club-max', '110')
-  await page.click('#save-club')
-  await expect(page.locator('.club-list li')).toHaveCount(1)
+  // Voice stays disabled (default) – the session still starts into awaiting-result.
+  await startSession(page)
 
-  // Ensure voice is disabled
-  if (await page.locator('#settings-voice-enabled').isChecked()) {
-    await page.uncheck('#settings-voice-enabled')
-    await page.waitForTimeout(500)
-  }
-
-  // Go back and start session
-  await page.click('text=Zurück')
-  await page.click('text=Session starten')
-
-  // Enter input mode
-  await page.click('text=Eingeben')
-
-  // Voice button should not be present
-  await expect(page.locator('#voice-input')).not.toBeVisible()
+  await expect(page.locator('.numpad')).toBeVisible()
+  await expect(page.locator('.voice-status', { hasText: 'Hört zu' })).toHaveCount(0)
 })
