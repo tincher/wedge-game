@@ -18,7 +18,14 @@ function makeShot(overrides = {}) {
 
 function render(props) {
   return renderStatsView({
-    session: { id: 'session-1', clubName: 'SW' },
+    session: {
+      id: 'session-1',
+      clubName: 'SW',
+      toleranceMode: 'absolute',
+      tolerance: 5,
+      toleranceUnit: 'yd',
+      unit: 'yd',
+    },
     shots: [makeShot()],
     settings: { unit: 'yd', threshold: 5, thresholdUnit: 'yd' },
     onNewSession: vi.fn(),
@@ -43,6 +50,44 @@ describe('statsView', () => {
     const clubCell = el.querySelector('.stats-table tbody td')
     expect(clubCell.textContent).toBe('SW')
     expect(el.textContent).not.toContain('undefined')
+  })
+
+  it('shows the session tolerance and evaluates with it, not the settings', () => {
+    const el = render({
+      session: {
+        id: 'session-1',
+        clubName: 'SW',
+        toleranceMode: 'percent',
+        tolerance: 10,
+        toleranceUnit: 'yd',
+        unit: 'yd',
+      },
+      // Settings still say 5 yd absolute – the session's 10 % must win.
+      settings: { unit: 'yd', threshold: 5, thresholdUnit: 'yd' },
+      shots: [
+        makeShot({ targetDistance: 80, actualDistance: 74 }),
+        makeShot({ id: 'shot-2', targetDistance: 80, actualDistance: 70 }),
+      ],
+    })
+
+    expect(el.querySelector('.session-tolerance').textContent).toContain('10 %')
+    const percentCard = el.querySelectorAll('.stat-card')[1]
+    expect(percentCard.textContent).toContain('50 %')
+  })
+
+  it('shows an absolute session tolerance converted for display', () => {
+    const el = render({
+      session: {
+        id: 'session-1',
+        clubName: 'SW',
+        toleranceMode: 'absolute',
+        tolerance: 5 / 0.9144,
+        toleranceUnit: 'yd',
+        unit: 'yd',
+      },
+    })
+
+    expect(el.querySelector('.session-tolerance').textContent).toContain('5 yd')
   })
 
   it('falls back to a placeholder when the shot has no club name', () => {

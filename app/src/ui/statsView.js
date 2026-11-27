@@ -1,15 +1,27 @@
 import { computeStats } from '../logic/stats.js'
+import { displayValue } from '../logic/units.js'
 
 export function renderStatsView({ session, shots, settings, onNewSession, onConfig, onOpenSessions, onUpdateShot, onDeleteShot }) {
   const el = document.createElement('section')
   el.className = 'view stats-view'
 
   const unit = settings?.unit ?? 'yd'
+  // The session carries its own immutable failure threshold; the settings are
+  // only the default for new sessions and must not be used here.
+  const toleranceMode = session?.toleranceMode ?? 'absolute'
+  const tolerance = session?.tolerance
+  const toleranceUnit = session?.toleranceUnit ?? session?.unit ?? unit
   const stats = computeStats(shots, {
-    threshold: settings?.threshold ?? 5,
-    thresholdUnit: settings?.thresholdUnit ?? 'm',
+    toleranceMode,
+    tolerance,
+    toleranceUnit,
     displayUnit: unit,
   })
+
+  const toleranceLabel =
+    toleranceMode === 'percent'
+      ? `${tolerance} %`
+      : `${displayValue(tolerance, toleranceUnit, unit)} ${unit}`
 
   const byClubRows = stats.byClub
     .map(
@@ -44,6 +56,8 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
     <header class="view-header">
       <h1>Session-Zusammenfassung</h1>
     </header>
+
+    <p class="session-tolerance">Fehlschlag-Schwelle: ${toleranceLabel}</p>
 
     ${shots.length === 0
       ? '<p class="empty-session">Keine Schläge aufgezeichnet.</p>'
