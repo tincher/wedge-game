@@ -68,8 +68,14 @@ describe('sessionsRepo', () => {
       rangeMin: 60,
       rangeMax: 110,
       unit: 'yd',
+      toleranceMode: 'absolute',
+      tolerance: 5 / 0.9144,
+      toleranceUnit: 'yd',
     })
     expect(session.clubName).toBe('SW')
+    expect(session.toleranceMode).toBe('absolute')
+    expect(session.tolerance).toBeCloseTo(5 / 0.9144, 10)
+    expect(session.toleranceUnit).toBe('yd')
     expect(session.endedAt).toBeNull()
     expect(session.syncStatus).toBe('pending')
 
@@ -93,6 +99,9 @@ describe('shotsRepo', () => {
       rangeMin: 60,
       rangeMax: 110,
       unit: 'yd',
+      toleranceMode: 'percent',
+      tolerance: 10,
+      toleranceUnit: 'yd',
     })
 
     const shot = await createShot({

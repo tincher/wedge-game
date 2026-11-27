@@ -4,6 +4,7 @@ import { createSession, endSession, getAllSessions } from '../repos/sessionsRepo
 import { createShot, deleteShot, getShotsBySession, getAllShots, updateShot } from '../repos/shotsRepo.js'
 import { createMachine, transition, states } from '../state/sessionMachine.js'
 import { randomInteger } from '../logic/randomTarget.js'
+import { convert } from '../logic/units.js'
 import { computeStats } from '../logic/stats.js'
 import { renderSetupView } from './setupView.js'
 import { renderSessionView } from './sessionView.js'
@@ -621,11 +622,24 @@ export async function initApp(container) {
     }
   }
 
-  async function handleStartSession({ clubId, rangeMin, rangeMax, mode }) {
+  async function handleStartSession({ clubId, rangeMin, rangeMax, mode, toleranceMode, tolerance }) {
     await run(
       (async () => {
         const club = state.clubs.find((c) => c.id === clubId)
         const targetDistance = randomInteger(rangeMin, rangeMax)
+
+        // Resolve the failure threshold for this session. An explicit setup
+        // override is already in the session unit (absolute) or percent.
+        // Otherwise the settings default applies: absolute values are
+        // converted exactly into the session unit (no rounding); percent
+        // values are unit-independent.
+        const sessionUnit = state.settings.unit
+        const sessionToleranceMode = toleranceMode ?? state.settings.thresholdMode ?? 'absolute'
+        const sessionTolerance =
+          tolerance ??
+          (sessionToleranceMode === 'percent'
+            ? state.settings.threshold
+            : convert(state.settings.threshold, state.settings.thresholdUnit, sessionUnit))
 
         // Unlock the shared feedback AudioContext inside the user gesture.
         unlockFeedbackAudio()
@@ -643,7 +657,10 @@ export async function initApp(container) {
           mode,
           rangeMin,
           rangeMax,
-          unit: state.settings.unit,
+          unit: sessionUnit,
+          toleranceMode: sessionToleranceMode,
+          tolerance: sessionTolerance,
+          toleranceUnit: sessionUnit,
         })
         state.machine = transition(createMachine(), {
           type: 'startSession',

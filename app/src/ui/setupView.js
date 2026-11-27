@@ -5,6 +5,12 @@ export function renderSetupView({ clubs, settings, onStartSession, onOpenConfig,
   el.className = 'view setup-view'
 
   const unit = settings?.unit ?? 'yd'
+  const thresholdMode = settings?.thresholdMode ?? 'absolute'
+  const thresholdUnit = settings?.thresholdUnit ?? 'm'
+  const threshold = settings?.threshold ?? 5
+  // Absolute defaults are shown in the session unit (converted only for
+  // display); the exact value is converted when the session starts.
+  const initialToleranceValue = thresholdMode === 'percent' ? threshold : displayValue(threshold, thresholdUnit, unit)
 
   el.innerHTML = `
     <header class="view-header">
@@ -42,6 +48,23 @@ export function renderSetupView({ clubs, settings, onStartSession, onOpenConfig,
         <label><input type="radio" name="mode" value="total"> Total</label>
       </fieldset>
 
+      <fieldset class="mode-select tolerance-select">
+        <legend>Fehlschlag-Schwelle</legend>
+        <label for="tolerance-mode">Modus</label>
+        <select id="tolerance-mode">
+          <option value="absolute" ${thresholdMode === 'absolute' ? 'selected' : ''}>Absolut</option>
+          <option value="percent" ${thresholdMode === 'percent' ? 'selected' : ''}>Prozentual vom Ziel</option>
+        </select>
+
+        <div class="range-row">
+          <div>
+            <label for="tolerance-value">Wert</label>
+            <input id="tolerance-value" type="number" inputmode="${thresholdMode === 'percent' ? 'decimal' : 'numeric'}" min="${thresholdMode === 'percent' ? '0.1' : '1'}" step="${thresholdMode === 'percent' ? 'any' : '1'}" value="${initialToleranceValue}">
+          </div>
+          <span class="unit-label" id="tolerance-unit">${thresholdMode === 'percent' ? '%' : unit}</span>
+        </div>
+      </fieldset>
+
       <button type="button" class="btn btn-primary btn-large" id="start-session" ${clubs.length === 0 ? 'disabled' : ''}>Session starten</button>
     </div>
   `
@@ -49,11 +72,22 @@ export function renderSetupView({ clubs, settings, onStartSession, onOpenConfig,
   const clubSelect = el.querySelector('#club-select')
   const rangeMinInput = el.querySelector('#range-min')
   const rangeMaxInput = el.querySelector('#range-max')
+  const toleranceModeSelect = el.querySelector('#tolerance-mode')
+  const toleranceValueInput = el.querySelector('#tolerance-value')
+  const toleranceUnitLabel = el.querySelector('#tolerance-unit')
 
   clubSelect?.addEventListener('change', () => {
     const option = clubSelect.selectedOptions[0]
     rangeMinInput.value = option.dataset.min
     rangeMaxInput.value = option.dataset.max
+  })
+
+  toleranceModeSelect?.addEventListener('change', () => {
+    const isPercent = toleranceModeSelect.value === 'percent'
+    toleranceUnitLabel.textContent = isPercent ? '%' : unit
+    toleranceValueInput.inputMode = isPercent ? 'decimal' : 'numeric'
+    toleranceValueInput.min = isPercent ? '0.1' : '1'
+    toleranceValueInput.step = isPercent ? 'any' : '1'
   })
 
   el.querySelector('#open-config')?.addEventListener('click', onOpenConfig)
@@ -70,7 +104,26 @@ export function renderSetupView({ clubs, settings, onStartSession, onOpenConfig,
       return
     }
 
-    onStartSession({ clubId: selected.value, rangeMin, rangeMax, mode })
+    const toleranceMode = toleranceModeSelect.value
+    const toleranceRaw = toleranceValueInput.value.trim()
+    const toleranceValue = Number(toleranceRaw)
+
+    if (toleranceRaw === '' || !Number.isFinite(toleranceValue) || toleranceValue <= 0) {
+      window.alert('Bitte eine gültige Fehlschlag-Schwelle größer als 0 eingeben.')
+      return
+    }
+    if (toleranceMode === 'absolute' && !Number.isInteger(toleranceValue)) {
+      window.alert('Die absolute Fehlschlag-Schwelle muss eine ganze Zahl sein.')
+      return
+    }
+
+    // Unchanged absolute defaults are passed as null so the exact settings
+    // value (in its own unit) is converted for the session instead of the
+    // rounded value shown in the input.
+    const toleranceChanged = toleranceMode !== thresholdMode || toleranceValue !== initialToleranceValue
+    const tolerance = toleranceMode === 'absolute' && !toleranceChanged ? null : toleranceValue
+
+    onStartSession({ clubId: selected.value, rangeMin, rangeMax, mode, toleranceMode, tolerance })
   })
 
   return el

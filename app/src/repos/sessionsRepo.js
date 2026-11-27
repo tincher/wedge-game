@@ -15,7 +15,17 @@ export async function getSession(id) {
   return db.get('sessions', id)
 }
 
-export async function createSession({ clubId, clubName, mode, rangeMin, rangeMax, unit }) {
+export async function createSession({
+  clubId,
+  clubName,
+  mode,
+  rangeMin,
+  rangeMax,
+  unit,
+  toleranceMode,
+  tolerance,
+  toleranceUnit,
+}) {
   const db = await getDB()
   const session = {
     id: newId(),
@@ -25,6 +35,13 @@ export async function createSession({ clubId, clubName, mode, rangeMin, rangeMax
     rangeMin,
     rangeMax,
     unit,
+    // Immutable failure threshold for this session. `toleranceMode` is
+    // 'absolute' (tolerance in toleranceUnit) or 'percent' (tolerance is a
+    // share of the target distance); toleranceUnit is always the session unit
+    // so exports/sync can fill the column uniformly.
+    toleranceMode,
+    tolerance,
+    toleranceUnit,
     startedAt: new Date().toISOString(),
     endedAt: null,
     syncStatus: 'pending',

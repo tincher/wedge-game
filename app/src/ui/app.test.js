@@ -16,8 +16,8 @@ vi.mock('../repos/clubsRepo.js', () => ({
 }))
 
 vi.mock('../repos/settingsRepo.js', () => ({
-  getSettings: vi.fn(() => Promise.resolve({ unit: 'yd', threshold: 5, thresholdUnit: 'yd', ttsLang: 'de-DE', voiceEnabled: true })),
-  updateSettings: vi.fn((updates) => Promise.resolve({ unit: 'yd', threshold: 5, thresholdUnit: 'yd', ttsLang: 'de-DE', voiceEnabled: true, ...updates })),
+  getSettings: vi.fn(() => Promise.resolve({ unit: 'yd', thresholdMode: 'absolute', threshold: 5, thresholdUnit: 'm', ttsLang: 'de-DE', voiceEnabled: true })),
+  updateSettings: vi.fn((updates) => Promise.resolve({ unit: 'yd', thresholdMode: 'absolute', threshold: 5, thresholdUnit: 'm', ttsLang: 'de-DE', voiceEnabled: true, ...updates })),
 }))
 
 vi.mock('../repos/sessionsRepo.js', () => ({
@@ -123,6 +123,7 @@ vi.mock('../voice/asr.js', () => ({
 }))
 
 const { initApp } = await import('./app.js')
+const settingsRepo = await import('../repos/settingsRepo.js')
 
 describe('app', () => {
   let container
@@ -185,6 +186,7 @@ describe('app', () => {
     mockShots.length = 0
     mockShotId = 0
     mockSessions.length = 0
+    settingsRepo.updateSettings.mockClear()
     vi.useFakeTimers()
 
     originalSpeechSynthesis = globalThis.speechSynthesis
@@ -248,6 +250,47 @@ describe('app', () => {
 
     expect(continuousCaptureOptions.length).toBe(1)
     expect(continuousCaptureActive).toBe(true)
+  })
+
+  it('stores the settings threshold converted exactly into the session unit', async () => {
+    await initApp(container)
+    capturedSetupViewProps.onStartSession({
+      clubId: 'club-1',
+      rangeMin: 60,
+      rangeMax: 110,
+      mode: 'carry',
+      toleranceMode: 'absolute',
+      tolerance: null,
+    })
+    await vi.waitFor(() => {
+      if (mockSessions.length === 0) throw new Error('session not created yet')
+    })
+
+    // 5 m default in a yard session: 5 / 0.9144, not the rounded 5 yd.
+    expect(mockSessions[0].toleranceMode).toBe('absolute')
+    expect(mockSessions[0].toleranceUnit).toBe('yd')
+    expect(mockSessions[0].tolerance).toBeCloseTo(5 / 0.9144, 10)
+  })
+
+  it('stores a setup override only on the session', async () => {
+    await initApp(container)
+    capturedSetupViewProps.onStartSession({
+      clubId: 'club-1',
+      rangeMin: 60,
+      rangeMax: 110,
+      mode: 'carry',
+      toleranceMode: 'percent',
+      tolerance: 12,
+    })
+    await vi.waitFor(() => {
+      if (mockSessions.length === 0) throw new Error('session not created yet')
+    })
+
+    expect(mockSessions[0].toleranceMode).toBe('percent')
+    expect(mockSessions[0].tolerance).toBe(12)
+    expect(mockSessions[0].toleranceUnit).toBe('yd')
+    // Settings are untouched by the session override.
+    expect(settingsRepo.updateSettings).not.toHaveBeenCalled()
   })
 
   it('transitions to confirming-countdown on voice result and starts countdown after the announcement', async () => {

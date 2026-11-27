@@ -8,9 +8,15 @@ const DB_VERSION = 1
  *
  * Object stores:
  *  - clubs:    { id, name, minDistance, maxDistance, unit }
- *  - settings: { id: "global", unit, threshold, thresholdUnit, ttsLang, serverUrl }
- *  - sessions: { id, clubId, clubName, mode, rangeMin, rangeMax, unit, startedAt, endedAt, syncStatus }
+ *  - settings: { id: "global", unit, thresholdMode, threshold, thresholdUnit, ttsLang, serverUrl }
+ *  - sessions: { id, clubId, clubName, mode, rangeMin, rangeMax, unit,
+ *                toleranceMode, tolerance, toleranceUnit, startedAt, endedAt, syncStatus }
  *  - shots:    { id, sessionId, clubId, clubName, targetDistance, actualDistance, unit, mode, createdAt, syncStatus }
+ *
+ * `toleranceMode` ('absolute' | 'percent') and `tolerance` (distance in
+ * `toleranceUnit` or percent of the target) are copied from the settings at
+ * session start, may be overridden in the setup, and never change afterwards.
+ * Only record fields were added after v1 – no store/index migration needed.
  */
 export async function openWedgeDB() {
   return openDB(DB_NAME, DB_VERSION, {
