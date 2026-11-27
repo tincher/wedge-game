@@ -1,0 +1,63 @@
+# Wedge Game – Zwei-Container-Deployment.
+#
+# Default: plain Umgebungsvariablen, kein varlock nötig. Werte kommen aus der
+# Shell oder aus einer gitignorierten .env-Datei neben diesem Compose-File.
+# Secrets stehen nie in dieser Datei – WEDGE_SYNC_SECRET wird nur referenziert.
+#
+# Optionaler varlock-Modus (Schema-Validierung + Log-Redaktion):
+#   docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d
+
+name: wedge-game
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    image: wedge-game-web:local
+    ports:
+      # Genau ein öffentlicher HTTP-Port; TLS terminiert extern.
+      - "${WEDGE_HTTP_PORT:-8080}:80"
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    image: wedge-game-server:local
+    environment:
+      # Defaults für den Container; Werte der Shell bzw. .env gewinnen.
+      WEDGE_HOST: "${WEDGE_HOST:-0.0.0.0}"
+      WEDGE_PORT: "${WEDGE_PORT:-8000}"
+      # SQLite liegt im Volume; der Storage-Zugriff bleibt austauschbar.
+      WEDGE_DB_PATH: "${WEDGE_DB_PATH:-/data/wedge.db}"
+      WEDGE_ENV: "${WEDGE_ENV:-production}"
+    # Secrets stehen nie in dieser Datei. Eine gitignorierte .env neben dem
+    # Compose-File (optional) liefert z. B. WEDGE_SYNC_SECRET; fehlt sie,
+    # startet der Stack trotzdem. Im varlock-Modus kommt der Wert stattdessen
+    # aus dem gemounteten .env.local.
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - wedge-data:/data
+    expose:
+      - "8000"
+    healthcheck:
+      # Python ist im Image; kein curl nötig.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  wedge-data:

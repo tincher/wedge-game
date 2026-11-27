@@ -1,0 +1,22 @@
+# Optionaler varlock-Modus – nur ein Override des Server-Service.
+#
+# Der Override tauscht ausschließlich den Entrypoint (varlock run --) und
+# mountet die Konfigurations-Oberfläche. Die gemeinsame Konfiguration bleibt
+# in docker-compose.yml, damit beide Modi nicht auseinanderlaufen.
+#
+# Start:
+#   docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d
+#
+# Voraussetzung: .env.local existiert neben dem Compose-File (gitignoriert,
+# Werte idealerweise mit `varlock encrypt --file .env.local` verschlüsselt).
+
+services:
+  server:
+    entrypoint: ["varlock", "run", "--", "/usr/local/bin/wedge-server"]
+    volumes:
+      # varlock liest das Schema aus dem Arbeitsverzeichnis (/app) und
+      # validiert die Konfiguration beim Container-Start.
+      - ./.env.schema:/app/.env.schema:ro
+      # Lokale Werte/Overrides (nie committet). Fehlt die Datei, legt Docker
+      # ein Verzeichnis an und der Start scheitert – siehe README.
+      - ./.env.local:/app/.env.local:ro
