@@ -2,18 +2,23 @@
 
 ## Purpose
 
-Nimmt die auf dem Handy aufgezeichneten Übungsdaten (Schläger, Sessions, Schläge) serverseitig entgegen, validiert sie und speichert sie dauerhaft und duplikatfrei in SQLite.
+Nimmt die auf dem Gerät aufgezeichneten Übungsdaten (Schläger, Sessions inkl. Toleranz, Schläge) serverseitig entgegen, validiert sie und speichert sie dauerhaft und duplikatfrei in SQLite – secret-geschützt und öffentlich betreibbar.
 
 ## ADDED Requirements
 
 ### Requirement: Sync-Endpunkt mit ACK
 
-Der Server SHALL einen Endpunkt `POST /api/sync` bereitstellen, der einen Batch aus `clubs`, `sessions` und `shots` (JSON) entgegennimmt, alle Datensätze in einer Transaktion speichert und mit den IDs aller gespeicherten Datensätze antwortet (`ackedSessionIds`, `ackedShotIds`, `ackedClubIds`).
+Der Server SHALL einen Endpunkt `POST /api/sync` bereitstellen, der einen Batch aus `clubs`, `sessions` und `shots` (JSON) entgegennimmt, alle Datensätze in einer Transaktion speichert und mit den IDs aller gespeicherten Datensätze antwortet (`ackedSessionIds`, `ackedShotIds`, `ackedClubIds`). Sessions SHALL die Toleranz-Felder (`toleranceMode`, `tolerance`, `toleranceUnit`) enthalten und speichern.
 
 #### Scenario: Erfolgreicher Batch-Upload
 
-- **WHEN** ein gültiger Batch mit 1 Club, 1 Session und 10 Schlägen gesendet wird
+- **WHEN** ein gültiger Batch mit 1 Club, 1 Session (inkl. Toleranz-Feldern) und 10 Schlägen gesendet wird
 - **THEN** antwortet der Server mit HTTP 200 und allen 12 IDs in den ACK-Listen, und die Datensätze sind in der Datenbank
+
+#### Scenario: Toleranz wird mitgespeichert
+
+- **WHEN** eine Session mit toleranceMode=percent und tolerance=10 gespeichert wird
+- **THEN** liegen Modus, Wert und Einheit der Toleranz in der Datenbank und stehen für Auswertungen (z. B. Export) zur Verfügung
 
 ### Requirement: Idempotente Speicherung
 
@@ -35,7 +40,7 @@ Der Server MUST Pflichtfelder und Datentypen aller Datensätze validieren. Bei m
 
 ### Requirement: Dauerhafte Persistenz
 
-Die Daten SHALL in einer SQLite-Datei gespeichert werden, deren Pfad per Umgebungsvariable `WEDGE_DB_PATH` konfigurierbar ist (Default `server/data/wedge.db`). Daten MUST einen Server-Neustart überstehen.
+Die Daten SHALL in einer SQLite-Datei gespeichert werden, deren Pfad per Umgebungsvariable `WEDGE_DB_PATH` konfigurierbar ist (Default `server/data/wedge.db`). Daten MUST einen Server-Neustart überstehen. Der Datenbankzugriff SHALL über eine austauschbare Storage-Schicht erfolgen, sodass ein späterer Wechsel (z. B. Postgres) die API nicht verändert.
 
 #### Scenario: Neustart-sichere Daten
 
@@ -51,11 +56,26 @@ Club-Datensätze SHALL der Server per Upsert speichern (aktualisieren bei gleich
 - **WHEN** ein bereits gespeicherter Club mit gleicher ID aber neuem Namen erneut gesendet wird
 - **THEN** aktualisiert der Server Name und Range, ohne die zugehörigen historischen Schläge zu verändern
 
-### Requirement: Betrieb im Heimnetz
+### Requirement: Öffentlicher Betrieb mit Shared Secret
 
-Der Server SHALL ohne Authentifizierung im Heimnetz betrieben werden und über eine konfigurierbare Host/Port-Kombination erreichbar sein (Reverse-Proxy unter `wedge.internal` liegt außerhalb dieses Systems).
+Der Sync-Endpunkt MUST per `Authorization: Bearer <secret>` gegen das serverseitig konfigurierte `WEDGE_SYNC_SECRET` (Umgebungsvariable) geprüft werden. Fehlendes oder falsches Secret SHALL mit HTTP 401 beantwortet werden. Ist kein Secret konfiguriert, MUST jeder Sync abgelehnt werden (fail closed). `GET /api/health` SHALL ohne Authentifizierung erreichbar bleiben. Der Server SHALL öffentlich (z. B. hinter Cloudflare mit TLS-Terminierung) betreibbar sein; Host/Port sind konfigurierbar.
 
-#### Scenario: Health-Check erreichbar
+#### Scenario: Sync mit gültigem Secret
+
+- **WHEN** ein Batch mit korrektem Bearer-Secret gesendet wird
+- **THEN** wird er verarbeitet und mit ACKs beantwortet
+
+#### Scenario: Sync ohne oder mit falschem Secret
+
+- **WHEN** ein Batch ohne oder mit falschem Bearer-Secret gesendet wird
+- **THEN** antwortet der Server mit HTTP 401 und speichert nichts
+
+#### Scenario: Fail closed ohne konfiguriertes Secret
+
+- **WHEN** der Server ohne `WEDGE_SYNC_SECRET` läuft und ein Sync (mit beliebigem Secret) eingeht
+- **THEN** wird der Sync abgelehnt und nichts gespeichert
+
+#### Scenario: Health-Check bleibt offen
 
 - **WHEN** `GET /api/health` aufgerufen wird
-- **THEN** antwortet der Server mit HTTP 200 und `{"status": "ok"}` ohne jede Authentifizierung
+- **THEN** antwortet der Server mit HTTP 200 und `{"status": "ok"}` ohne Authentifizierung

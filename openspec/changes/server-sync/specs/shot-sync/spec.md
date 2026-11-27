@@ -2,61 +2,100 @@
 
 ## Purpose
 
-Überträgt die lokal aufgezeichneten Übungsdaten auf Knopfdruck zum Heimserver und löscht sie lokal erst, nachdem der Server den Empfang gesichert bestätigt hat – ein Datenverlust ist dabei ausgeschlossen.
+Überträgt die lokal aufgezeichneten Übungsdaten automatisch oder manuell zum konfigurierten Server und markiert sie erst nach gesicherter Bestätigung als synced – Datenverlust ist ausgeschlossen; eine optionale Aufbewahrung entfernt nur bestätigte, alte Sessions und nur bei erreichbarem Server.
 
 ## ADDED Requirements
 
-### Requirement: Manueller Upload mit Fortschritt
+### Requirement: Sync-Konfiguration, standardmäßig aus
 
-Die App SHALL einen Upload-Button bereitstellen, der die Anzahl ausstehender Datensätze anzeigt und auf Betätigung alle `pending`-Datensätze (Clubs, Sessions, Schläge) als Batch an die konfigurierte Server-URL sendet. Während des Uploads ist der Button deaktiviert.
+Sync SHALL in den Einstellungen konfigurierbar und standardmäßig **aus** sein. Zum Aktivieren SHALL der Nutzer eine Server-URL (Default: vorgefüllt mit der öffentlichen Cloudflare-URL des eigenen Deployments; Self-Hoster tragen ihre eigene URL ein; Entwicklung: `tincher.de`) und das Shared Secret eingeben; die App bietet einen Verbindungstest (Health-Endpunkt). Ist Sync nicht konfiguriert oder aus, findet kein Sync statt und die App verhält sich vollständig lokal. Eine leere URL gilt als "nicht konfiguriert" – die URL muss immer explizit gesetzt sein (kein same-origin-Fallback auf `/api`).
 
-#### Scenario: Upload zeigt ausstehende Anzahl
+#### Scenario: Frische Installation ist offline-first
 
-- **WHEN** 15 Schläge in 2 Sessions lokal als `pending` gespeichert sind
-- **THEN** zeigt der Sync-Bereich die Anzahl der ausstehenden Datensätze an und der Button startet den Upload
+- **WHEN** die App frisch installiert ist
+- **THEN** ist Sync aus, es werden keine Netzwerkzugriffe für Sync unternommen, und alle Funktionen arbeiten lokal
 
-### Requirement: Bestätigungsbasierte lokale Löschung
+#### Scenario: Sync aktivieren
 
-Nach erfolgreicher Antwort (HTTP 200 mit ACK-Listen) SHALL die App lokal exakt die Datensätze löschen, deren IDs in den ACK-Listen enthalten sind – und niemals andere. Die Löschung erfolgt erst nach vollständigem Empfang und erfolgreicher Auswertung der Antwort.
+- **WHEN** der Nutzer Sync aktiviert, eine Server-URL und das Secret eingibt und den Verbindungstest auslöst
+- **THEN** zeigt die App das Ergebnis des Tests (erreichbar/Fehler), ohne lokale Daten zu verändern
 
-#### Scenario: Nur bestätigte Datensätze werden gelöscht
+### Requirement: Automatische Sync-Auslöser
+
+Bei konfiguriertem, aktiviertem Sync SHALL die App automatisch synchronisieren: (a) beim Öffnen der App, wenn das Gerät online ist, und (b) am Ende jeder Session, wenn das Gerät online ist. Zusätzlich SHALL ein manueller Upload-Button mit Anzeige der ausstehenden Datensätze bestehen. Während eines Uploads ist kein zweiter gleichzeitig möglich (Inflight-Guard).
+
+#### Scenario: Sync beim App-Öffnen
+
+- **WHEN** die App mit aktiviertem Sync und bestehender Netzwerkverbindung geöffnet wird und pending-Datensätze existieren
+- **THEN** startet automatisch ein Upload der pending-Datensätze
+
+#### Scenario: Sync am Session-Ende
+
+- **WHEN** der Nutzer eine Session beendet und das Gerät online ist (Sync aktiviert)
+- **THEN** startet automatisch ein Upload der pending-Datensätze
+
+#### Scenario: Offline bleibt alles lokal
+
+- **WHEN** die App offline geöffnet oder eine Session offline beendet wird
+- **THEN** findet kein Sync statt, alle Daten bleiben lokal pending, und der Spielflow ist uneingeschränkt nutzbar
+
+### Requirement: Bestätigungsbasierte Markierung statt Löschung
+
+Nach erfolgreicher Antwort (HTTP 200 mit ACK-Listen) SHALL die App lokal exakt die Datensätze als `synced` markieren, deren IDs in den ACK-Listen enthalten sind – und niemals andere. Der Sync-Vorgang selbst löscht keine lokalen Daten.
+
+#### Scenario: Nur bestätigte Datensätze werden markiert
 
 - **WHEN** der Server 10 von 15 gesendeten Schlag-IDs bestätigt
-- **THEN** löscht die App lokal genau diese 10 Schläge und behält die übrigen 5 als `pending`
+- **THEN** markiert die App genau diese 10 Schläge als `synced`; die übrigen 5 bleiben `pending`
 
-#### Scenario: Erfolgreicher Voll-Upload
+#### Scenario: Voll-Upload lässt Historie intakt
 
 - **WHEN** alle gesendeten IDs bestätigt wurden
-- **THEN** sind lokal keine `pending`-Datensätze mehr vorhanden und die App zeigt eine Erfolgsmeldung mit Zeitpunkt und Anzahl
+- **THEN** sind keine `pending`-Datensätze mehr vorhanden, alle bleiben lokal gespeichert und die App zeigt eine Erfolgsmeldung mit Zeitpunkt und Anzahl
 
 ### Requirement: Kein Datenverlust bei Fehlern
 
-Bei Netzwerkfehlern, Timeouts, HTTP-Fehlerstatus, ungültigen oder unvollständigen Antworten MUST die App alle lokalen Daten unverändert behalten und eine verständliche Fehlermeldung anzeigen; ein erneuter Upload bleibt möglich.
+Bei Netzwerkfehlern, Timeouts, HTTP-Fehlerstatus (inkl. 401), ungültigen oder unvollständigen Antworten MUST die App alle lokalen Daten unverändert behalten (Status `pending`) und eine verständliche Fehlermeldung anzeigen; ein erneuter Sync bleibt möglich.
 
-#### Scenario: Upload im Flugmodus schlägt fehl
+#### Scenario: Sync im Flugmodus schlägt fehl
 
-- **WHEN** der Upload bei ausgeschaltetem Netzwerk gestartet wird
+- **WHEN** ein Sync bei ausgeschaltetem Netzwerk ausgelöst wird
 - **THEN** zeigt die App eine Fehlermeldung und alle Datensätze bleiben lokal als `pending` erhalten
 
-### Requirement: Konfigurierbare Server-Adresse
+#### Scenario: Falsches Secret
 
-Die App SHALL die Server-URL in den Einstellungen konfigurierbar machen (Default `http://wedge.internal`) und einen Verbindungstest anbieten, der den Health-Endpunkt aufruft und das Ergebnis anzeigt.
+- **WHEN** der Server den Sync mit 401 ablehnt
+- **THEN** bleiben alle Daten lokal unverändert und die App zeigt eine verständliche Fehlermeldung (Hinweis auf URL/Secret)
 
-#### Scenario: Verbindungstest erfolgreich
+### Requirement: Speichermodus und Aufbewahrung
 
-- **WHEN** der Nutzer im Heimnetz den Verbindungstest auslöst
-- **THEN** zeigt die App an, dass der Server erreichbar ist
+Die App SHALL einen Speichermodus anbieten: "local first" (Default) behält alle Daten dauerhaft lokal; "minimal local" entfernt synced Sessions, die älter als die Aufbewahrungsfrist sind. Die Frist SHALL konfigurierbar sein (Default 30 Tage), bemessen ab dem Startzeitpunkt der Session. Entfernt SHALL ausschließlich werden: (a) nur Sessions mit Status `synced` (inkl. ihrer Schläge), (b) nur nach erfolgreichem Server-Kontakt (Sync/Verbindungstest), (c) nur im Modus "minimal local". Ist Sync aus oder der Server nicht erreichbar, wird nichts entfernt; unsynced Daten werden nie automatisch entfernt.
 
-#### Scenario: Server nicht erreichbar
+#### Scenario: Local first behält alles
 
-- **WHEN** der Verbindungstest außerhalb des Heimnetzes ausgelöst wird
-- **THEN** zeigt die App eine verständliche Fehlermeldung, ohne etwas an den lokalen Daten zu ändern
+- **WHEN** der Speichermodus "local first" ist und Sessions synced sind
+- **THEN** bleiben alle Sessions und Schläge dauerhaft lokal gespeichert
+
+#### Scenario: Minimal local räumt nach erfolgreichem Sync auf
+
+- **WHEN** der Modus "minimal local" mit Frist 30 Tage ist, eine synced Session 40 Tage alt ist und ein Sync erfolgreich war
+- **THEN** wird diese Session mit ihren Schlägen lokal entfernt; neuere und unsynced Sessions bleiben
+
+#### Scenario: Server nicht erreichbar – keine Entfernung
+
+- **WHEN** der Modus "minimal local" ist, aber der Server nicht erreichbar ist
+- **THEN** wird nichts lokal entfernt, auch keine alten synced Sessions
+
+#### Scenario: Frist konfigurieren
+
+- **WHEN** der Nutzer die Aufbewahrungsfrist auf 60 Tage setzt
+- **THEN** werden im Modus "minimal local" erst synced Sessions entfernt, die älter als 60 Tage sind
 
 ### Requirement: Sync-Status-Anzeige
 
-Die App SHALL den Zeitpunkt und die Anzahl der Datensätze des letzten erfolgreichen Uploads dauerhaft anzeigen.
+Die App SHALL den Zeitpunkt und die Anzahl der Datensätze des letzten erfolgreichen Syncs dauerhaft anzeigen, sowie die Anzahl ausstehender Datensätze.
 
 #### Scenario: Letzter Sync sichtbar
 
-- **WHEN** der Nutzer den Sync-Bereich nach einem erfolgreichen Upload öffnet
+- **WHEN** der Nutzer den Sync-Bereich nach einem erfolgreichen Sync öffnet
 - **THEN** sieht er Zeitpunkt und Anzahl der zuletzt übertragenen Datensätze, auch nach einem App-Neustart
