@@ -88,7 +88,7 @@ curl -sSfL https://varlock.dev/install.sh | sh
   ```
 
   Git-Hooks liegen im gemeinsamen Git-Verzeichnis (`git-common-dir`) und gelten damit für master **und alle Worktrees/Sessions** – eine Änderung wirkt überall.
-- **Hook blockiert fail closed:** Fehlt varlock oder ist es nicht ausführbar (z. B. weil eine nono-Sandbox `~/.config/varlock/bin/varlock` verweigert), bricht der Hook den Commit ab und nennt die Remediation: Install-One-Liner, erlaubte Kopie unter `~/.cache/varlock/bin` per PATH voranstellen oder opencode via `nono run --allow …` mit erlaubtem varlock-Verzeichnis starten.
+- **Hook blockiert fail closed:** Der Hook probiert varlock aus PATH und – falls das nicht startet – automatisch die erlaubte Sandbox-Kopie `~/.cache/varlock/bin/varlock` mit `XDG_CONFIG_HOME=~/.cache/varlock/xdg`; ein genutzter Fallback wird in einer Zeile gemeldet. Startet kein Kandidat oder scheitert der Scan ohne Secret-Fund, bricht der Commit mit Remediation ab (Install-One-Liner, PATH-/XDG-Hinweis, `nono run --allow …`); nur echte Scan-Funde werden als Fund gemeldet.
 - **Escape Hatch:** `WEDGE_SKIP_LEAK_SCAN=1 git commit …` überspringt den Scan mit lauter Warnung – nur für bewusste Einzelfälle und nie für echte Secret-Werte.
 
 - **Redaktion:** Prozesse unter `varlock run` geben `@sensitive`-Werte nur redigiert aus; das gilt auch für Server-/Container-Logs.

@@ -39,7 +39,7 @@ Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) �
   sh scripts/install-hooks.sh
   ```
 
-  Fehlt varlock oder verweigert die Umgebung (z. B. nono-Sandbox) die Ausführung, blockiert der Hook den Commit und nennt die Remediation. Bewusster Einzelfall: `WEDGE_SKIP_LEAK_SCAN=1 git commit …` überspringt den Scan mit lauter Warnung.
+  Fehlt varlock oder verweigert die Umgebung (z. B. nono-Sandbox) die Ausführung, probiert der Hook automatisch eine erlaubte Kopie unter `~/.cache/varlock/bin` inklusive `XDG_CONFIG_HOME` und blockiert andernfalls mit Remediation. Bewusster Einzelfall: `WEDGE_SKIP_LEAK_SCAN=1 git commit …` überspringt den Scan mit lauter Warnung.
 
 - **Agent-Skill:** Der Varlock-Skill für OpenCode liegt unter [`.opencode/skills/varlock/SKILL.md`](.opencode/skills/varlock/SKILL.md) und bringt Schema-Checkliste, CLI-Nutzung und `--agent`-Flags mit.
 
