@@ -2,8 +2,8 @@
 
 ## 1. Server: Datenbankschicht
 
-- [ ] 1.1 DB-Modul `db.py` als austauschbare Storage-Schicht: Verbindung über `WEDGE_DB_PATH` (Default `server/data/wedge.db`), Schema per `CREATE TABLE IF NOT EXISTS` für `clubs`, `sessions` (inkl. `tolerance_mode`, `tolerance`, `tolerance_unit`), `shots` gemäß design.md. Verify: pytest legt temporäre DB an und prüft Tabellen und Toleranz-Spalten
-- [ ] 1.2 Insert-Funktionen: `INSERT OR IGNORE` für sessions/shots, Upsert für clubs, transaktional; Abfragen für Bestand und Einzel-Sessions (Basis für `server-csv-export`). Verify: pytest – Insert, doppelter Insert (kein Duplikat), Club-Upsert grün
+- [x] 1.1 DB-Modul `db.py` als austauschbare Storage-Schicht: Verbindung über `WEDGE_DB_PATH` (Default `server/data/wedge.db`), Schema per `CREATE TABLE IF NOT EXISTS` für `clubs`, `sessions` (inkl. `tolerance_mode`, `tolerance`, `tolerance_unit`), `shots` gemäß design.md. Verify: pytest legt temporäre DB an und prüft Tabellen und Toleranz-Spalten
+- [x] 1.2 Insert-Funktionen: `INSERT OR IGNORE` für sessions/shots, Upsert für clubs, transaktional; Abfragen für Bestand und Einzel-Sessions (Basis für `server-csv-export`). Verify: pytest – Insert, doppelter Insert (kein Duplikat), Club-Upsert grün
 
 ## 2. Server: Sync-Endpunkt und Auth
 
