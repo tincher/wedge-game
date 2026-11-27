@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, TypedDict, cast
 
 if TYPE_CHECKING:
     from typing import Literal
+    from typing_extensions import NotRequired
 
     ENV: EnvAttrs
 
@@ -30,6 +31,13 @@ class Env(TypedDict):
     Sync-Secrets); Dev und Prod nutzen nie denselben Secret-Wert.
 
     Valid values: \"development\" | \"production\"
+    """
+    WEDGE_SYNC_SECRET: NotRequired[str]
+    """Shared Secret für die Bearer-Prüfung des Sync-Endpunkts (server-sync).
+    Kein Default: der Wert kommt aus .env.local (Dev, verschlüsselt) bzw. aus
+    einer plain Umgebungsvariable im Container (Prod, eigener Wert).
+
+    🔐 Sensitive
     """
 
 
@@ -72,9 +80,19 @@ class EnvAttrs:
         """
         return self._values["WEDGE_ENV"]
 
+    @property
+    def WEDGE_SYNC_SECRET(self) -> str | None:
+        """Shared Secret für die Bearer-Prüfung des Sync-Endpunkts (server-sync).
+        Kein Default: der Wert kommt aus .env.local (Dev, verschlüsselt) bzw. aus
+        einer plain Umgebungsvariable im Container (Prod, eigener Wert).
+
+        🔐 Sensitive
+        """
+        return self._values.get("WEDGE_SYNC_SECRET")
+
 
 # Keys whose values are sensitive — use this to build your own redaction / leak-scanning.
-SENSITIVE_KEYS: frozenset[str] = frozenset()
+SENSITIVE_KEYS: frozenset[str] = frozenset({"WEDGE_SYNC_SECRET"})
 
 
 def load_env() -> Env:
