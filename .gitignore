@@ -10,6 +10,23 @@ server/models/*
 .DS_Store
 app/certs/
 
+# Impeccable: shared project artifacts stay tracked, local state does not.
+.impeccable/*
+!.impeccable/config.json
+!.impeccable/design.json
+!.impeccable/live/
+.impeccable/live/*
+!.impeccable/live/config.json
+!.impeccable/surfaces/
+.impeccable/surfaces/*
+!.impeccable/surfaces/*.md
+!.impeccable/critique/
+.impeccable/critique/*
+!.impeccable/critique/ignore.md
+
+# Impeccable engine binary: platform-specific, downloaded by the launcher.
+.opencode/skills/impeccable/scripts/bin/
+
 # varlock: Schema ist die committete Konfigurations-Oberfläche,
 # lokale Werte (verschlüsselt) bleiben außerhalb von Git.
 .env
