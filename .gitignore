@@ -9,3 +9,10 @@ server/models/*
 !server/models/.gitkeep
 .DS_Store
 app/certs/
+
+# varlock: Schema ist die committete Konfigurations-Oberfläche,
+# lokale Werte (verschlüsselt) bleiben außerhalb von Git.
+.env
+.env.local
+.env.*.local
+!.env.schema
