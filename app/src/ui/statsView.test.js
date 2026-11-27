@@ -102,6 +102,18 @@ describe('statsView', () => {
     expect(onOpenSessions).toHaveBeenCalled()
   })
 
+  it('offers a CSV export button for the displayed session', () => {
+    const onExportCsv = vi.fn()
+    const el = render({ onExportCsv })
+
+    const button = el.querySelector('#export-session-csv')
+    expect(button).not.toBeNull()
+    expect(button.textContent).toBe('CSV exportieren')
+
+    button.click()
+    expect(onExportCsv).toHaveBeenCalledWith('session-1')
+  })
+
   it('calls onDeleteShot when delete is clicked', () => {
     const onDeleteShot = vi.fn()
     const el = render({ onDeleteShot })

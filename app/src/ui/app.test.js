@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 let capturedSessionViewProps = null
 let capturedStatsViewProps = null
 let capturedSetupViewProps = null
+let capturedConfigViewProps = null
 
 const mockShots = []
 let mockShotId = 0
@@ -81,7 +82,10 @@ vi.mock('./sessionView.js', () => ({
 }))
 
 vi.mock('./configView.js', () => ({
-  renderConfigView: vi.fn(() => document.createElement('div')),
+  renderConfigView: vi.fn((props) => {
+    capturedConfigViewProps = props
+    return document.createElement('div')
+  }),
 }))
 
 vi.mock('./statsView.js', () => ({
@@ -132,9 +136,19 @@ vi.mock('../sync/retention.js', () => ({
   runRetentionCleanup: vi.fn(() => Promise.resolve({ removed: 0 })),
 }))
 
+vi.mock('../export/csvExportService.js', () => ({
+  exportSessionCsv: vi.fn(() =>
+    Promise.resolve({ ok: true, fileName: 'wedge-session-2026-11-27.csv', rowCount: 1 })
+  ),
+  exportAllSessionsCsv: vi.fn(() =>
+    Promise.resolve({ ok: true, fileName: 'wedge-all-sessions-2026-11-27.csv', rowCount: 1 })
+  ),
+}))
+
 const { initApp } = await import('./app.js')
 const settingsRepo = await import('../repos/settingsRepo.js')
 const syncService = await import('../sync/syncService.js')
+const csvExportService = await import('../export/csvExportService.js')
 
 describe('app', () => {
   let container
@@ -192,6 +206,7 @@ describe('app', () => {
     capturedStatsViewProps = null
     capturedSetupViewProps = null
     capturedSessionsViewProps = null
+    capturedConfigViewProps = null
     continuousCaptureOptions.length = 0
     continuousCaptureActive = false
     mockShots.length = 0
@@ -210,6 +225,8 @@ describe('app', () => {
       })
     )
     syncService.syncNow.mockClear()
+    csvExportService.exportSessionCsv.mockClear()
+    csvExportService.exportAllSessionsCsv.mockClear()
     vi.useFakeTimers()
 
     originalSpeechSynthesis = globalThis.speechSynthesis
@@ -781,5 +798,34 @@ describe('app', () => {
     capturedSessionViewProps.onEndSession()
 
     await vi.waitFor(() => expect(syncService.syncNow).toHaveBeenCalledTimes(1))
+  })
+
+  it('exports the displayed session from the stats view', async () => {
+    await initApp(container)
+    await startSession()
+
+    continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
+    await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
+    await vi.advanceTimersByTimeAsync(3100)
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
+
+    capturedSessionViewProps.onEndSession()
+    await vi.waitFor(() => capturedStatsViewProps !== null)
+
+    await capturedStatsViewProps.onExportCsv('session-1')
+    expect(csvExportService.exportSessionCsv).toHaveBeenCalledWith('session-1')
+  })
+
+  it('exports all sessions from the settings view', async () => {
+    await initApp(container)
+
+    await capturedSetupViewProps.onOpenConfig()
+    await vi.waitFor(() => {
+      if (capturedConfigViewProps === null) throw new Error('config view not rendered yet')
+    })
+
+    await capturedConfigViewProps.onExportAll()
+    expect(csvExportService.exportAllSessionsCsv).toHaveBeenCalledTimes(1)
   })
 })

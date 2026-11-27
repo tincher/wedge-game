@@ -90,8 +90,7 @@ describe('configView threshold settings', () => {
   })
 })
 
-describe('configView sync settings', () => {
-  it('renders sync off by default with local-first and 30 days', () => {
+describe('configView sync settings', () => {  it('renders sync off by default with local-first and 30 days', () => {
     const el = render()
 
     expect(el.querySelector('#settings-sync-enabled').checked).toBe(false)
@@ -175,5 +174,59 @@ describe('configView sync settings', () => {
     expect(el.querySelector('#sync-test-result').textContent).toContain('erreichbar')
     expect(el.querySelector('#settings-sync-enabled').checked).toBe(true)
     expect(el.querySelector('#sync-now').disabled).toBe(false)
+  })
+})
+
+describe('configView CSV export', () => {
+  it('offers an export-all button and confirms a successful export', async () => {
+    const onExportAll = vi.fn(() =>
+      Promise.resolve({ ok: true, fileName: 'wedge-all-sessions-2026-11-28.csv', rowCount: 4 })
+    )
+    const el = render({ onExportAll })
+
+    const button = el.querySelector('#export-all-csv')
+    expect(button).not.toBeNull()
+    expect(button.textContent).toBe('Alle exportieren')
+
+    button.click()
+
+    await vi.waitFor(() => {
+      if (el.querySelector('#export-all-notice').textContent === '') {
+        throw new Error('notice not rendered yet')
+      }
+    })
+    expect(onExportAll).toHaveBeenCalledTimes(1)
+    const notice = el.querySelector('#export-all-notice')
+    expect(notice.classList.contains('hidden')).toBe(false)
+    expect(notice.textContent).toContain('4 Zeilen')
+    expect(notice.textContent).toContain('wedge-all-sessions-2026-11-28.csv')
+  })
+
+  it('shows a hint instead of a download when no session exists', async () => {
+    const onExportAll = vi.fn(() => Promise.resolve({ ok: false, reason: 'no-sessions', rowCount: 0 }))
+    const el = render({ onExportAll })
+
+    el.querySelector('#export-all-csv').click()
+
+    await vi.waitFor(() => {
+      if (el.querySelector('#export-all-notice').textContent === '') {
+        throw new Error('notice not rendered yet')
+      }
+    })
+    expect(el.querySelector('#export-all-notice').textContent).toContain('Keine Sessions vorhanden')
+  })
+
+  it('shows an error hint when the export fails', async () => {
+    const onExportAll = vi.fn(() => Promise.reject(new Error('IndexedDB gesperrt')))
+    const el = render({ onExportAll })
+
+    el.querySelector('#export-all-csv').click()
+
+    await vi.waitFor(() => {
+      if (el.querySelector('#export-all-notice').textContent === '') {
+        throw new Error('notice not rendered yet')
+      }
+    })
+    expect(el.querySelector('#export-all-notice').textContent).toContain('Export fehlgeschlagen')
   })
 })

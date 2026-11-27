@@ -15,6 +15,7 @@ export function renderConfigView({
   onToggleVoiceEnabled,
   onTestSyncConnection,
   onSyncNow,
+  onExportAll,
   onBack,
 }) {
   const el = document.createElement('section')
@@ -146,6 +147,15 @@ export function renderConfigView({
 
         <button type="submit" class="btn btn-primary">Einstellungen speichern</button>
       </form>
+    </section>
+
+    <section class="config-section">
+      <h2>Datenexport</h2>
+      <div class="settings-form">
+        <button type="button" class="btn btn-secondary" id="export-all-csv">Alle exportieren</button>
+        <p class="hint">Exportiert alle lokal gespeicherten Sessions als eine CSV-Datei – auch offline.</p>
+        <p id="export-all-notice" class="hint export-notice hidden" role="status" aria-live="polite"></p>
+      </div>
     </section>
 
     <section class="config-section">
@@ -285,6 +295,24 @@ export function renderConfigView({
 
   el.querySelector('#sync-now')?.addEventListener('click', () => {
     onSyncNow?.()
+  })
+
+  const exportNotice = el.querySelector('#export-all-notice')
+  el.querySelector('#export-all-csv')?.addEventListener('click', async () => {
+    try {
+      const result = await onExportAll?.()
+      if (!result) return
+      if (result.ok) {
+        const rows = result.rowCount === 1 ? '1 Zeile' : `${result.rowCount} Zeilen`
+        exportNotice.textContent = `${rows} exportiert (${result.fileName}).`
+      } else {
+        exportNotice.textContent = 'Keine Sessions vorhanden – es wurde keine Datei erzeugt.'
+      }
+      exportNotice.classList.remove('hidden')
+    } catch (error) {
+      exportNotice.textContent = `Export fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`
+      exportNotice.classList.remove('hidden')
+    }
   })
 
   el.querySelector('#settings-threshold-mode')?.addEventListener('change', (e) => {

@@ -13,6 +13,7 @@ import { renderStatsView } from './statsView.js'
 import { renderSessionsView } from './sessionsView.js'
 import { isPending, syncNow, testConnection } from '../sync/syncService.js'
 import { runRetentionCleanup } from '../sync/retention.js'
+import { exportSessionCsv, exportAllSessionsCsv } from '../export/csvExportService.js'
 import {
   prepareVoiceModel,
   startContinuousVoiceCapture,
@@ -296,6 +297,7 @@ export async function initApp(container) {
           onToggleVoiceEnabled: handleToggleVoiceEnabled,
           onTestSyncConnection: handleTestSyncConnection,
           onSyncNow: () => maybeAutoSync({ force: true }),
+          onExportAll: exportAllSessionsCsv,
           onBack: () => {
             state.view = 'setup'
             render()
@@ -327,6 +329,7 @@ export async function initApp(container) {
           },
           onUpdateShot: handleUpdateShot,
           onDeleteShot: handleDeleteShotFromStats,
+          onExportCsv: (sessionId) => run(exportSessionCsv(sessionId)),
         })
       )
       return
