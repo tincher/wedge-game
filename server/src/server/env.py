@@ -33,6 +33,11 @@ class Env(TypedDict):
 
     Valid values: \"development\" | \"production\"
     """
+    WEDGE_HTTP_PORT: int
+    """Öffentlicher HTTP-Port des Static-Containers (Caddy) im Docker-Deployment.
+    TLS terminiert extern (z. B. Cloudflare Tunnel); der Port wird nur auf dem
+    Host veröffentlicht, der Server-Container bleibt intern.
+    """
     WEDGE_SYNC_SECRET: NotRequired[str]
     """Shared Secret für die Bearer-Prüfung des Sync-Endpunkts (server-sync).
     Kein Default: der Wert kommt aus .env.local (Dev, verschlüsselt) bzw. aus
@@ -81,6 +86,14 @@ class EnvAttrs:
         Valid values: \"development\" | \"production\"
         """
         return self._values["WEDGE_ENV"]
+
+    @property
+    def WEDGE_HTTP_PORT(self) -> int:
+        """Öffentlicher HTTP-Port des Static-Containers (Caddy) im Docker-Deployment.
+        TLS terminiert extern (z. B. Cloudflare Tunnel); der Port wird nur auf dem
+        Host veröffentlicht, der Server-Container bleibt intern.
+        """
+        return self._values["WEDGE_HTTP_PORT"]
 
     @property
     def WEDGE_SYNC_SECRET(self) -> str | None:
