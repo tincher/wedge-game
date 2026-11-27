@@ -81,12 +81,15 @@ curl -sSfL https://varlock.dev/install.sh | sh
 - **Schema:** `.env.schema` im Repo-Root ist die einzige Konfigurations-Oberfläche (Namen, Typen, Defaults, Beschreibungen, `@sensitive`). Keine geheimen Werte eintragen; Agenten lesen nur das Schema.
 - **Typisiertes Modul:** `server/src/server/env.py` wird aus dem Schema generiert (bei `varlock load`/`varlock run`). Der Server liest `ENV.<KEY>` aus `server.env`; Import ohne varlock ist seitenwirkungsfrei, der erste `ENV`-Zugriff nennt das fehlende `varlock run`-Präfix.
 - **Werte:** Defaults aus dem Schema reichen für die Entwicklung. Lokale Overrides gehören in die gitignored `.env.local` und werden mit `varlock encrypt --file .env.local` verschlüsselt (Geräteverschlüsselung, keine Klartext-Secret-Datei). Dev und Prod nutzen unterschiedliche Secrets; Prod setzt sie als plain Umgebungsvariable (z. B. im Compose-Override).
-- **Leak-Schutz:** Pre-Commit-Hook mit `varlock scan --staged` blockiert Commits mit aufgelösten Secret-Werten. Hooks synchronisieren sich nicht über Git – einmal pro Checkout installieren:
+- **Leak-Schutz:** Der versionierte Pre-Commit-Hook `scripts/git-hooks/pre-commit` führt `varlock scan --staged` aus und blockiert Commits mit aufgelösten Secret-Werten. Installation in das gemeinsame Git-Verzeichnis:
 
   ```bash
-  hook="$(git rev-parse --git-path hooks)/pre-commit"
-  printf '#!/bin/sh\nexec varlock scan --staged\n' > "$hook" && chmod +x "$hook"
+  sh scripts/install-hooks.sh
   ```
+
+  Git-Hooks liegen im gemeinsamen Git-Verzeichnis (`git-common-dir`) und gelten damit für master **und alle Worktrees/Sessions** – eine Änderung wirkt überall.
+- **Hook blockiert fail closed:** Fehlt varlock oder ist es nicht ausführbar (z. B. weil eine nono-Sandbox `~/.config/varlock/bin/varlock` verweigert), bricht der Hook den Commit ab und nennt die Remediation: Install-One-Liner, erlaubte Kopie unter `~/.cache/varlock/bin` per PATH voranstellen oder opencode via `nono run --allow …` mit erlaubtem varlock-Verzeichnis starten.
+- **Escape Hatch:** `WEDGE_SKIP_LEAK_SCAN=1 git commit …` überspringt den Scan mit lauter Warnung – nur für bewusste Einzelfälle und nie für echte Secret-Werte.
 
 - **Redaktion:** Prozesse unter `varlock run` geben `@sensitive`-Werte nur redigiert aus; das gilt auch für Server-/Container-Logs.
 - **Docker:** Self-Hoster-Default sind plain Umgebungsvariablen im Compose-File (kein varlock nötig). Optional schaltet `docker-compose.varlock.yml` (aus `docker-deployment`) den Entrypoint auf `varlock run --`, mountet `.env.schema` und die verschlüsselte Env-Datei und nutzt das versionierte `ghcr.io/dmno-dev/varlock`-Binary aus dem Server-Image – Validierung beim Start plus Log-Redaktion. Details siehe README.

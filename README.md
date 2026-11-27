@@ -33,12 +33,13 @@ Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) �
 
   Die Datei enthält danach nur noch `varlock("local:…")`-Referenzen; Klartext-Secret-Dateien existieren nicht.
 - **Generiertes Env-Modul:** `server/src/server/env.py` wird bei jedem `varlock load`/`varlock run` aus dem Schema erzeugt und ist mitcommittet. Schema-Änderungen immer zusammen mit dem regenerierten Modul committen.
-- **Leak-Schutz als Pre-Commit-Hook** blockiert Commits, die einen aufgelösten `@sensitive`-Wert im Klartext enthalten. Git-Hooks werden nicht über das Repository synchronisiert, daher einmal pro Checkout installieren:
+- **Leak-Schutz als Pre-Commit-Hook** blockiert Commits, die einen aufgelösten `@sensitive`-Wert im Klartext enthalten. Der Hook ist versioniert (`scripts/git-hooks/pre-commit`) und wird ins gemeinsame Git-Verzeichnis installiert; er gilt damit für master und alle Worktrees:
 
   ```bash
-  hook="$(git rev-parse --git-path hooks)/pre-commit"
-  printf '#!/bin/sh\nexec varlock scan --staged\n' > "$hook" && chmod +x "$hook"
+  sh scripts/install-hooks.sh
   ```
+
+  Fehlt varlock oder verweigert die Umgebung (z. B. nono-Sandbox) die Ausführung, blockiert der Hook den Commit und nennt die Remediation. Bewusster Einzelfall: `WEDGE_SKIP_LEAK_SCAN=1 git commit …` überspringt den Scan mit lauter Warnung.
 
 - **Agent-Skill:** Der Varlock-Skill für OpenCode liegt unter [`.opencode/skills/varlock/SKILL.md`](.opencode/skills/varlock/SKILL.md) und bringt Schema-Checkliste, CLI-Nutzung und `--agent`-Flags mit.
 
