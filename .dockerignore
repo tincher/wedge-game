@@ -1,0 +1,20 @@
+# Build-Kontext ist das Repo-Root (beide Images). Geheimnisse, lokale
+# Zustände und Build-Artefakte dürfen nie in den Kontext oder in ein Image
+# gelangen.
+.git
+.gitignore
+**/node_modules
+app/dist
+app/certs
+server/.venv
+server/data
+server/models
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.env
+.env.local
+.env.*.local
+docs
+openspec
+*.md

@@ -1,0 +1,25 @@
+# Wedge Game – Static-Container.
+#
+# Bewusst plain HTTP auf Port 80: TLS terminiert extern (z. B. Cloudflare
+# Tunnel). Automatisches HTTPS oder eine HTTPS-Weiterleitung würde hinter dem
+# Terminierer Redirect-Loops erzeugen.
+:80 {
+	root * /srv
+	encode zstd gzip
+
+	# Same-Origin-API: die App und /api/* laufen unter einem Hostnamen,
+	# deshalb ist keine CORS-Konfiguration nötig.
+	handle /api/* {
+		reverse_proxy server:8000
+	}
+
+	# App-Shell und statische Assets. Der Service Worker wird nie lange
+	# gecacht, damit Updates zeitnah ankommen (die App registriert ihn mit
+	# updateViaCache: 'none').
+	handle {
+		header /sw.js Cache-Control "no-cache"
+		header /manifest.webmanifest Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
