@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url'
 import { test, expect } from '@playwright/test'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const serverDir = path.join(repoRoot, 'server')
 const redactionMarker = '\u2592'
 
 async function freePort() {
@@ -86,11 +85,11 @@ async function waitForHealth(port, processHandle, timeoutMs = 30_000) {
 function varlockServerArgs(port) {
   return [
     'run',
-    '--path',
-    '..',
     '--',
     'uv',
     'run',
+    '--project',
+    'server',
     'uvicorn',
     'server.api:create_app',
     '--factory',
@@ -118,7 +117,7 @@ test.describe('varlock-konfigurierter Server', () => {
     }
     delete env.__VARLOCK_ENV
 
-    const server = spawnCaptured('varlock', varlockServerArgs(port), { cwd: serverDir, env })
+    const server = spawnCaptured('varlock', varlockServerArgs(port), { cwd: repoRoot, env })
     try {
       const health = await waitForHealth(port, server)
       expect(health, `Server-Ausgabe:\n${server.getOutput()}`).toEqual({ status: 'ok' })
@@ -132,16 +131,16 @@ test.describe('varlock-konfigurierter Server', () => {
       'varlock',
       [
         'run',
-        '--path',
-        '..',
         '--',
         'uv',
         'run',
+        '--project',
+        'server',
         'python',
         '-c',
         'import os; print(os.environ["WEDGE_SYNC_SECRET"])',
       ],
-      { cwd: serverDir, env },
+      { cwd: repoRoot, env },
     )
     const probeCode = await probe.waitForExit(30_000)
     const probeOutput = probe.getOutput()
@@ -159,7 +158,7 @@ test.describe('varlock-konfigurierter Server', () => {
     }
     delete env.__VARLOCK_ENV
 
-    const server = spawnCaptured('varlock', varlockServerArgs(port), { cwd: serverDir, env })
+    const server = spawnCaptured('varlock', varlockServerArgs(port), { cwd: repoRoot, env })
     try {
       const code = await server.waitForExit(30_000)
       const output = server.getOutput()
@@ -181,6 +180,8 @@ test.describe('varlock-konfigurierter Server', () => {
       'uv',
       [
         'run',
+        '--project',
+        'server',
         'uvicorn',
         'server.api:create_app',
         '--factory',
@@ -189,7 +190,7 @@ test.describe('varlock-konfigurierter Server', () => {
         '--port',
         String(port),
       ],
-      { cwd: serverDir, env },
+      { cwd: repoRoot, env },
     )
     try {
       const code = await server.waitForExit(30_000)
