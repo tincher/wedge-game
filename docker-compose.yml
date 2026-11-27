@@ -2,7 +2,8 @@
 #
 # Default: plain Umgebungsvariablen, kein varlock nötig. Werte kommen aus der
 # Shell oder aus einer gitignorierten .env-Datei neben diesem Compose-File.
-# Secrets stehen nie in dieser Datei – WEDGE_SYNC_SECRET wird nur referenziert.
+# Secrets stehen nie in dieser Datei: sie kommen per env_file aus .env
+# (Plain-Modus) bzw. aus dem gemounteten .env.local (varlock-Override).
 #
 # Optionaler varlock-Modus (Schema-Validierung + Log-Redaktion):
 #   docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d
