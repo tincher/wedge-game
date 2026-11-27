@@ -29,7 +29,8 @@ Wedge Game ist eine offline-first Progressive Web App (PWA) für Golf-Distanztra
 
 - **App:** Kein JS-Framework in `app/`. Vanilla-JS mit Vite.
 - **Server:** Python ausschließlich via `uv`. Kein manuelles `pip install` oder systemweite Python-Pakete.
-- **Datenbank:** Pfad über `WEDGE_DB_PATH` überschreibbar; Default ist `server/data/wedge.db`.
+- **Konfiguration:** Alle Projekt-Variablen stehen in der committeten `.env.schema` (Typ, Default, Beschreibung, `@sensitive`); neue Variablen dort deklarieren, bevor Code sie liest. Server-/Test-/Skript-Prozesse laufen über `varlock run --`, damit die Konfiguration validiert und typisiert ankommt. Sensible Werte niemals im Klartext – lokal verschlüsselt in `.env.local`. Details siehe „Konfiguration (varlock)".
+- **Datenbank:** Pfad über `WEDGE_DB_PATH` überschreibbar; Default ist `server/data/wedge.db` (deklariert in `.env.schema`).
 - **Commits:** Klein und fokussiert. Ein Commit pro inhaltlichem Schritt.
 - **PWA:** App-Shell wird via `vite-plugin-pwa` geprecached; Offline-Fähigkeit ist Kernanforderung. Das Vosk-Sprachmodell (`app/public/models/*.zip`) wird ebenfalls geprecached, damit Spracheingabe auch außerhalb des Heimnetzes funktioniert (Server nicht erreichbar → Modell aus dem Cache, wie im Flugmodus).
 - **E2E-Pflicht bei UI-/App-Changes:** Jeder OpenSpec-Change, der App-UI oder browser-sichtbares Verhalten ändert, MUSS eine `e2e-tests`-Capability deklarieren: Delta-Spec unter `openspec/changes/<change>/specs/e2e-tests/spec.md` (WHEN/THEN-Szenarien im Stil von `openspec/specs/e2e-tests/spec.md`, konkrete Spec-Datei z. B. `app/e2e/sync.spec.js`, Verweis auf `app/e2e/helpers/voiceMocks.js`), Eintrag in `proposal.md` unter New Capabilities und ein Task in `tasks.md`, der die Playwright-Spec schreibt und `cd app && npm run test:e2e` grün verifiziert. Reine Server-/Config-Changes decken E2E als CI-/Smoke-Schritte in derselben Delta-Spec ab. Regeln siehe auch `openspec/config.yaml` (rules).
@@ -50,9 +51,37 @@ cd app && npm run test:e2e         # End-to-End-Tests (Playwright)
 
 # Server
 cd server && uv sync
-cd server && uv run uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
-cd server && uv run python -c "from server.api import create_app; print(create_app().title)"
+cd server && varlock run -- uv run uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
+cd server && varlock run -- uv run pytest
+cd server && varlock run -- uv run python -c "from server.api import create_app; print(create_app().title)"
+
+# Konfiguration
+varlock load                       # aufgelöste, validierte Konfiguration anzeigen
+varlock run -- <command>           # Prozess mit injizierter, validierter Konfiguration starten
+varlock encrypt --file .env.local  # sensible Werte lokal verschlüsseln
 ```
+
+## Konfiguration (varlock)
+
+varlock ist ein Standalone-Binary (keine npm-/Python-Abhängigkeit) und Voraussetzung für Server- und Test-Kommandos:
+
+```bash
+curl -sSfL https://varlock.dev/install.sh | sh
+# alternativ: brew install dmno-dev/tap/varlock
+```
+
+- **Schema:** `.env.schema` im Repo-Root ist die einzige Konfigurations-Oberfläche (Namen, Typen, Defaults, Beschreibungen, `@sensitive`). Keine geheimen Werte eintragen; Agenten lesen nur das Schema.
+- **Typisiertes Modul:** `server/src/server/env.py` wird aus dem Schema generiert (bei `varlock load`/`varlock run`). Der Server liest `ENV.<KEY>` aus `server.env`; Import ohne varlock ist seitenwirkungsfrei, der erste `ENV`-Zugriff nennt das fehlende `varlock run`-Präfix.
+- **Werte:** Defaults aus dem Schema reichen für die Entwicklung. Lokale Overrides gehören in die gitignored `.env.local` und werden mit `varlock encrypt --file .env.local` verschlüsselt (Geräteverschlüsselung, keine Klartext-Secret-Datei). Dev und Prod nutzen unterschiedliche Secrets; Prod setzt sie als plain Umgebungsvariable (z. B. im Compose-Override).
+- **Leak-Schutz:** Pre-Commit-Hook mit `varlock scan --staged` blockiert Commits mit aufgelösten Secret-Werten. Hooks synchronisieren sich nicht über Git – einmal pro Checkout installieren:
+
+  ```bash
+  hook="$(git rev-parse --git-path hooks)/pre-commit"
+  printf '#!/bin/sh\nexec varlock scan --staged\n' > "$hook" && chmod +x "$hook"
+  ```
+
+- **Redaktion:** Prozesse unter `varlock run` geben `@sensitive`-Werte nur redigiert aus; das gilt auch für Server-/Container-Logs.
+- **Agent-Skill:** `.opencode/skills/varlock/SKILL.md` (via `npx skills add dmno-dev/varlock -a opencode`) bringt Schema-Checkliste, CLI-Nutzung und `--agent`-Flags mit.
 
 ## Zertifikats-Setup (HTTPS-Preview)
 

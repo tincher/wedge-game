@@ -11,6 +11,34 @@ Das Projekt ist als Monorepo aufgebaut:
 
 - Node.js ≥ 20
 - [uv](https://docs.astral.sh/uv/) (Python-Package-Manager)
+- [varlock](https://varlock.dev) als Standalone-Binary (keine npm-/Python-Abhängigkeit):
+
+  ```bash
+  curl -sSfL https://varlock.dev/install.sh | sh
+  # alternativ: brew install dmno-dev/tap/varlock
+  ```
+
+## Konfiguration (varlock)
+
+Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) – mit Typ, Default und Beschreibung, aber ohne geheime Werte. Diese Datei ist die Konfigurations-Oberfläche für Menschen, Tools und AI-Agents; neue Variablen werden dort deklariert, bevor Code sie liest.
+
+- **Server und Tests immer über `varlock run --` starten.** Das Präfix löst die Konfiguration auf, validiert sie und injiziert alle Variablen als plain Umgebungsvariablen. Ohne Präfix scheitert der Start mit einer klaren varlock-Meldung statt mit stillen Defaults.
+- **Lokale Overrides** gehören in die gitignored `.env.local`. Sensible Werte dort niemals im Klartext ablegen, sondern verschlüsseln:
+
+  ```bash
+  varlock encrypt --file .env.local
+  ```
+
+  Die Datei enthält danach nur noch `varlock("local:…")`-Referenzen; Klartext-Secret-Dateien existieren nicht.
+- **Generiertes Env-Modul:** `server/src/server/env.py` wird bei jedem `varlock load`/`varlock run` aus dem Schema erzeugt und ist mitcommittet. Schema-Änderungen immer zusammen mit dem regenerierten Modul committen.
+- **Leak-Schutz als Pre-Commit-Hook** blockiert Commits, die einen aufgelösten `@sensitive`-Wert im Klartext enthalten. Git-Hooks werden nicht über das Repository synchronisiert, daher einmal pro Checkout installieren:
+
+  ```bash
+  hook="$(git rev-parse --git-path hooks)/pre-commit"
+  printf '#!/bin/sh\nexec varlock scan --staged\n' > "$hook" && chmod +x "$hook"
+  ```
+
+- **Agent-Skill:** Der Varlock-Skill für OpenCode liegt unter [`.opencode/skills/varlock/SKILL.md`](.opencode/skills/varlock/SKILL.md) und bringt Schema-Checkliste, CLI-Nutzung und `--agent`-Flags mit.
 
 ## Entwicklung
 
@@ -62,15 +90,24 @@ Sobald die App einmal geladen wurde, installiert der Service-Worker alle Assets.
 ```bash
 cd server
 uv sync
-uv run uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
+varlock run -- uv run uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
-Der API-Server läuft unter http://localhost:8000/. Der Health-Check ist unter `/api/health` erreichbar.
+Der API-Server läuft unter http://localhost:8000/. Der Health-Check ist unter `/api/health` erreichbar. Host, Port und DB-Pfad lassen sich über die in `.env.schema` deklarierten Variablen (`WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_DB_PATH`) überschreiben – als plain Umgebungsvariablen vor dem `varlock run`-Aufruf.
+
+Server-Tests:
+
+```bash
+cd server
+varlock run -- uv run pytest
+```
 
 ## Projektstruktur
 
+- `.env.schema` – deklarierte Projektkonfiguration (Typen, Defaults, Sensitivität; keine Secrets)
 - `app/` – Vite-PWA mit Service-Worker und Manifest
 - `server/src/server/api/` – FastAPI-App-Factory und Endpunkte
+- `server/src/server/env.py` – generiertes, typisiertes Env-Modul (aus `.env.schema`)
 - `server/src/server/training/` – Platzhalter für die ML-Trainings-Pipeline
 - `server/data/` – SQLite-Datenbank (gitignored, außer `.gitkeep`)
 - `server/models/` – ML-Modelle (gitignored, außer `.gitkeep`)
