@@ -54,16 +54,25 @@ export default defineConfig({
         // "Safari kann die Seite nicht öffnen" even though all precache entries
         // are stored. One file avoids that class of bugs entirely.
         inlineWorkboxRuntime: true,
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+        // *.zip: the Vosk model archive (public/models/) is precached with the
+        // app shell. Runtime caching alone is not enough for the model: if the
+        // iPhone is outside the home network, the server is unreachable and a
+        // cache miss ends in a Workbox "no-response" error instead of offline
+        // speech input. Precaching guarantees the model is there after the
+        // first load at home – same as in airplane mode.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,zip}'],
         // globPatterns never matches "/" (no file extension), so the root URL
         // would only be served offline via the NavigationRoute fallback.
         // Precache it explicitly – on iOS cold starts after a reboot the
         // navigation request should hit the precache, not a route handler.
         additionalManifestEntries: [{ url: '/', revision: null }],
-        // vosk-browser bundles the WASM binary inline (~5.5 MB); the main
-        // bundle stays within the limit and is precached, so the app shell
-        // (incl. the ASR runtime) works offline from the first launch.
-        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        // vosk-browser bundles the WASM binary inline (~5.5 MB) and the model
+        // archive is ~44 MiB; the limit must cover the largest precached file
+        // (currently the zip), otherwise workbox-build silently skips it.
+        maximumFileSizeToCacheInBytes: 48 * 1024 * 1024,
+        // Fallback for /models/ requests that miss the precache (e.g. after
+        // iOS evicted the precache but kept this runtime cache). The precache
+        // route is registered before this one and normally serves the zip.
         runtimeCaching: [
           {
             urlPattern: /\/models\/.*/i,

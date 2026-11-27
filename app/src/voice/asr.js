@@ -4,8 +4,10 @@
  * - Grammar-restricted recognition: the phrase list is the German number
  *   words 1–250 plus `[unk]` (see `numberWords.js`), so recognition is
  *   practically error-free for the narrow golf-distance vocabulary.
- * - Model files are served from the app's own host (`/models/`) and cached
- *   by the service worker, so recognition works offline after the first load.
+ * - The model archive is served from the app's own host (`/models/`) and
+ *   precached by the service worker (see vite.config.js), so recognition
+ *   works offline after the first load – even when the server is unreachable
+ *   (e.g. outside the home network), not just in airplane mode.
  * - Float32 audio (16 kHz mono from `recorder.js`) is converted to Int16 PCM
  *   before being passed to the recognizer.
  */
@@ -62,13 +64,25 @@ export function resetAsrForTests() {
 
 /**
  * Downloads the model archive through fetch with a byte-level progress
- * callback. Draining the stream also makes the service worker cache the
- * archive, so recognition works offline afterwards. The Vosk worker then
- * re-fetches the same URL (served from the SW cache) and extracts it.
+ * callback. The archive is normally served instantly from the service
+ * worker's precache, so this also works without network. The Vosk worker
+ * then re-fetches the same URL (again served from the SW cache) and
+ * extracts it.
  * @param {(progress: number) => void} [onProgress]
  */
 async function preloadModelArchive(onProgress) {
-  const response = await fetch(MODEL_ARCHIVE)
+  let response
+  try {
+    response = await fetch(MODEL_ARCHIVE)
+  } catch {
+    // Network error (server unreachable) AND no precached copy – without a
+    // cached archive there is no offline fallback. Explain the way out
+    // instead of leaking the raw Workbox "no-response" error.
+    throw new Error(
+      'Sprachmodell nicht offline verfügbar und Server nicht erreichbar. ' +
+      'App einmal im Heimnetz öffnen, damit das Modell geladen wird.'
+    )
+  }
   if (!response.ok) {
     throw new Error(`Modell-Download fehlgeschlagen (HTTP ${response.status})`)
   }
