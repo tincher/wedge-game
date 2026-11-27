@@ -17,7 +17,7 @@ function rawDeviation(shot, displayUnit) {
  * target distance × tolerance / 100. Both the deviation and the target are
  * converted into the display unit, so the decision does not depend on it.
  */
-function isWithinTolerance(shot, { toleranceMode, tolerance, toleranceUnit, displayUnit }) {
+export function isWithinTolerance(shot, { toleranceMode, tolerance, toleranceUnit, displayUnit }) {
   const deviation = rawDeviation(shot, displayUnit)
   if (toleranceMode === 'percent') {
     const target = convert(shot.targetDistance, shot.unit, displayUnit)
