@@ -1,12 +1,15 @@
-import os
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_DB_PATH = PROJECT_ROOT / "data" / "wedge.db"
+from server.env import ENV
 
 
 def get_db_path() -> Path:
-    raw = os.environ.get("WEDGE_DB_PATH")
-    if raw:
-        return Path(raw)
-    return DEFAULT_DB_PATH
+    """Return the SQLite database path configured via ``.env.schema``.
+
+    The default (``server/data/wedge.db``) and validation live in the committed
+    schema; varlock injects the resolved value and the generated
+    :mod:`server.env` module exposes it typed. Reading ``ENV`` here also means a
+    process started without ``varlock run`` fails with varlock's explicit
+    message instead of silently falling back to a default.
+    """
+    return Path(ENV.WEDGE_DB_PATH)
