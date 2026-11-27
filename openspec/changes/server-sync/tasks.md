@@ -7,9 +7,9 @@
 
 ## 2. Server: Sync-Endpunkt und Auth
 
-- [ ] 2.1 Pydantic-Modelle für den Batch (clubs, sessions inkl. Toleranz-Feldern, shots) definieren. Verify: `/docs` zeigt das Schema; ungültiges JSON → 422
-- [ ] 2.2 `POST /api/sync`: Validierung, eine Transaktion pro Batch, ACK-Listen. Verify: pytest – Erfolg (200 + ACKs + Daten), doppelter Batch (keine Duplikate), ungültiger Batch (422, DB leer)
-- [ ] 2.3 Shared-Secret-Prüfung (`WEDGE_SYNC_SECRET`, Bearer): ohne/falsches Secret → 401, nichts gespeichert; fail closed ohne konfiguriertes Secret; `/api/health` bleibt offen. Verify: pytest – alle Auth-Fälle grün
+- [x] 2.1 Pydantic-Modelle für den Batch (clubs, sessions inkl. Toleranz-Feldern, shots) definieren. Verify: `/docs` zeigt das Schema; ungültiges JSON → 422
+- [x] 2.2 `POST /api/sync`: Validierung, eine Transaktion pro Batch, ACK-Listen. Verify: pytest – Erfolg (200 + ACKs + Daten), doppelter Batch (keine Duplikate), ungültiger Batch (422, DB leer)
+- [x] 2.3 Shared-Secret-Prüfung (`WEDGE_SYNC_SECRET`, Bearer): ohne/falsches Secret → 401, nichts gespeichert; fail closed ohne konfiguriertes Secret; `/api/health` bleibt offen. Verify: pytest – alle Auth-Fälle grün
 
 ## 3. App: Sync-Einstellungen
 

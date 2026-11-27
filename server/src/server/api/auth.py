@@ -1,0 +1,48 @@
+"""Shared-Secret-Prüfung für den Sync-Endpunkt.
+
+Fail closed: Ist serverseitig kein ``WEDGE_SYNC_SECRET`` konfiguriert, wird
+jeder Sync abgelehnt. Der Health-Endpunkt bleibt offen. Dev und Prod nutzen
+unterschiedliche Secrets; gesetzt werden sie über ``.env.local`` (Dev) bzw.
+plain Umgebungsvariablen (Container).
+"""
+
+from __future__ import annotations
+
+import hmac
+
+from fastapi import Header, HTTPException, status
+
+from server.env import ENV
+
+
+def get_sync_secret() -> str | None:
+    """Return the configured shared secret (``None`` when unset/empty)."""
+    secret = ENV.WEDGE_SYNC_SECRET
+    return secret or None
+
+
+def require_sync_secret(authorization: str | None = Header(default=None)) -> None:
+    """Validate ``Authorization: Bearer <secret>`` against the configured secret."""
+
+    configured = get_sync_secret()
+    if not configured:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sync ist auf diesem Server nicht konfiguriert (WEDGE_SYNC_SECRET fehlt).",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sync nicht autorisiert: Bearer-Secret fehlt.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not hmac.compare_digest(token.encode("utf-8"), configured.encode("utf-8")):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sync nicht autorisiert: Secret ist falsch.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
