@@ -14,6 +14,7 @@ import { renderSessionsView } from './sessionsView.js'
 import { isPending, syncNow, testConnection } from '../sync/syncService.js'
 import { runRetentionCleanup } from '../sync/retention.js'
 import { exportSessionCsv, exportAllSessionsCsv } from '../export/csvExportService.js'
+import { exportServerCsv } from '../export/serverCsvExportService.js'
 import {
   prepareVoiceModel,
   startContinuousVoiceCapture,
@@ -298,6 +299,11 @@ export async function initApp(container) {
           onTestSyncConnection: handleTestSyncConnection,
           onSyncNow: () => maybeAutoSync({ force: true }),
           onExportAll: exportAllSessionsCsv,
+          onExportServer: () =>
+            exportServerCsv({
+              serverUrl: state.settings?.serverUrl,
+              syncSecret: state.settings?.syncSecret,
+            }),
           onBack: () => {
             state.view = 'setup'
             render()

@@ -145,10 +145,17 @@ vi.mock('../export/csvExportService.js', () => ({
   ),
 }))
 
+vi.mock('../export/serverCsvExportService.js', () => ({
+  exportServerCsv: vi.fn(() =>
+    Promise.resolve({ ok: true, fileName: 'wedge-server-all-sessions-2026-11-27.csv', csv: '' })
+  ),
+}))
+
 const { initApp } = await import('./app.js')
 const settingsRepo = await import('../repos/settingsRepo.js')
 const syncService = await import('../sync/syncService.js')
 const csvExportService = await import('../export/csvExportService.js')
+const serverCsvExportService = await import('../export/serverCsvExportService.js')
 
 describe('app', () => {
   let container
@@ -227,6 +234,7 @@ describe('app', () => {
     syncService.syncNow.mockClear()
     csvExportService.exportSessionCsv.mockClear()
     csvExportService.exportAllSessionsCsv.mockClear()
+    serverCsvExportService.exportServerCsv.mockClear()
     vi.useFakeTimers()
 
     originalSpeechSynthesis = globalThis.speechSynthesis
@@ -827,5 +835,33 @@ describe('app', () => {
 
     await capturedConfigViewProps.onExportAll()
     expect(csvExportService.exportAllSessionsCsv).toHaveBeenCalledTimes(1)
+  })
+
+  it('passes the configured server and secret to the server export from the settings view', async () => {
+    settingsRepo.getSettings.mockImplementation(() =>
+      Promise.resolve({
+        unit: 'yd',
+        thresholdMode: 'absolute',
+        threshold: 5,
+        thresholdUnit: 'm',
+        ttsLang: 'de-DE',
+        voiceEnabled: true,
+        serverUrl: 'https://sync.example.test',
+        syncEnabled: true,
+        syncSecret: 'secret',
+      })
+    )
+    await initApp(container)
+
+    await capturedSetupViewProps.onOpenConfig()
+    await vi.waitFor(() => {
+      if (capturedConfigViewProps === null) throw new Error('config view not rendered yet')
+    })
+
+    await capturedConfigViewProps.onExportServer()
+    expect(serverCsvExportService.exportServerCsv).toHaveBeenCalledWith({
+      serverUrl: 'https://sync.example.test',
+      syncSecret: 'secret',
+    })
   })
 })

@@ -230,3 +230,78 @@ describe('configView CSV export', () => {
     expect(el.querySelector('#export-all-notice').textContent).toContain('Export fehlgeschlagen')
   })
 })
+
+describe('configView server CSV export', () => {
+  const configured = {
+    unit: 'yd',
+    thresholdMode: 'absolute',
+    threshold: 5,
+    thresholdUnit: 'm',
+    serverUrl: 'https://sync.example.test',
+    syncEnabled: true,
+    syncSecret: 'secret',
+  }
+
+  it('hides the button while sync is not configured', () => {
+    const el = render()
+    expect(el.querySelector('#export-server-csv')).toBeNull()
+
+    const enabledWithoutSecret = render({
+      settings: { ...configured, syncSecret: '' },
+    })
+    expect(enabledWithoutSecret.querySelector('#export-server-csv')).toBeNull()
+
+    const disabled = render({ settings: { ...configured, syncEnabled: false } })
+    expect(disabled.querySelector('#export-server-csv')).toBeNull()
+  })
+
+  it('shows the button once sync is configured', () => {
+    const el = render({ settings: configured })
+
+    const button = el.querySelector('#export-server-csv')
+    expect(button).not.toBeNull()
+    expect(button.textContent).toBe('Vom Server exportieren')
+  })
+
+  it('triggers the server export and confirms the downloaded file', async () => {
+    const onExportServer = vi.fn(() =>
+      Promise.resolve({ ok: true, fileName: 'wedge-server-all-sessions-2026-11-28.csv' })
+    )
+    const el = render({ settings: configured, onExportServer })
+
+    el.querySelector('#export-server-csv').click()
+
+    await vi.waitFor(() => {
+      const notice = el.querySelector('#export-server-notice')
+      if (notice.textContent === 'Lade Server-Export …' || notice.textContent === '') {
+        throw new Error('notice not rendered yet')
+      }
+    })
+    expect(onExportServer).toHaveBeenCalledTimes(1)
+    const notice = el.querySelector('#export-server-notice')
+    expect(notice.classList.contains('hidden')).toBe(false)
+    expect(notice.classList.contains('error')).toBe(false)
+    expect(notice.textContent).toContain('wedge-server-all-sessions-2026-11-28.csv')
+    expect(el.querySelector('#export-server-csv').disabled).toBe(false)
+  })
+
+  it('shows a readable error and no success notice when the server export fails', async () => {
+    const onExportServer = vi.fn(() =>
+      Promise.reject(new Error('Export nicht autorisiert (401) – Shared Secret prüfen.'))
+    )
+    const el = render({ settings: configured, onExportServer })
+
+    el.querySelector('#export-server-csv').click()
+
+    await vi.waitFor(() => {
+      if (el.querySelector('#export-server-notice').textContent.startsWith('Lade')) {
+        throw new Error('notice not rendered yet')
+      }
+    })
+    const notice = el.querySelector('#export-server-notice')
+    expect(notice.classList.contains('error')).toBe(true)
+    expect(notice.textContent).toContain('Export fehlgeschlagen')
+    expect(notice.textContent).toContain('nicht autorisiert')
+    expect(el.querySelector('#export-server-csv').disabled).toBe(false)
+  })
+})

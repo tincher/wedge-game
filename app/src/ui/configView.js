@@ -1,4 +1,5 @@
 import { displayValue } from '../logic/units.js'
+import { normalizeServerUrl } from '../sync/syncService.js'
 import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
 
 export function renderConfigView({
@@ -16,6 +17,7 @@ export function renderConfigView({
   onTestSyncConnection,
   onSyncNow,
   onExportAll,
+  onExportServer,
   onBack,
 }) {
   const el = document.createElement('section')
@@ -28,6 +30,10 @@ export function renderConfigView({
   const serverUrl = settings?.serverUrl ?? 'https://tincher.de'
   const syncEnabled = Boolean(settings?.syncEnabled)
   const syncSecret = settings?.syncSecret ?? ''
+  // "Sync configured" = enabled, a valid explicit URL and a secret. Only then
+  // can the server export succeed; an unconfigured app stays fully local.
+  const syncConfigured =
+    syncEnabled && Boolean(normalizeServerUrl(serverUrl)) && syncSecret.trim() !== ''
   const storageMode = settings?.storageMode ?? 'local-first'
   const retentionDays = settings?.retentionDays ?? 30
 
@@ -154,7 +160,12 @@ export function renderConfigView({
       <div class="settings-form">
         <button type="button" class="btn btn-secondary" id="export-all-csv">Alle exportieren</button>
         <p class="hint">Exportiert alle lokal gespeicherten Sessions als eine CSV-Datei – auch offline.</p>
+        ${syncConfigured ? `
+          <button type="button" class="btn btn-secondary" id="export-server-csv">Vom Server exportieren</button>
+          <p class="hint">Lädt den gesamten Server-Bestand als CSV – der Server muss erreichbar sein.</p>
+        ` : ''}
         <p id="export-all-notice" class="hint export-notice hidden" role="status" aria-live="polite"></p>
+        ${syncConfigured ? '<p id="export-server-notice" class="hint export-notice hidden" role="status" aria-live="polite"></p>' : ''}
       </div>
     </section>
 
@@ -312,6 +323,26 @@ export function renderConfigView({
     } catch (error) {
       exportNotice.textContent = `Export fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`
       exportNotice.classList.remove('hidden')
+    }
+  })
+
+  const serverExportButton = el.querySelector('#export-server-csv')
+  const serverExportNotice = el.querySelector('#export-server-notice')
+  serverExportButton?.addEventListener('click', async () => {
+    serverExportButton.disabled = true
+    serverExportNotice.textContent = 'Lade Server-Export …'
+    serverExportNotice.classList.remove('hidden', 'error')
+    try {
+      const result = await onExportServer?.()
+      serverExportNotice.textContent = result?.ok
+        ? `CSV vom Server exportiert (${result.fileName}).`
+        : 'Es wurde keine Datei erzeugt.'
+    } catch (error) {
+      serverExportNotice.textContent = `Export fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`
+      serverExportNotice.classList.add('error')
+    } finally {
+      serverExportButton.disabled = false
+      serverExportNotice.classList.remove('hidden')
     }
   })
 
