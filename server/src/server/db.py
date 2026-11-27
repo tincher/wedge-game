@@ -213,6 +213,47 @@ class Storage:
                 ).fetchall()
         return [dict(row) for row in rows]
 
+    def export_shots(self, session_id: str | None = None) -> list[dict[str, Any]]:
+        """Shots joined with their session context for the CSV export.
+
+        Sessions are ordered newest first, shots by ``created_at``; ``id`` is
+        the deterministic tie-breaker for identical timestamps. A shot whose
+        session is missing is not exportable (INNER JOIN): the export is built
+        per session, exactly like the app's all-export.
+        """
+
+        query = """
+            SELECT
+                sh.session_id AS session_id,
+                sh.club_name AS shot_club_name,
+                sh.target_distance AS target_distance,
+                sh.actual_distance AS actual_distance,
+                sh.unit AS shot_unit,
+                sh.mode AS shot_mode,
+                sh.created_at AS created_at,
+                se.club_name AS session_club_name,
+                se.mode AS session_mode,
+                se.range_min AS range_min,
+                se.range_max AS range_max,
+                se.unit AS session_unit,
+                se.tolerance_mode AS tolerance_mode,
+                se.tolerance AS tolerance,
+                se.tolerance_unit AS tolerance_unit,
+                se.started_at AS started_at,
+                se.ended_at AS ended_at
+            FROM shots sh
+            JOIN sessions se ON se.id = sh.session_id
+        """
+        params: tuple[Any, ...] = ()
+        if session_id is not None:
+            query += " WHERE sh.session_id = ?"
+            params = (session_id,)
+        query += " ORDER BY se.started_at DESC, sh.created_at ASC, sh.id ASC"
+
+        with self._connect() as connection:
+            rows = connection.execute(query, params).fetchall()
+        return [dict(row) for row in rows]
+
     def counts(self) -> dict[str, int]:
         with self._connect() as connection:
             return {

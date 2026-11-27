@@ -1,5 +1,6 @@
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 
+from server.csv_export import build_csv, export_file_name
 from server.db import Storage
 from server.models import SyncAck, SyncBatch
 
@@ -37,5 +38,33 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             shots=[shot.model_dump() for shot in batch.shots],
         )
         return SyncAck(**ack)
+
+    @app.get("/api/export", dependencies=[Depends(require_sync_secret)])
+    def export_csv(session: str | None = Query(default=None)) -> Response:
+        """Export stored shots as CSV in the shared app/server schema.
+
+        Without ``session`` every stored shot is exported (sessions newest
+        first); with a session ID only that session's shots. An unknown ID is a
+        404 – a known session without shots (like an empty database) yields a
+        header-only file. Auth is the shared sync secret, fail closed.
+        """
+
+        session_row = None
+        if session is not None:
+            session_row = store.get_session(session)
+            if session_row is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Session {session} nicht gefunden.",
+                )
+
+        csv_text = build_csv(store.export_shots(session))
+        filename = export_file_name(session_row)
+
+        return Response(
+            content=csv_text,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
 
     return app
