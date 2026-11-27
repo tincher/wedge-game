@@ -39,9 +39,40 @@ describe('settingsRepo', () => {
     expect(updated.threshold).toBe(3)
     expect(updated.thresholdMode).toBe('absolute')
     expect(updated.serverUrl).toBe(defaultSettings().serverUrl)
+    expect(updated.syncEnabled).toBe(false)
+    expect(updated.storageMode).toBe('local-first')
+    expect(updated.retentionDays).toBe(30)
+    expect(updated.syncSecret).toBe('')
+    expect(updated.lastSyncAt).toBeNull()
 
     const fetched = await getSettings()
     expect(fetched.unit).toBe('m')
+  })
+
+  it('defaults sync to off and pre-fills an explicit server URL', () => {
+    const defaults = defaultSettings()
+    expect(defaults.syncEnabled).toBe(false)
+    expect(defaults.serverUrl).toBe('https://tincher.de')
+    expect(defaults.storageMode).toBe('local-first')
+    expect(defaults.retentionDays).toBe(30)
+  })
+
+  it('stores sync configuration and last sync metadata', async () => {
+    const updated = await updateSettings({
+      syncEnabled: true,
+      syncSecret: 'secret',
+      storageMode: 'minimal-local',
+      retentionDays: 60,
+      lastSyncAt: '2026-11-27T10:30:00.000Z',
+      lastSyncCount: 7,
+    })
+
+    expect(updated.syncEnabled).toBe(true)
+    expect(updated.syncSecret).toBe('secret')
+    expect(updated.storageMode).toBe('minimal-local')
+    expect(updated.retentionDays).toBe(60)
+    expect(updated.lastSyncAt).toBe('2026-11-27T10:30:00.000Z')
+    expect(updated.lastSyncCount).toBe(7)
   })
 
   it('defaults the threshold mode to absolute and updates it', async () => {
@@ -134,5 +165,48 @@ describe('shotsRepo', () => {
 
     await deleteShot(shot.id)
     expect(await getShot(shot.id)).toBeUndefined()
+  })
+})
+
+describe('mark synced (Keep-and-Mark)', () => {
+  it('marks exactly the given records as synced and never deletes', async () => {
+    const club = await createClub({ name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd' })
+    const otherClub = await createClub({ name: 'GW', minDistance: 80, maxDistance: 130, unit: 'yd' })
+    const { markClubsSynced } = await import('./clubsRepo.js')
+    const { markSessionsSynced } = await import('./sessionsRepo.js')
+    const { markShotsSynced } = await import('./shotsRepo.js')
+
+    const session = await createSession({
+      clubId: club.id,
+      clubName: club.name,
+      mode: 'carry',
+      rangeMin: 60,
+      rangeMax: 110,
+      unit: 'yd',
+      toleranceMode: 'absolute',
+      tolerance: 5,
+      toleranceUnit: 'yd',
+    })
+    const shot = await createShot({
+      sessionId: session.id,
+      clubId: club.id,
+      clubName: club.name,
+      targetDistance: 80,
+      actualDistance: 76,
+      unit: 'yd',
+      mode: 'carry',
+    })
+
+    await markClubsSynced([club.id, 'missing-club'])
+    await markSessionsSynced([session.id])
+    await markShotsSynced([shot.id])
+
+    expect((await getClub(club.id)).syncStatus).toBe('synced')
+    expect((await getClub(otherClub.id)).syncStatus).toBe('pending')
+    expect((await getSession(session.id)).syncStatus).toBe('synced')
+    expect((await getShot(shot.id)).syncStatus).toBe('synced')
+    // Keep-and-Mark: records still exist.
+    expect(await getSession(session.id)).toBeTruthy()
+    expect(await getShot(shot.id)).toBeTruthy()
   })
 })

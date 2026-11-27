@@ -13,19 +13,19 @@
 
 ## 3. App: Sync-Einstellungen
 
-- [ ] 3.1 Settings-Felder: `syncEnabled` (Default false), `serverUrl` (Default: vorgefüllt mit der öffentlichen Cloudflare-Produktions-URL; nie leer – leere URL = nicht konfiguriert, kein same-origin-Fallback), `syncSecret`, `storageMode` ('local-first' Default | 'minimal-local'), `retentionDays` (Default 30). Verify: vitest – Defaults und Updates korrekt
-- [ ] 3.2 Sync-Bereich in `configView`: Toggle, URL-/Secret-Eingabe, Speichermodus-Wahl, Frist-Eingabe, Verbindungstest (`GET /api/health`), Anzeige ausstehender Datensätze und letzter Sync. Verify: vitest + manueller Test – Toggle aus verhindert jeden Sync; Verbindungstest zeigt erreichbar/Fehler
+- [x] 3.1 Settings-Felder: `syncEnabled` (Default false), `serverUrl` (Default: vorgefüllt mit der öffentlichen Cloudflare-Produktions-URL; nie leer – leere URL = nicht konfiguriert, kein same-origin-Fallback), `syncSecret`, `storageMode` ('local-first' Default | 'minimal-local'), `retentionDays` (Default 30). Verify: vitest – Defaults und Updates korrekt
+- [x] 3.2 Sync-Bereich in `configView`: Toggle, URL-/Secret-Eingabe, Speichermodus-Wahl, Frist-Eingabe, Verbindungstest (`GET /api/health`), Anzeige ausstehender Datensätze und letzter Sync. Verify: vitest + manueller Test – Toggle aus verhindert jeden Sync; Verbindungstest zeigt erreichbar/Fehler
 
 ## 4. App: Sync-Service
 
-- [ ] 4.1 `syncService.js`: Snapshot pending (clubs → sessions → shots), fetch mit Bearer + 15-s-Timeout, ACK-Auswertung → Markierung als `synced` (keine Löschung), `lastSync` speichern; Inflight-Guard. Verify: vitest mit gemocktem fetch – Request-Aufbau, Markierung exakt der geackten IDs, Teil-ACK markiert nur Teilmenge
-- [ ] 4.2 Fehlerpfade: Netz/Timeout/401/ungültige Antwort → nichts ändern, verständliche Meldung. Verify: vitest – alle Fehlerfälle lassen Daten unverändert pending
-- [ ] 4.3 Cleanup-Modul: nur bei "minimal-local", nur synced Sessions älter als `retentionDays` (ab startedAt), nur nach erfolgreichem Server-Kontakt; entfernt Session + ihre Schläge. Verify: vitest mit fake-indexeddb – local-first nie Cleanup; offline nie Cleanup; unsynced nie Cleanup; Fristgrenze korrekt; 40-Tage-synced-Session nach erfolgreichem Sync entfernt
-- [ ] 4.4 Auto-Trigger: App-Öffnen (online + konfiguriert) und Session-Ende (online + konfiguriert) lösen Sync aus; manueller Button bleibt. Verify: vitest – Triggerbedingungen (offline/aus → kein Sync); Session-Ende triggert Upload
+- [x] 4.1 `syncService.js`: Snapshot pending (clubs → sessions → shots), fetch mit Bearer + 15-s-Timeout, ACK-Auswertung → Markierung als `synced` (keine Löschung), `lastSync` speichern; Inflight-Guard. Verify: vitest mit gemocktem fetch – Request-Aufbau, Markierung exakt der geackten IDs, Teil-ACK markiert nur Teilmenge
+- [x] 4.2 Fehlerpfade: Netz/Timeout/401/ungültige Antwort → nichts ändern, verständliche Meldung. Verify: vitest – alle Fehlerfälle lassen Daten unverändert pending
+- [x] 4.3 Cleanup-Modul: nur bei "minimal-local", nur synced Sessions älter als `retentionDays` (ab startedAt), nur nach erfolgreichem Server-Kontakt; entfernt Session + ihre Schläge. Verify: vitest mit fake-indexeddb – local-first nie Cleanup; offline nie Cleanup; unsynced nie Cleanup; Fristgrenze korrekt; 40-Tage-synced-Session nach erfolgreichem Sync entfernt
+- [x] 4.4 Auto-Trigger: App-Öffnen (online + konfiguriert) und Session-Ende (online + konfiguriert) lösen Sync aus; manueller Button bleibt. Verify: vitest – Triggerbedingungen (offline/aus → kein Sync); Session-Ende triggert Upload
 
 ## 5. End-to-End-Verifikation
 
 - [ ] 5.1 Integrationstest: Server lokal (oder Stack aus `docker-deployment`) starten, Sync mit URL+Secret aktivieren, 3 Schläge aufzeichnen, Session beenden → Auto-Sync. Verify: Daten in SQLite (inkl. Toleranz), lokal als synced markiert und vorhanden, Wiederholung erzeugt keine Duplikate; Server aus → Daten bleiben pending
 - [ ] 5.2 Aufbewahrung End-to-End: "minimal-local" mit kurzer Frist, synced Session altern lassen (Test-Uhr), erfolgreichen Sync auslösen. Verify: alte synced Session lokal entfernt, neuere/unsynced bleiben; Server nicht erreichbar → nichts entfernt
-- [ ] 5.3 E2E: `app/e2e/sync.spec.js` (Playwright, Server via `page.route`-Mocks) gemäß e2e-tests-Spec-DELTA – Auto-Sync am Session-Ende mit Bearer-Header und ACK-Markierung (Keep-and-Mark), kein Sync bei deaktiviert/offline, 401/Offline lassen Daten pending, Verbindungstest, "minimal-local"-Cleanup, manueller Button. Verify: `npm run test:e2e` grün, inkl. neuer Spec
+- [x] 5.3 E2E: `app/e2e/sync.spec.js` (Playwright, Server via `page.route`-Mocks) gemäß e2e-tests-Spec-DELTA – Auto-Sync am Session-Ende mit Bearer-Header und ACK-Markierung (Keep-and-Mark), kein Sync bei deaktiviert/offline, 401/Offline lassen Daten pending, Verbindungstest, "minimal-local"-Cleanup, manueller Button. Verify: `npm run test:e2e` grün, inkl. neuer Spec
 - [ ] 5.4 iPhone-Test gegen `tincher.de` (Dev): Sync aktivieren, Auto-Trigger beim Öffnen/Session-Ende, Flugmodus-Verhalten. Verify: Sync erfolgreich, Offline-Pfade unverändert nutzbar

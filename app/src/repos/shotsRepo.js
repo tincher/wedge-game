@@ -58,3 +58,20 @@ export async function deleteShot(id) {
   const db = await getDB()
   await db.delete('shots', id)
 }
+
+/**
+ * Marks exactly the given shots as synced after a server ACK. Never deletes;
+ * unacknowledged shots stay pending.
+ */
+export async function markShotsSynced(ids) {
+  if (!ids?.length) return
+  const db = await getDB()
+  const transaction = db.transaction('shots', 'readwrite')
+  for (const id of ids) {
+    const shot = await transaction.store.get(id)
+    if (shot && shot.syncStatus !== 'synced') {
+      await transaction.store.put({ ...shot, syncStatus: 'synced' })
+    }
+  }
+  await transaction.done
+}

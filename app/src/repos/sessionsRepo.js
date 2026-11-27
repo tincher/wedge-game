@@ -69,3 +69,20 @@ export async function deleteSession(id) {
   const db = await getDB()
   await db.delete('sessions', id)
 }
+
+/**
+ * Marks exactly the given sessions as synced after a server ACK. Never
+ * deletes; records stay available offline for history and exports.
+ */
+export async function markSessionsSynced(ids) {
+  if (!ids?.length) return
+  const db = await getDB()
+  const transaction = db.transaction('sessions', 'readwrite')
+  for (const id of ids) {
+    const session = await transaction.store.get(id)
+    if (session && session.syncStatus !== 'synced') {
+      await transaction.store.put({ ...session, syncStatus: 'synced' })
+    }
+  }
+  await transaction.done
+}

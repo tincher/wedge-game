@@ -11,6 +11,8 @@ import { renderSessionView } from './sessionView.js'
 import { renderConfigView } from './configView.js'
 import { renderStatsView } from './statsView.js'
 import { renderSessionsView } from './sessionsView.js'
+import { isPending, syncNow, testConnection } from '../sync/syncService.js'
+import { runRetentionCleanup } from '../sync/retention.js'
 import {
   prepareVoiceModel,
   startContinuousVoiceCapture,
@@ -46,6 +48,11 @@ export async function initApp(container) {
     sessionShots: [],
     sessions: [],
     error: null,
+    syncError: null,
+    pendingCount: 0,
+    syncTestResult: null,
+    syncResult: null,
+    syncing: false,
     voiceState: VOICE_STATES.IDLE,
     voiceRecognized: false,
     countdownRemaining: 0,
@@ -100,6 +107,108 @@ export async function initApp(container) {
     } else {
       state.sessionShots = []
     }
+  }
+
+  async function countPendingRecords() {
+    const [clubs, sessions, shots] = await Promise.all([
+      getAllClubs(),
+      getAllSessions(),
+      getAllShots(),
+    ])
+    return (
+      clubs.filter(isPending).length +
+      sessions.filter(isPending).length +
+      shots.filter(isPending).length
+    )
+  }
+
+  async function openConfig() {
+    await run(
+      (async () => {
+        state.pendingCount = await countPendingRecords()
+        state.view = 'config'
+        render()
+      })()
+    )
+  }
+
+  async function handleTestSyncConnection({ serverUrl, syncSecret }) {
+    state.syncTestResult = { ok: null, message: 'Teste Verbindung …' }
+    if (state.view === 'config') render()
+    try {
+      await testConnection({ serverUrl, syncSecret })
+      state.syncTestResult = { ok: true, message: 'Server erreichbar.' }
+      // A successful connection test is a successful server contact – the
+      // retention rules may now run (they are still gated by "minimal-local").
+      if (state.settings?.syncEnabled) {
+        await runRetentionCleanup({ settings: state.settings })
+      }
+    } catch (error) {
+      state.syncTestResult = { ok: false, message: error.message }
+    }
+    state.pendingCount = await countPendingRecords()
+    if (state.view === 'config') render()
+  }
+
+  async function runSyncTrigger() {
+    if (state.syncing) return
+    if (!navigator.onLine) {
+      state.syncResult = { status: 'offline', message: 'Offline – Daten bleiben lokal.' }
+      if (state.view === 'config') render()
+      return
+    }
+
+    state.syncing = true
+    state.syncResult = null
+    state.syncError = null
+    if (state.view === 'config') render()
+
+    try {
+      const result = await syncNow()
+      state.syncResult = result
+      state.syncError = result.status === 'error' ? result.message : null
+    } catch (error) {
+      state.syncError = error instanceof Error ? error.message : String(error)
+    } finally {
+      state.syncing = false
+      state.settings = await getSettings()
+      state.pendingCount = await countPendingRecords()
+      // Render regardless of the current view so a sync error becomes a
+      // visible banner (e.g. right after a session ended in the stats view).
+      render()
+    }
+  }
+
+  /**
+   * Auto triggers (app open, session end) only run when sync is enabled,
+   * the device is online and pending records exist. The manual button calls
+   * with `force: true` and always contacts the server (also for an empty batch,
+   * which is the successful contact the retention cleanup needs).
+   */
+  async function maybeAutoSync({ force = false } = {}) {
+    if (!state.settings?.syncEnabled) {
+      if (force) {
+        state.syncResult = { status: 'disabled', message: 'Sync ist deaktiviert.' }
+        if (state.view === 'config') render()
+      }
+      return
+    }
+    if (!navigator.onLine) {
+      if (force) {
+        state.syncResult = { status: 'offline', message: 'Offline – Daten bleiben lokal.' }
+        if (state.view === 'config') render()
+      }
+      return
+    }
+    if (!force) {
+      const pending = await countPendingRecords()
+      state.pendingCount = pending
+      if (pending === 0) {
+        if (state.view === 'config') render()
+        return
+      }
+    }
+    await runSyncTrigger()
   }
 
   function setError(message) {
@@ -164,10 +273,10 @@ export async function initApp(container) {
     container.innerHTML = ''
     container.appendChild(renderStatus())
 
-    if (state.error) {
+    if (state.error || state.syncError) {
       const banner = document.createElement('div')
       banner.className = 'error-banner'
-      banner.textContent = state.error
+      banner.textContent = state.error ?? state.syncError
       container.appendChild(banner)
     }
 
@@ -177,10 +286,16 @@ export async function initApp(container) {
           clubs: state.clubs,
           settings: state.settings,
           voiceStatus: getAsrStatus(),
+          pendingCount: state.pendingCount,
+          syncTestResult: state.syncTestResult,
+          syncResult: state.syncResult,
+          syncing: state.syncing,
           onSaveClub: handleSaveClub,
           onDeleteClub: handleDeleteClub,
           onUpdateSettings: handleUpdateSettings,
           onToggleVoiceEnabled: handleToggleVoiceEnabled,
+          onTestSyncConnection: handleTestSyncConnection,
+          onSyncNow: () => maybeAutoSync({ force: true }),
           onBack: () => {
             state.view = 'setup'
             render()
@@ -203,8 +318,7 @@ export async function initApp(container) {
             render()
           },
           onConfig: () => {
-            state.view = 'config'
-            render()
+            void openConfig()
           },
           onOpenSessions: async () => {
             await run(loadSessions())
@@ -248,8 +362,7 @@ export async function initApp(container) {
           settings: state.settings,
           onStartSession: handleStartSession,
           onOpenConfig: () => {
-            state.view = 'config'
-            render()
+            void openConfig()
           },
           onOpenSessions: async () => {
             await run(loadSessions())
@@ -724,6 +837,9 @@ export async function initApp(container) {
         state.machine = transition(state.machine, { type: 'endSession' })
         state.view = 'stats'
         render()
+        // Auto-sync after the session has been finalized; fire-and-forget so
+        // the summary stays interactive. Errors stay local and visible.
+        void maybeAutoSync()
       })()
     )
   }
@@ -794,8 +910,13 @@ export async function initApp(container) {
   }
 
   await loadData()
+  state.pendingCount = await countPendingRecords()
   await run(loadSessions())
   render()
+
+  // Auto-sync on app open (only when sync is enabled, the device is online
+  // and pending records exist). Fire-and-forget: the app stays usable.
+  void maybeAutoSync()
 
   if (state.settings?.voiceEnabled && !window.__E2E_VOICE_MOCK__) {
     loadVoiceModelInBackground()

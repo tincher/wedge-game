@@ -1,0 +1,278 @@
+import { test, expect } from '@playwright/test'
+import { installVoiceMocks, openSettings, addClub, startSession } from './helpers/voiceMocks.js'
+
+const SERVER_URL = 'https://sync.example.test'
+const SECRET = 's3cret'
+
+async function readStore(page, storeName) {
+  return page.evaluate(
+    (name) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('wedge-game')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const all = db.transaction(name, 'readonly').objectStore(name).getAll()
+          all.onsuccess = () => resolve(all.result)
+          all.onerror = () => reject(all.error)
+        }
+      }),
+    storeName
+  )
+}
+
+/**
+ * Mocks the sync server. `requests` records every POST /api/sync so tests can
+ * assert the batch, headers and count. Health answers {"status":"ok"} unless
+ * `health` is set to 'down'.
+ */
+async function mockSyncServer(page, { syncStatus = 200, health = 'ok' } = {}) {
+  const requests = []
+
+  await page.route('**/api/health', async (route) => {
+    if (health === 'down') {
+      await route.abort('failed')
+      return
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ok"}' })
+  })
+
+  await page.route('**/api/sync', async (route) => {
+    const request = route.request()
+    const body = request.postDataJSON()
+    requests.push({ headers: request.headers(), body })
+
+    if (syncStatus !== 200) {
+      await route.fulfill({
+        status: syncStatus,
+        contentType: 'application/json',
+        body: '{"detail":"rejected"}',
+      })
+      return
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ackedClubIds: body.clubs.map((club) => club.id),
+        ackedSessionIds: body.sessions.map((session) => session.id),
+        ackedShotIds: body.shots.map((shot) => shot.id),
+      }),
+    })
+  })
+
+  return requests
+}
+
+async function enableSync(
+  page,
+  { url = SERVER_URL, secret = SECRET, storageMode = 'local-first', retentionDays = 30 } = {}
+) {
+  await page.check('#settings-sync-enabled')
+  await page.fill('#settings-server', url)
+  await page.fill('#settings-sync-secret', secret)
+  await page.selectOption('#settings-storage-mode', storageMode)
+  await page.fill('#settings-retention-days', String(retentionDays))
+  await page.click('text=Einstellungen speichern')
+  await expect(page.locator('#config-back')).toBeVisible()
+  await expect(page.locator('#settings-sync-enabled')).toBeChecked()
+}
+
+async function enterShot(page, value) {
+  for (const digit of String(value)) {
+    await page.click(`.numpad-key[data-key="${digit}"]`)
+  }
+  await page.click('#submit-input')
+  await expect(page.locator('.confirm-value')).toContainText(String(value))
+  await page.click('#confirm-shot')
+  await expect(page.locator('.numpad')).toBeVisible({ timeout: 5000 })
+}
+
+async function endSession(page) {
+  await page.click('text=Beenden')
+  await expect(page.locator('h1')).toHaveText('Session-Zusammenfassung')
+}
+
+test('auto-sync at session end sends bearer batch and keeps acked records (Keep-and-Mark)', async ({ page }) => {
+  await installVoiceMocks(page)
+  const requests = await mockSyncServer(page)
+
+  await openSettings(page)
+  await addClub(page)
+  await enableSync(page)
+
+  await startSession(page)
+  await enterShot(page, 76)
+  await enterShot(page, 74)
+  await endSession(page)
+
+  await expect.poll(() => requests.length, { timeout: 10000 }).toBe(1)
+  const { headers, body } = requests[0]
+  expect(headers.authorization).toBe(`Bearer ${SECRET}`)
+  expect(body.clubs).toHaveLength(1)
+  expect(body.sessions).toHaveLength(1)
+  expect(body.sessions[0]).toMatchObject({
+    toleranceMode: 'absolute',
+    toleranceUnit: 'yd',
+  })
+  expect(body.shots).toHaveLength(2)
+
+  // Keep-and-Mark: everything stays in IndexedDB, only the status changes.
+  const shots = await readStore(page, 'shots')
+  expect(shots).toHaveLength(2)
+  expect(shots.every((shot) => shot.syncStatus === 'synced')).toBe(true)
+  const sessions = await readStore(page, 'sessions')
+  expect(sessions).toHaveLength(1)
+  expect(sessions[0].syncStatus).toBe('synced')
+
+  // History remains visible and the status shows the successful sync.
+  await page.click('#open-config')
+  await expect(page.locator('#sync-status')).toContainText('Ausstehend: 0')
+  await expect(page.locator('#sync-status')).toContainText('Letzter Sync')
+  await expect(page.locator('#sync-status')).toContainText('Datensätze')
+})
+
+test('no sync when disabled and shots stay pending', async ({ page }) => {
+  await installVoiceMocks(page)
+  const requests = await mockSyncServer(page)
+
+  await openSettings(page)
+  await addClub(page)
+  await startSession(page)
+  await enterShot(page, 80)
+  await endSession(page)
+
+  await page.waitForTimeout(500)
+  expect(requests).toHaveLength(0)
+  const shots = await readStore(page, 'shots')
+  expect(shots).toHaveLength(1)
+  expect(shots[0].syncStatus).toBe('pending')
+})
+
+test('no sync while offline and shots stay pending', async ({ page }) => {
+  await installVoiceMocks(page)
+  const requests = await mockSyncServer(page)
+
+  await openSettings(page)
+  await addClub(page)
+  await enableSync(page)
+
+  await page.context().setOffline(true)
+  await startSession(page)
+  await enterShot(page, 81)
+  await endSession(page)
+  await page.waitForTimeout(500)
+  await page.context().setOffline(false)
+
+  expect(requests).toHaveLength(0)
+  const shots = await readStore(page, 'shots')
+  expect(shots).toHaveLength(1)
+  expect(shots[0].syncStatus).toBe('pending')
+})
+
+test('401 shows a message and leaves all data pending and visible', async ({ page }) => {
+  await installVoiceMocks(page)
+  const requests = await mockSyncServer(page, { syncStatus: 401 })
+
+  await openSettings(page)
+  await addClub(page)
+  await enableSync(page)
+
+  await startSession(page)
+  await enterShot(page, 79)
+  await endSession(page)
+
+  await expect.poll(() => requests.length, { timeout: 10000 }).toBe(1)
+  await expect(page.locator('.error-banner')).toContainText('401')
+  await expect(page.locator('.error-banner')).toContainText('Secret')
+
+  const shots = await readStore(page, 'shots')
+  expect(shots).toHaveLength(1)
+  expect(shots[0].syncStatus).toBe('pending')
+
+  // The summary still shows the shot (nothing was deleted).
+  await expect(page.locator('.shot-actual')).toHaveCount(1)
+})
+
+test('unreachable server leaves local data unchanged', async ({ page }) => {
+  await installVoiceMocks(page)
+  await page.route('**/api/sync', (route) => route.abort('failed'))
+
+  await openSettings(page)
+  await addClub(page)
+  await enableSync(page)
+
+  await startSession(page)
+  await enterShot(page, 77)
+  await endSession(page)
+
+  await expect(page.locator('.error-banner')).toContainText('nicht erreichbar')
+  const shots = await readStore(page, 'shots')
+  expect(shots).toHaveLength(1)
+  expect(shots[0].syncStatus).toBe('pending')
+})
+
+test('connection test reports reachable and failure', async ({ page }) => {
+  let health = 'ok'
+  await page.route('**/api/health', async (route) => {
+    if (health === 'down') {
+      await route.abort('failed')
+      return
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ok"}' })
+  })
+
+  await openSettings(page)
+  await page.fill('#settings-server', SERVER_URL)
+  await page.fill('#settings-sync-secret', SECRET)
+
+  await page.click('#test-connection')
+  await expect(page.locator('#sync-test-result')).toContainText('erreichbar')
+
+  health = 'down'
+  await page.click('#test-connection')
+  await expect(page.locator('#sync-test-result')).toContainText('nicht erreichbar')
+})
+
+test('"minimal local" removes a synced session after a successful sync', async ({ page }) => {
+  await installVoiceMocks(page)
+  const requests = await mockSyncServer(page)
+
+  await openSettings(page)
+  await addClub(page)
+  await enableSync(page, { storageMode: 'minimal-local', retentionDays: 0 })
+
+  await startSession(page)
+  await enterShot(page, 78)
+  await endSession(page)
+
+  await expect.poll(() => requests.length, { timeout: 10000 }).toBe(1)
+
+  // The session was synced (ACKed) and is beyond the 0-day window, so the
+  // retention cleanup removes it together with its shots.
+  await expect
+    .poll(async () => (await readStore(page, 'sessions')).length, { timeout: 10000 })
+    .toBe(0)
+  await expect
+    .poll(async () => (await readStore(page, 'shots')).length, { timeout: 10000 })
+    .toBe(0)
+
+  await page.click('#open-sessions')
+  await expect(page.locator('.empty-session')).toContainText('Noch keine Sessions')
+})
+
+test('manual "Jetzt synchronisieren" button triggers the same sync', async ({ page }) => {
+  const requests = await mockSyncServer(page)
+
+  await openSettings(page)
+  await addClub(page)
+  await enableSync(page)
+
+  await page.click('#sync-now')
+
+  await expect.poll(() => requests.length, { timeout: 10000 }).toBe(1)
+  expect(requests[0].headers.authorization).toBe(`Bearer ${SECRET}`)
+  expect(requests[0].body.clubs).toHaveLength(1)
+  await expect(page.locator('#sync-status')).toContainText('Letzter Sync')
+})

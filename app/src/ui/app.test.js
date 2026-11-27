@@ -122,8 +122,19 @@ vi.mock('../voice/asr.js', () => ({
   getAsrStatus: vi.fn(() => ({ state: 'ready' })),
 }))
 
+vi.mock('../sync/syncService.js', () => ({
+  isPending: (record) => (record?.syncStatus ?? 'pending') !== 'synced',
+  syncNow: vi.fn(() => Promise.resolve({ status: 'success', count: 0 })),
+  testConnection: vi.fn(() => Promise.resolve(true)),
+}))
+
+vi.mock('../sync/retention.js', () => ({
+  runRetentionCleanup: vi.fn(() => Promise.resolve({ removed: 0 })),
+}))
+
 const { initApp } = await import('./app.js')
 const settingsRepo = await import('../repos/settingsRepo.js')
+const syncService = await import('../sync/syncService.js')
 
 describe('app', () => {
   let container
@@ -187,6 +198,18 @@ describe('app', () => {
     mockShotId = 0
     mockSessions.length = 0
     settingsRepo.updateSettings.mockClear()
+    settingsRepo.getSettings.mockReset()
+    settingsRepo.getSettings.mockImplementation(() =>
+      Promise.resolve({
+        unit: 'yd',
+        thresholdMode: 'absolute',
+        threshold: 5,
+        thresholdUnit: 'm',
+        ttsLang: 'de-DE',
+        voiceEnabled: true,
+      })
+    )
+    syncService.syncNow.mockClear()
     vi.useFakeTimers()
 
     originalSpeechSynthesis = globalThis.speechSynthesis
@@ -692,5 +715,71 @@ describe('app', () => {
     expect(capturedStatsViewProps.session.id).toBe('session-past')
     // Old shot without clubName gets the name from the session (no undefined).
     expect(capturedStatsViewProps.shots[0].clubName).toBe('SW')
+  })
+
+  it('auto-syncs on app open when sync is enabled, online and pending data exists', async () => {
+    settingsRepo.getSettings.mockResolvedValue({
+      unit: 'yd',
+      thresholdMode: 'absolute',
+      threshold: 5,
+      thresholdUnit: 'm',
+      ttsLang: 'de-DE',
+      voiceEnabled: false,
+      syncEnabled: true,
+      serverUrl: 'https://sync.example.test',
+    })
+
+    await initApp(container)
+
+    await vi.waitFor(() => expect(syncService.syncNow).toHaveBeenCalledTimes(1))
+  })
+
+  it('does not sync on app open when sync is disabled', async () => {
+    await initApp(container)
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(syncService.syncNow).not.toHaveBeenCalled()
+  })
+
+  it('does not sync on app open while offline', async () => {
+    Object.defineProperty(globalThis.navigator, 'onLine', { value: false, configurable: true, writable: true })
+    settingsRepo.getSettings.mockResolvedValue({
+      unit: 'yd',
+      thresholdMode: 'absolute',
+      threshold: 5,
+      thresholdUnit: 'm',
+      ttsLang: 'de-DE',
+      voiceEnabled: false,
+      syncEnabled: true,
+      serverUrl: 'https://sync.example.test',
+    })
+
+    await initApp(container)
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(syncService.syncNow).not.toHaveBeenCalled()
+  })
+
+  it('triggers a sync when a session ends and sync is enabled', async () => {
+    settingsRepo.getSettings.mockResolvedValue({
+      unit: 'yd',
+      thresholdMode: 'absolute',
+      threshold: 5,
+      thresholdUnit: 'm',
+      ttsLang: 'de-DE',
+      voiceEnabled: false,
+      syncEnabled: true,
+      serverUrl: 'https://sync.example.test',
+    })
+
+    await initApp(container)
+    await vi.waitFor(() => expect(syncService.syncNow).toHaveBeenCalled())
+    await vi.advanceTimersByTimeAsync(10)
+    syncService.syncNow.mockClear()
+
+    await startSession()
+    capturedSessionViewProps.onEndSession()
+
+    await vi.waitFor(() => expect(syncService.syncNow).toHaveBeenCalledTimes(1))
   })
 })

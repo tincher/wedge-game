@@ -8,7 +8,9 @@ const DB_VERSION = 1
  *
  * Object stores:
  *  - clubs:    { id, name, minDistance, maxDistance, unit }
- *  - settings: { id: "global", unit, thresholdMode, threshold, thresholdUnit, ttsLang, serverUrl }
+ *  - settings: { id: "global", unit, thresholdMode, threshold, thresholdUnit, ttsLang,
+ *                serverUrl, syncEnabled, syncSecret, storageMode, retentionDays,
+ *                lastSyncAt, lastSyncCount }
  *  - sessions: { id, clubId, clubName, mode, rangeMin, rangeMax, unit,
  *                toleranceMode, tolerance, toleranceUnit, startedAt, endedAt, syncStatus }
  *  - shots:    { id, sessionId, clubId, clubName, targetDistance, actualDistance, unit, mode, createdAt, syncStatus }

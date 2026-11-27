@@ -89,3 +89,91 @@ describe('configView threshold settings', () => {
     )
   })
 })
+
+describe('configView sync settings', () => {
+  it('renders sync off by default with local-first and 30 days', () => {
+    const el = render()
+
+    expect(el.querySelector('#settings-sync-enabled').checked).toBe(false)
+    expect(el.querySelector('#settings-storage-mode').value).toBe('local-first')
+    expect(el.querySelector('#settings-retention-days').value).toBe('30')
+    expect(el.querySelector('#settings-server').value).toBe('http://wedge.internal')
+    expect(el.querySelector('#sync-status').textContent).toContain('Ausstehend: 0')
+    expect(el.querySelector('#sync-status').textContent).toContain('noch keiner')
+    expect(el.querySelector('#sync-now').disabled).toBe(true)
+  })
+
+  it('saves toggle, URL, secret, storage mode and retention', () => {
+    const onUpdateSettings = vi.fn()
+    const el = render({ onUpdateSettings })
+
+    el.querySelector('#settings-sync-enabled').checked = true
+    el.querySelector('#settings-server').value = 'https://sync.example.test'
+    el.querySelector('#settings-sync-secret').value = 'top-secret'
+    el.querySelector('#settings-storage-mode').value = 'minimal-local'
+    el.querySelector('#settings-retention-days').value = '60'
+    submitSettings(el)
+
+    expect(onUpdateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({
+        syncEnabled: true,
+        serverUrl: 'https://sync.example.test',
+        syncSecret: 'top-secret',
+        storageMode: 'minimal-local',
+        retentionDays: 60,
+      })
+    )
+  })
+
+  it('rejects a negative or fractional retention window', () => {
+    const onUpdateSettings = vi.fn()
+    const el = render({ onUpdateSettings })
+
+    for (const value of ['-1', '2.5', '']) {
+      el.querySelector('#settings-retention-days').value = value
+      submitSettings(el)
+    }
+
+    expect(onUpdateSettings).not.toHaveBeenCalled()
+    expect(el.querySelector('#settings-retention-error').classList.contains('hidden')).toBe(false)
+  })
+
+  it('passes the current form values to the connection test', () => {
+    const onTestSyncConnection = vi.fn()
+    const el = render({ onTestSyncConnection })
+
+    el.querySelector('#settings-server').value = 'https://sync.example.test'
+    el.querySelector('#settings-sync-secret').value = 'secret'
+    el.querySelector('#test-connection').click()
+
+    expect(onTestSyncConnection).toHaveBeenCalledWith({
+      serverUrl: 'https://sync.example.test',
+      syncSecret: 'secret',
+    })
+  })
+
+  it('shows pending count, last sync and test result; enables the manual button when on', () => {
+    const el = render({
+      pendingCount: 3,
+      settings: {
+        unit: 'yd',
+        thresholdMode: 'absolute',
+        threshold: 5,
+        thresholdUnit: 'm',
+        serverUrl: 'https://sync.example.test',
+        syncEnabled: true,
+        lastSyncAt: '2026-11-27T10:30:00.000Z',
+        lastSyncCount: 4,
+      },
+      syncTestResult: { ok: true, message: 'Server erreichbar.' },
+      onTestSyncConnection: vi.fn(),
+      onSyncNow: vi.fn(),
+    })
+
+    expect(el.querySelector('#sync-status').textContent).toContain('Ausstehend: 3')
+    expect(el.querySelector('#sync-status').textContent).toContain('4 Datensätze')
+    expect(el.querySelector('#sync-test-result').textContent).toContain('erreichbar')
+    expect(el.querySelector('#settings-sync-enabled').checked).toBe(true)
+    expect(el.querySelector('#sync-now').disabled).toBe(false)
+  })
+})

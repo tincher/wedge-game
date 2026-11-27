@@ -44,3 +44,20 @@ export async function deleteClub(id) {
   const db = await getDB()
   await db.delete('clubs', id)
 }
+
+/**
+ * Marks exactly the given clubs as synced (Keep-and-Mark after a server ACK).
+ * Never deletes anything; IDs that no longer exist are ignored.
+ */
+export async function markClubsSynced(ids) {
+  if (!ids?.length) return
+  const db = await getDB()
+  const transaction = db.transaction('clubs', 'readwrite')
+  for (const id of ids) {
+    const club = await transaction.store.get(id)
+    if (club && club.syncStatus !== 'synced') {
+      await transaction.store.put({ ...club, syncStatus: 'synced' })
+    }
+  }
+  await transaction.done
+}

@@ -244,6 +244,38 @@ body {
   color: var(--text-h);
 }
 
+.config-subheading {
+  margin: 8px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.9375rem;
+  color: var(--text-h);
+}
+
+.sync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sync-actions .btn {
+  flex: 1;
+}
+
+.sync-status {
+  font-size: 0.875rem;
+  color: #9ca3af;
+  margin: 0;
+}
+
+.sync-status.success {
+  color: var(--accent);
+}
+
+.sync-status.error {
+  color: var(--danger);
+}
+
 .club-list {
   list-style: none;
   padding: 0;

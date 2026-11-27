@@ -5,10 +5,16 @@ export function renderConfigView({
   clubs,
   settings,
   voiceStatus,
+  pendingCount = 0,
+  syncTestResult = null,
+  syncResult = null,
+  syncing = false,
   onSaveClub,
   onDeleteClub,
   onUpdateSettings,
   onToggleVoiceEnabled,
+  onTestSyncConnection,
+  onSyncNow,
   onBack,
 }) {
   const el = document.createElement('section')
@@ -18,7 +24,26 @@ export function renderConfigView({
   const thresholdMode = settings?.thresholdMode ?? 'absolute'
   const threshold = settings?.threshold ?? 5
   const thresholdUnit = settings?.thresholdUnit ?? 'm'
-  const serverUrl = settings?.serverUrl ?? 'http://wedge.internal'
+  const serverUrl = settings?.serverUrl ?? 'https://tincher.de'
+  const syncEnabled = Boolean(settings?.syncEnabled)
+  const syncSecret = settings?.syncSecret ?? ''
+  const storageMode = settings?.storageMode ?? 'local-first'
+  const retentionDays = settings?.retentionDays ?? 30
+
+  function formatSyncDate(isoString) {
+    if (!isoString) return null
+    const date = new Date(isoString)
+    if (Number.isNaN(date.getTime())) return null
+    return date.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+  }
+
+  const lastSyncDate = formatSyncDate(settings?.lastSyncAt)
+  const lastSyncText = lastSyncDate
+    ? `Letzter Sync: ${lastSyncDate} (${settings?.lastSyncCount ?? 0} Datensätze)`
+    : 'Letzter Sync: noch keiner'
+  const pendingText = `Ausstehend: ${pendingCount} ${pendingCount === 1 ? 'Datensatz' : 'Datensätze'}`
+  const syncResultText = syncResult?.message ?? ''
+  const testText = syncTestResult?.message ?? ''
 
   el.innerHTML = `
     <header class="view-header">
@@ -83,7 +108,39 @@ export function renderConfigView({
         <p class="error hidden" id="settings-threshold-error">Die absolute Schwelle muss eine ganze Zahl größer als 0 sein.</p>
 
         <label for="settings-server">Server-URL</label>
-        <input id="settings-server" type="url" value="${serverUrl}">
+        <input id="settings-server" type="url" value="${serverUrl}" placeholder="https://dein-server.example">
+
+        <h3 class="config-subheading">Server-Sync</h3>
+
+        <label class="toggle-row" for="settings-sync-enabled">
+          <span>Sync aktivieren</span>
+          <input id="settings-sync-enabled" type="checkbox" switch ${syncEnabled ? 'checked' : ''}>
+        </label>
+        <p class="hint">Aus (Default): Alle Daten bleiben ausschließlich lokal. Eine leere Server-URL gilt als nicht konfiguriert.</p>
+
+        <label for="settings-sync-secret">Shared Secret</label>
+        <input id="settings-sync-secret" type="password" value="${syncSecret}" autocomplete="off" placeholder="Bearer-Secret des Servers">
+
+        <label for="settings-storage-mode">Speichermodus</label>
+        <select id="settings-storage-mode">
+          <option value="local-first" ${storageMode === 'local-first' ? 'selected' : ''}>Lokal zuerst (alles behalten)</option>
+          <option value="minimal-local" ${storageMode === 'minimal-local' ? 'selected' : ''}>Minimal lokal (alte synced Sessions entfernen)</option>
+        </select>
+
+        <label for="settings-retention-days">Aufbewahrungsfrist (Tage)</label>
+        <input id="settings-retention-days" type="number" inputmode="numeric" min="0" step="1" value="${retentionDays}">
+        <p class="error hidden" id="settings-retention-error">Die Aufbewahrungsfrist muss eine ganze Zahl ab 0 sein.</p>
+
+        <div class="sync-actions">
+          <button type="button" class="btn btn-secondary" id="test-connection">Verbindung testen</button>
+          <button type="button" class="btn btn-secondary" id="sync-now" ${syncing || !syncEnabled ? 'disabled' : ''}>
+            ${syncing ? 'Synchronisiere …' : 'Jetzt synchronisieren'}
+          </button>
+        </div>
+        <p id="sync-test-result" class="sync-status ${syncTestResult?.ok === false ? 'error' : syncTestResult?.ok ? 'success' : ''}">${testText}</p>
+        <p id="sync-status" class="sync-status ${syncResult?.status === 'error' ? 'error' : ''}">
+          ${pendingText} · ${lastSyncText}${syncResultText ? ` · ${syncResultText}` : ''}
+        </p>
 
         <p class="ios-warning">Hinweis: iOS kann lokale Daten bei längerem Nicht-Gebrauch der App löschen. Synchronisiere regelmäßig, um Daten zu sichern.</p>
 
@@ -197,12 +254,37 @@ export function renderConfigView({
     }
     thresholdError.classList.add('hidden')
 
+    const retentionInput = el.querySelector('#settings-retention-days')
+    const retentionError = el.querySelector('#settings-retention-error')
+    const retentionRaw = retentionInput.value.trim()
+    const retentionDays = Number(retentionRaw)
+    if (retentionRaw === '' || !Number.isInteger(retentionDays) || retentionDays < 0) {
+      retentionError.classList.remove('hidden')
+      return
+    }
+    retentionError.classList.add('hidden')
+
     onUpdateSettings({
       unit: el.querySelector('#settings-unit').value,
       thresholdMode: mode,
       threshold: value,
-      serverUrl: el.querySelector('#settings-server').value,
+      serverUrl: el.querySelector('#settings-server').value.trim(),
+      syncEnabled: el.querySelector('#settings-sync-enabled').checked,
+      syncSecret: el.querySelector('#settings-sync-secret').value,
+      storageMode: el.querySelector('#settings-storage-mode').value,
+      retentionDays,
     })
+  })
+
+  el.querySelector('#test-connection')?.addEventListener('click', () => {
+    onTestSyncConnection?.({
+      serverUrl: el.querySelector('#settings-server').value.trim(),
+      syncSecret: el.querySelector('#settings-sync-secret').value,
+    })
+  })
+
+  el.querySelector('#sync-now')?.addEventListener('click', () => {
+    onSyncNow?.()
   })
 
   el.querySelector('#settings-threshold-mode')?.addEventListener('change', (e) => {
