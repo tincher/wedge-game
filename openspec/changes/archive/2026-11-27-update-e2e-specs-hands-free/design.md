@@ -97,7 +97,7 @@ Playwright-Default-Expect-Timeout (5 s) ist für Auto-Confirm zu knapp → in de
 - `voice-session.spec.js`:
   - "voice input button appears when voice is enabled" → umbenennen/umschreiben: nach Session-Start (Voice an) ist `.voice-status` mit "Hört zu …" sichtbar (Auto-Listen ohne Klick).
   - "hidden when disabled" → `.voice-status` "Hört zu" nicht sichtbar; Numpad da.
-- `session-flow.spec.js` Test 1: "Eingeben"-Klicks nach Session-Start entfernen (State ist bereits `awaiting-result`); pro Schlag: Numpad → "Weiter" → jetzt `confirming-countdown` (Label "Erkannte Distanz") → "Bestätigen" (schneller als 3 s warten). Undo und "Beenden" bleiben; Stats-Ansicht mit 1 Schlag.
+- `session-flow.spec.js` Test 1: "Eingeben"-Klicks nach Session-Start entfernen (State ist bereits `awaiting-result`); pro Schlag: Numpad → "Weiter" → jetzt `confirming-countdown` (Label "Erkannte Distanz") → "Bestätigen" (schneller als 3 s warten). **Hinweis beim Anwenden:** Der Undo-Button (`#undo-shot`) wird nur im transienten `announcing`-State gerendert, der im Hands-Free-Flow nie sichtbar wird (Start und Bestätigen transitionieren direkt nach `awaiting-result`) – „Rückgängig“ ist damit im UI nicht erreichbar. Der Test endet daher mit 2 Schlägen in der Stats-Ansicht; shot correction/deletion ist in der Stats-Ansicht unit-getestet. (Nach Nutzerentscheidung; Produktlücke bewusst nicht mit Produktcode behoben.)
 - `session-input.spec.js`: "Eingeben"-Klick entfernen; direkt nach Session-Start `.input-display` vorbefüllt mit Ziel-Distanz, Numpad ersetzt, ± funktioniert.
 - `settings.spec.js`, `offline.spec.js`, `clubs.spec.js`, `voice-settings.spec.js`: prüfen, ob sie nach Session-Start "Eingeben" klicken (offline.spec.js nicht, settings/clubs nicht) – voraussichtlich unverändert.
 
