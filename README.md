@@ -48,7 +48,8 @@ Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) �
 
 ## Funktionen
 
-- **Training:** Session mit Schläger, Distanz-Range, Modus Carry/Total und Fehlschlag-Schwelle; zufällige Ziel-Distanz per Sprachansage, Erfassung per Sprache oder Numpad, 3-Sekunden-Korrekturfenster, Undo und Session-Zusammenfassung mit Trefferquote und Ø-Abweichung (gesamt und pro Schläger).
+- **Training:** Session mit Schläger, Distanz-Range, Modus Carry/Total und Fehlschlag-Schwelle; zufällige Ziel-Distanz per Sprachansage, Erfassung per Sprache oder Numpad, 3-Sekunden-Korrekturfenster und Session-Zusammenfassung mit Trefferquote und Ø-Abweichung (gesamt und pro Schläger). „Beenden“ steht in jedem Zustand im Session-Kopf, getrennt von der primären Aktion; Schläge lassen sich in der Zusammenfassung nachträglich bearbeiten oder löschen.
+- **Verlauf:** Die Sessions-Liste ist der Hub mit Kennzahlenzeile („Sessions“, „Schläge“, „Innerhalb Schwelle“ – nur abgeschlossene Sessions, jeder Schlag gegen die Schwelle seiner eigenen Session), Einstellungen als sekundäre Fußaktion und einem Zurück-Chevron zum Setup. Offene Sessions, deren letzte Aktivität mehr als 24 Stunden zurückliegt, werden beim Start und beim Öffnen des Verlaufs lokal geschlossen; ein bereits als offen synchronisiertes Session-Ende reicht der nächste Sync per Session-Upsert nach.
 - **Spracheingabe:** Deutsches Vosk-Modell läuft on-device über WebAssembly; das Modell wird einmal geladen, vom Service Worker vorgehalten und funktioniert danach offline. Audio verlässt das Gerät nicht.
 - **Einstellungen:** Index mit fünf Gruppen (Schläger, Einheit und Schwelle, Spracheingabe, Daten, Sync), je eine Unterseite mit Wert-Zusammenfassung; Einheit, Schwelle und Sprache speichern per Autosave, Sync nur explizit, Schläger mit sichtbarem Bearbeiten-Modus und Löschen samt Rückgängig.
 - **Sync (optional, standardmäßig aus):** Auto-Sync beim App-Öffnen und am Session-Ende, manueller Sync, Verbindungstest, Keep-and-Mark und zwei Speichermodi mit Aufbewahrungsfrist. Die App bleibt ohne Sync vollständig lokal.
@@ -70,11 +71,11 @@ Jeder Screen hat eine eigene URL. Geroutet wird über das Fragment, damit die Ap
 | Einstellungen | `#/einstellungen` |
 | Einstellungs-Unterseiten | `#/einstellungen/<slug>` (`schlaeger`, `einheit`, `sprache`, `daten`, `sync`) |
 
-Browser Back/Forward stellen den vorherigen Screen samt URL wieder her; Back auf `/` verlässt die App. Reload und Deep-Link öffnen direkt den Ziel-Screen – auch offline: Einstellungen aus dem Entwurf, Session und Statistik aus IndexedDB; eine beendete Session leitet auf ihre Zusammenfassung um, eine laufende wird fortgesetzt. In-App-Zurück (`#config-back`, `#back-to-setup`) geht einen vorhandenen Verlaufseintrag zurück und stapelt keinen neuen; auf einem Deep-Link ersetzt es den Eintrag durch das sinnvolle Ziel.
+Browser Back/Forward stellen den vorherigen Screen samt URL wieder her; Back auf `/` verlässt die App. Reload und Deep-Link öffnen direkt den Ziel-Screen – auch offline: Einstellungen aus dem Entwurf, Session und Statistik aus IndexedDB; eine beendete oder automatisch geschlossene Session leitet auf ihre Zusammenfassung um, eine laufende wird fortgesetzt. In-App-Zurück (`#config-back`, `#back-to-setup`, `#stats-back`) geht einen vorhandenen Verlaufseintrag zurück und stapelt keinen neuen; auf einem Deep-Link ersetzt es den Eintrag durch das sinnvolle Ziel. Der Einstellungs-Index kehrt zu seinem Ursprung zurück (Setup, Sessions-Liste oder Zusammenfassung).
 
 ### Einstellungen
 
-Die Einstellungen sind über den Button im Session-Setup (und aus der Statistik) erreichbar und öffnen als Index fünf Gruppenzeilen mit Wert-Zusammenfassung: **Schläger**, **Einheit und Schwelle**, **Spracheingabe**, **Daten** und **Sync**. Jede Zeile führt zu ihrer Unterseite; Zurück geht zum Index, aus dem Index zum Ausgangspunkt. Der Index hat keinen Speichern-Button.
+Die Einstellungen sind über den Button im Session-Setup, in der Sessions-Liste und in der Statistik erreichbar und öffnen als Index fünf Gruppenzeilen mit Wert-Zusammenfassung: **Schläger**, **Einheit und Schwelle**, **Spracheingabe**, **Daten** und **Sync**. Jede Zeile führt zu ihrer Unterseite; Zurück geht zum Index, aus dem Index zum Ausgangspunkt. Der Index hat keinen Speichern-Button.
 
 **Autosave.** Einheit, Fehlschlag-Schwelle und Spracheingabe speichern nach kurzer Eingabepause automatisch; eine „Gespeichert“-Zeile bestätigt es. Eine ungültige Schwelle bleibt im Feld stehen und blockiert nur ihr eigenes Speichern. **Sync** speichert weiterhin nur über seinen Speichern-Button; ein ungespeicherter Sync-Entwurf ist auf der Unterseite und in der Index-Zeile markiert. Nicht gespeicherte Entwürfe überleben Neu-Renders, Reloads und iOS-Tab-Restores; das Sync-Secret wird nie persistiert. Unten im Index steht der Build-Stempel.
 
@@ -97,7 +98,9 @@ Ungültige Werte zeigen eine Fehlermeldung und blockieren das Speichern. Das Ses
 
 Im Setup Schläger, Distanz-Range (aus dem Schläger vorbefüllt), Modus Carry/Total und Fehlschlag-Schwelle wählen und **Session starten**. Die erste Ziel-Distanz wird per TTS angesagt; danach hört die App bei aktivierter Spracheingabe kontinuierlich zu, während das Numpad als manuelle Alternative sichtbar bleibt.
 
-Nach einem erkannten oder eingegebenen Wert läuft ein 3-Sekunden-Fenster: **Bestätigen** speichert sofort, **Korrigieren** verwirft den Entwurf und startet die Eingabe neu, Stille speichert automatisch. Anschließend wird die nächste Ziel-Distanz angesagt. **Rückgängig** löscht den letzten Schlag, **Beenden** schließt die Session ab und öffnet die Zusammenfassung. Dort lassen sich Schläge nachträglich bearbeiten oder löschen, die CSV der Session exportieren und über **Alle Sessions** die lokale Historie öffnen.
+Nach einem erkannten oder eingegebenen Wert läuft ein 3-Sekunden-Fenster: **Bestätigen** speichert sofort, **Korrigieren** verwirft den Entwurf und startet die Eingabe neu, Stille speichert automatisch. Anschließend wird die nächste Ziel-Distanz angesagt. **Beenden** steht in jedem Zustand im Session-Kopf, stoppt eine laufende Aufnahme und öffnet die Zusammenfassung. Dort lassen sich Schläge nachträglich bearbeiten oder löschen, die CSV der Session exportieren und über **Einstellungen** die Einstellungen öffnen; der Zurück-Chevron führt in die Sessions-Liste, nach dem Session-Ende ins Setup.
+
+Eine offene Session, deren letzte Aktivität mehr als 24 Stunden zurückliegt, wird beim App-Start und beim Öffnen des Verlaufs automatisch geschlossen. `endedAt` ist dabei die letzte Aktivität (spätester Schlag, sonst Startzeit), nicht der Zeitpunkt des App-Starts; jüngere offene Sessions bleiben fortsetzbar.
 
 ### Sync
 
