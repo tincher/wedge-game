@@ -92,6 +92,94 @@ export async function stripSessionTolerance(page, sessionId) {
   )
 }
 
+/**
+ * Deterministic local timestamp `daysAgo` calendar days ago at `hour:minute`.
+ * Computed in Node (same timezone as the browser), so day buckets in the hub
+ * ("Heute", "Gestern", …) are unambiguous.
+ */
+export function localTimestamp(daysAgo, hour = 12, minute = 0) {
+  const now = new Date()
+  return new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - daysAgo,
+    hour,
+    minute
+  ).toISOString()
+}
+
+/**
+ * Writes prepared history fixtures into IndexedDB: clubs, completed or running
+ * sessions with their own threshold, and shots. This makes KPI scopes, line
+ * results and day/club groups deterministic without replaying the whole UI
+ * flow. Reload the page afterwards so the app reads the seeded rows.
+ *
+ * Each session: `{ id, clubName, clubId?, mode?, rangeMin?, rangeMax?, unit?,
+ * toleranceMode?, tolerance?, toleranceUnit?, startedAt, endedAt, shots? }`;
+ * each shot: `{ id?, targetDistance, actualDistance, unit? }`.
+ */
+export async function seedHistory(page, { clubs = [], sessions = [] } = {}) {
+  return page.evaluate(
+    async ({ clubs, sessions }) => {
+      const openDb = () =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open('wedge-game')
+          request.onerror = () => reject(request.error)
+          request.onsuccess = () => resolve(request.result)
+        })
+      const put = (db, store, record) =>
+        new Promise((resolve, reject) => {
+          const tx = db.transaction(store, 'readwrite')
+          tx.objectStore(store).put(record)
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+          tx.onabort = () => reject(tx.error)
+        })
+
+      const db = await openDb()
+      for (const club of clubs) {
+        await put(db, 'clubs', {
+          minDistance: 60,
+          maxDistance: 110,
+          unit: 'yd',
+          ...club,
+        })
+      }
+      for (const session of sessions) {
+        const { shots = [], ...row } = session
+        await put(db, 'sessions', {
+          clubId: 'club-seed',
+          mode: 'carry',
+          rangeMin: 60,
+          rangeMax: 110,
+          unit: 'yd',
+          toleranceMode: 'absolute',
+          tolerance: 5,
+          toleranceUnit: 'yd',
+          syncStatus: 'synced',
+          ...row,
+        })
+        for (const [index, shot] of shots.entries()) {
+          await put(db, 'shots', {
+            id: `${row.id}-shot-${index + 1}`,
+            sessionId: row.id,
+            clubId: row.clubId ?? 'club-seed',
+            clubName: row.clubName ?? 'SW',
+            mode: row.mode ?? 'carry',
+            unit: row.unit ?? 'yd',
+            createdAt: row.startedAt,
+            syncStatus: 'synced',
+            ...shot,
+          })
+        }
+      }
+      db.close()
+      return sessions.map((session) => session.id)
+    },
+    { clubs, sessions }
+  )
+}
+
 /** Reads the session row of `id` from IndexedDB (for end/close assertions). */
 export async function readSession(page, sessionId) {
   const sessions = await page.evaluate(
