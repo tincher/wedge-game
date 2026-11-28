@@ -281,6 +281,10 @@ export async function initApp(container) {
     } else if (nextView === 'session') {
       if (!(await ensureLiveSession(route.sessionId))) return
       state.view = 'session'
+      // Back/forward can return to a session whose microphone was stopped on
+      // the way out; resume hands-free listening (guarded against a running
+      // capture, so a fresh session start is not duplicated).
+      startVoiceCaptureIfEnabled()
     } else {
       state.view = 'setup'
     }
