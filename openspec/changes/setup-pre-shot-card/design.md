@@ -63,14 +63,14 @@ Carry/Total wird eine zweizeilige Segmentgruppe: native `<input type="radio">` b
 
 ### 6. Inline-Validierung und Startzustand
 
-Validierung passiert beim Tippen auf die primäre Aktion und bei `input` nach dem ersten Fehler. Fehler sind `<p class="error" role="alert">` mit `id`, das Feld bekommt `aria-invalid="true"` und `aria-describedby` auf Fehler + Einheitenhinweis; der Fokus geht ins erste ungültige Feld. Die primäre Aktion ist deaktiviert, solange der Kartenzustand ungültig ist, und trägt `aria-describedby` auf die Fehler-/Hinweiszeile. Beim Start setzt `app.js` `state.starting = true`, die Aktion wird deaktiviert, `aria-busy="true"`, Label „Startet …“; `handleStartSession` kehrt sofort zurück, wenn `state.starting`. Nach Erfolg oder Fehler wird der Zustand zurückgesetzt.
+Validierung passiert beim Tippen auf die primäre Aktion und bei `input` nach dem ersten Fehler. Fehler sind `<p class="error" role="alert">` mit `id`, das Feld bekommt `aria-invalid="true"` und `aria-describedby` auf Fehler + Einheitenhinweis; der Fokus geht ins erste ungültige Feld. Die primäre Aktion ist gesperrt, solange der Kartenzustand ungültig ist, und trägt `aria-describedby` auf die Fehler-/Hinweiszeile. Gesperrt heißt `aria-disabled="true"` (nicht `disabled`): der Tipp bleibt möglich und blendet den Grund ein, statt ins Leere zu laufen; Screenreader hören den Zustand. Beim Start setzt `app.js` `state.starting = true`, die Aktion ist dann echt `disabled`, trägt `aria-busy="true"` und das Label „Startet …“; `handleStartSession` kehrt sofort zurück, wenn `state.starting`. Nach Erfolg oder Fehler wird der Zustand zurückgesetzt.
 
 - **Warum:** `window.alert` ist im installierten PWA mit Origin-Präfix, nicht stylebar, blockiert Timer und liefert Screenreadern keinen Feldbezug.
 - **Alternative verworfen:** Validierung erst im `handleStartSession` belassen und nur den Alert durch ein Banner ersetzen – der Fehler bliebe ohne Feldbezug.
 
 ### 7. Erster Start ohne Schläger
 
-Ohne Schläger rendert die Karte keinen deaktivierten Startbutton, sondern dieselbe primäre Aktionsfläche mit „Ersten Schläger anlegen“ (`#create-club`), die `router.navigate({ view: 'config', configScreen: 'clubs' })` ausführt; darunter ein Satz („Ohne Schläger kann keine Session starten.“) und die Fußaktionen. Select, Range-Felder, Segmente und Toleranzzeile entfallen in diesem Zustand.
+Ohne Schläger rendert die Karte keinen deaktivierten Startbutton, sondern dieselbe primäre Aktionsfläche mit „Ersten Schläger anlegen“ (`#start-session`, gleiche ID wie im Normalfall – nur Label und Ziel unterscheiden sich), die `router.navigate({ view: 'config', configScreen: 'clubs' })` ausführt; darunter ein Satz („Ohne Schläger kann keine Session starten.“) und die Fußaktionen. Select, Range-Felder, Segmente und Toleranzzeile entfallen in diesem Zustand.
 
 - **Warum:** Der heutige 50-%-grüne Block ist der visuelle Schwerpunkt einer Seite, auf der nichts möglich ist, und der Ausweg ist ein 34-px-Button in der Ecke. Diese Änderung macht aus dem Leerzustand eine Handlung.
 - **Alternative verworfen:** Onboarding-Modal – unterbricht den Offline-Flow und ist für ein persönliches Werkzeug zu schwer.
