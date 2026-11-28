@@ -113,6 +113,45 @@ async function assertSubpageHeader(page, viewSelector, backSelector) {
   expect(await title.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('nowrap')
 }
 
+/**
+ * Geometry of the summary header at the current viewport. `overflow: hidden`
+ * clips the line at the `h1`'s own box, so the visible text never starts left
+ * of it even where the text range reports the wider layout box.
+ */
+async function summaryHeaderGeometry(page) {
+  return page.evaluate(() => {
+    const header = document.querySelector('.stats-view .view-header')
+    const back = document.querySelector('#stats-back')
+    const title = header.querySelector('h1')
+    const range = document.createRange()
+    range.selectNodeContents(title)
+    const hb = header.getBoundingClientRect()
+    const bb = back.getBoundingClientRect()
+    const tb = title.getBoundingClientRect()
+    const text = range.getBoundingClientRect()
+    const lineHeight = parseFloat(getComputedStyle(title).lineHeight)
+    return {
+      headerHeight: hb.height,
+      back: { left: bb.left, right: bb.right, width: bb.width, height: bb.height },
+      title: {
+        left: tb.left,
+        right: tb.right,
+        height: tb.height,
+        center: tb.left + tb.width / 2,
+        lines: tb.height / lineHeight,
+        truncates: title.scrollWidth > title.clientWidth,
+      },
+      titleText: title.textContent.trim(),
+      titleWhiteSpace: getComputedStyle(title).whiteSpace,
+      titleTextOverflow: getComputedStyle(title).textOverflow,
+      visibleTextLeft: Math.max(text.left, tb.left),
+      visibleTextRight: Math.min(text.right, tb.right),
+      textFullyVisible: text.left >= tb.left - 0.5 && text.right <= tb.right + 0.5,
+      viewportCenter: innerWidth / 2,
+    }
+  })
+}
+
 test('the KPI row counts the two completed sessions', async ({ page }) => {
   await prepareWithClub(page)
   await completeSession(page)
@@ -235,6 +274,46 @@ test('sessions and summary share the 57 px header geometry', async ({ page }) =>
   await openHubFromSetup(page)
   await assertSubpageHeader(page, '.sessions-view', '#back-to-setup')
   await expect(page.locator('.sessions-view h1')).toHaveText('Deine Sessions')
+})
+
+test('the long summary title clears the chevron from 390 px downwards', async ({ page }) => {
+  await prepareWithClub(page)
+  await completeSession(page)
+
+  // 390 px: the full title still fits next to the absolutely placed chevron.
+  const wide = await summaryHeaderGeometry(page)
+  expect(wide.titleText).toBe('Session-Zusammenfassung')
+  expect(wide.textFullyVisible).toBe(true)
+  expect(Math.abs(wide.title.center - wide.viewportCenter)).toBeLessThanOrEqual(1)
+  expect(wide.visibleTextLeft).toBeGreaterThanOrEqual(wide.back.right)
+
+  // Below 390 px the title reserves the chevron column and truncates instead
+  // of sliding under the 44 px control.
+  for (const [width, height] of [
+    [375, 812],
+    [320, 700],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const geometry = await summaryHeaderGeometry(page)
+
+    expect(Math.abs(geometry.headerHeight - 57)).toBeLessThanOrEqual(1)
+    expect(Math.abs(geometry.back.width - 44)).toBeLessThanOrEqual(1)
+    expect(Math.abs(geometry.back.height - 44)).toBeLessThanOrEqual(1)
+
+    // One line, still viewport-centred, and no text box under the chevron.
+    expect(geometry.titleWhiteSpace).toBe('nowrap')
+    expect(geometry.title.lines).toBeLessThanOrEqual(1.01)
+    expect(geometry.title.height).toBeLessThan(40)
+    expect(Math.abs(geometry.title.center - geometry.viewportCenter)).toBeLessThanOrEqual(1)
+    expect(geometry.visibleTextLeft).toBeGreaterThanOrEqual(geometry.back.right)
+    expect(geometry.visibleTextLeft).toBeLessThan(geometry.visibleTextRight)
+
+    // The full text stays the accessible name; only the visible box shrinks.
+    expect(geometry.titleText).toBe('Session-Zusammenfassung')
+    expect(geometry.titleTextOverflow).toBe('ellipsis')
+    expect(geometry.textFullyVisible).toBe(false)
+    expect(geometry.title.truncates).toBe(true)
+  }
 })
 
 test('the setup header stays on one line at 320 px', async ({ page }) => {
