@@ -863,6 +863,29 @@ describe('app', () => {
     expect(configView.renderConfigView.mock.calls.length).toBe(rendersBefore)
   })
 
+  it('does not re-render the settings view when the result lines are missing', async () => {
+    // The in-place updaters must never fall back to a full render: on the
+    // device that fallback rebuilt the form and reverted the typed URL. The
+    // settings view always renders #sync-test-result/#sync-status, and a
+    // missing node only means the view is not on screen.
+    await initApp(container)
+    capturedSetupViewProps.onOpenConfig()
+    await vi.waitFor(() => {
+      if (capturedConfigViewProps === null) throw new Error('config view not rendered yet')
+    })
+    // The default container mock finds no node for any selector.
+    expect(container.querySelector('#sync-test-result')).toBeNull()
+    const rendersBefore = configView.renderConfigView.mock.calls.length
+    syncService.testConnection.mockRejectedValueOnce(new Error('Server nicht erreichbar.'))
+
+    await capturedConfigViewProps.onTestSyncConnection({
+      serverUrl: 'https://typo.example.test',
+      syncSecret: '',
+    })
+
+    expect(configView.renderConfigView.mock.calls.length).toBe(rendersBefore)
+  })
+
   it('exports all sessions from the settings view', async () => {
     await initApp(container)
 

@@ -9,6 +9,7 @@ import { computeStats } from '../logic/stats.js'
 import { renderSetupView } from './setupView.js'
 import { renderSessionView, formatCountdownText } from './sessionView.js'
 import { renderConfigView, getVoiceStatusText, getSyncTestResultText, getSyncStatusText } from './configView.js'
+import { captureConfigDraft, restoreConfigDraft } from './configDraft.js'
 import { renderStatsView } from './statsView.js'
 import { renderSessionsView } from './sessionsView.js'
 import { isPending, syncNow, testConnection } from '../sync/syncService.js'
@@ -284,14 +285,14 @@ export async function initApp(container) {
    * focus and discarded whatever the user was editing in the unrelated
    * settings – the settings looked frozen for the duration of the download.
    * Only the download-related status line changes now.
+   *
+   * `#voice-status` is always rendered by configView; when it is missing the
+   * settings view is simply not on screen (or already being replaced), so
+   * there is nothing to patch. Never re-render from here.
    */
   function updateVoiceStatusInPlace() {
     const statusEl = container.querySelector?.('#voice-status')
-    if (!statusEl) {
-      // Not on the settings view (or it was just left) – nothing to patch.
-      if (state.view === 'config') render()
-      return
-    }
+    if (!statusEl) return
     const status = getAsrStatus()
     statusEl.textContent = getVoiceStatusText(status, state.settings)
     statusEl.classList.toggle('error', status?.state === VOICE_STATES.ERROR)
@@ -302,13 +303,15 @@ export async function initApp(container) {
    * settings view on a test result rebuilt the URL input from the stored
    * settings: a failed test reverted the typed URL and lost the focus, so a
    * typo could not be fixed and retried.
+   *
+   * `#sync-test-result` is always part of the sync settings (see configView),
+   * so a missing node only means the view is not on screen – nothing to patch,
+   * and no full render as a fallback (that fallback reverted the draft on the
+   * device).
    */
   function updateSyncTestResultInPlace() {
     const testEl = container.querySelector?.('#sync-test-result')
-    if (!testEl) {
-      if (state.view === 'config') render()
-      return
-    }
+    if (!testEl) return
     testEl.textContent = getSyncTestResultText(state.syncTestResult)
     testEl.classList.toggle('error', state.syncTestResult?.ok === false)
     testEl.classList.toggle('success', Boolean(state.syncTestResult?.ok))
@@ -316,14 +319,12 @@ export async function initApp(container) {
 
   /**
    * Updates the sync status line (pending count / last sync) in place for the
-   * same reason as the connection-test result above.
+   * same reason as the connection-test result above. `#sync-status` is always
+   * rendered by configView, so a missing node is not a reason to re-render.
    */
   function updateSyncStatusInPlace() {
     const statusEl = container.querySelector?.('#sync-status')
-    if (!statusEl) {
-      if (state.view === 'config') render()
-      return
-    }
+    if (!statusEl) return
     statusEl.textContent = getSyncStatusText({
       pendingCount: state.pendingCount,
       settings: state.settings,
@@ -372,6 +373,14 @@ export async function initApp(container) {
   }
 
   function render() {
+    // A render rebuilds the settings view from the *stored* settings. While the
+    // user is typing there (a server URL before a connection test, a club
+    // draft) any async render – an auto sync finishing in the background, an
+    // error, a fallback – would revert the fields and drop the focus. Capture
+    // the live draft first and re-apply it after the view is built, so every
+    // render path is harmless to what the user has typed.
+    const configDraft = state.view === 'config' ? captureConfigDraft(container) : null
+
     container.innerHTML = ''
     container.appendChild(renderStatus())
 
@@ -410,6 +419,7 @@ export async function initApp(container) {
           },
         })
       )
+      restoreConfigDraft(container, configDraft)
       return
     }
 
