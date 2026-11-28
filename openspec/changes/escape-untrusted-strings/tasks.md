@@ -14,9 +14,9 @@
 
 ## 3. Content-Security-Policy
 
-- [ ] 3.1 Meta-CSP in `app/index.html` gemäß Design einsetzen, inklusive `script-src 'self' 'wasm-unsafe-eval'`, `object-src 'none'`, `base-uri 'self'`, `worker-src 'self' blob:` und der `connect-src`-Ausnahmen; Verifikation: `npm run build && npm run preview` lädt die App ohne CSP-Verletzung, und ein manuell eingeschleustes `<img onerror>` wird blockiert (Konsole).
-- [ ] 3.2 Spracheingabe und Sync unter CSP prüfen: `npm run test:e2e -- voice-session voice-input voice-settings sync` grün sowie `npm run dev` ohne CSP-Fehler im HMR-Client; Verifikation: Konsole enthält nur erwartete Vite-Meldungen, kein `Refused to …`.
-- [ ] 3.3 Build-/Deployment-Pfad prüfen: `sh scripts/docker-build.sh` und ein Container-Start, danach `E2E_BASE_URL=… npx playwright test e2e/deployment.spec.js`; Verifikation: Setup lädt, Spracheingabe-Download startet, keine CSP-Verletzung im Container-Log.
+- [x] 3.1 Meta-CSP in `app/index.html` gemäß Design einsetzen, inklusive `script-src 'self' 'wasm-unsafe-eval'`, `object-src 'none'`, `base-uri 'self'`, `worker-src 'self' blob:` und der `connect-src`-Ausnahmen; Verifikation: `npm run build && npm run preview` lädt die App ohne CSP-Verletzung, und ein manuell eingeschleustes `<img onerror>` wird blockiert (Konsole).
+- [x] 3.2 Spracheingabe und Sync unter CSP prüfen: `npm run test:e2e -- voice-session voice-input voice-settings sync` grün sowie `npm run dev` ohne CSP-Fehler im HMR-Client; Verifikation: Konsole enthält nur erwartete Vite-Meldungen, kein `Refused to …`.
+- [ ] 3.3 Build-/Deployment-Pfad prüfen: `sh scripts/docker-build.sh` und ein Container-Start, danach `E2E_BASE_URL=… npx playwright test e2e/deployment.spec.js`; Verifikation: Setup lädt, Spracheingabe-Download startet, keine CSP-Verletzung im Container-Log. **Blockiert (Sandbox):** `docker compose` ist in dieser Session nicht ausführbar – das Compose-Plugin liegt unter `/usr/libexec/docker/cli-plugins`, das im aktiven nono-Profil nicht lesbar ist (Capability-Datei ohne `/usr/libexec`-Grant; `~/.docker` steht explizit auf der Deny-Liste). `nono why --self --path /usr/libexec/docker/cli-plugins --op read` scheitert an einem eigenen Fehler (`Path does not exist: /dev/stdout`), der Befund stammt aus `nono_status`/`NONO_CAP_FILE`. Kein Workaround versucht; Nachweis muss outside der Sandbox oder mit erweitertem Profil (`nono run --read /usr/libexec/docker …`) nachgeholt werden.
 
 ## 4. Sicherheits-Regression
 
