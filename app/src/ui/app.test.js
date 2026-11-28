@@ -292,6 +292,7 @@ describe('app', () => {
     mockSessions.length = 0
     settingsRepo.updateSettings.mockClear()
     settingsRepo.getSettings.mockReset()
+    globalThis.sessionStorage?.clear()
     settingsRepo.getSettings.mockImplementation(() =>
       Promise.resolve({
         unit: 'yd',
@@ -1169,6 +1170,25 @@ describe('app', () => {
     expect(navigation.location.hash).toBe('#/statistik/session-done')
     // The redirect replaced the entry instead of stacking a second one.
     expect(navigation.history.length).toBe(1)
+  })
+
+  it('keeps the settings draft across index/sub-screen and drops it when leaving', async () => {
+    const DRAFT_KEY = 'wedge.draft.settings'
+    globalThis.sessionStorage?.setItem(DRAFT_KEY, JSON.stringify({ 'settings-threshold': '7' }))
+
+    await openConfigFromSetup()
+    expect(globalThis.sessionStorage?.getItem(DRAFT_KEY)).not.toBeNull()
+
+    // Index <-> sub-screen keeps the draft (a navigation, not a save/leave).
+    await capturedConfigViewProps.onNavigate('unit')
+    await capturedConfigViewProps.onBack()
+    expect(capturedConfigViewProps.screen).toBe('index')
+    expect(globalThis.sessionStorage?.getItem(DRAFT_KEY)).not.toBeNull()
+
+    // Leaving the settings area dismisses it (it was never saved).
+    await capturedConfigViewProps.onBack()
+    expect(setupView.renderSetupView).toHaveBeenCalled()
+    expect(globalThis.sessionStorage?.getItem(DRAFT_KEY)).toBeNull()
   })
 
   function sessionRepoData(id) {
