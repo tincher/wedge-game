@@ -8,7 +8,7 @@ Ermöglicht dem Nutzer, seine Schläger samt individueller Distanz-Ranges und ze
 
 ### Requirement: Schläger anlegen
 
-Die App SHALL das Anlegen eines Schlägers mit Name und Distanz-Range (Mindest- und Maximaldistanz in der aktiven Anzeige-Einheit) ermöglichen. Die Range MUSS validiert werden: beide Werte größer als 0 und Mindestdistanz kleiner als Maximaldistanz.
+Die App SHALL das Anlegen eines Schlägers mit Name und Distanz-Range (Mindest- und Maximaldistanz in der aktiven Anzeige-Einheit) ermöglichen. Die Range MUSS validiert werden: beide Werte größer als 0 und Mindestdistanz kleiner als Maximaldistanz. Der Name MUST nicht leer sein. Das Anlegen SHALL über eine `+ Hinzufügen`-Aktion auf der Schläger-Seite erfolgen; das Formular ist nicht dauerhaft offen, sondern erscheint erst nach `+ Hinzufügen` mit dem Titel „Schläger hinzufügen“ und der Aktion „Hinzufügen“.
 
 #### Scenario: Erfolgreiches Anlegen
 
@@ -20,9 +20,21 @@ Die App SHALL das Anlegen eines Schlägers mit Name und Distanz-Range (Mindest- 
 - **WHEN** der Nutzer eine Range eingibt, bei der die Mindestdistanz größer oder gleich der Maximaldistanz ist
 - **THEN** zeigt die App eine Fehlermeldung und speichert den Schläger nicht
 
+#### Scenario: Anlegen hinter Hinzufügen
+
+- **WHEN** der Nutzer die Schläger-Seite öffnet
+- **THEN** ist das Formular nicht dauerhaft offen; erst `+ Hinzufügen` öffnet es mit der Aktion „Hinzufügen“
+
+#### Scenario: Leerer Name wird abgewiesen
+
+- **WHEN** der Nutzer einen Schläger ohne Namen (oder nur Leerzeichen) anlegt
+- **THEN** zeigt die App eine Fehlermeldung und speichert den Schläger nicht
+
 ### Requirement: Schläger bearbeiten und löschen
 
 Die App SHALL das Bearbeiten von Name und Range eines Schlägers sowie das Löschen eines Schlägers ermöglichen. Bereits aufgezeichnete Sessions und Schläge eines gelöschten Schlägers MUST erhalten bleiben.
+
+Bearbeiten SHALL ein sichtbarer Modus sein: ein Tippen auf die Zeile öffnet ein Panel mit dem Titel „Schläger bearbeiten – <Name>“, hervorgehobener Zeile, Scroll zur Zeile, Fokus im Namensfeld und den Aktionen „Abbrechen“ und „Änderungen speichern“. Löschen SHALL eine ruhige Zeilenaktion sein (kein roter Pillen-Button); die In-App-Bestätigung nennt den Schläger und bietet Löschen/Abbrechen. Danach SHALL eine Rückgängig-Snackbar (etwa 5 s, nur im Speicher) den Schläger mit seiner ursprünglichen ID wiederherstellen, sodass Historie und Session-Bezüge erhalten bleiben.
 
 **Bearbeiten erhält die gespeicherte Einheit.** Beim Speichern eines bearbeiteten Schlägers SHALL die Distanz in der Einheit gespeichert werden, in der sie eingegeben wurde; die gespeicherten Werte eines unveränderten Schlägers MUST unverändert bleiben.
 
@@ -50,6 +62,16 @@ Die App SHALL das Bearbeiten von Name und Range eines Schlägers sowie das Lösc
 
 - **WHEN** der Nutzer einen Schläger in der Nicht-Standard-Einheit bearbeitet und dabei einen Wert ändert
 - **THEN** wird der neue Wert in die gespeicherte Einheit zurückgerechnet, gerundet wie displayValue
+
+#### Scenario: Bearbeitungsmodus ist sichtbar
+
+- **WHEN** der Nutzer eine Schlägerzeile antippt
+- **THEN** erscheint ein Panel mit Titel „Schläger bearbeiten – <Name>“, hervorgehobener Zeile, Fokus im Namensfeld und den Aktionen „Abbrechen“ und „Änderungen speichern“
+
+#### Scenario: Rückgängig nach Löschen
+
+- **WHEN** der Nutzer einen Schläger löscht und innerhalb des Undo-Fensters Rückgängig tippt
+- **THEN** ist der Schläger mit ursprünglicher ID wieder in der Liste; aufgezeichnete Schläge bleiben erhalten
 
 ### Requirement: Anzeige-Einheit umschalten
 
@@ -87,3 +109,40 @@ Schläger und Einstellungen MUST lokal und dauerhaft auf dem Gerät gespeichert 
 
 - **WHEN** die App nach dem Anlegen von Schlägern und dem Ändern von Einstellungen vollständig geschlossen und offline wieder geöffnet wird
 - **THEN** sind alle Schläger und Einstellungen unverändert verfügbar
+
+### Requirement: Schlägerliste sortiert und lesbar
+
+Die App SHALL die Schlägerliste aufsteigend nach minDistance (in die aktive Anzeige-Einheit umgerechnet) sortieren, bei Gleichstand nach Maxdistanz und Name. Distanzangaben SHALL tabellarische Ziffern (`tabular-nums`) nutzen. Lange Namen SHALL mit Ellipse gekürzt werden, sodass kein horizontaler Scroll entsteht.
+
+#### Scenario: Aufsteigende Reihenfolge
+
+- **WHEN** der Nutzer Schläger mit unterschiedlichen Mindestdistanzen anlegt
+- **THEN** erscheint die Liste aufsteigend nach Mindestdistanz, nicht in zufälliger UUID-Reihenfolge
+
+#### Scenario: Lange Namen werden gekürzt
+
+- **WHEN** ein Schläger einen sehr langen Namen hat
+- **THEN** wird der Name mit Ellipse gekürzt und die Seite scrollt nicht horizontal
+
+### Requirement: Leerer Bag-Zustand
+
+Die App SHALL einen Leerzustand mit Erklärung und CTA anzeigen, wenn keine Schläger vorhanden sind, statt einer leeren Liste neben einem offenen Formular.
+
+#### Scenario: Leere Schlägerliste
+
+- **WHEN** der Nutzer die Schläger-Seite ohne angelegte Schläger öffnet
+- **THEN** erscheint eine Erklärung (z. B. „Noch keine Schläger“) und eine CTA zum Anlegen
+
+### Requirement: Trefferflächen und zugängliche Namen der Schlägerzeilen
+
+Die App SHALL für Schlägerzeilen Trefferflächen von mindestens 44×44 px mit mindestens 12 px Abstand bereitstellen. Der zugängliche Name jedes Zeilen-Buttons (Bearbeiten und Löschen) SHALL den Schlägernamen enthalten.
+
+#### Scenario: Trefferflächen groß genug
+
+- **WHEN** die Schlägerzeilen bei 390 px Breite gerendert werden
+- **THEN** sind die Zeilen-Buttons mindestens 44×44 px groß und mindestens 12 px voneinander entfernt
+
+#### Scenario: Zugängliche Namen enthalten den Schläger
+
+- **WHEN** ein Screenreader die Zeilen-Buttons liest
+- **THEN** enthält jeder zugängliche Name den Schlägernamen (z. B. „SW bearbeiten“, „SW löschen“)
