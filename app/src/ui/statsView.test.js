@@ -179,3 +179,40 @@ describe('statsView', () => {
     expect(el.textContent).toContain('73 yd')
   })
 })
+
+describe('statsView untrusted data', () => {
+  it('renders a markup club name as literal text in the table, without markup', () => {
+    const payload = '<img src=x onerror="window.__xss=1">'
+    const el = render({ shots: [makeShot({ clubName: payload })] })
+
+    const clubCell = el.querySelector('.stats-table tbody td')
+    expect(clubCell.textContent).toBe(payload)
+    expect(el.querySelector('.stats-table img')).toBeNull()
+    expect(window.__xss).toBeUndefined()
+  })
+
+  it('creates no extra element from a manipulated shot record (value and data-id)', () => {
+    const valuePayload = '73"><img src=x onerror="window.__xss=1">'
+    const idPayload = 'shot" onfocus="window.__xss=2'
+    const el = render({
+      shots: [makeShot({ id: idPayload, actualDistance: valuePayload })],
+    })
+
+    // The shot row itself must not spawn markup from id or distance values.
+    const row = el.querySelector('.shot-row')
+    expect(row.dataset.shotId).toBe(idPayload)
+    expect(row.querySelector('img')).toBeNull()
+    expect(el.querySelectorAll('.shot-row')).toHaveLength(1)
+    expect(el.querySelector('.shot-actual').textContent).toContain(valuePayload)
+
+    // Entering edit mode escapes the pre-filled value: exactly one input,
+    // no injected sibling. The value attribute carries the literal; the
+    // number input itself sanitises a non-numeric value to '' (browser rule).
+    row.querySelector('[data-action="edit"]').click()
+    const inputs = el.querySelectorAll('.shot-edit-input')
+    expect(inputs).toHaveLength(1)
+    expect(inputs[0].getAttribute('value')).toBe(valuePayload)
+    expect(el.querySelector('.shot-actual img')).toBeNull()
+    expect(window.__xss).toBeUndefined()
+  })
+})

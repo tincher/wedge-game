@@ -25,7 +25,6 @@ export function renderSetupView({ clubs, settings, onStartSession, onOpenConfig,
       <label for="club-select">Schläger</label>
       <select id="club-select" ${clubs.length === 0 ? 'disabled' : ''}>
         ${clubs.length === 0 ? '<option>Keine Schläger vorhanden</option>' : ''}
-        ${clubs.map((c) => `<option value="${c.id}" data-min="${displayValue(c.minDistance, c.unit, unit)}" data-max="${displayValue(c.maxDistance, c.unit, unit)}">${c.name} (${displayValue(c.minDistance, c.unit, unit)}–${displayValue(c.maxDistance, c.unit, unit)} ${unit})</option>`).join('')}
       </select>
 
       ${clubs.length === 0 ? '<p class="hint">Lege in den Einstellungen mindestens einen Schläger an.</p>' : ''}
@@ -70,6 +69,21 @@ export function renderSetupView({ clubs, settings, onStartSession, onOpenConfig,
   `
 
   const clubSelect = el.querySelector('#club-select')
+
+  // Club names come from IndexedDB (and via sync from a server): build the
+  // options per DOM so a stored name can never leave the text context –
+  // no template interpolation of `c.name` (see escape-untrusted-strings).
+  for (const c of clubs) {
+    const min = displayValue(c.minDistance, c.unit, unit)
+    const max = displayValue(c.maxDistance, c.unit, unit)
+    const option = document.createElement('option')
+    option.value = c.id
+    option.dataset.min = min
+    option.dataset.max = max
+    option.textContent = `${c.name} (${min}–${max} ${unit})`
+    clubSelect?.appendChild(option)
+  }
+
   const rangeMinInput = el.querySelector('#range-min')
   const rangeMaxInput = el.querySelector('#range-max')
   const toleranceModeSelect = el.querySelector('#tolerance-mode')

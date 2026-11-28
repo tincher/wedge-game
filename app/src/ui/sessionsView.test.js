@@ -152,3 +152,29 @@ describe('formatSessionDate', () => {
     expect(formatSessionDate('not-a-date')).toBe('Unbekanntes Datum')
   })
 })
+
+describe('sessionsView club name (untrusted)', () => {
+  it('renders a markup payload as literal text, without markup', () => {
+    const payload = '<img src=x onerror="window.__xss=1">'
+    const el = render({ sessions: [makeSession({ clubName: payload })] })
+
+    const title = el.querySelector('.session-item-title')
+    expect(title.textContent).toBe(payload)
+    expect(el.querySelector('.session-item img')).toBeNull()
+    expect(el.querySelector('.session-item svg')).toBeNull()
+    expect(window.__xss).toBeUndefined()
+  })
+
+  it('keeps a quote payload inside the row button and its data attribute', () => {
+    const payload = '" onfocus="window.__xss=2'
+    const id = 's" data-x="1'
+    const el = render({ sessions: [makeSession({ id, clubName: payload })] })
+
+    const button = el.querySelector('.session-item')
+    // The accessible name is the button text: it must carry the full name.
+    expect(button.textContent).toContain(payload)
+    expect(button.dataset.sessionId).toBe(id)
+    expect(button.getAttribute('data-x')).toBeNull()
+    expect(window.__xss).toBeUndefined()
+  })
+})

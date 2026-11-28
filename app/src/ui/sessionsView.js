@@ -1,4 +1,5 @@
 import { renderViewHeader } from './viewHeader.js'
+import { escapeHtml } from './escapeHtml.js'
 
 export function formatSessionDate(isoString) {
   if (!isoString) return 'Unbekanntes Datum'
@@ -32,9 +33,9 @@ export function renderSessionsView({
     .map(
       (session) => `
         <li>
-          <button type="button" class="session-item" data-session-id="${session.id}">
+          <button type="button" class="session-item" data-session-id="${escapeHtml(session.id)}">
             <span class="session-item-main">
-              <span class="session-item-title">${session.clubName ?? 'Unbekannter Schläger'}</span>
+              <span class="session-item-title">${escapeHtml(session.clubName ?? 'Unbekannter Schläger')}</span>
               <span class="session-item-meta">
                 ${formatSessionDate(session.startedAt)} · ${session.mode === 'carry' ? 'Carry' : 'Total'} · ${session.rangeMin}–${session.rangeMax} ${session.unit ?? unit}
               </span>

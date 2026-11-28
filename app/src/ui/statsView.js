@@ -1,6 +1,7 @@
 import { computeStats } from '../logic/stats.js'
 import { displayValue } from '../logic/units.js'
 import { renderViewHeader } from './viewHeader.js'
+import { escapeHtml } from './escapeHtml.js'
 
 export function renderStatsView({ session, shots, settings, onNewSession, onConfig, onBack, onUpdateShot, onDeleteShot, onExportCsv }) {
   const el = document.createElement('section')
@@ -28,7 +29,7 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
     .map(
       (c) => `
         <tr>
-          <td>${c.clubName ?? 'Unbekannter Schläger'}</td>
+          <td>${escapeHtml(c.clubName ?? 'Unbekannter Schläger')}</td>
           <td>${c.count}</td>
           <td>${c.withinThresholdPercent} %</td>
           <td>${c.averageDeviation} ${unit}</td>
@@ -40,10 +41,10 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
   const shotRows = shots
     .map(
       (shot, index) => `
-        <tr class="shot-row" data-shot-id="${shot.id}">
+        <tr class="shot-row" data-shot-id="${escapeHtml(shot.id)}">
           <td>${index + 1}</td>
-          <td class="shot-target">${shot.targetDistance} ${unit}</td>
-          <td class="shot-actual">${shot.actualDistance} ${unit}</td>
+          <td class="shot-target">${escapeHtml(shot.targetDistance)} ${unit}</td>
+          <td class="shot-actual">${escapeHtml(shot.actualDistance)} ${unit}</td>
           <td class="shot-actions">
             <button type="button" class="btn btn-secondary btn-small" data-action="edit">Bearbeiten</button>
             <button type="button" class="btn btn-danger btn-small" data-action="delete">Löschen</button>
@@ -135,7 +136,7 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
       const actionsCell = row.querySelector('.shot-actions')
       const originalValue = shot.actualDistance
 
-      actualCell.innerHTML = `<input type="number" class="shot-edit-input" value="${originalValue}" min="1" />`
+      actualCell.innerHTML = `<input type="number" class="shot-edit-input" value="${escapeHtml(originalValue)}" min="1" />`
       actionsCell.innerHTML = `
         <button type="button" class="btn btn-primary btn-small" data-action="save">Speichern</button>
         <button type="button" class="btn btn-secondary btn-small" data-action="cancel">Abbrechen</button>

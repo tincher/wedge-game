@@ -131,3 +131,20 @@ describe('sessionView', () => {
     expect(onInputValue).toHaveBeenCalledWith('73')
   })
 })
+
+describe('sessionView club name (untrusted)', () => {
+  it('renders a markup payload as literal text in the header, without markup', () => {
+    const payload = '<img src=x onerror="window.__xss=1">'
+    const el = render({
+      machine: {
+        state: states.AWAITING_RESULT,
+        context: { session: { clubName: payload, mode: 'carry' }, targetDistance: 75, inputValue: null },
+      },
+    })
+
+    const meta = el.querySelector('.session-meta')
+    expect(meta.textContent).toContain(payload)
+    expect(el.querySelector('img')).toBeNull()
+    expect(window.__xss).toBeUndefined()
+  })
+})

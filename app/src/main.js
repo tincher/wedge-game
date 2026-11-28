@@ -21,6 +21,11 @@ if ('serviceWorker' in navigator) {
 const app = document.querySelector('#app')
 if (app) {
   initApp(app).catch((err) => {
-    app.innerHTML = `<p class="error">Fehler beim Starten der App: ${err.message}</p>`
+    // err.message may contain markup (e.g. from a failed load): build the
+    // paragraph per DOM so it stays plain text (see escape-untrusted-strings).
+    const paragraph = document.createElement('p')
+    paragraph.className = 'error'
+    paragraph.textContent = `Fehler beim Starten der App: ${err.message}`
+    app.replaceChildren(paragraph)
   })
 }

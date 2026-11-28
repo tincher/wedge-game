@@ -1,5 +1,6 @@
 import { states } from '../state/sessionMachine.js'
 import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
+import { escapeHtml } from './escapeHtml.js'
 
 /**
  * Text of the confirm countdown. Exported so the running session can update
@@ -38,7 +39,7 @@ export function renderSessionView({
 
   const header = `
     <header class="view-header session-header">
-      <span class="session-meta">${session.clubName} · ${session.mode === 'carry' ? 'Carry' : 'Total'}</span>
+      <span class="session-meta">${escapeHtml(session.clubName)} · ${session.mode === 'carry' ? 'Carry' : 'Total'}</span>
       <span class="session-meta">${sessionShots.length} Schläge</span>
       <button type="button" class="btn btn-secondary" id="end-session">Beenden</button>
     </header>

@@ -7,10 +7,10 @@
 
 ## 2. Render-Stellen absichern
 
-- [ ] 2.1 `setupView.js`: `<option>`-Elemente per `document.createElement`/`textContent`/`dataset` bauen statt per Template-String; Verifikation: Vitest prüft, dass ein Name `<b>Eisen</b>` als Text im `option.textContent` steht und kein `b`-Kind entsteht.
-- [ ] 2.2 `sessionView.js`, `sessionsView.js`, `statsView.js`: jeden `clubName`/`clubName ?? …`-Einsatz durch `escapeHtml` führen, inklusive `aria-label`- und `data-id`-Kontexten; Verifikation: je ein Vitest-Fall pro Datei mit Payload-Namen und Assertion auf Literal + fehlendes Markup.
-- [ ] 2.3 `statsView.js`: Werte der Schlag-Bearbeitung (`value`, `data-id`) escapen; Verifikation: Vitest mit einem manipulierten Shot-Datensatz erzeugt kein zusätzliches Element.
-- [ ] 2.4 `main.js`: Startfehler per `document.createElement('p')` + `textContent` ausgeben; Verifikation: `app/src/main.test.js` (oder ein bestehender Test) mit einer Fehlermeldung, die Markup enthält, findet reinen Text im `#app`.
+- [x] 2.1 `setupView.js`: `<option>`-Elemente per `document.createElement`/`textContent`/`dataset` bauen statt per Template-String; Verifikation: Vitest prüft, dass ein Name `<b>Eisen</b>` als Text im `option.textContent` steht und kein `b`-Kind entsteht.
+- [x] 2.2 `sessionView.js`, `sessionsView.js`, `statsView.js`: jeden `clubName`/`clubName ?? …`-Einsatz durch `escapeHtml` führen, inklusive `aria-label`- und `data-id`-Kontexten; Verifikation: je ein Vitest-Fall pro Datei mit Payload-Namen und Assertion auf Literal + fehlendes Markup.
+- [x] 2.3 `statsView.js`: Werte der Schlag-Bearbeitung (`value`, `data-id`) escapen; Verifikation: Vitest mit einem manipulierten Shot-Datensatz erzeugt kein zusätzliches Element.
+- [x] 2.4 `main.js`: Startfehler per `document.createElement('p')` + `textContent` ausgeben; Verifikation: `app/src/main.test.js` (oder ein bestehender Test) mit einer Fehlermeldung, die Markup enthält, findet reinen Text im `#app`.
 
 ## 3. Content-Security-Policy
 
