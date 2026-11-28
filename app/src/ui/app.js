@@ -5,7 +5,7 @@ import { createShot, deleteShot, getShot, getShotsBySession, getAllShots, update
 import { createMachine, transition, states } from '../state/sessionMachine.js'
 import { randomInteger } from '../logic/randomTarget.js'
 import { convert } from '../logic/units.js'
-import { computeStats } from '../logic/stats.js'
+import { computeStats, isWithinTolerance } from '../logic/stats.js'
 import { computeHistoryStats, computeSessionResult } from '../logic/historyStats.js'
 import { renderSetupView, resolveSetupDefaults } from './setupView.js'
 import { renderSessionView, formatCountdownText } from './sessionView.js'
@@ -85,6 +85,11 @@ export async function initApp(container) {
     // Deleted shot + its 1-based position while the summary offers "Rückgängig"
     // (in-memory only; a reload drops it, same as the club undo).
     undoShot: null,
+    // Last shot saved in the running session, plus its rendered verdict. It
+    // stays until the next shot is saved or the session ends, and is gone
+    // before the first shot / in the countdown (no #undo-shot there).
+    lastSavedShot: null,
+    lastShotVerdict: null,
     // Persistent draft store: survives renders and screen changes; cleared only
     // after a successful save. configDraft.js stays unchanged.
     configDraft: { fields: {}, focus: null },
@@ -244,6 +249,7 @@ export async function initApp(container) {
     // Keep the session open and restore its shots. The last announced target
     // is not persisted; a reload is no user gesture, so nothing is spoken and
     // the user gets a fresh target from the session range.
+    clearShotFeedback()
     state.sessionShots = await loadSessionShots(session)
     const targetDistance = randomInteger(session.rangeMin, session.rangeMax)
     state.machine = transition(
@@ -692,13 +698,12 @@ export async function initApp(container) {
       if (metas[1].textContent !== text) metas[1].textContent = text
     }
     const voiceEl = view.querySelector('.voice-status')
-    const voiceText = getVoiceStateLabel(state.voiceState)
     if (voiceEl) {
-      if (voiceEl.textContent !== voiceText) voiceEl.textContent = voiceText
-    } else if (voiceText) {
-      // The status line only exists in some sessions; if it should appear now,
-      // the view structure has to be built once.
-      if (state.view === 'session') render()
+      const voiceText = getVoiceStateLabel(state.voiceState) || 'Sprache bereit'
+      const textEl = voiceEl.querySelector('.voice-status-text') ?? voiceEl
+      if (textEl.textContent !== voiceText) textEl.textContent = voiceText
+      voiceEl.classList.toggle('is-listening', state.voiceState === VOICE_STATES.LISTENING)
+      voiceEl.classList.toggle('error', state.voiceState === VOICE_STATES.ERROR)
     }
   }
 
@@ -729,6 +734,10 @@ export async function initApp(container) {
     }
 
     container.innerHTML = ''
+    // The session view is the one screen that owns the viewport height: the
+    // primary action stays above the fold while only the numpad region
+    // scrolls (see .app-session in style.css).
+    container.classList?.toggle?.('app-session', state.view === 'session')
     container.appendChild(renderStatus())
 
     if (state.error || state.syncError) {
@@ -886,6 +895,8 @@ export async function initApp(container) {
         voiceState: state.voiceState,
         voiceEnabled: Boolean(state.settings?.voiceEnabled),
         countdownRemaining: state.countdownRemaining,
+        lastSavedShot: state.lastSavedShot,
+        lastShotVerdict: state.lastShotVerdict,
         onBeginInput: () => {
           state.machine = transition(state.machine, { type: 'beginInput' })
           startVoiceCaptureIfEnabled()
@@ -895,6 +906,9 @@ export async function initApp(container) {
           // Stop a possibly running countdown immediately; the new one starts
           // after the announcement finished (see startCountdownAfterAnnouncement).
           clearConfirmCountdown()
+          // The verdict belongs to the previous shot only until the next one
+          // starts; the countdown never shows it.
+          clearShotFeedback()
           state.machine = transition(state.machine, { type: 'inputValue', value })
           state.voiceRecognized = false
           render()
@@ -912,6 +926,7 @@ export async function initApp(container) {
           render()
         },
         onEndSession: handleEndSession,
+        onUndoShot: handleUndoShot,
       })
     )
   }
@@ -1115,6 +1130,7 @@ export async function initApp(container) {
             // Stop a possibly running countdown immediately; the new one starts
             // after the announcement finished (see startCountdownAfterAnnouncement).
             clearConfirmCountdown()
+            clearShotFeedback()
             state.machine = transition(state.machine, { type: 'inputValue', value: String(value) })
             if (wasConfirmingCountdown) {
               updateSessionViewInPlace()
@@ -1198,6 +1214,67 @@ export async function initApp(container) {
     state.countdownRemaining = 0
   }
 
+  /**
+   * Verdict of the shot just saved, for the session's display block.
+   *
+   * The within/outside decision is the exact one from `isWithinTolerance` with
+   * the session threshold (same truth as the summary); only the shown
+   * deviation is rounded. The copy names the amount in the session unit.
+   */
+  function buildShotVerdict(shot) {
+    const { session } = state.machine.context
+    const unit = shot.unit ?? session?.unit ?? state.settings?.unit ?? 'yd'
+    const within = isWithinTolerance(shot, {
+      toleranceMode: session?.toleranceMode,
+      tolerance: session?.tolerance,
+      toleranceUnit: session?.toleranceUnit ?? unit,
+      displayUnit: unit,
+    })
+    const deviation = Math.round(
+      Math.abs(Number(shot.actualDistance) - Number(shot.targetDistance))
+    )
+    const text = within
+      ? deviation === 0
+        ? '✓ Innerhalb · genau'
+        : `✓ Innerhalb · ${deviation} ${unit}`
+      : `– ${deviation} ${unit} daneben`
+    return { within, text }
+  }
+
+  /** Drops the verdict/undo offer of the previous shot (countdown, end, undo). */
+  function clearShotFeedback() {
+    state.lastSavedShot = null
+    state.lastShotVerdict = null
+  }
+
+  /**
+   * Undo of the last saved shot: delete exactly that record, count the header
+   * back, restore its target and value and announce the target again. No new
+   * target is drawn – the next save draws one (see design "restoreShot").
+   */
+  async function handleUndoShot() {
+    await run(
+      (async () => {
+        const shot = state.lastSavedShot
+        if (!shot) return
+        await deleteShot(shot.id)
+        await refreshSessionShots()
+        clearShotFeedback()
+        const targetDistance = shot.targetDistance
+        state.machine = transition(state.machine, {
+          type: 'restoreShot',
+          targetDistance,
+          inputValue: String(shot.actualDistance),
+        })
+        render()
+        // Announce the restored target with the microphone stopped, then
+        // restart listening (announceWhileMuted), so screen and last spoken
+        // target do not diverge.
+        await announceWhileMuted(() => announceTarget(targetDistance))
+      })()
+    )
+  }
+
   async function handleConfirmTimeout() {
     await run(
       (async () => {
@@ -1214,6 +1291,11 @@ export async function initApp(container) {
           unit: session.unit,
           mode: session.mode,
         })
+
+        // The shot is the answer to "did I hit it?": keep its verdict and the
+        // undo offer until the next shot is saved or the session ends.
+        state.lastSavedShot = shot
+        state.lastShotVerdict = buildShotVerdict(shot)
 
         await refreshSessionShots()
 
@@ -1415,6 +1497,9 @@ export async function initApp(container) {
             tolerance: sessionTolerance,
             toleranceUnit: sessionUnit,
           })
+          // A new session starts without a verdict/undo offer from a previous
+          // one (the same app instance can start several sessions).
+          clearShotFeedback()
           state.machine = transition(createMachine(), {
             type: 'startSession',
             session,
@@ -1447,6 +1532,9 @@ export async function initApp(container) {
         const session = state.machine.context.session
         clearConfirmCountdown()
         stopVoiceCaptureIfEnabled()
+        // The undo offer belongs to the running loop; a summary may never
+        // offer to undo a shot of a closed session.
+        clearShotFeedback()
         await endSession(session.id)
         state.machine = transition(state.machine, { type: 'endSession' })
         // Replace the session entry: Back must not reopen an ended session,

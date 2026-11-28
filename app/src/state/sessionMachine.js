@@ -65,6 +65,19 @@ export function transition(machine, event) {
     }
 
     case states.AWAITING_RESULT: {
+      if (event.type === 'restoreShot') {
+        // Undo of the last saved shot: return to the exact target/value pair
+        // that shot was recorded with. A new target is only drawn on the next
+        // save, so screen and announcement stay in sync.
+        return {
+          state: states.AWAITING_RESULT,
+          context: {
+            ...context,
+            targetDistance: event.targetDistance ?? context.targetDistance,
+            inputValue: event.inputValue ?? null,
+          },
+        }
+      }
       if (event.type === 'inputValue') {
         return {
           state: states.CONFIRMING_COUNTDOWN,

@@ -15,6 +15,40 @@ export function formatCountdownText(countdownRemaining) {
     : 'Ansage läuft …'
 }
 
+/**
+ * Voice status of the session. Enabled but idle is a real state ("Sprache
+ * bereit") and must be distinguishable from disabled (no line at all).
+ */
+function voiceStatusLabel(voiceState) {
+  return getVoiceStateLabel(voiceState) || 'Sprache bereit'
+}
+
+/**
+ * The voice line lives inside the display block, directly under the big
+ * number: it is the second cue of a voice-first surface and must never be the
+ * last DOM node below the fold. `role="status"`/`aria-live` announce state
+ * changes; the dot is the non-colour cue and only pulses while listening.
+ */
+function renderVoiceStatus(voiceEnabled, voiceState) {
+  if (!voiceEnabled) return ''
+  const listening = voiceState === VOICE_STATES.LISTENING
+  const error = voiceState === VOICE_STATES.ERROR
+  return `
+    <p class="voice-status${listening ? ' is-listening' : ''}${error ? ' error' : ''}" role="status" aria-live="polite">
+      <span class="voice-dot" aria-hidden="true"></span>
+      <span class="voice-status-text">${escapeHtml(voiceStatusLabel(voiceState))}</span>
+    </p>
+  `
+}
+
+/**
+ * Permanent target slot. It is never a live region: the value only changes
+ * when a new target is announced, and a state change must not re-read it.
+ */
+function renderTargetLine(targetDistance, unit) {
+  return `<p class="target-line" aria-label="Ziel-Distanz ${escapeHtml(String(targetDistance))} ${escapeHtml(unit)}">Ziel <span class="target-line-value">${escapeHtml(String(targetDistance))}</span> <span class="target-line-unit">${escapeHtml(unit)}</span></p>`
+}
+
 export function renderSessionView({
   machine,
   settings,
@@ -22,11 +56,14 @@ export function renderSessionView({
   voiceState,
   voiceEnabled,
   countdownRemaining,
+  lastSavedShot,
+  lastShotVerdict,
   onBeginInput,
   onInputValue,
   onConfirmShot,
   onCorrectShot,
   onEndSession,
+  onUndoShot,
 }) {
   const el = document.createElement('section')
   el.className = 'view session-view'
@@ -51,11 +88,11 @@ export function renderSessionView({
       <div class="target-display">
         <div class="target-label">Ziel-Distanz</div>
         <div class="target-value">${targetDistance} <span class="target-unit">${unit}</span></div>
+        ${renderVoiceStatus(voiceEnabled, voiceState)}
       </div>
       <div class="session-actions">
         <button type="button" class="btn btn-primary btn-large" id="begin-input">Eingeben</button>
       </div>
-      ${voiceEnabled && voiceState && voiceState !== VOICE_STATES.IDLE ? `<p class="voice-status">${getVoiceStateLabel(voiceState)}</p>` : ''}
     `
     el.querySelector('#begin-input')?.addEventListener('click', onBeginInput)
     el.querySelector('#end-session')?.addEventListener('click', onEndSession)
@@ -67,32 +104,59 @@ export function renderSessionView({
     // Number keys replace the pre-filled value on first use, then append as usual.
     let currentInput = inputValue ?? String(targetDistance)
     let touched = false
+    const prefilled = !touched && String(currentInput) === String(targetDistance)
+    const feedback =
+      lastSavedShot && lastShotVerdict
+        ? `
+          <div class="shot-feedback">
+            <p class="shot-verdict${lastShotVerdict.within ? ' within' : ' outside'}" role="status">${escapeHtml(lastShotVerdict.text)}</p>
+            <button type="button" class="btn btn-secondary" id="undo-shot" aria-label="Letzten Schlag rückgängig machen">Rückgängig</button>
+          </div>
+        `
+        : ''
 
     el.innerHTML = `
       ${header}
-      <div class="input-display">${currentInput} <span class="target-unit">${unit}</span></div>
-      <div class="numpad">
-        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" class="numpad-key" data-key="${n}">${n}</button>`).join('')}
-        <button type="button" class="numpad-key" data-key="back">⌫</button>
-        <button type="button" class="numpad-key" data-key="0">0</button>
-        <button type="button" class="numpad-key" data-key="clear">C</button>
+      <div class="session-display">
+        ${renderTargetLine(targetDistance, unit)}
+        <div class="display-label">Ist</div>
+        <div class="input-display" aria-label="Ist-Distanz ${escapeHtml(String(currentInput || '0'))} ${escapeHtml(unit)}">${currentInput || '0'} <span class="target-unit">${unit}</span></div>
+        <p class="prefill-hint"${prefilled ? '' : ' hidden'}>Ziel übernommen</p>
+        ${renderVoiceStatus(voiceEnabled, voiceState)}
+        ${feedback}
       </div>
-      <div class="quick-actions">
-        <button type="button" class="btn btn-secondary" data-delta="-5">−5</button>
-        <button type="button" class="btn btn-secondary" data-delta="-1">−1</button>
-        <button type="button" class="btn btn-secondary" data-delta="+1">+1</button>
-        <button type="button" class="btn btn-secondary" data-delta="+5">+5</button>
+      <div class="session-controls">
+        <div class="numpad">
+          ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" class="numpad-key" data-key="${n}">${n}</button>`).join('')}
+          <button type="button" class="numpad-key" data-key="back">⌫</button>
+          <button type="button" class="numpad-key" data-key="0">0</button>
+          <button type="button" class="numpad-key" data-key="clear">C</button>
+        </div>
+        <div class="quick-actions">
+          <button type="button" class="btn btn-secondary" data-delta="-5">−5</button>
+          <button type="button" class="btn btn-secondary" data-delta="-1">−1</button>
+          <button type="button" class="btn btn-secondary" data-delta="+1">+1</button>
+          <button type="button" class="btn btn-secondary" data-delta="+5">+5</button>
+        </div>
       </div>
-      <button type="button" class="btn btn-primary btn-large" id="submit-input">Weiter</button>
-      ${voiceEnabled && voiceState && voiceState !== VOICE_STATES.IDLE ? `<p class="voice-status">${getVoiceStateLabel(voiceState)}</p>` : ''}
+      <div class="session-submit">
+        <button type="button" class="btn btn-primary btn-large" id="submit-input">Weiter</button>
+      </div>
     `
 
     const display = el.querySelector('.input-display')
     const submitBtn = el.querySelector('#submit-input')
+    const hint = el.querySelector('.prefill-hint')
 
     function updateDisplay() {
       display.innerHTML = `${currentInput || '0'} <span class="target-unit">${unit}</span>`
+      display.setAttribute(
+        'aria-label',
+        `Ist-Distanz ${currentInput || '0'} ${unit}`
+      )
       submitBtn.disabled = !currentInput || Number(currentInput) <= 0
+      // "Ziel übernommen" is only true while the value still equals the target.
+      hint.hidden = touched || String(currentInput) !== String(targetDistance)
     }
 
     el.querySelectorAll('.numpad-key').forEach((btn) => {
@@ -101,13 +165,14 @@ export function renderSessionView({
         if (key === 'back') {
           if (!touched) {
             currentInput = ''
-            touched = true
           } else {
             currentInput = currentInput.slice(0, -1)
           }
+          touched = true
         } else if (key === 'clear') {
-          currentInput = String(targetDistance)
-          touched = false
+          // Clears the actual input only – the target stays visible above.
+          currentInput = ''
+          touched = true
         } else {
           if (!touched) {
             currentInput = key
@@ -134,6 +199,7 @@ export function renderSessionView({
       onInputValue(currentInput)
     })
 
+    el.querySelector('#undo-shot')?.addEventListener('click', onUndoShot)
     el.querySelector('#end-session')?.addEventListener('click', onEndSession)
 
     updateDisplay()
@@ -147,15 +213,16 @@ export function renderSessionView({
     el.innerHTML = `
       ${header}
       <div class="confirm-display">
+        ${renderTargetLine(targetDistance, unit)}
         <div class="confirm-label">Erkannte Distanz</div>
         <div class="confirm-value"><span class="confirm-value-number">${inputValue}</span> <span class="target-unit">${unit}</span></div>
         <div class="countdown" id="confirm-countdown">${formatCountdownText(countdownRemaining)}</div>
+        ${renderVoiceStatus(voiceEnabled, voiceState)}
       </div>
       <div class="confirm-actions">
         <button type="button" class="btn btn-primary btn-large" id="confirm-shot">Bestätigen</button>
         <button type="button" class="btn btn-secondary btn-large" id="correct-shot">Korrigieren</button>
       </div>
-      ${voiceEnabled && voiceState && voiceState !== VOICE_STATES.IDLE ? `<p class="voice-status">${getVoiceStateLabel(voiceState)}</p>` : ''}
     `
     el.querySelector('#confirm-shot')?.addEventListener('click', onConfirmShot)
     el.querySelector('#correct-shot')?.addEventListener('click', onCorrectShot)
@@ -167,8 +234,10 @@ export function renderSessionView({
     el.innerHTML = `
       ${header}
       <div class="confirm-display">
+        ${renderTargetLine(targetDistance, unit)}
         <div class="confirm-label">Eingegebene Distanz</div>
         <div class="confirm-value"><span class="confirm-value-number">${inputValue}</span> <span class="target-unit">${unit}</span></div>
+        ${renderVoiceStatus(voiceEnabled, voiceState)}
       </div>
       <div class="confirm-actions">
         <button type="button" class="btn btn-primary btn-large" id="confirm-shot">Bestätigen</button>
