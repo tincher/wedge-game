@@ -1,7 +1,8 @@
 import { computeStats } from '../logic/stats.js'
 import { displayValue } from '../logic/units.js'
+import { renderViewHeader } from './viewHeader.js'
 
-export function renderStatsView({ session, shots, settings, onNewSession, onConfig, onOpenSessions, onUpdateShot, onDeleteShot, onExportCsv }) {
+export function renderStatsView({ session, shots, settings, onNewSession, onConfig, onBack, onUpdateShot, onDeleteShot, onExportCsv }) {
   const el = document.createElement('section')
   el.className = 'view stats-view'
 
@@ -53,9 +54,7 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
     .join('')
 
   el.innerHTML = `
-    <header class="view-header">
-      <h1>Session-Zusammenfassung</h1>
-    </header>
+    ${renderViewHeader({ title: 'Session-Zusammenfassung', backId: 'stats-back' })}
 
     <p class="session-tolerance">Fehlschlag-Schwelle: ${toleranceLabel}</p>
 
@@ -111,16 +110,15 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
     <div class="stats-actions">
       <button type="button" class="btn btn-primary btn-large" id="new-session">Neue Session</button>
       <button type="button" class="btn btn-secondary" id="export-session-csv">CSV exportieren</button>
-      <button type="button" class="btn btn-secondary" id="open-sessions">Alle Sessions</button>
       <button type="button" class="btn btn-secondary" id="open-config">Einstellungen</button>
     </div>
   `
 
+  el.querySelector('#stats-back')?.addEventListener('click', onBack)
   el.querySelector('#new-session')?.addEventListener('click', onNewSession)
   el.querySelector('#export-session-csv')?.addEventListener('click', () => {
     if (session?.id) onExportCsv?.(session.id)
   })
-  el.querySelector('#open-sessions')?.addEventListener('click', onOpenSessions)
   el.querySelector('#open-config')?.addEventListener('click', onConfig)
 
   el.querySelectorAll('.shot-row').forEach((row) => {

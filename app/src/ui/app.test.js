@@ -789,8 +789,10 @@ describe('app', () => {
     await capturedSessionViewProps.onEndSession()
     await vi.waitFor(() => capturedStatsViewProps !== null)
 
-    // "Alle Sessions" from the stats view.
-    await capturedStatsViewProps.onOpenSessions()
+    // The summary chevron returns to the setup it came from (the session was
+    // ended); from there the header action opens the history hub.
+    await capturedStatsViewProps.onBack()
+    await capturedSetupViewProps.onOpenSessions()
     await vi.waitFor(() => capturedSessionsViewProps !== null)
     expect(capturedSessionsViewProps.sessions).toHaveLength(1)
     expect(capturedSessionsViewProps.sessions[0].clubName).toBe('SW')
@@ -831,6 +833,78 @@ describe('app', () => {
     expect(navigation.location.hash).toBe('#/sessions')
     // Back steps the existing entry instead of pushing a new one.
     expect(navigation.history.length).toBe(historyBefore)
+  })
+
+  it('returns from the summary to the sessions list without adding a history entry', async () => {
+    const pastSession = {
+      id: 'session-past',
+      clubId: 'club-1',
+      clubName: 'SW',
+      mode: 'carry',
+      rangeMin: 60,
+      rangeMax: 110,
+      unit: 'yd',
+      startedAt: '2026-10-30T10:00:00.000Z',
+      endedAt: '2026-10-30T10:30:00.000Z',
+      toleranceMode: 'absolute',
+      tolerance: 5,
+      toleranceUnit: 'yd',
+    }
+    mockSessions.push(pastSession)
+    mockShots.push({ id: 'shot-old', sessionId: 'session-past', clubId: 'club-1', targetDistance: 80, actualDistance: 78, unit: 'yd', mode: 'carry' })
+
+    await initApp(container)
+    await capturedSetupViewProps.onOpenSessions()
+    await vi.waitFor(() => capturedSessionsViewProps !== null)
+
+    await capturedSessionsViewProps.onOpenSession(pastSession)
+    await vi.waitFor(() => capturedStatsViewProps !== null)
+
+    // The router stack decides: the list is the origin, not the setup.
+    const historyBefore = navigation.history.length
+    const sessionsRendersBefore = sessionsView.renderSessionsView.mock.calls.length
+    await capturedStatsViewProps.onBack()
+    await vi.waitFor(() => {
+      if (sessionsView.renderSessionsView.mock.calls.length !== sessionsRendersBefore + 1) {
+        throw new Error('sessions view not rendered yet')
+      }
+    })
+    expect(navigation.location.hash).toBe('#/sessions')
+    expect(navigation.history.length).toBe(historyBefore)
+  })
+
+  it('replaces a deep-linked summary with the setup on back', async () => {
+    mockSessions.push({
+      id: 'session-past',
+      clubId: 'club-1',
+      clubName: 'SW',
+      mode: 'carry',
+      rangeMin: 60,
+      rangeMax: 110,
+      unit: 'yd',
+      startedAt: '2026-10-30T10:00:00.000Z',
+      endedAt: '2026-10-30T10:30:00.000Z',
+      toleranceMode: 'absolute',
+      tolerance: 5,
+      toleranceUnit: 'yd',
+    })
+    navigation.location.hash = '#/statistik/session-past'
+
+    await initApp(container)
+    expect(navigation.history.length).toBe(1)
+
+    const setupRendersBefore = setupView.renderSetupView.mock.calls.length
+    await capturedStatsViewProps.onBack()
+    await vi.waitFor(() => {
+      if (navigation.location.hash !== '') throw new Error('setup not applied yet')
+    })
+    await vi.waitFor(() => {
+      if (setupView.renderSetupView.mock.calls.length !== setupRendersBefore + 1) {
+        throw new Error('setup view not rendered yet')
+      }
+    })
+    // Replace, not push: Back still leaves the app.
+    expect(navigation.history.length).toBe(1)
   })
 
   it('opens a past session from the sessions overview in the stats view', async () => {

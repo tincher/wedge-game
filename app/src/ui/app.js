@@ -735,8 +735,11 @@ export async function initApp(container) {
           onConfig: () => {
             return openConfig()
           },
-          onOpenSessions: () => {
-            return router.navigate({ view: 'sessions' })
+          // The router stack knows the origin: the sessions list when the
+          // summary was opened from there, the setup after a session end or on
+          // a deep link (replace, no extra history entry).
+          onBack: () => {
+            void router.back({ view: 'setup' })
           },
           onUpdateShot: handleUpdateShot,
           onDeleteShot: handleDeleteShotFromStats,

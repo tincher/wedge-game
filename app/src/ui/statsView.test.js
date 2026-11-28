@@ -30,7 +30,7 @@ function render(props) {
     settings: { unit: 'yd', threshold: 5, thresholdUnit: 'yd' },
     onNewSession: vi.fn(),
     onConfig: vi.fn(),
-    onOpenSessions: vi.fn(),
+    onBack: vi.fn(),
     onUpdateShot: vi.fn(),
     onDeleteShot: vi.fn(),
     ...props,
@@ -95,11 +95,43 @@ describe('statsView', () => {
     expect(el.textContent).not.toContain('undefined')
   })
 
-  it('calls onOpenSessions when the sessions button is clicked', () => {
-    const onOpenSessions = vi.fn()
-    const el = render({ onOpenSessions })
-    el.querySelector('#open-sessions').click()
-    expect(onOpenSessions).toHaveBeenCalled()
+  it('renders the shared header with a back chevron that calls onBack', () => {
+    const onBack = vi.fn()
+    const el = render({ onBack })
+
+    const header = el.querySelector('.view-header.settings-header')
+    expect(header).not.toBeNull()
+
+    const back = el.querySelector('#stats-back')
+    expect(back.getAttribute('aria-label')).toBe('Zurück')
+    expect(back.getAttribute('title')).toBe('Zurück')
+    expect(back.textContent.trim()).toBe('←')
+
+    const heading = header.querySelector('h1')
+    expect(heading.textContent).toBe('Session-Zusammenfassung')
+    expect(heading.getAttribute('tabindex')).toBe('-1')
+
+    back.click()
+    expect(onBack).toHaveBeenCalled()
+  })
+
+  it('offers exactly one primary and two secondary footer actions, no "Alle Sessions"', () => {
+    const onNewSession = vi.fn()
+    const onConfig = vi.fn()
+    const el = render({ onNewSession, onConfig })
+
+    const actions = el.querySelector('.stats-actions')
+    expect(actions.querySelectorAll('.btn-primary')).toHaveLength(1)
+    expect(actions.querySelector('#new-session').textContent).toBe('Neue Session')
+    expect(actions.querySelector('#export-session-csv').textContent).toBe('CSV exportieren')
+    expect(actions.querySelector('#open-config').textContent).toBe('Einstellungen')
+    expect(el.querySelector('#open-sessions')).toBeNull()
+    expect(el.textContent).not.toContain('Alle Sessions')
+
+    actions.querySelector('#new-session').click()
+    expect(onNewSession).toHaveBeenCalled()
+    actions.querySelector('#open-config').click()
+    expect(onConfig).toHaveBeenCalled()
   })
 
   it('offers a CSV export button for the displayed session', () => {
