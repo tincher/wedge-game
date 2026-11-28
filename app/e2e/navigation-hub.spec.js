@@ -129,12 +129,13 @@ test('the KPI row counts the two completed sessions', async ({ page }) => {
 
   const cards = page.locator('.history-stats .stat-card')
   await expect(cards).toHaveCount(3)
-  await expect(cards.nth(0).locator('.stat-label')).toHaveText('Sessions')
+  await expect(cards.nth(0).locator('.stat-label')).toHaveText('Abgeschlossen')
   await expect(cards.nth(0).locator('.stat-value')).toHaveText('2')
   await expect(cards.nth(1).locator('.stat-label')).toHaveText('Schläge')
   await expect(cards.nth(1).locator('.stat-value')).toHaveText('2')
-  await expect(cards.nth(2).locator('.stat-label')).toHaveText('Innerhalb Schwelle')
+  await expect(cards.nth(2).locator('.stat-label')).toHaveText('Trefferquote')
   await expect(cards.nth(2).locator('.stat-value')).toHaveText('100 %')
+  await expect(cards.nth(2).locator('.stat-basis')).toHaveText('2 von 2 Schlägen')
 })
 
 test('a fresh open session stays out of the KPI row but in the list', async ({ page }) => {
@@ -155,6 +156,10 @@ test('a fresh open session stays out of the KPI row but in the list', async ({ p
   await openHubFromSetup(page)
 
   await expect(page.locator('.session-item')).toHaveCount(3)
+  await expect(page.locator('.session-item-is-live')).toHaveCount(1)
+  await expect(page.locator('.session-item-live')).toHaveText('Läuft · 0 Schläge')
+  // The open session is reconciled above the cards instead of being counted.
+  await expect(page.locator('.history-scope')).toHaveText('2 abgeschlossen · 1 offen')
   await expect(page.locator('.history-stats .stat-card').nth(0).locator('.stat-value')).toHaveText('2')
   await expect(page.locator('.history-stats .stat-card').nth(1).locator('.stat-value')).toHaveText('2')
   await expect(page.locator('.history-stats .stat-card').nth(2).locator('.stat-value')).toHaveText('100 %')
@@ -209,9 +214,11 @@ test('the KPI row is absent while no session has ended', async ({ page }) => {
   // No session at all: only the empty state, no KPI row.
   await openHubFromSetup(page)
   await expect(page.locator('.history-stats')).toHaveCount(0)
-  await expect(page.locator('.sessions-view .empty-session')).toHaveText(
-    'Noch keine Sessions vorhanden.'
+  await expect(page.locator('.sessions-view .empty-session')).toContainText('Noch keine Sessions')
+  await expect(page.locator('.sessions-view .empty-session')).toContainText(
+    'Starte deine erste Session – die App sagt die Distanz an.'
   )
+  await expect(page.locator('#new-session')).toHaveText('Neue Session')
 
   // A fresh open session shows up in the list but still creates no KPI row.
   await page.click('#new-session')
@@ -243,6 +250,7 @@ test('a completed session without shots shows a dash instead of 0 %', async ({ p
   await expect(cards.nth(0).locator('.stat-value')).toHaveText('1')
   await expect(cards.nth(1).locator('.stat-value')).toHaveText('0')
   await expect(cards.nth(2).locator('.stat-value')).toHaveText('–')
+  await expect(cards.nth(2).locator('.stat-basis')).toHaveText('keine bewertbaren Schläge')
 })
 
 test('legacy sessions without a threshold count only as sessions and shots', async ({
@@ -267,6 +275,7 @@ test('legacy sessions without a threshold count only as sessions and shots', asy
   await expect(page.locator('.history-note')).toHaveText(
     'Altdaten ohne Schwelle zählen nur bei den Schlägen.'
   )
+  await expect(page.locator('.session-item-result')).toHaveText('1 Schlag · ohne Schwelle')
 })
 
 test('the KPI row follows a shot deleted in the summary', async ({ page }) => {
@@ -293,7 +302,7 @@ test('the KPI row follows a shot deleted in the summary', async ({ page }) => {
   await expect(page.locator('.history-stats .stat-card').nth(0).locator('.stat-value')).toHaveText('1')
   await expect(page.locator('.history-stats .stat-card').nth(1).locator('.stat-value')).toHaveText('0')
   await expect(page.locator('.history-stats .stat-card').nth(2).locator('.stat-value')).toHaveText('–')
-  await expect(page.locator('.session-item .session-item-count')).toHaveText('0 Schläge')
+  await expect(page.locator('.session-item .session-item-result')).toHaveText('keine Schläge')
 })
 
 test('the KPI row is computed from local data while offline', async ({ page, context }) => {
