@@ -759,7 +759,6 @@ body {
 
 .settings-header h1 {
   margin: 0;
-  max-width: 100%;
   min-width: 0;
   font-size: 1.25rem;
   color: var(--text-h);
@@ -767,13 +766,19 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* Reserve the chevron column at every text size: 46 px per side of the
+     viewport (44 px control + 2 px gap). At 390 px and 32 px root this leaves
+     298 px, enough for "Deine Sessions" (≈295 px), while a longer truncated
+     title never runs under the control. The 16 px `.view` padding is already
+     outside the title box, so 2 × 46 − 2 × 16 = 60 px. */
+  max-width: calc(100% - 60px);
 }
 
 /* A long title ("Session-Zusammenfassung") is centred on the viewport while
    the back chevron is absolutely positioned at the left edge; below 390 px
    the full title would slide under it. Reserve one 52 px column per side
    (44 px control + 8 px) so the title truncates with the existing ellipsis
-   instead. From 390 px up the full title fits, so nothing is reserved. */
+   instead. From 390 px up the wider reservation above is enough. */
 @media (max-width: 389.98px) {
   .settings-header h1 {
     max-width: calc(100% - 104px);
@@ -787,13 +792,22 @@ body {
   white-space: nowrap;
 }
 
-/* Compact back control: chevron only, 44x44 target, name for screen readers. */
+/* Compact back control: chevron only, exactly 44x44 at every text size, and
+   anchored at the view's left edge (the 16 px `.view` padding is its gutter).
+   This is what lets a viewport-centred title at 200 % text ("Deine Sessions")
+   stay fully visible without running under the control: the control ends at
+   x = 44, the reserved title box starts at x = 46. */
 .settings-header .settings-back {
   position: absolute;
-  left: 0;
+  left: -16px;
   top: 0;
+  width: 44px;
   min-width: 44px;
-  padding: 8px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
   font-size: 1.125rem;
   line-height: 1;
 }
@@ -1436,6 +1450,118 @@ body {
 }
 
 /* Sessions overview */
+.history-live-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--accent-text);
+  font-size: 0.9375rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* Quiet scope line above the cards: the cards count completed sessions only. */
+.history-scope {
+  margin: 0 0 8px;
+  font-size: 0.8125rem;
+  color: #9ca3af;
+  text-align: center;
+}
+
+/* Rem-based KPI grid: three cards at 320/390 px, one column at 200 % text
+   (3 × 5.5rem + gaps no longer fit), never wider than the 16 px gutter. */
+.history-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fixed two-line label slot: a label that needs two lines ("Abge-schlossen"
+   at 88 px) must not push its own value down, so all three values keep one
+   baseline. Hyphenation keeps the break readable; the page never widens. */
+.history-stats .stat-label {
+  min-height: 2.4em;
+  margin-bottom: 8px;
+  line-height: 1.2;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.history-stats .stat-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.history-stats .stat-basis,
+.history-stats .stat-threshold {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: #9ca3af;
+}
+
+.history-stats .stat-threshold {
+  color: var(--text);
+}
+
+.history-grouping {
+  display: flex;
+  gap: 8px;
+}
+
+.history-group-btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.history-group-btn[aria-pressed='true'] {
+  background: var(--surface);
+  border-color: var(--accent-text);
+  color: var(--text-h);
+}
+
+.session-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.session-group-title {
+  margin: 0 0 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #9ca3af;
+}
+
+.history-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-empty-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.history-empty p {
+  margin: 0;
+}
+
 .sessions-list {
   list-style: none;
   margin: 0;
@@ -1449,9 +1575,10 @@ body {
 .session-item {
   width: 100%;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -1467,6 +1594,7 @@ body {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .session-item-title {
@@ -1479,10 +1607,20 @@ body {
   color: #9ca3af;
 }
 
-.session-item-count {
+.session-item-result {
+  margin-left: auto;
+  min-width: 0;
   font-size: 0.875rem;
   color: var(--text);
-  white-space: nowrap;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Läuft · N Schläge" is text in Sight Green, not a second green surface. */
+.session-item-live {
+  color: var(--accent-text);
+  font-weight: 600;
 }
 
 /* Quiet explanation under the history KPI row (legacy data without threshold). */
