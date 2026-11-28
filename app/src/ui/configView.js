@@ -25,6 +25,38 @@ export function getVoiceStatusText(status, settings) {
   return getVoiceStateLabel(status.state)
 }
 
+/**
+ * Text of the connection-test result line. Shared with the in-place updater in
+ * `app.js`: a running (or finished) connection test must only touch this line.
+ * A full re-render rebuilt the settings form from the stored settings, which
+ * discarded the URL the user had just typed (and the focus) whenever the test
+ * failed – fixing a typo required re-entering everything.
+ */
+export function getSyncTestResultText(syncTestResult) {
+  return syncTestResult?.message ?? ''
+}
+
+function formatSyncDate(isoString) {
+  if (!isoString) return null
+  const date = new Date(isoString)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+/**
+ * Text of the sync status line (pending count, last sync, last result). Shared
+ * with the in-place updater in `app.js` for the same reason as above.
+ */
+export function getSyncStatusText({ pendingCount = 0, settings, syncResult } = {}) {
+  const lastSyncDate = formatSyncDate(settings?.lastSyncAt)
+  const lastSyncText = lastSyncDate
+    ? `Letzter Sync: ${lastSyncDate} (${settings?.lastSyncCount ?? 0} Datensätze)`
+    : 'Letzter Sync: noch keiner'
+  const pendingText = `Ausstehend: ${pendingCount} ${pendingCount === 1 ? 'Datensatz' : 'Datensätze'}`
+  const syncResultText = syncResult?.message ?? ''
+  return `${pendingText} · ${lastSyncText}${syncResultText ? ` · ${syncResultText}` : ''}`
+}
+
 export function renderConfigView({
   clubs,
   settings,
@@ -60,20 +92,8 @@ export function renderConfigView({
   const storageMode = settings?.storageMode ?? 'local-first'
   const retentionDays = settings?.retentionDays ?? 30
 
-  function formatSyncDate(isoString) {
-    if (!isoString) return null
-    const date = new Date(isoString)
-    if (Number.isNaN(date.getTime())) return null
-    return date.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
-  }
-
-  const lastSyncDate = formatSyncDate(settings?.lastSyncAt)
-  const lastSyncText = lastSyncDate
-    ? `Letzter Sync: ${lastSyncDate} (${settings?.lastSyncCount ?? 0} Datensätze)`
-    : 'Letzter Sync: noch keiner'
-  const pendingText = `Ausstehend: ${pendingCount} ${pendingCount === 1 ? 'Datensatz' : 'Datensätze'}`
-  const syncResultText = syncResult?.message ?? ''
-  const testText = syncTestResult?.message ?? ''
+  const syncStatusText = getSyncStatusText({ pendingCount, settings, syncResult })
+  const testText = getSyncTestResultText(syncTestResult)
 
   el.innerHTML = `
     <header class="view-header">
@@ -169,7 +189,7 @@ export function renderConfigView({
         </div>
         <p id="sync-test-result" class="sync-status ${syncTestResult?.ok === false ? 'error' : syncTestResult?.ok ? 'success' : ''}">${testText}</p>
         <p id="sync-status" class="sync-status ${syncResult?.status === 'error' ? 'error' : ''}">
-          ${pendingText} · ${lastSyncText}${syncResultText ? ` · ${syncResultText}` : ''}
+          ${syncStatusText}
         </p>
 
         <p class="ios-warning">Hinweis: iOS kann lokale Daten bei längerem Nicht-Gebrauch der App löschen. Synchronisiere regelmäßig, um Daten zu sichern.</p>

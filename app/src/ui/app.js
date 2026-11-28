@@ -8,7 +8,7 @@ import { convert } from '../logic/units.js'
 import { computeStats } from '../logic/stats.js'
 import { renderSetupView } from './setupView.js'
 import { renderSessionView, formatCountdownText } from './sessionView.js'
-import { renderConfigView, getVoiceStatusText } from './configView.js'
+import { renderConfigView, getVoiceStatusText, getSyncTestResultText, getSyncStatusText } from './configView.js'
 import { renderStatsView } from './statsView.js'
 import { renderSessionsView } from './sessionsView.js'
 import { isPending, syncNow, testConnection } from '../sync/syncService.js'
@@ -136,7 +136,11 @@ export async function initApp(container) {
 
   async function handleTestSyncConnection({ serverUrl, syncSecret }) {
     state.syncTestResult = { ok: null, message: 'Teste Verbindung …' }
-    if (state.view === 'config') render()
+    // Patch the result line in place instead of re-rendering: a full render
+    // rebuilt the settings form from the stored settings, which reverted a
+    // server URL the user had just typed and dropped the focus – after a
+    // failing test (e.g. a typo) the user had to re-enter everything.
+    updateSyncTestResultInPlace()
     try {
       await testConnection({ serverUrl, syncSecret })
       state.syncTestResult = { ok: true, message: 'Server erreichbar.' }
@@ -149,7 +153,8 @@ export async function initApp(container) {
       state.syncTestResult = { ok: false, message: error.message }
     }
     state.pendingCount = await countPendingRecords()
-    if (state.view === 'config') render()
+    updateSyncTestResultInPlace()
+    updateSyncStatusInPlace()
   }
 
   async function runSyncTrigger() {
@@ -293,18 +298,77 @@ export async function initApp(container) {
   }
 
   /**
-   * Updates the confirm countdown line in place. The countdown ticks four
-   * times per second; re-rendering the whole session view on every tick
-   * replaced the "Bestätigen" button node and made its colour flicker on iOS.
+   * Updates the connection-test result line in place. Rendering the whole
+   * settings view on a test result rebuilt the URL input from the stored
+   * settings: a failed test reverted the typed URL and lost the focus, so a
+   * typo could not be fixed and retried.
    */
-  function updateCountdownInPlace() {
-    const countdownEl = container.querySelector?.('#confirm-countdown')
-    if (!countdownEl) {
-      render()
+  function updateSyncTestResultInPlace() {
+    const testEl = container.querySelector?.('#sync-test-result')
+    if (!testEl) {
+      if (state.view === 'config') render()
       return
     }
-    const text = formatCountdownText(state.countdownRemaining)
-    if (countdownEl.textContent !== text) countdownEl.textContent = text
+    testEl.textContent = getSyncTestResultText(state.syncTestResult)
+    testEl.classList.toggle('error', state.syncTestResult?.ok === false)
+    testEl.classList.toggle('success', Boolean(state.syncTestResult?.ok))
+  }
+
+  /**
+   * Updates the sync status line (pending count / last sync) in place for the
+   * same reason as the connection-test result above.
+   */
+  function updateSyncStatusInPlace() {
+    const statusEl = container.querySelector?.('#sync-status')
+    if (!statusEl) {
+      if (state.view === 'config') render()
+      return
+    }
+    statusEl.textContent = getSyncStatusText({
+      pendingCount: state.pendingCount,
+      settings: state.settings,
+      syncResult: state.syncResult,
+    })
+    statusEl.classList.toggle('error', state.syncResult?.status === 'error')
+  }
+
+  /**
+   * Updates the running session view in place. The recognized/corrected value,
+   * the countdown line, the shot counter and the voice status are all plain
+   * text; rebuilding the view for them replaced the "Bestätigen" and
+   * "Korrigieren" button nodes, which made their colour flicker on iOS. Only
+   * a state change (different view structure) needs a full render.
+   */
+  function updateSessionViewInPlace() {
+    const view = container.querySelector?.('.session-view')
+    if (!view || view.dataset.state !== state.machine.state) {
+      if (state.view === 'session') render()
+      return
+    }
+    const valueEl = view.querySelector('.confirm-value-number')
+    if (valueEl) {
+      const text = String(state.machine.context.inputValue ?? '')
+      if (valueEl.textContent !== text) valueEl.textContent = text
+    }
+    const countdownEl = view.querySelector('#confirm-countdown')
+    if (countdownEl) {
+      const text = formatCountdownText(state.countdownRemaining)
+      if (countdownEl.textContent !== text) countdownEl.textContent = text
+    }
+    const metas = view.querySelectorAll('.session-meta')
+    if (metas[1]) {
+      const text = `${state.sessionShots.length} Schläge`
+      if (metas[1].textContent !== text) metas[1].textContent = text
+    }
+    const voiceEl = view.querySelector('.voice-status')
+    const voiceText = getVoiceStateLabel(state.voiceState)
+    if (voiceEl) {
+      if (voiceEl.textContent !== voiceText) voiceEl.textContent = voiceText
+    } else if (voiceText) {
+      // The status line only exists in some sessions; if it should appear now,
+      // the view structure has to be built once.
+      if (state.view === 'session') render()
+    }
   }
 
   function render() {
@@ -561,12 +625,21 @@ export async function initApp(container) {
         if (state.machine.state !== states.AWAITING_RESULT && state.machine.state !== states.CONFIRMING_COUNTDOWN) {
           return
         }
+        // A second/duplicate result during the countdown is a correction of the
+        // same view: patch the value and countdown line in place so the
+        // "Bestätigen"/"Korrigieren" buttons keep their nodes (a full render
+        // per recognized result made them flicker on iOS).
+        const wasConfirmingCountdown = state.machine.state === states.CONFIRMING_COUNTDOWN
         state.voiceRecognized = true
         // Stop a possibly running countdown immediately; the new one starts
         // after the announcement finished (see startCountdownAfterAnnouncement).
         clearConfirmCountdown()
         state.machine = transition(state.machine, { type: 'inputValue', value: String(value) })
-        render()
+        if (wasConfirmingCountdown) {
+          updateSessionViewInPlace()
+        } else {
+          render()
+        }
         // The recorder must be stopped while the value is announced: iOS
         // hands the audio session to speech output, which kills the active
         // MediaRecorder and silences the utterance. Capture restarts after
@@ -615,7 +688,7 @@ export async function initApp(container) {
     countdownInterval = setInterval(() => {
       state.countdownRemaining = Math.max(0, state.countdownRemaining - 250)
       if (state.machine.state === states.CONFIRMING_COUNTDOWN) {
-        updateCountdownInPlace()
+        updateSessionViewInPlace()
       }
     }, 250)
   }
@@ -671,7 +744,9 @@ export async function initApp(container) {
         // switch the audio session to record mode: the announcement would be
         // silenced and the fresh recorder killed (mic stays dead afterwards).
         await announceWhileMuted(() => announceTarget(nextTargetDistance))
-        render()
+        // The structure did not change while the target was announced; patch
+        // the voice status in place instead of rebuilding the view.
+        updateSessionViewInPlace()
       })()
     )
   }

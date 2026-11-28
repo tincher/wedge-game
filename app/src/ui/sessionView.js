@@ -30,6 +30,9 @@ export function renderSessionView({
 }) {
   const el = document.createElement('section')
   el.className = 'view session-view'
+  // Lets the running session patch text in place instead of re-rendering
+  // (see updateSessionViewInPlace in app.js).
+  el.dataset.state = machine.state
 
   const unit = settings?.unit ?? 'yd'
   const { session, targetDistance, inputValue } = machine.context
@@ -156,7 +159,7 @@ export function renderSessionView({
       ${header}
       <div class="confirm-display">
         <div class="confirm-label">Erkannte Distanz</div>
-        <div class="confirm-value">${inputValue} <span class="target-unit">${unit}</span></div>
+        <div class="confirm-value"><span class="confirm-value-number">${inputValue}</span> <span class="target-unit">${unit}</span></div>
         <div class="countdown" id="confirm-countdown">${formatCountdownText(countdownRemaining)}</div>
       </div>
       <div class="confirm-actions">
@@ -179,7 +182,7 @@ export function renderSessionView({
       ${header}
       <div class="confirm-display">
         <div class="confirm-label">Eingegebene Distanz</div>
-        <div class="confirm-value">${inputValue} <span class="target-unit">${unit}</span></div>
+        <div class="confirm-value"><span class="confirm-value-number">${inputValue}</span> <span class="target-unit">${unit}</span></div>
       </div>
       <div class="confirm-actions">
         <button type="button" class="btn btn-primary btn-large" id="confirm-shot">Bestätigen</button>
