@@ -2,6 +2,7 @@ import { convert, displayValue } from '../logic/units.js'
 import { normalizeServerUrl } from '../sync/syncService.js'
 import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
 import { getBuildStamp } from '../buildInfo.js'
+import { renderViewHeader } from './viewHeader.js'
 
 /**
  * Text of the voice model status line. Shared with the in-place updater in
@@ -216,19 +217,10 @@ export function sortClubs(clubs, unit) {
   })
 }
 
-function settingsHeader(title, rightHtml = '<span class="settings-header-spacer" aria-hidden="true"></span>') {
-  // The title is the only in-flow child; back and header action sit absolutely
-  // in the side columns. A visible "← Zurück" cannot coexist with the centred
-  // title at 390 px (the label needs ~103 px, the side column only ~76 px), so
-  // the back control is a 44x44 chevron with an accessible name. The header
-  // keeps one height on all screens instead of growing to 75 px on three.
-  return `
-    <header class="view-header settings-header">
-      <button type="button" class="btn btn-secondary settings-back" id="config-back" aria-label="Zurück" title="Zurück">←</button>
-      <h1 tabindex="-1">${title}</h1>
-      ${rightHtml}
-    </header>
-  `
+function settingsHeader(title, rightHtml) {
+  // Same markup and classes as before, now shared with Sessions and the
+  // summary (see viewHeader.js). The settings geometry tests guard it.
+  return renderViewHeader({ title, backId: 'config-back', actionHtml: rightHtml })
 }
 
 function wireBack(el, onBack) {
