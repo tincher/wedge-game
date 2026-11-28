@@ -704,6 +704,23 @@ describe('app', () => {
     expect(continuousCaptureActive).toBe(false)
   })
 
+  it('discards the pending draft when the session ends before it is confirmed', async () => {
+    await initApp(container)
+    await startSession()
+
+    capturedSessionViewProps.onInputValue('88')
+    await vi.waitFor(
+      () => capturedSessionViewProps?.machine?.state === 'confirming-countdown'
+    )
+
+    await capturedSessionViewProps.onEndSession()
+
+    await vi.waitFor(() => capturedStatsViewProps !== null)
+    // The draft never became a shot: ending stops the countdown and capture.
+    expect(mockShots).toHaveLength(0)
+    expect(continuousCaptureActive).toBe(false)
+  })
+
   it('lets manual input override a voice value and restarts the countdown after the new announcement', async () => {
     await initApp(container)
     await startSession()

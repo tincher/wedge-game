@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { installVoiceMocks, startSession } from './helpers/voiceMocks.js'
 import { openSettings, addClub, readStore } from './helpers/settings.js'
+import { ageSession, stripSessionTolerance } from './helpers/sessionData.js'
 
 // The history hub and the summary are the phone surfaces: assert navigation,
 // header geometry and history behaviour at iPhone width. The setup header is
@@ -39,56 +40,18 @@ async function completeSession(page) {
   await expect(page.locator('.stats-view')).toBeVisible()
 }
 
+/** Leaves the settings (sub-screen -> index -> setup) for the setup screen. */
+async function backToSetup(page) {
+  while (await page.locator('#config-back').isVisible()) {
+    await page.click('#config-back')
+  }
+  await expect(page.locator('.setup-view')).toBeVisible()
+}
+
 /** Opens the history hub through the setup header action. */
 async function openHubFromSetup(page) {
   await page.click('#open-sessions')
   await expect(page.locator('.sessions-view')).toBeVisible()
-}
-
-/**
- * Rewrites a session's timestamps into the past (25 h by default), the only
- * data change the spec allows: startedAt, plus every shot's createdAt, so the
- * session's last activity is old too. Returns the written ISO timestamp.
- */
-async function ageSession(page, sessionId, hours = 25) {
-  return page.evaluate(
-    async ({ id, hours }) => {
-      const openDb = () =>
-        new Promise((resolve, reject) => {
-          const request = indexedDB.open('wedge-game')
-          request.onerror = () => reject(request.error)
-          request.onsuccess = () => resolve(request.result)
-        })
-      const readAll = (db, store) =>
-        new Promise((resolve, reject) => {
-          const request = db.transaction(store, 'readonly').objectStore(store).getAll()
-          request.onsuccess = () => resolve(request.result)
-          request.onerror = () => reject(request.error)
-        })
-      const put = (db, store, record) =>
-        new Promise((resolve, reject) => {
-          const tx = db.transaction(store, 'readwrite')
-          tx.objectStore(store).put(record)
-          tx.oncomplete = () => resolve()
-          tx.onerror = () => reject(tx.error)
-          tx.onabort = () => reject(tx.error)
-        })
-
-      const db = await openDb()
-      const sessions = await readAll(db, 'sessions')
-      const shots = await readAll(db, 'shots')
-      const past = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString()
-      const session = sessions.find((row) => row.id === id)
-      if (!session) throw new Error(`session ${id} not found`)
-      await put(db, 'sessions', { ...session, startedAt: past })
-      for (const shot of shots.filter((row) => row.sessionId === id)) {
-        await put(db, 'shots', { ...shot, createdAt: past })
-      }
-      db.close()
-      return past
-    },
-    { id: sessionId, hours }
-  )
 }
 
 /** Header of a sub-screen: 57 px row, 44x44 chevron, viewport-centred title. */
@@ -239,6 +202,161 @@ test('a 25 hour old open session is closed on reload and redirects to its summar
   await expect(page.locator('.numpad')).toHaveCount(0)
 })
 
+test('the KPI row is absent while no session has ended', async ({ page }) => {
+  await prepareWithClub(page)
+  await backToSetup(page)
+
+  // No session at all: only the empty state, no KPI row.
+  await openHubFromSetup(page)
+  await expect(page.locator('.history-stats')).toHaveCount(0)
+  await expect(page.locator('.sessions-view .empty-session')).toHaveText(
+    'Noch keine Sessions vorhanden.'
+  )
+
+  // A fresh open session shows up in the list but still creates no KPI row.
+  await page.click('#new-session')
+  await expect(page.locator('.setup-view')).toBeVisible()
+  await startSession(page)
+  await page.goBack()
+  await expect(page.locator('.setup-view')).toBeVisible()
+  await openHubFromSetup(page)
+
+  await expect(page.locator('.session-item')).toHaveCount(1)
+  await expect(page.locator('.history-stats')).toHaveCount(0)
+  const sessions = await readStore(page, 'sessions')
+  expect(sessions[0].endedAt).toBeNull()
+})
+
+test('a completed session without shots shows a dash instead of 0 %', async ({ page }) => {
+  await prepareWithClub(page)
+
+  // Start and end without a shot: the session is completed but has nothing
+  // that could be scored against a threshold.
+  await startSession(page)
+  await page.click('#end-session')
+  await expect(page.locator('.stats-view')).toBeVisible()
+  await page.click('#stats-back')
+  await expect(page.locator('.setup-view')).toBeVisible()
+  await openHubFromSetup(page)
+
+  const cards = page.locator('.history-stats .stat-card')
+  await expect(cards.nth(0).locator('.stat-value')).toHaveText('1')
+  await expect(cards.nth(1).locator('.stat-value')).toHaveText('0')
+  await expect(cards.nth(2).locator('.stat-value')).toHaveText('–')
+})
+
+test('legacy sessions without a threshold count only as sessions and shots', async ({
+  page,
+}) => {
+  await prepareWithClub(page)
+  await completeSession(page)
+
+  // Simulate a row written before the session stored its threshold.
+  const [session] = await readStore(page, 'sessions')
+  await stripSessionTolerance(page, session.id)
+
+  await page.click('#stats-back')
+  await expect(page.locator('.setup-view')).toBeVisible()
+  await openHubFromSetup(page)
+
+  const cards = page.locator('.history-stats .stat-card')
+  await expect(cards.nth(0).locator('.stat-value')).toHaveText('1')
+  await expect(cards.nth(1).locator('.stat-value')).toHaveText('1')
+  // No scorable shot left: a dash, not 0 %.
+  await expect(cards.nth(2).locator('.stat-value')).toHaveText('–')
+  await expect(page.locator('.history-note')).toHaveText(
+    'Altdaten ohne Schwelle zählen nur bei den Schlägen.'
+  )
+})
+
+test('the KPI row follows a shot deleted in the summary', async ({ page }) => {
+  await prepareWithClub(page)
+  await completeSession(page)
+
+  await page.click('#stats-back')
+  await expect(page.locator('.setup-view')).toBeVisible()
+  await openHubFromSetup(page)
+  await expect(page.locator('.history-stats .stat-card').nth(1).locator('.stat-value')).toHaveText('1')
+  await expect(page.locator('.history-stats .stat-card').nth(2).locator('.stat-value')).toHaveText('100 %')
+
+  // Open the same session from the hub, delete its only shot, go back.
+  await page.locator('.session-item').first().click()
+  await expect(page.locator('.stats-view')).toBeVisible()
+  await expect(page.locator('.shot-row')).toHaveCount(1)
+  await page.locator('.shot-row [data-action="delete"]').first().click()
+  await expect(page.locator('.shot-row')).toHaveCount(0)
+
+  await page.click('#stats-back')
+  await expect(page.locator('.sessions-view')).toBeVisible()
+  await expect(page.locator('.history-stats .stat-card').nth(0).locator('.stat-value')).toHaveText('1')
+  await expect(page.locator('.history-stats .stat-card').nth(1).locator('.stat-value')).toHaveText('0')
+  await expect(page.locator('.history-stats .stat-card').nth(2).locator('.stat-value')).toHaveText('–')
+  await expect(page.locator('.session-item .session-item-count')).toHaveText('0 Schläge')
+})
+
+test('the KPI row is computed from local data while offline', async ({ page, context }) => {
+  await prepareWithClub(page)
+  await completeSession(page)
+  await page.click('#stats-back')
+  await expect(page.locator('.setup-view')).toBeVisible()
+
+  // The app is loaded; cutting the network must not change the hub numbers.
+  await context.setOffline(true)
+  await page.click('#open-sessions')
+  await expect(page.locator('.sessions-view')).toBeVisible()
+  await expect(page.locator('.status-bar')).toContainText('Offline')
+
+  await expect(page.locator('.history-stats .stat-card').nth(0).locator('.stat-value')).toHaveText('1')
+  await expect(page.locator('.history-stats .stat-card').nth(1).locator('.stat-value')).toHaveText('1')
+  await expect(page.locator('.history-stats .stat-card').nth(2).locator('.stat-value')).toHaveText('100 %')
+  await expect(page.locator('.session-item')).toHaveCount(1)
+
+  await context.setOffline(false)
+})
+
+test('the hub chevron and a deep-linked hub replace instead of stacking', async ({ page }) => {
+  await prepareWithClub(page)
+  await backToSetup(page)
+  await openHubFromSetup(page)
+
+  let before = await historyLength(page)
+  await page.click('#back-to-setup')
+  await expect(page.locator('.setup-view')).toBeVisible()
+  expect(await fragment(page)).toBe('')
+  expect(await historyLength(page)).toBe(before)
+
+  // A deep link has no internal predecessor: back replaces it with the setup.
+  await page.goto('/?deeplink=hub#/sessions')
+  await expect(page.locator('.sessions-view')).toBeVisible()
+  before = await historyLength(page)
+  await page.click('#back-to-setup')
+  await expect(page.locator('.setup-view')).toBeVisible()
+  expect(await fragment(page)).toBe('')
+  expect(await historyLength(page)).toBe(before)
+})
+
+test('the primary action opens the countdown and does not end the session', async ({ page }) => {
+  await prepareWithClub(page)
+  await startSession(page)
+
+  await page.click('#submit-input')
+  await expect(page.locator('.confirm-value')).toBeVisible()
+  await expect(page.locator('.countdown')).toBeVisible()
+
+  // "Weiter" started the confirmation, not the end: the session stays open.
+  await expect(page.locator('.session-view')).toBeVisible()
+  await expect(page.locator('.stats-view')).toHaveCount(0)
+  await expect(page.locator('#end-session')).toBeVisible()
+  const [open] = await readStore(page, 'sessions')
+  expect(open.endedAt).toBeNull()
+
+  // Only the header action ends it, and the summary follows.
+  await page.click('#end-session')
+  await expect(page.locator('.stats-view')).toBeVisible()
+  const [ended] = await readStore(page, 'sessions')
+  expect(ended.endedAt).toBeTruthy()
+})
+
 test('undo is gone from every reachable session state', async ({ page }) => {
   await prepareWithClub(page)
   await startSession(page)
@@ -267,6 +385,15 @@ test('sessions and summary share the 57 px header geometry', async ({ page }) =>
 
   // Session summary.
   await assertSubpageHeader(page, '.stats-view', '#stats-back')
+
+  // The summary footer offers exactly one primary and two secondary actions;
+  // "Alle Sessions" is gone (the chevron is the way into the hub).
+  await expect(page.locator('.stats-view #open-sessions')).toHaveCount(0)
+  await expect(page.locator('.stats-view .stats-actions .btn')).toHaveCount(3)
+  await expect(page.locator('.stats-view #new-session')).toHaveText('Neue Session')
+  await expect(page.locator('.stats-view #export-session-csv')).toHaveText('CSV exportieren')
+  await expect(page.locator('.stats-view #open-config')).toHaveText('Einstellungen')
+  await expect(page.locator('.stats-view .stats-actions')).not.toContainText('Alle Sessions')
 
   // History hub.
   await page.click('#stats-back')
@@ -316,37 +443,54 @@ test('the long summary title clears the chevron from 390 px downwards', async ({
   }
 })
 
-test('the setup header stays on one line at 320 px', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 })
+test('the setup header stays on one line at 390 and 320 px', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.setup-view')).toBeVisible()
 
-  const header = page.locator('.setup-view .view-header')
-  const box = await header.boundingBox()
-  expect(Math.abs(box.height - 57)).toBeLessThanOrEqual(1)
-
-  const heading = page.locator('.setup-view .view-header h1')
-  await expect(heading).toBeVisible()
-  // The accessible name stays complete even when the ellipsis truncates the
-  // visible text.
-  await expect(heading).toHaveAccessibleName('Neue Session')
-  expect(await heading.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('nowrap')
-  expect(await heading.evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis')
-  const headingBox = await heading.boundingBox()
-  // One line, not a header that grew to 75 px through wrapping.
-  expect(headingBox.height).toBeLessThan(40)
-
-  for (const [id, label] of [
-    ['#open-sessions', 'Sessions'],
-    ['#open-config', 'Einstellungen'],
+  for (const [width, height] of [
+    [390, 844],
+    [320, 700],
   ]) {
-    const action = page.locator(id)
-    await expect(action).toBeVisible()
-    await expect(action).toHaveText(label)
-    const actionBox = await action.boundingBox()
-    // Fully visible inside the viewport, not clipped by the narrow width.
-    expect(actionBox.x).toBeGreaterThanOrEqual(0)
-    expect(actionBox.x + actionBox.width).toBeLessThanOrEqual(320)
+    await page.setViewportSize({ width, height })
+
+    const header = page.locator('.setup-view .view-header')
+    const box = await header.boundingBox()
+    expect(Math.abs(box.height - 57)).toBeLessThanOrEqual(1)
+
+    const heading = page.locator('.setup-view .view-header h1')
+    await expect(heading).toBeVisible()
+    // The accessible name stays complete even when the ellipsis truncates the
+    // visible text.
+    await expect(heading).toHaveAccessibleName('Neue Session')
+    expect(await heading.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('nowrap')
+    expect(await heading.evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis')
+    const headingBox = await heading.boundingBox()
+    // One line, not a header that grew to 75 px through wrapping.
+    expect(headingBox.height).toBeLessThan(40)
+
+    // At the phone width the title still fits without truncation; the narrow
+    // width below is allowed to shorten it with the ellipse.
+    if (width === 390) {
+      expect(
+        await heading.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+      ).toBe(true)
+    }
+
+    for (const [id, label] of [
+      ['#open-sessions', 'Sessions'],
+      ['#open-config', 'Einstellungen'],
+    ]) {
+      const action = page.locator(id)
+      await expect(action).toBeVisible()
+      await expect(action).toHaveText(label)
+      const actionBox = await action.boundingBox()
+      // Fully visible inside the viewport, not clipped by the narrow width.
+      expect(actionBox.x).toBeGreaterThanOrEqual(0)
+      expect(actionBox.x + actionBox.width).toBeLessThanOrEqual(width)
+      expect(
+        await action.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+      ).toBe(true)
+    }
   }
 })
 
@@ -459,4 +603,8 @@ test('end session lives in the session header, the lower block only continues th
   // The lower block is the shot loop: numpad, quick corrections and "Weiter".
   await expect(page.locator('.session-view #submit-input')).toHaveText('Weiter')
   await expect(page.locator('.session-view .quick-actions')).toBeVisible()
+
+  // Tapping it in input mode ends the session and opens the summary.
+  await page.click('#end-session')
+  await expect(page.locator('.stats-view')).toBeVisible()
 })

@@ -71,6 +71,14 @@ test('a deep-linked settings sub-screen survives a reload', async ({ page }) => 
 
   await expect(page.locator('.sync-view')).toBeVisible()
   expect(await fragment(page)).toBe('#/einstellungen/sync')
+
+  // Deep link without an internal predecessor: back replaces the entry with
+  // the index instead of pushing another one.
+  const before = await historyLength(page)
+  await page.click('#config-back')
+  await expect(page.locator('.settings-index-view')).toBeVisible()
+  expect(await fragment(page)).toBe('#/einstellungen')
+  expect(await historyLength(page)).toBe(before)
 })
 
 test('a deep link works offline from the service-worker precache', async ({ page, context }) => {
