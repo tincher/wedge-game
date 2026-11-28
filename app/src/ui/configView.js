@@ -2,6 +2,29 @@ import { displayValue } from '../logic/units.js'
 import { normalizeServerUrl } from '../sync/syncService.js'
 import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
 
+/**
+ * Text of the voice model status line. Shared with the in-place updater in
+ * `app.js`: a running model download reports progress per network chunk and
+ * must only touch this line instead of re-rendering (and thereby resetting)
+ * the whole settings form.
+ */
+export function getVoiceStatusText(status, settings) {
+  if (!status || status.state === VOICE_STATES.IDLE || status.state === 'uninitialized') {
+    return settings?.voiceEnabled ? 'Nicht geladen' : 'Deaktiviert'
+  }
+  if (status.state === VOICE_STATES.LOADING) {
+    const pct = Math.round((status.progress ?? 0) * 100)
+    return `Wird geladen … ${pct}%`
+  }
+  if (status.state === VOICE_STATES.ERROR) {
+    return `Fehler: ${status.error ?? 'Laden fehlgeschlagen'}`
+  }
+  if (status.state === 'ready') {
+    return 'Bereit'
+  }
+  return getVoiceStateLabel(status.state)
+}
+
 export function renderConfigView({
   clubs,
   settings,
@@ -239,23 +262,6 @@ export function renderConfigView({
     clubIdInput.value = ''
     clubSaveButton.textContent = 'Hinzufügen'
   })
-
-  function getVoiceStatusText(status, settings) {
-    if (!status || status.state === VOICE_STATES.IDLE || status.state === 'uninitialized') {
-      return settings?.voiceEnabled ? 'Nicht geladen' : 'Deaktiviert'
-    }
-    if (status.state === VOICE_STATES.LOADING) {
-      const pct = Math.round((status.progress ?? 0) * 100)
-      return `Wird geladen … ${pct}%`
-    }
-    if (status.state === VOICE_STATES.ERROR) {
-      return `Fehler: ${status.error ?? 'Laden fehlgeschlagen'}`
-    }
-    if (status.state === 'ready') {
-      return 'Bereit'
-    }
-    return getVoiceStateLabel(status.state)
-  }
 
   el.querySelector('#settings-form')?.addEventListener('submit', (e) => {
     e.preventDefault()

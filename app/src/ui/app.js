@@ -8,7 +8,7 @@ import { convert } from '../logic/units.js'
 import { computeStats } from '../logic/stats.js'
 import { renderSetupView } from './setupView.js'
 import { renderSessionView } from './sessionView.js'
-import { renderConfigView } from './configView.js'
+import { renderConfigView, getVoiceStatusText } from './configView.js'
 import { renderStatsView } from './statsView.js'
 import { renderSessionsView } from './sessionsView.js'
 import { isPending, syncNow, testConnection } from '../sync/syncService.js'
@@ -271,6 +271,27 @@ export async function initApp(container) {
     existing.textContent = info.text
   }
 
+  /**
+   * Updates the settings view in place while the voice model downloads.
+   *
+   * The download reports progress for every network chunk (see asr.js). A full
+   * render on each chunk rebuilt the whole settings form, which dropped the
+   * focus and discarded whatever the user was editing in the unrelated
+   * settings – the settings looked frozen for the duration of the download.
+   * Only the download-related status line changes now.
+   */
+  function updateVoiceStatusInPlace() {
+    const statusEl = container.querySelector?.('#voice-status')
+    if (!statusEl) {
+      // Not on the settings view (or it was just left) – nothing to patch.
+      if (state.view === 'config') render()
+      return
+    }
+    const status = getAsrStatus()
+    statusEl.textContent = getVoiceStatusText(status, state.settings)
+    statusEl.classList.toggle('error', status?.state === VOICE_STATES.ERROR)
+  }
+
   function render() {
     container.innerHTML = ''
     container.appendChild(renderStatus())
@@ -472,17 +493,22 @@ export async function initApp(container) {
 
   async function loadVoiceModelInBackground() {
     state.voiceState = VOICE_STATES.LOADING
-    render()
+    // Progress arrives per network chunk. Keep the rest of the settings
+    // usable: update only the voice status line instead of re-rendering the
+    // whole form for every chunk.
+    const loading = prepareVoiceModel(state.settings?.voiceModel ?? DEFAULT_MODEL, () => {
+      state.voiceState = VOICE_STATES.LOADING
+      updateVoiceStatusInPlace()
+    })
+    updateVoiceStatusInPlace()
     try {
-      await prepareVoiceModel(state.settings?.voiceModel ?? DEFAULT_MODEL, () => {
-        state.voiceState = VOICE_STATES.LOADING
-        render()
-      })
+      await loading
       state.voiceState = VOICE_STATES.IDLE
-      render()
+      updateVoiceStatusInPlace()
     } catch (error) {
       state.voiceState = VOICE_STATES.ERROR
       setError(error instanceof Error ? error.message : String(error))
+      updateVoiceStatusInPlace()
     }
   }
 
