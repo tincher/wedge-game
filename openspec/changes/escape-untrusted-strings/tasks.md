@@ -25,5 +25,5 @@
 
 ## 5. Gate
 
-- [ ] 5.1 `cd app && npm run build && npm run test:e2e && npm test` — Build exit 0, E2E 0 failures (inklusive `security.spec.js`), Vitest grün.
-- [ ] 5.2 `openspec validate escape-untrusted-strings --strict` erfolgreich; Verifikation: Exit 0.
+- [x] 5.1 `cd app && npm run build && npm run test:e2e && npm test` — Build exit 0, E2E 0 failures (inklusive `security.spec.js`), Vitest grün. Gelaufen mit dem in den archivierten Changes dokumentierten Sandbox-Env: `export PATH="$HOME/.cache/varlock/bin:$PATH" XDG_CONFIG_HOME="$HOME/.cache/varlock/xdg" UV_NO_CONFIG=1` (varlock-Sandbox-Kopie wie im Pre-Commit-Hook; ohne sie scheitert `env-config.spec.js` mit `spawn varlock ENOENT` bzw. uv an `/etc/uv/uv.toml` EACCES). Ergebnis: Build exit 0; E2E 116 passed, 3 skipped (`deployment.spec.js` ohne `E2E_BASE_URL`), 0 failures; Vitest 381/381 (31 Dateien).
+- [x] 5.2 `openspec validate escape-untrusted-strings --strict` erfolgreich; Verifikation: Exit 0.
