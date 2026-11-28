@@ -86,6 +86,60 @@ test('confirm button keeps one node and a steady colour during the countdown', a
   expect(observed.countdownEnd).toMatch(/Wird in \d Sekunden gespeichert/)
 })
 
+test('correct button keeps one node and a steady colour while the phase ticks', async ({ page }) => {
+  // Two recognized values in a row: the second one arrives while the first
+  // countdown is still running – exactly the correction path that used to
+  // re-render the session view per recognized value.
+  await installVoiceMocks(page, ['dreiundsiebzig', 'fünfundsiebzig', 'fünfundsiebzig'])
+  await openSettings(page)
+  await addClub(page)
+  await enableVoice(page)
+  await startSession(page)
+
+  await expect(page.locator('.confirm-value')).toContainText('73', { timeout: 10000 })
+  await expect(page.locator('.countdown')).toContainText('Wird in')
+
+  // Watch the correct button while the confirmation phase keeps ticking and a
+  // corrected value arrives: the node must not be replaced and its background
+  // colour must stay the same. A full render per recognized value swapped the
+  // button node, which made its colour flicker on iOS.
+  const observed = await page.evaluate(async () => {
+    const button = document.querySelector('#correct-shot')
+    const backgrounds = new Set()
+    const values = new Set()
+    const countdownTexts = new Set()
+
+    const sample = () => {
+      const current = document.querySelector('#correct-shot')
+      if (current) backgrounds.add(getComputedStyle(current).backgroundColor)
+      const value = document.querySelector('.confirm-value')?.textContent?.trim()
+      if (value) values.add(value)
+      const countdown = document.querySelector('#confirm-countdown')?.textContent
+      if (countdown) countdownTexts.add(countdown)
+    }
+    const timer = setInterval(sample, 50)
+    sample()
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    clearInterval(timer)
+
+    return {
+      sameNode: document.querySelector('#correct-shot') === button,
+      backgrounds: [...backgrounds],
+      values: [...values],
+      countdownTexts: [...countdownTexts],
+      label: document.querySelector('#correct-shot')?.textContent,
+    }
+  })
+
+  expect(observed.sameNode).toBe(true)
+  expect(observed.backgrounds).toHaveLength(1)
+  // The correction itself still happens and the countdown still ticks.
+  expect(observed.values.some((value) => /^75\b/.test(value))).toBe(true)
+  expect(observed.countdownTexts.some((text) => /Wird in \d Sekunden gespeichert/.test(text))).toBe(true)
+  expect(observed.countdownTexts.length).toBeGreaterThan(1)
+  expect(observed.label).toBe('Korrigieren')
+})
+
 test('unrecognized speech keeps listening and manual input available', async ({ page }) => {
   await installVoiceMocks(page, ['ähm das war nix verständliches'])
   await openSettings(page)

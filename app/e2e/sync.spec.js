@@ -235,6 +235,62 @@ test('connection test reports reachable and failure', async ({ page }) => {
   await expect(page.locator('#sync-test-result')).toContainText('nicht erreichbar')
 })
 
+test('failed connection test keeps the typed URL and focus for a retry', async ({ page }) => {
+  let health = 'down'
+  await page.route('**/api/health', async (route) => {
+    if (health === 'down') {
+      await route.abort('failed')
+      return
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ok"}' })
+  })
+
+  await openSettings(page)
+  await expect(page.locator('#settings-server')).toHaveValue('https://tincher.de')
+
+  // A typo in the URL and the caret still in the field, like after editing.
+  const TYPO_URL = 'https://typo.example.test'
+  await page.fill('#settings-server', TYPO_URL)
+  await page.focus('#settings-server')
+  await page.evaluate(() => {
+    window.__serverInputNode = document.querySelector('#settings-server')
+    // Programmatic click keeps the focus in the input (a real tap would move
+    // it to the button); this is the state the user is in while typing.
+    document.querySelector('#test-connection').click()
+  })
+
+  await expect(page.locator('#sync-test-result')).toContainText('nicht erreichbar')
+  const failed = await page.evaluate(() => ({
+    value: document.querySelector('#settings-server').value,
+    sameNode: document.querySelector('#settings-server') === window.__serverInputNode,
+    focused: document.activeElement?.id === 'settings-server',
+  }))
+  // The draft survives the failing test: same node, same value, same focus.
+  expect(failed.value).toBe(TYPO_URL)
+  expect(failed.sameNode).toBe(true)
+  expect(failed.focused).toBe(true)
+  // A failed test never persists anything.
+  const settingsAfterFailure = await readStore(page, 'settings')
+  expect(settingsAfterFailure[0].serverUrl).toBe('https://tincher.de')
+
+  // Fix the typo and retry without re-entering the whole form.
+  health = 'ok'
+  await page.fill('#settings-server', SERVER_URL)
+  await page.focus('#settings-server')
+  await page.evaluate(() => document.querySelector('#test-connection').click())
+  await expect(page.locator('#sync-test-result')).toContainText('erreichbar')
+  await expect(page.locator('#settings-server')).toHaveValue(SERVER_URL)
+
+  // Persisting stays an explicit save (no auto-save on a successful test).
+  await page.click('text=Einstellungen speichern')
+  await expect
+    .poll(async () => (await readStore(page, 'settings'))[0].serverUrl)
+    .toBe(SERVER_URL)
+  await page.reload()
+  await page.click('text=Einstellungen')
+  await expect(page.locator('#settings-server')).toHaveValue(SERVER_URL)
+})
+
 test('"minimal local" removes a synced session after a successful sync', async ({ page }) => {
   await installVoiceMocks(page)
   const requests = await mockSyncServer(page)

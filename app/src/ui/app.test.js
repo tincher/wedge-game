@@ -81,12 +81,16 @@ vi.mock('./sessionView.js', () => ({
   }),
 }))
 
-vi.mock('./configView.js', () => ({
-  renderConfigView: vi.fn((props) => {
-    capturedConfigViewProps = props
-    return document.createElement('div')
-  }),
-}))
+vi.mock('./configView.js', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    renderConfigView: vi.fn((props) => {
+      capturedConfigViewProps = props
+      return document.createElement('div')
+    }),
+  }
+})
 
 vi.mock('./statsView.js', () => ({
   renderStatsView: vi.fn((props) => {
@@ -154,6 +158,7 @@ vi.mock('../export/serverCsvExportService.js', () => ({
 const { initApp } = await import('./app.js')
 const settingsRepo = await import('../repos/settingsRepo.js')
 const syncService = await import('../sync/syncService.js')
+const configView = await import('./configView.js')
 const csvExportService = await import('../export/csvExportService.js')
 const serverCsvExportService = await import('../export/serverCsvExportService.js')
 
@@ -232,6 +237,9 @@ describe('app', () => {
       })
     )
     syncService.syncNow.mockClear()
+    syncService.testConnection.mockClear()
+    syncService.testConnection.mockResolvedValue(true)
+    configView.renderConfigView.mockClear()
     csvExportService.exportSessionCsv.mockClear()
     csvExportService.exportAllSessionsCsv.mockClear()
     serverCsvExportService.exportServerCsv.mockClear()
@@ -823,6 +831,36 @@ describe('app', () => {
 
     await capturedStatsViewProps.onExportCsv('session-1')
     expect(csvExportService.exportSessionCsv).toHaveBeenCalledWith('session-1')
+  })
+
+  it('keeps the settings form in place when a connection test fails', async () => {
+    await initApp(container)
+    capturedSetupViewProps.onOpenConfig()
+    await vi.waitFor(() => {
+      if (capturedConfigViewProps === null) throw new Error('config view not rendered yet')
+    })
+
+    // The running view's result and status lines; a full render would replace
+    // the whole settings form (and with it the typed server URL).
+    const testEl = { textContent: '', classList: { toggle: vi.fn() } }
+    const statusEl = { textContent: '', classList: { toggle: vi.fn() } }
+    container.querySelector = vi.fn((selector) =>
+      selector === '#sync-test-result' ? testEl : selector === '#sync-status' ? statusEl : null
+    )
+    const rendersBefore = configView.renderConfigView.mock.calls.length
+    syncService.testConnection.mockRejectedValueOnce(new Error('Server nicht erreichbar.'))
+
+    await capturedConfigViewProps.onTestSyncConnection({
+      serverUrl: 'https://typo.example.test',
+      syncSecret: '',
+    })
+
+    // The failure lands on the existing result line – no view rebuild, so the
+    // URL input (and everything else the user typed) stays untouched.
+    expect(testEl.textContent).toBe('Server nicht erreichbar.')
+    expect(testEl.classList.toggle).toHaveBeenCalledWith('error', true)
+    expect(statusEl.textContent).toContain('Ausstehend:')
+    expect(configView.renderConfigView.mock.calls.length).toBe(rendersBefore)
   })
 
   it('exports all sessions from the settings view', async () => {
