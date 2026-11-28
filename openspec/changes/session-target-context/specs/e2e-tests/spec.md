@@ -51,10 +51,12 @@ Die Playwright-Spec `app/e2e/session-target.spec.js` SHALL den Session-Flow als 
 - **WHEN** die Spec eine Session mit aktivierter Sprache bei 390×844, 375×667 und 320×568 öffnet
 - **THEN** liegt `.voice-status` unterhalb der großen Zahl, oberhalb der primären Aktion und vollständig im Viewport; bei 390×844 zeigt er `Hört zu …` und trägt `role="status"` mit `aria-live="polite"`
 
-#### Scenario: Sprache aus und Sprache bereit sind unterscheidbar
+#### Scenario: Sprache aus und Sprache an sind unterscheidbar
 
-- **WHEN** die Spec eine Session ohne Sprache und eine mit aktivierter, ruhender Aufnahme öffnet
-- **THEN** fehlt `.voice-status` bei deaktivierter Sprache, und bei aktivierter Sprache steht `Sprache bereit`
+- **WHEN** die Spec eine Session ohne Sprache und eine mit aktivierter Sprache öffnet
+- **THEN** fehlt `.voice-status` bei deaktivierter Sprache vollständig, und bei aktivierter Sprache steht eine Zustandszeile aus `Hört zu …`, `Erkennt …`, `Modell wird geladen …`, `Fehler` oder `Sprache bereit`
+
+Der Ruhezustand „Sprache bereit“ ist in der laufenden Session nicht über die Oberfläche erreichbar (die Aufnahme startet mit der Session und endet mit ihr); deshalb sichert ihn der Unit-Test der Ansicht ab, nicht die Browser-Spec.
 
 #### Scenario: Primäre Aktion bleibt bei kleinen Viewports sichtbar
 

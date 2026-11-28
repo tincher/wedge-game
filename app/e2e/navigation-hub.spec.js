@@ -368,26 +368,30 @@ test('the primary action opens the countdown and does not end the session', asyn
   expect(ended.endedAt).toBeTruthy()
 })
 
-test('undo is gone from every reachable session state', async ({ page }) => {
+test('undo belongs to the shot loop after a saved shot', async ({ page }) => {
   await prepareWithClub(page)
   await startSession(page)
 
-  // awaiting-result
+  // Before the first shot there is no undo action.
   await expect(page.locator('.numpad')).toBeVisible()
   await expect(page.locator('#undo-shot')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Rückgängig/ })).toHaveCount(0)
 
-  // confirming-countdown
+  // The countdown never offers it either.
   await page.click('#submit-input')
   await expect(page.locator('.confirm-value')).toBeVisible()
   await expect(page.locator('#undo-shot')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /Rückgängig/ })).toHaveCount(0)
 
-  // back to awaiting-result after the shot is confirmed
+  // After a saved shot it sits inside .shot-feedback (not in the header and
+  // not in the lower action block), and the session stays open.
   await page.click('#confirm-shot')
   await expect(page.locator('.numpad')).toBeVisible({ timeout: 5000 })
-  await expect(page.locator('#undo-shot')).toHaveCount(0)
-  await expect(page.locator('.session-view').getByText('Rückgängig')).toHaveCount(0)
+  const undo = page.locator('.shot-feedback #undo-shot')
+  await expect(undo).toHaveCount(1)
+  await expect(undo).toHaveText('Rückgängig')
+  await expect(page.locator('.session-header #undo-shot')).toHaveCount(0)
+  await expect(page.locator('.session-submit #undo-shot')).toHaveCount(0)
+  expect(await fragment(page)).toMatch(/^#\/session\/.+/)
 })
 
 test('sessions and summary share the 57 px header geometry', async ({ page }) => {

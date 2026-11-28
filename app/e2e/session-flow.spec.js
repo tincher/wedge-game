@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test'
 import { installVoiceMocks, openSettings, addClub, startSession } from './helpers/voiceMocks.js'
 
-// Die laufende Session bietet kein Undo mehr; falsch bestätigte Distanzen
-// werden in der Zusammenfassung korrigiert oder gelöscht – dort separat
-// abgedeckt.
+// Die laufende Session bietet ein Rückgängig nur für den zuletzt gespeicherten
+// Schlag (bis zum nächsten Schlag, siehe session-target.spec.js); falsch
+// bestätigte ältere Distanzen werden in der Zusammenfassung korrigiert oder
+// gelöscht – dort separat abgedeckt.
 test('full session flow: setup, shots, end, stats', async ({ page }) => {
   // TTS mock: session start and every confirm announce a target – without the
   // mock every step would hang on the 3.5 s watchdog.
