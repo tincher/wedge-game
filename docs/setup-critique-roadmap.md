@@ -110,7 +110,7 @@ Diese Punkte kann die Lead-Session nicht allein entscheiden:
 | --- | --- | --- | --- | --- |
 | `escape-untrusted-strings` | `Change-1-Session (deepseek-v4.1-flash)` | `umgesetzt, archiviert` | `2026-11-28 · 9193dc5 · Build 0 · E2E 116/3 skipped · Vitest 381 · validate grün` | `– (3.3 ohne Compose belegt; deployment-Test 3 manuell äquivalent)` |
 | `setup-pre-shot-card` | `Change-2-Session (deepseek-v4.1-flash)` | `umgesetzt, archiviert` | `2026-11-28 · 75669e3 · Build 0 · E2E 128/3 skipped · Vitest 414 · validate grün` | `– (optische Abnahme gesammelt am Ende; iPhone-Safe-Area beim Nutzer)` |
-| `startup-weight-and-boot` |  | offen | – | – |
+| `startup-weight-and-boot` | `Change-3-Session (deepseek-v4.1-flash)` | `umgesetzt, Gate grün; iPhone-Test offen` | `2026-11-28 · 158a4a6 · Build 0 · E2E 133/3 skipped · Vitest 432 · validate grün · Precache/CSP geprüft` | `3.4 iPhone-Test (Ansage/Aufnahme/Flugmodus) + optische Abnahme; Archivierung danach` |
 
 ## 10. Bekannte Risiken
 
