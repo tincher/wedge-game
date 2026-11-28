@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { installVoiceMocks, startSession } from './helpers/voiceMocks.js'
-import { openSettings, openUnit, openSync, addClub, readSettings } from './helpers/settings.js'
+import { openSettings, openUnit, openSync, openVoice, addClub, readSettings } from './helpers/settings.js'
 
 // The settings index is the phone entry point: assert it at iPhone width.
 test.use({ viewport: { width: 390, height: 844 } })
@@ -158,6 +158,65 @@ test('a decimal threshold is valid in percent mode and clears the error', async 
   await expect(page.locator('#unit-saved')).toHaveText('Gespeichert', { timeout: 5000 })
   await expect.poll(() => readSettings(page).then((s) => s.threshold)).toBe(7.5)
   await expect.poll(() => readSettings(page).then((s) => s.thresholdMode)).toBe('percent')
+})
+
+test('the header keeps one height and a centred title on every settings screen', async ({ page }) => {
+  await openSettings(page)
+
+  async function assertHeader() {
+    const header = await page.locator('.settings-header').boundingBox()
+    // 44 px control + 12 px padding + 1 px border, never a two-line label.
+    expect(header.height).toBeGreaterThanOrEqual(56)
+    expect(header.height).toBeLessThanOrEqual(58)
+
+    const title = await page.locator('.settings-header h1').boundingBox()
+    // Viewport centre of 390 px is 195; the title must be centred there.
+    expect(Math.abs(title.x + title.width / 2 - 195)).toBeLessThanOrEqual(1)
+
+    const back = await page.locator('#config-back').boundingBox()
+    expect(back.width).toBeGreaterThanOrEqual(44)
+    expect(back.height).toBe(44)
+  }
+
+  await assertHeader()
+
+  const screens = [
+    ['#settings-row-clubs', '.bag-view'],
+    ['#settings-row-unit', '.unit-view'],
+    ['#settings-row-voice', '.voice-view'],
+    ['#settings-row-data', '.data-view'],
+    ['#settings-row-sync', '.sync-view'],
+  ]
+  for (const [rowId, viewClass] of screens) {
+    await page.click(rowId)
+    await expect(page.locator(viewClass)).toBeVisible()
+    await assertHeader()
+    await page.click('#config-back')
+    await expect(page.locator('.settings-index-view')).toBeVisible()
+  }
+})
+
+test('voice and sync switches are 44 px rows that expose role=switch', async ({ page }) => {
+  await openSettings(page)
+  await openVoice(page)
+
+  const voiceRow = page.locator('label.toggle-row', { hasText: 'Spracheingabe' })
+  expect((await voiceRow.boundingBox()).height).toBeGreaterThanOrEqual(44)
+  const voiceSwitch = page.getByRole('switch', { name: 'Spracheingabe' })
+  await expect(voiceSwitch).toHaveAttribute('aria-checked', 'false')
+  await voiceSwitch.click()
+  await expect(voiceSwitch).toHaveAttribute('aria-checked', 'true')
+  await expect.poll(() => readSettings(page).then((settings) => settings.voiceEnabled)).toBe(true)
+
+  await openSync(page)
+  const syncRow = page.locator('label.toggle-row', { hasText: 'Sync aktivieren' })
+  expect((await syncRow.boundingBox()).height).toBeGreaterThanOrEqual(44)
+  const syncSwitch = page.getByRole('switch', { name: 'Sync aktivieren' })
+  await expect(syncSwitch).toHaveAttribute('aria-checked', 'false')
+  await syncSwitch.click()
+  await expect(syncSwitch).toHaveAttribute('aria-checked', 'true')
+  // The switch alone still never persists; only "Speichern" writes sync.
+  expect(await readSettings(page).then((settings) => settings.syncEnabled)).toBe(false)
 })
 
 test('sync stays an explicit save: dirty marker, saved confirmation and stored summary', async ({ page }) => {

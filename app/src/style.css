@@ -403,26 +403,50 @@ body {
 
 /* Settings index + sub-screens */
 .settings-header {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  /* Absolute side columns: the h1 is the only in-flow child, so it is centred
+     on the viewport instead of inside the middle grid column. */
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  /* 44 px control + 12 px padding + 1 px border = one height on every screen. */
+  min-height: 57px;
 }
 
 .settings-header h1 {
-  grid-column: 2;
   margin: 0;
+  max-width: 100%;
+  min-width: 0;
   font-size: 1.25rem;
   color: var(--text-h);
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.settings-header > :first-child {
-  justify-self: start;
+.settings-header .btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+/* Compact back control: chevron only, 44x44 target, name for screen readers. */
+.settings-header .settings-back {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 44px;
+  padding: 8px;
+  font-size: 1.125rem;
+  line-height: 1;
 }
 
 .settings-header > :last-child {
-  justify-self: end;
+  position: absolute;
+  right: 0;
+  top: 0;
 }
 
 .settings-index {
@@ -591,16 +615,21 @@ body {
 
 /* The block-label rule above (.settings-form label) outranks .toggle-row, so
    the switch never right-aligned. This higher-specificity rule restores the
-   flex row with the switch at the panel edge. */
+   flex row with the switch at the panel edge. The whole row is the target and
+   is at least 44 px tall (the app's own hit-area rule); the checkbox keeps its
+   visual switch proportions. */
 .settings-form label.toggle-row,
 .club-form label.toggle-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 0;
+  min-height: 44px;
+  padding: 8px 0;
 }
 
 .toggle-row input[type='checkbox'] {
+  flex: 0 0 auto;
   width: 48px;
   height: 28px;
   accent-color: var(--accent);

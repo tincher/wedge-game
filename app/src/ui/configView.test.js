@@ -5,6 +5,7 @@ import {
   getStoredSyncValues,
   syncValuesDiffer,
   hasSyncDraft,
+  refreshSwitchStates,
 } from './configView.js'
 
 const baseSettings = {
@@ -703,6 +704,49 @@ describe('data screen server CSV export', () => {
     expect(notice.textContent).toContain('Export fehlgeschlagen')
     expect(notice.textContent).toContain('nicht autorisiert')
     expect(el.querySelector('#export-server-csv').disabled).toBe(false)
+  })
+})
+
+describe('settings header and switches', () => {
+  it('uses a compact back control with an accessible name and a single title', () => {
+    const el = render()
+    const back = el.querySelector('#config-back')
+    expect(back.getAttribute('aria-label')).toBe('Zurück')
+    expect(back.textContent.trim()).toBe('←')
+    expect(el.querySelector('.settings-header h1').textContent).toBe('Einstellungen')
+  })
+
+  it('exposes both toggles as switches with a matching aria-checked', () => {
+    const voice = render({ screen: 'voice', settings: { ...baseSettings, voiceEnabled: true } })
+    const voiceSwitch = voice.querySelector('#settings-voice-enabled')
+    expect(voiceSwitch.getAttribute('role')).toBe('switch')
+    expect(voiceSwitch.getAttribute('aria-checked')).toBe('true')
+
+    const sync = render({ screen: 'sync' })
+    const syncSwitch = sync.querySelector('#settings-sync-enabled')
+    expect(syncSwitch.getAttribute('role')).toBe('switch')
+    expect(syncSwitch.getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('keeps aria-checked in sync when the voice switch changes', () => {
+    const el = render({ screen: 'voice' })
+    const toggle = el.querySelector('#settings-voice-enabled')
+    toggle.checked = true
+    toggle.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('syncs aria-checked from a restored checkedness', () => {
+    const root = document.createElement('div')
+    const toggle = document.createElement('input')
+    toggle.type = 'checkbox'
+    toggle.setAttribute('role', 'switch')
+    toggle.setAttribute('aria-checked', 'false')
+    toggle.checked = true
+    root.appendChild(toggle)
+
+    refreshSwitchStates(root)
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
   })
 })
 

@@ -177,10 +177,15 @@ export function sortClubs(clubs, unit) {
   })
 }
 
-function settingsHeader(title, rightHtml = '<span></span>') {
+function settingsHeader(title, rightHtml = '<span class="settings-header-spacer" aria-hidden="true"></span>') {
+  // The title is the only in-flow child; back and header action sit absolutely
+  // in the side columns. A visible "← Zurück" cannot coexist with the centred
+  // title at 390 px (the label needs ~103 px, the side column only ~76 px), so
+  // the back control is a 44x44 chevron with an accessible name. The header
+  // keeps one height on all screens instead of growing to 75 px on three.
   return `
     <header class="view-header settings-header">
-      <button type="button" class="btn btn-secondary" id="config-back">← Zurück</button>
+      <button type="button" class="btn btn-secondary settings-back" id="config-back" aria-label="Zurück" title="Zurück">←</button>
       <h1>${title}</h1>
       ${rightHtml}
     </header>
@@ -390,7 +395,7 @@ function renderVoiceSettingsView({ settings, voiceStatus, onToggleVoiceEnabled, 
     <div class="settings-form" id="voice-form">
       <label class="toggle-row" for="settings-voice-enabled">
         <span>Spracheingabe</span>
-        <input id="settings-voice-enabled" type="checkbox" switch ${settings?.voiceEnabled ? 'checked' : ''}>
+        <input id="settings-voice-enabled" type="checkbox" role="switch" aria-checked="${settings?.voiceEnabled ? 'true' : 'false'}" switch ${settings?.voiceEnabled ? 'checked' : ''}>
       </label>
       <p class="voice-model-label">Modell: <strong>Vosk de (1–250)</strong></p>
       <p class="hint">Das Modell wird einmal heruntergeladen und dann offline genutzt. Audio verlässt das Gerät nicht.</p>
@@ -404,6 +409,9 @@ function renderVoiceSettingsView({ settings, voiceStatus, onToggleVoiceEnabled, 
   // A toggle is a discrete change: save immediately (no debounce) so a session
   // started right afterwards already sees the new voiceEnabled state.
   toggle.addEventListener('change', () => {
+    // Keep the ARIA state in sync with the native checkbox state; the visual
+    // switch stays the platform checkbox (role=switch makes the intent clear).
+    toggle.setAttribute('aria-checked', String(toggle.checked))
     savedEl.textContent = ''
     Promise.resolve(onToggleVoiceEnabled?.(toggle.checked))
       .then(() => { if (el.isConnected) savedEl.textContent = 'Gespeichert' })
@@ -506,7 +514,7 @@ function renderSyncSettingsView({
     <form class="settings-form sync-form" id="settings-form" novalidate>
       <label class="toggle-row" for="settings-sync-enabled">
         <span>Sync aktivieren</span>
-        <input id="settings-sync-enabled" type="checkbox" switch ${syncEnabled ? 'checked' : ''}>
+        <input id="settings-sync-enabled" type="checkbox" role="switch" aria-checked="${syncEnabled ? 'true' : 'false'}" switch ${syncEnabled ? 'checked' : ''}>
       </label>
       <p class="hint">Aus (Default): Alle Daten bleiben ausschließlich lokal. Eine leere Server-URL gilt als nicht konfiguriert.</p>
 
@@ -574,6 +582,8 @@ function renderSyncSettingsView({
    * settings counts.
    */
   function refreshSyncDirtyState() {
+    const syncToggle = el.querySelector('#settings-sync-enabled')
+    syncToggle.setAttribute('aria-checked', String(syncToggle.checked))
     const dirty = syncValuesDiffer(storedSync, readFormValues())
     saveBar.classList.toggle('dirty', dirty)
     if (dirty) {
@@ -901,6 +911,22 @@ function renderBagView({
 
   wireBack(el, onBack)
   return el
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared DOM helpers                                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Re-applies `aria-checked` from the native checkedness. `restoreConfigDraft`
+ * (and the sessionStorage mirror) only set `.checked`; without this the ARIA
+ * state of a restored switch would lie until the next change.
+ */
+export function refreshSwitchStates(root) {
+  const switches = root?.querySelectorAll?.('input[role="switch"]') ?? []
+  for (const input of switches) {
+    input.setAttribute('aria-checked', String(input.checked))
+  }
 }
 
 /* ------------------------------------------------------------------ */

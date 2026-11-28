@@ -8,7 +8,7 @@ import { convert } from '../logic/units.js'
 import { computeStats } from '../logic/stats.js'
 import { renderSetupView } from './setupView.js'
 import { renderSessionView, formatCountdownText } from './sessionView.js'
-import { renderConfigView, getVoiceStatusText, getSyncTestResultText, getSyncStatusText, hasSyncDraft } from './configView.js'
+import { renderConfigView, getVoiceStatusText, getSyncTestResultText, getSyncStatusText, hasSyncDraft, refreshSwitchStates } from './configView.js'
 import { captureConfigDraft, restoreConfigDraft } from './configDraft.js'
 import {
   persistDraftOnInput,
@@ -568,6 +568,8 @@ export async function initApp(container) {
       container.querySelector('.config-view')?.revalidateThreshold?.()
       // A restored sync draft (toggle/URL) must mark the form as unsaved.
       container.querySelector('.config-view')?.refreshSyncDirtyState?.()
+      // `.checked` was restored without its ARIA twin; re-sync the switches.
+      refreshSwitchStates(container)
       return
     }
 
