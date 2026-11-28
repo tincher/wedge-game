@@ -6,6 +6,7 @@ import { createMachine, transition, states } from '../state/sessionMachine.js'
 import { randomInteger } from '../logic/randomTarget.js'
 import { convert } from '../logic/units.js'
 import { computeStats } from '../logic/stats.js'
+import { computeHistoryStats } from '../logic/historyStats.js'
 import { renderSetupView } from './setupView.js'
 import { renderSessionView, formatCountdownText } from './sessionView.js'
 import {
@@ -80,7 +81,7 @@ export async function initApp(container) {
   const state = {
     view: 'setup', // 'setup' | 'config' | 'session' | 'stats' | 'sessions'
     configScreen: 'index', // 'index' | 'clubs' | 'unit' | 'voice' | 'data' | 'sync'
-    configBackTarget: 'setup', // 'setup' | 'stats' – where the settings were opened from
+    configBackTarget: 'setup', // 'setup' | 'stats' | 'sessions' – the settings origin
     bagUi: { form: 'closed', editingId: null, confirmDeleteId: null },
     undoClub: null,
     // Persistent draft store: survives renders and screen changes; cleared only
@@ -91,6 +92,7 @@ export async function initApp(container) {
     settings: null,
     sessionShots: [],
     sessions: [],
+    historyStats: null,
     error: null,
     syncError: null,
     pendingCount: 0,
@@ -266,8 +268,10 @@ export async function initApp(container) {
 
     if (nextView === 'config') {
       if (previousView !== 'config') {
-        // Fallback target for an in-app back on a deep-linked index.
-        state.configBackTarget = previousView === 'stats' ? 'stats' : 'setup'
+        // Fallback target for an in-app back on a deep-linked index. The hub
+        // and the summary both know their way back to the settings.
+        state.configBackTarget =
+          previousView === 'stats' || previousView === 'sessions' ? previousView : 'setup'
         state.pendingCount = await countPendingRecords()
       }
       state.view = 'config'
@@ -309,6 +313,9 @@ export async function initApp(container) {
     state.sessions = sessions
       .map((session) => ({ ...session, shotCount: shotCountBySession.get(session.id) ?? 0 }))
       .sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))
+    // The KPI row is computed from the same rows, so every visit (including the
+    // return from a shot correction) shows the current database state.
+    state.historyStats = computeHistoryStats(sessions, allShots, state.settings?.unit ?? 'yd')
   }
 
   async function refreshSessionShots() {
@@ -744,6 +751,7 @@ export async function initApp(container) {
         renderSessionsView({
           sessions: state.sessions,
           settings: state.settings,
+          historyStats: state.historyStats,
           onOpenSession: (session) => {
             return openSessionReview(session)
           },
@@ -751,6 +759,9 @@ export async function initApp(container) {
             state.machine = createMachine()
             state.sessionShots = []
             return router.navigate({ view: 'setup' })
+          },
+          onOpenConfig: () => {
+            return openConfig()
           },
           onBack: () => {
             void router.back({ view: 'setup' })

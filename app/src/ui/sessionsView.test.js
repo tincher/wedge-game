@@ -17,12 +17,24 @@ function makeSession(overrides = {}) {
   }
 }
 
+function makeHistoryStats(overrides = {}) {
+  return {
+    sessionCount: 1,
+    shotCount: 12,
+    withinThresholdPercent: 75,
+    unscoredShotCount: 0,
+    ...overrides,
+  }
+}
+
 function render(props) {
   return renderSessionsView({
     sessions: [makeSession()],
     settings: { unit: 'yd' },
+    historyStats: makeHistoryStats(),
     onOpenSession: vi.fn(),
     onNewSession: vi.fn(),
+    onOpenConfig: vi.fn(),
     onBack: vi.fn(),
     ...props,
   })
@@ -39,7 +51,7 @@ describe('sessionsView', () => {
   })
 
   it('shows an empty hint when there are no sessions', () => {
-    const el = render({ sessions: [] })
+    const el = render({ sessions: [], historyStats: makeHistoryStats({ sessionCount: 0 }) })
     expect(el.textContent).toContain('Noch keine Sessions vorhanden.')
   })
 
@@ -51,13 +63,16 @@ describe('sessionsView', () => {
     expect(onOpenSession).toHaveBeenCalledWith(session)
   })
 
-  it('calls onNewSession and onBack', () => {
+  it('calls onNewSession, onOpenConfig and onBack', () => {
     const onNewSession = vi.fn()
+    const onOpenConfig = vi.fn()
     const onBack = vi.fn()
-    const el = render({ onNewSession, onBack })
+    const el = render({ onNewSession, onOpenConfig, onBack })
     el.querySelector('#new-session').click()
+    el.querySelector('#open-config').click()
     el.querySelector('#back-to-setup').click()
     expect(onNewSession).toHaveBeenCalled()
+    expect(onOpenConfig).toHaveBeenCalled()
     expect(onBack).toHaveBeenCalled()
   })
 
@@ -65,6 +80,65 @@ describe('sessionsView', () => {
     const el = render({ sessions: [makeSession({ clubName: undefined })] })
     expect(el.textContent).toContain('Unbekannter Schläger')
     expect(el.textContent).not.toContain('undefined')
+  })
+
+  it('uses the shared settings header with a compact chevron and focusable title', () => {
+    const el = render()
+    const header = el.querySelector('.view-header.settings-header')
+    expect(header).not.toBeNull()
+
+    const back = el.querySelector('#back-to-setup')
+    expect(back.getAttribute('aria-label')).toBe('Zurück')
+    expect(back.getAttribute('title')).toBe('Zurück')
+    expect(back.textContent.trim()).toBe('←')
+
+    const heading = header.querySelector('h1')
+    expect(heading.textContent).toBe('Deine Sessions')
+    expect(heading.getAttribute('tabindex')).toBe('-1')
+
+    document.body.appendChild(el)
+    heading.focus()
+    expect(document.activeElement).toBe(heading)
+    el.remove()
+  })
+
+  it('renders the three KPI cards from the computed history stats', () => {
+    const el = render({ historyStats: makeHistoryStats() })
+    const cards = el.querySelectorAll('.history-stats .stat-card')
+    expect(cards).toHaveLength(3)
+    expect(cards[0].textContent).toContain('Sessions')
+    expect(cards[0].textContent).toContain('1')
+    expect(cards[1].textContent).toContain('Schläge')
+    expect(cards[1].textContent).toContain('12')
+    expect(cards[2].textContent).toContain('Innerhalb Schwelle')
+    expect(cards[2].textContent).toContain('75 %')
+    // The row sits above the list.
+    expect(el.querySelector('.history-stats + .sessions-list')).not.toBeNull()
+  })
+
+  it('omits the KPI row without a completed session', () => {
+    const el = render({
+      sessions: [makeSession({ endedAt: null })],
+      historyStats: makeHistoryStats({ sessionCount: 0, shotCount: 0, withinThresholdPercent: null }),
+    })
+    expect(el.querySelector('.history-stats')).toBeNull()
+    expect(el.querySelector('.session-item')).not.toBeNull()
+  })
+
+  it('shows the quiet legacy-data hint only when unscored shots exist', () => {
+    const withLegacy = render({ historyStats: makeHistoryStats({ unscoredShotCount: 2 }) })
+    const note = withLegacy.querySelector('.history-note')
+    expect(note).not.toBeNull()
+    expect(note.textContent).toBe('Altdaten ohne Schwelle zählen nur bei den Schlägen.')
+
+    const withoutLegacy = render()
+    expect(withoutLegacy.querySelector('.history-note')).toBeNull()
+  })
+
+  it('shows a dash instead of 0 % when nothing is scorable', () => {
+    const el = render({ historyStats: makeHistoryStats({ withinThresholdPercent: null }) })
+    expect(el.querySelectorAll('.stat-card')[2].textContent).toContain('–')
+    expect(el.querySelectorAll('.stat-card')[2].textContent).not.toContain('0 %')
   })
 })
 

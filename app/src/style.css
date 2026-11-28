@@ -79,16 +79,26 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  /* One header height on every screen: 44 px control + 12 px padding + 1 px
+     border. The setup keeps its in-flow title between the two actions. */
+  min-height: 57px;
   border-bottom: 1px solid var(--border);
   padding-bottom: 12px;
 }
 
 .view-header h1 {
   margin: 0;
+  min-width: 0;
   font-size: 1.25rem;
   color: var(--text-h);
   flex: 1;
   text-align: center;
+  /* Strictly one line: at <360 px the title truncates with an ellipsis
+     instead of wrapping the header to 75 px. The accessible name stays the
+     full text. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .header-actions {
@@ -900,6 +910,11 @@ body {
   font-size: 0.875rem;
   color: var(--text);
   white-space: nowrap;
+}
+
+/* Quiet explanation under the history KPI row (legacy data without threshold). */
+.history-note {
+  text-align: center;
 }
 
 .stats-actions {

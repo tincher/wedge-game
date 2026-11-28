@@ -28,7 +28,12 @@ vi.mock('../repos/sessionsRepo.js', () => ({
     mockSessions.push(session)
     return Promise.resolve(session)
   }),
-  endSession: vi.fn((id) => Promise.resolve({ id, endedAt: new Date().toISOString() })),
+  endSession: vi.fn((id) => {
+    const session = mockSessions.find((s) => s.id === id)
+    const endedAt = new Date().toISOString()
+    if (session) session.endedAt = endedAt
+    return Promise.resolve({ id, endedAt })
+  }),
   getAllSessions: vi.fn(() => Promise.resolve([...mockSessions])),
   getSession: vi.fn((id) => Promise.resolve(mockSessions.find((s) => s.id === id) ?? null)),
 }))
@@ -52,6 +57,9 @@ vi.mock('../logic/randomTarget.js', () => ({
 
 vi.mock('../logic/stats.js', () => ({
   computeStats: vi.fn(() => ({ total: { count: 0, withinThresholdPercent: 0, averageDeviation: 0 }, byClub: [] })),
+  // historyStats delegates the per-shot decision to the real logic; the app
+  // test only asserts the counts, so every scorable shot counts as inside.
+  isWithinTolerance: vi.fn(() => true),
 }))
 
 vi.mock('./setupView.js', () => ({
@@ -163,6 +171,7 @@ const clubsRepo = await import('../repos/clubsRepo.js')
 const syncService = await import('../sync/syncService.js')
 const configView = await import('./configView.js')
 const setupView = await import('./setupView.js')
+const sessionsView = await import('./sessionsView.js')
 const statsView = await import('./statsView.js')
 const csvExportService = await import('../export/csvExportService.js')
 const serverCsvExportService = await import('../export/serverCsvExportService.js')
@@ -786,6 +795,42 @@ describe('app', () => {
     expect(capturedSessionsViewProps.sessions).toHaveLength(1)
     expect(capturedSessionsViewProps.sessions[0].clubName).toBe('SW')
     expect(capturedSessionsViewProps.sessions[0].shotCount).toBe(1)
+  })
+
+  it('opens the settings from the sessions overview and returns to the list', async () => {
+    mockSessions.push({
+      id: 'session-past',
+      clubId: 'club-1',
+      clubName: 'SW',
+      mode: 'carry',
+      rangeMin: 60,
+      rangeMax: 110,
+      unit: 'yd',
+      startedAt: '2026-10-30T10:00:00.000Z',
+      endedAt: '2026-10-30T10:30:00.000Z',
+      toleranceMode: 'absolute',
+      tolerance: 5,
+      toleranceUnit: 'yd',
+    })
+
+    await initApp(container)
+    await capturedSetupViewProps.onOpenSessions()
+    await vi.waitFor(() => capturedSessionsViewProps !== null)
+    expect(capturedSessionsViewProps.historyStats.sessionCount).toBe(1)
+
+    await capturedSessionsViewProps.onOpenConfig()
+    await vi.waitFor(() => {
+      if (capturedConfigViewProps?.screen !== 'index') throw new Error('config index not rendered yet')
+    })
+
+    // The index chevron returns to its origin (the list), not to the setup.
+    const sessionsRendersBefore = sessionsView.renderSessionsView.mock.calls.length
+    const historyBefore = navigation.history.length
+    await capturedConfigViewProps.onBack()
+    expect(sessionsView.renderSessionsView.mock.calls.length).toBe(sessionsRendersBefore + 1)
+    expect(navigation.location.hash).toBe('#/sessions')
+    // Back steps the existing entry instead of pushing a new one.
+    expect(navigation.history.length).toBe(historyBefore)
   })
 
   it('opens a past session from the sessions overview in the stats view', async () => {

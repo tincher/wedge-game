@@ -1,3 +1,5 @@
+import { renderViewHeader } from './viewHeader.js'
+
 export function formatSessionDate(isoString) {
   if (!isoString) return 'Unbekanntes Datum'
   const date = new Date(isoString)
@@ -5,11 +7,26 @@ export function formatSessionDate(isoString) {
   return date.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-export function renderSessionsView({ sessions, settings, onOpenSession, onNewSession, onBack }) {
+/**
+ * The history hub: KPI row, session list and the two footer actions. The KPI
+ * values come from `computeHistoryStats` (app.js) over the same rows the list
+ * shows; without a completed session the row is absent and only the list or
+ * its empty state remains.
+ */
+export function renderSessionsView({
+  sessions,
+  settings,
+  historyStats,
+  onOpenSession,
+  onNewSession,
+  onOpenConfig,
+  onBack,
+}) {
   const el = document.createElement('section')
   el.className = 'view sessions-view'
 
   const unit = settings?.unit ?? 'yd'
+  const stats = historyStats?.sessionCount > 0 ? historyStats : null
 
   const sessionItems = sessions
     .map(
@@ -29,12 +46,32 @@ export function renderSessionsView({ sessions, settings, onOpenSession, onNewSes
     )
     .join('')
 
+  const historyStatsHtml = stats
+    ? `
+      <div class="stats-cards history-stats">
+        <div class="stat-card">
+          <div class="stat-label">Sessions</div>
+          <div class="stat-value">${stats.sessionCount}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Schläge</div>
+          <div class="stat-value">${stats.shotCount}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Innerhalb Schwelle</div>
+          <div class="stat-value">${stats.withinThresholdPercent === null ? '–' : `${stats.withinThresholdPercent} %`}</div>
+        </div>
+      </div>
+      ${stats.unscoredShotCount > 0
+        ? '<p class="hint history-note">Altdaten ohne Schwelle zählen nur bei den Schlägen.</p>'
+        : ''}
+    `
+    : ''
+
   el.innerHTML = `
-    <header class="view-header">
-      <button type="button" class="btn btn-secondary" id="back-to-setup">← Zurück</button>
-      <h1>Deine Sessions</h1>
-      <span></span>
-    </header>
+    ${renderViewHeader({ title: 'Deine Sessions', backId: 'back-to-setup' })}
+
+    ${historyStatsHtml}
 
     ${sessions.length === 0
       ? '<p class="empty-session">Noch keine Sessions vorhanden.</p>'
@@ -43,11 +80,13 @@ export function renderSessionsView({ sessions, settings, onOpenSession, onNewSes
 
     <div class="stats-actions">
       <button type="button" class="btn btn-primary btn-large" id="new-session">Neue Session</button>
+      <button type="button" class="btn btn-secondary" id="open-config">Einstellungen</button>
     </div>
   `
 
   el.querySelector('#back-to-setup')?.addEventListener('click', onBack)
   el.querySelector('#new-session')?.addEventListener('click', onNewSession)
+  el.querySelector('#open-config')?.addEventListener('click', onOpenConfig)
 
   el.querySelectorAll('.session-item').forEach((btn) => {
     btn.addEventListener('click', () => {
