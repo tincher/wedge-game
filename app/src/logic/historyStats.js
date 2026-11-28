@@ -1,4 +1,5 @@
 import { isWithinTolerance } from './stats.js'
+import { formatDistance } from './units.js'
 
 /**
  * The tolerance a session was played with, or `null` when it is missing or
@@ -6,13 +7,84 @@ import { isWithinTolerance } from './stats.js'
  * Only the session's own values count – the current settings are the default
  * for *new* sessions and must never re-score old shots.
  */
-function sessionTolerance(session) {
+export function sessionTolerance(session) {
   const toleranceMode = session?.toleranceMode ?? 'absolute'
   const tolerance = Number(session?.tolerance)
   if (!Number.isFinite(tolerance) || tolerance <= 0) return null
   const toleranceUnit = session?.toleranceUnit ?? session?.unit
   if (!toleranceUnit) return null
   return { toleranceMode, tolerance, toleranceUnit }
+}
+
+/** `1 Schlag`, `2 Schläge`, `0 Schläge`. */
+export function pluralShots(count) {
+  return `${count} ${count === 1 ? 'Schlag' : 'Schläge'}`
+}
+
+/** The identity of a threshold, used to decide whether it is uniform. */
+function toleranceKey(tolerance) {
+  return `${tolerance.toleranceMode}|${tolerance.tolerance}|${tolerance.toleranceUnit}`
+}
+
+/**
+ * `± 5,5 yd` for an absolute threshold, `± 5 %` for a relative one. The value is
+ * converted into the active display unit for display only, exactly like a
+ * distance; the stored session keeps its own unit.
+ */
+export function formatTolerance(tolerance, displayUnit) {
+  const { toleranceMode, tolerance: value, toleranceUnit } = tolerance
+  if (toleranceMode === 'percent') {
+    return `± ${formatDistance(value, toleranceUnit, toleranceUnit)} %`
+  }
+  const unit = displayUnit ?? toleranceUnit
+  return `± ${formatDistance(value, toleranceUnit, unit)} ${unit}`
+}
+
+function groupShotsBySession(shots) {
+  const bySession = new Map()
+  for (const shot of shots ?? []) {
+    if (!shot?.sessionId) continue
+    if (!bySession.has(shot.sessionId)) bySession.set(shot.sessionId, [])
+    bySession.get(shot.sessionId).push(shot)
+  }
+  return bySession
+}
+
+/**
+ * Scores the shots of one session against the session's own threshold. This is
+ * the single place the per-session hit decision is made; the KPI row and the
+ * per-row result both go through it.
+ *
+ * @param {Object} session - Session row (carries its own tolerance).
+ * @param {Array} sessionShots - Shots that belong to this session.
+ * @param {string} displayUnit - Active display unit (e.g. 'yd' or 'm').
+ * @returns {{ shotCount: number, scorableShotCount: number, withinCount: number, unscoredShotCount: number, tolerance: Object|null }}
+ */
+export function scoreSessionShots(session, sessionShots, displayUnit) {
+  const tolerance = sessionTolerance(session)
+  let scorableShotCount = 0
+  let withinCount = 0
+  let unscoredShotCount = 0
+
+  for (const shot of sessionShots ?? []) {
+    if (!tolerance) {
+      unscoredShotCount += 1
+      continue
+    }
+    scorableShotCount += 1
+    const unit = displayUnit ?? shot.unit ?? 'yd'
+    if (isWithinTolerance(shot, { ...tolerance, displayUnit: unit })) {
+      withinCount += 1
+    }
+  }
+
+  return {
+    shotCount: (sessionShots ?? []).length,
+    scorableShotCount,
+    withinCount,
+    unscoredShotCount,
+    tolerance,
+  }
 }
 
 /**
@@ -25,48 +97,123 @@ function sessionTolerance(session) {
  * still count as sessions and shots, but not in the hit rate – their shots are
  * reported as `unscoredShotCount` so the view can explain that quietly.
  *
+ * The hit rate names its basis (`scorableShotCount` and `withinCount`) and the
+ * threshold, but only when that threshold is the same for every session that
+ * contributes a scorable shot – a single `± 5,5 yd` over mixed thresholds would
+ * lie. `openSessionCount` keeps running sessions out of the cards while still
+ * letting the view reconcile list and numbers.
+ *
  * There is deliberately no average deviation across sessions: it would mix
  * clubs, targets and units into a number without meaning.
  *
  * @param {Array} sessions - Sessions from IndexedDB.
  * @param {Array} shots - All shots; only those of completed sessions count.
  * @param {string} displayUnit - Active display unit (e.g. 'yd' or 'm').
- * @returns {{ sessionCount: number, shotCount: number, withinThresholdPercent: number|null, unscoredShotCount: number }}
+ * @returns {{
+ *   sessionCount: number,
+ *   shotCount: number,
+ *   scorableShotCount: number,
+ *   withinCount: number,
+ *   withinThresholdPercent: number|null,
+ *   unscoredShotCount: number,
+ *   openSessionCount: number,
+ *   hasUniformTolerance: boolean,
+ *   toleranceLabel: string|null,
+ * }}
  */
 export function computeHistoryStats(sessions, shots, displayUnit) {
-  const completed = new Map()
+  const completed = []
+  let openSessionCount = 0
   for (const session of sessions ?? []) {
-    if (session?.endedAt) completed.set(session.id, session)
+    if (!session) continue
+    if (session.endedAt) completed.push(session)
+    else openSessionCount += 1
   }
+
+  const shotsBySession = groupShotsBySession(shots)
+  const toleranceKeys = new Set()
+  let representativeTolerance = null
 
   let shotCount = 0
   let scorableShotCount = 0
   let withinCount = 0
   let unscoredShotCount = 0
 
-  for (const shot of shots ?? []) {
-    const session = completed.get(shot?.sessionId)
-    if (!session) continue
-    shotCount += 1
-
-    const tolerance = sessionTolerance(session)
-    if (!tolerance) {
-      unscoredShotCount += 1
-      continue
+  for (const session of completed) {
+    const score = scoreSessionShots(session, shotsBySession.get(session.id) ?? [], displayUnit)
+    shotCount += score.shotCount
+    scorableShotCount += score.scorableShotCount
+    withinCount += score.withinCount
+    unscoredShotCount += score.unscoredShotCount
+    // Only a session that actually contributes a scorable shot can make the
+    // threshold mixed; an empty session with an old threshold must not.
+    if (score.scorableShotCount > 0 && score.tolerance) {
+      toleranceKeys.add(toleranceKey(score.tolerance))
+      representativeTolerance ??= score.tolerance
     }
+  }
 
-    scorableShotCount += 1
-    const unit = displayUnit ?? shot.unit ?? 'yd'
-    if (isWithinTolerance(shot, { ...tolerance, displayUnit: unit })) {
-      withinCount += 1
+  const hasUniformTolerance = toleranceKeys.size === 1
+
+  return {
+    sessionCount: completed.length,
+    shotCount,
+    scorableShotCount,
+    withinCount,
+    withinThresholdPercent:
+      scorableShotCount === 0 ? null : Math.round((withinCount / scorableShotCount) * 100),
+    unscoredShotCount,
+    openSessionCount,
+    hasUniformTolerance,
+    toleranceLabel:
+      hasUniformTolerance && representativeTolerance
+        ? formatTolerance(representativeTolerance, displayUnit)
+        : null,
+  }
+}
+
+/**
+ * The result a single history row carries, derived from the same per-session
+ * hit decision as the KPI row.
+ *
+ * - scored: `X von Y in Schwelle` (X inside, Y scorable)
+ * - legacy: `N Schlag/Schläge · ohne Schwelle` (no usable threshold)
+ * - empty:  `keine Schläge`
+ *
+ * @param {Object} session - Session row.
+ * @param {Array} shots - All shots; only this session's are used.
+ * @param {string} displayUnit - Active display unit.
+ * @returns {{ kind: 'scored'|'legacy'|'empty', label: string, shotCount: number, scorableShotCount: number, withinCount: number }}
+ */
+export function computeSessionResult(session, shots, displayUnit) {
+  const sessionShots = (shots ?? []).filter((shot) => shot?.sessionId === session?.id)
+
+  if (sessionShots.length === 0) {
+    return {
+      kind: 'empty',
+      label: 'keine Schläge',
+      shotCount: 0,
+      scorableShotCount: 0,
+      withinCount: 0,
+    }
+  }
+
+  const score = scoreSessionShots(session, sessionShots, displayUnit)
+  if (!score.tolerance) {
+    return {
+      kind: 'legacy',
+      label: `${pluralShots(sessionShots.length)} · ohne Schwelle`,
+      shotCount: sessionShots.length,
+      scorableShotCount: 0,
+      withinCount: 0,
     }
   }
 
   return {
-    sessionCount: completed.size,
-    shotCount,
-    withinThresholdPercent:
-      scorableShotCount === 0 ? null : Math.round((withinCount / scorableShotCount) * 100),
-    unscoredShotCount,
+    kind: 'scored',
+    label: `${score.withinCount} von ${score.scorableShotCount} in Schwelle`,
+    shotCount: sessionShots.length,
+    scorableShotCount: score.scorableShotCount,
+    withinCount: score.withinCount,
   }
 }
