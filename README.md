@@ -113,11 +113,12 @@ Der Stack besteht aus zwei Containern: **Caddy** liefert den Produktions-Build d
 
 ```bash
 # aus dem Repo-Root
-docker compose build
+sh scripts/docker-build.sh
 docker compose up -d
 curl http://localhost:8080/api/health   # {"status":"ok"}
 ```
 
+- **Build-Stempel:** `sh scripts/docker-build.sh` stempelt den Web-Build mit „`<kurzer HEAD> <UTC>`“ aus dem aktuellen Checkout (funktioniert auch im detached HEAD). Nur so nennt der Footer der Einstellungen den Commit, der wirklich im Image läuft: der Build-Kontext enthält kein `.git` (`.dockerignore`), deshalb kann der Container den HEAD nicht selbst lesen. Ein direktes `docker compose build` zeigt bewusst „Build: unknown“. Eine veraltete precache-Shell auf dem iPhone erkennt man, indem man den Footer-Stempel mit dem deployten Commit vergleicht. Nach einem `docker compose restart` (ohne Rebuild) läuft weiterhin das alte Image – neu bauen und `up -d` ausführen. Ohne git bricht das Skript den Build nicht ab, sondern warnt und baut mit „unknown“.
 - **Öffentlicher Port:** nur `WEDGE_HTTP_PORT` (Default `8080`, deklariert in `.env.schema`) wird auf dem Host veröffentlicht; der Server-Container bleibt intern. TLS terminiert extern (z. B. Cloudflare Tunnel), Caddy lauscht bewusst nur auf `:80` und erzwingt keine HTTPS-Weiterleitung – so entsteht hinter dem Terminierer kein Redirect-Loop.
 - **Konfiguration:** `WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_DB_PATH`, `WEDGE_ENV` als plain Umgebungsvariablen (Shell oder gitignorierte `.env` neben dem Compose-File). Ohne Overrides gelten container-taugliche Defaults: `0.0.0.0`, `8000`, `/data/wedge.db`, `production`.
 - **Secrets:** `WEDGE_SYNC_SECRET` in die gitignorierte `.env` schreiben (Compose reicht sie per `env_file` in den Server-Container) oder als Shell-Variable setzen. Weder Compose-Dateien noch Images enthalten einen Secret-Wert.
@@ -136,7 +137,7 @@ curl http://localhost:8080/api/health   # {"status":"ok"}
   print(sqlite3.connect("/data/wedge.db").execute("SELECT * FROM probe").fetchall())'
   ```
 
-- **Nach Codeänderungen:** `docker compose build && docker compose up -d`; `--force-recreate` ersetzt Container, ohne das Volume zu verlieren.
+- **Nach Codeänderungen:** `sh scripts/docker-build.sh && docker compose up -d`; `--force-recreate` ersetzt Container, ohne das Volume zu verlieren. `docker compose restart` startet nur den bestehenden Container neu und liefert deshalb weiter den alten Build aus – immer neu bauen und `up -d`.
 
 **Optionaler varlock-Modus** (Schema-Validierung beim Start + Redaktion sensibler Werte in den Logs):
 
