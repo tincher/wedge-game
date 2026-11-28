@@ -18,6 +18,9 @@ test('settings footer shows which build is running', async ({ page }) => {
   await expect(stamp).toBeVisible()
   await expect(stamp).toHaveText(STAMP_PATTERN)
   await expect(page.locator('#settings-footer')).toContainText('Build:')
+  // Quiet must not mean unreadable: 12 px is the floor (below is tiny text).
+  const fontSize = await stamp.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+  expect(fontSize).toBeGreaterThanOrEqual(12)
 
   // The same stamp is logged once on init, so a remote console can tell the
   // deployed build without opening the settings view.

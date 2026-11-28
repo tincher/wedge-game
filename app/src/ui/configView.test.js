@@ -8,6 +8,8 @@ import {
   refreshSwitchStates,
   thresholdHintText,
   thresholdConvertedText,
+  focusViewHeading,
+  focusClubRow,
 } from './configView.js'
 
 const baseSettings = {
@@ -408,6 +410,76 @@ describe('bag screen club form', () => {
     expect(undo).not.toBeNull()
     undo.click()
     expect(onUndoDelete).toHaveBeenCalled()
+  })
+
+  it('closes the delete confirmation on Escape without deleting', () => {
+    const onDeleteClub = vi.fn()
+    const el = renderBag({ clubs: [club], onDeleteClub })
+    document.body.appendChild(el)
+
+    el.querySelector('.club-row-delete').click()
+    expect(el.querySelector('#delete-confirm').classList.contains('hidden')).toBe(false)
+
+    el.querySelector('#cancel-delete').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    )
+    expect(el.querySelector('#delete-confirm').classList.contains('hidden')).toBe(true)
+    expect(onDeleteClub).not.toHaveBeenCalled()
+    // Focus returns to the row's delete button.
+    expect(document.activeElement).toBe(el.querySelector('.club-row-delete'))
+  })
+
+  it('keeps the delete confirmation and the edit form mutually exclusive', () => {
+    const other = { id: 'club-2', name: 'PW', minDistance: 40, maxDistance: 80, unit: 'yd' }
+    const el = renderBag({ clubs: [club, other] })
+
+    el.querySelector('.club-row-main').click()
+    expect(el.querySelector('#club-form').classList.contains('hidden')).toBe(false)
+
+    // Deleting another club closes the still-open edit panel first.
+    el.querySelector('.club-row-delete').click()
+    expect(el.querySelector('#club-form').classList.contains('hidden')).toBe(true)
+    expect(el.querySelector('#delete-confirm').classList.contains('hidden')).toBe(false)
+
+    // Opening an edit closes the confirmation again.
+    el.querySelector('.club-row-main').click()
+    expect(el.querySelector('#delete-confirm').classList.contains('hidden')).toBe(true)
+    expect(el.querySelector('#club-form').classList.contains('hidden')).toBe(false)
+  })
+
+  it('stacks the club form actions but keeps the delete row side by side', () => {
+    const el = renderBag({ clubs: [club] })
+    el.querySelector('.club-row-main').click()
+    expect(el.querySelector('.club-form-actions').classList.contains('stacked')).toBe(true)
+    el.querySelector('#cancel-club').click()
+    el.querySelector('.club-row-delete').click()
+    expect(el.querySelector('#delete-confirm .club-form-actions').classList.contains('stacked')).toBe(false)
+  })
+})
+
+describe('focus helpers', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('focuses the heading as the navigation target', () => {
+    const el = render()
+    document.body.appendChild(el)
+    const heading = el.querySelector('h1')
+    expect(heading.getAttribute('tabindex')).toBe('-1')
+
+    expect(focusViewHeading(el)).toBe(true)
+    expect(document.activeElement).toBe(heading)
+  })
+
+  it('focuses the saved club row and ignores an unknown id', () => {
+    const club = { id: 'club-1', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd' }
+    const el = render({ screen: 'clubs', clubs: [club] })
+    document.body.appendChild(el)
+
+    expect(focusClubRow(el, 'club-1')).toBe(true)
+    expect(document.activeElement).toBe(el.querySelector('.club-row-main'))
+    expect(focusClubRow(el, 'missing')).toBe(false)
   })
 })
 

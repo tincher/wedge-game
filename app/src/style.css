@@ -503,11 +503,12 @@ body {
 }
 
 /* Which shell is really running (see src/buildInfo.js). Quiet, but always
-   visible in the index footer - it is the one-glance stale-PWA diagnostic. */
+   visible in the index footer - it is the one-glance stale-PWA diagnostic.
+   12 px is the floor: smaller is flagged as tiny text, and the footer has room. */
 .build-stamp {
   display: inline-block;
   padding-top: 8px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--placeholder);
   opacity: 0.8;
 }
@@ -533,6 +534,14 @@ body {
 .club-form-actions .btn {
   flex: 1;
   min-height: 44px;
+  white-space: nowrap;
+}
+
+/* "Änderungen speichern" does not fit half a 390 px form: stack the pair,
+   primary action at the bottom and full width (the app's one-primary rule)
+   instead of stretching both buttons to two lines. */
+.club-form-actions.stacked {
+  flex-direction: column;
 }
 
 .bag-empty {

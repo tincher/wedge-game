@@ -8,7 +8,16 @@ import { convert } from '../logic/units.js'
 import { computeStats } from '../logic/stats.js'
 import { renderSetupView } from './setupView.js'
 import { renderSessionView, formatCountdownText } from './sessionView.js'
-import { renderConfigView, getVoiceStatusText, getSyncTestResultText, getSyncStatusText, hasSyncDraft, refreshSwitchStates } from './configView.js'
+import {
+  renderConfigView,
+  getVoiceStatusText,
+  getSyncTestResultText,
+  getSyncStatusText,
+  hasSyncDraft,
+  refreshSwitchStates,
+  focusViewHeading,
+  focusClubRow,
+} from './configView.js'
 import { captureConfigDraft, restoreConfigDraft } from './configDraft.js'
 import {
   persistDraftOnInput,
@@ -196,6 +205,9 @@ export async function initApp(container) {
         state.configScreen = 'index'
         state.view = 'config'
         render()
+        // A screen change is a navigation: put the keyboard/VoiceOver cursor
+        // on the new heading instead of leaving it on <body>.
+        focusViewHeading(container)
       })()
     )
   }
@@ -203,6 +215,7 @@ export async function initApp(container) {
   function navigateConfig(screen) {
     state.configScreen = screen
     render()
+    focusViewHeading(container)
   }
 
   function backFromConfig() {
@@ -214,6 +227,7 @@ export async function initApp(container) {
       state.configScreen = 'index'
     }
     render()
+    focusViewHeading(container)
   }
 
   function clearDraftFields(ids) {
@@ -686,15 +700,18 @@ export async function initApp(container) {
   async function handleSaveClub(club) {
     await run(
       (async () => {
-        if (club.id) {
-          await updateClub(club.id, club)
-        } else {
-          await createClub({ ...club, unit: state.settings.unit })
-        }
+        const saved = club.id
+          ? await updateClub(club.id, club)
+          : await createClub({ ...club, unit: state.settings.unit })
         await loadData()
         state.bagUi = { form: 'closed', editingId: null, confirmDeleteId: null }
         clearSettingsDraft(CLUB_DRAFT_IDS)
         render({ skipDraftCapture: true })
+        // The saved row is the visible result of the save: focus it instead of
+        // dropping the focus to <body> (fallback: the add action).
+        if (!focusClubRow(container, saved?.id)) {
+          container.querySelector?.('#add-club')?.focus({ preventScroll: true })
+        }
       })()
     )
   }
@@ -716,6 +733,9 @@ export async function initApp(container) {
           }, UNDO_WINDOW_MS)
         }
         render()
+        // The delete removed its own trigger; the undo action is the next
+        // sensible target for a keyboard user.
+        container.querySelector?.('#undo-delete')?.focus()
       })()
     )
   }
@@ -733,6 +753,7 @@ export async function initApp(container) {
         await restoreClub(club)
         await loadData()
         render()
+        focusClubRow(container, club.id)
       })()
     )
   }

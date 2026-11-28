@@ -173,6 +173,20 @@ test('the threshold names its stored unit and shows the equivalent in the displa
   await expect(page.locator('#settings-threshold-converted')).toBeHidden()
 })
 
+test('navigation puts the focus on the new heading', async ({ page }) => {
+  await openSettings(page)
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('H1')
+  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Einstellungen')
+
+  await page.click('#settings-row-unit')
+  await expect(page.locator('.unit-view')).toBeVisible()
+  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Einheit und Schwelle')
+
+  await page.click('#config-back')
+  await expect(page.locator('.settings-index-view')).toBeVisible()
+  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Einstellungen')
+})
+
 test('the header keeps one height and a centred title on every settings screen', async ({ page }) => {
   await openSettings(page)
 

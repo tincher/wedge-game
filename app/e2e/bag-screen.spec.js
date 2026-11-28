@@ -97,6 +97,58 @@ test('deleting asks by name in-app and undo restores the club with its id', asyn
   await expect(restored).toContainText('SW')
 })
 
+test('the delete confirmation closes on Escape and never coexists with an edit', async ({ page }) => {
+  await openSettings(page)
+  await addClub(page, { name: 'SW', min: '60', max: '110' })
+  await addClub(page, { name: 'PW', min: '40', max: '80' })
+
+  // Escape = Cancel: nothing is deleted and the focus returns to the row.
+  const swRow = page.locator('.club-list li', { hasText: 'SW' })
+  await swRow.locator('.club-row-delete').click()
+  await expect(page.locator('#delete-confirm')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#delete-confirm')).toBeHidden()
+  await expect(page.locator('.club-list li')).toHaveCount(2)
+  expect(
+    await page.evaluate(() => document.activeElement?.classList.contains('club-row-delete'))
+  ).toBe(true)
+
+  // An open edit is closed when a delete confirmation for another club opens.
+  await swRow.locator('.club-row-main').click()
+  await expect(page.locator('#club-form')).toBeVisible()
+  await page.locator('.club-list li', { hasText: 'PW' }).locator('.club-row-delete').click()
+  await expect(page.locator('#delete-confirm')).toBeVisible()
+  await expect(page.locator('#delete-confirm-text')).toContainText('PW')
+  await expect(page.locator('#club-form')).toBeHidden()
+  await expect(page.locator('.club-list li.editing')).toHaveCount(0)
+
+  // ... and the edit closes the confirmation again.
+  await swRow.locator('.club-row-main').click()
+  await expect(page.locator('#delete-confirm')).toBeHidden()
+  await expect(page.locator('#club-form')).toBeVisible()
+})
+
+test('saving a club focuses its row and the edit actions stay one line', async ({ page }) => {
+  await openSettings(page)
+  await addClub(page, { name: 'SW', min: '60', max: '110' })
+
+  // The saved row is the visible result: focus lands there, not on <body>.
+  const focused = await page.evaluate(() => ({
+    className: document.activeElement?.className ?? '',
+    text: document.activeElement?.textContent ?? '',
+  }))
+  expect(focused.className).toContain('club-row-main')
+  expect(focused.text).toContain('SW')
+
+  // "Änderungen speichern" must not wrap into a 60 px button.
+  await page.click('.club-row-main')
+  for (const selector of ['#cancel-club', '#save-club']) {
+    const box = await page.locator(selector).boundingBox()
+    expect(box.height).toBeGreaterThanOrEqual(44)
+    expect(box.height).toBeLessThanOrEqual(50)
+  }
+})
+
 test('empty state explains the bag and its CTA opens the add form', async ({ page }) => {
   await openSettings(page)
   await openBag(page)

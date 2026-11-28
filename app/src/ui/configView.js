@@ -225,7 +225,7 @@ function settingsHeader(title, rightHtml = '<span class="settings-header-spacer"
   return `
     <header class="view-header settings-header">
       <button type="button" class="btn btn-secondary settings-back" id="config-back" aria-label="Zurück" title="Zurück">←</button>
-      <h1>${title}</h1>
+      <h1 tabindex="-1">${title}</h1>
       ${rightHtml}
     </header>
   `
@@ -789,7 +789,7 @@ function renderBagView({
       </div>
 
       <p class="error hidden" id="club-error">Min muss kleiner als Max sein und beide größer als 0.</p>
-      <div class="club-form-actions">
+      <div class="club-form-actions stacked">
         <button type="button" class="btn btn-secondary" id="cancel-club">Abbrechen</button>
         <button type="submit" class="btn btn-primary" id="save-club">${saveLabel}</button>
       </div>
@@ -855,6 +855,9 @@ function renderBagView({
   function openAdd() {
     bagUi = { form: 'add', editingId: null, confirmDeleteId: null }
     onBagUiChange?.(bagUi)
+    // Delete and edit are mutually exclusive modes: a destructive
+    // confirmation must have exactly one subject.
+    deleteConfirm.classList.add('hidden')
     clubForm.classList.remove('hidden')
     clubFormTitle.textContent = 'Schläger hinzufügen'
     clubSaveButton.textContent = 'Hinzufügen'
@@ -874,6 +877,7 @@ function renderBagView({
     if (!club) return
     bagUi = { form: 'edit', editingId: id, confirmDeleteId: null }
     onBagUiChange?.(bagUi)
+    deleteConfirm.classList.add('hidden')
     clubForm.classList.remove('hidden')
     clubFormTitle.textContent = `Schläger bearbeiten – ${club.name}`
     clubSaveButton.textContent = 'Änderungen speichern'
@@ -901,24 +905,44 @@ function renderBagView({
   function askDelete(id) {
     const club = clubs.find((c) => c.id === id)
     if (!club) return
-    bagUi = { ...bagUi, confirmDeleteId: id }
+    // Opening the confirmation closes an open edit (and its row highlight), so
+    // the user never sees two club names in two interactive modes at once.
+    bagUi = { form: 'closed', editingId: null, confirmDeleteId: id }
     onBagUiChange?.(bagUi)
+    clubForm.classList.add('hidden')
+    highlightRow(null)
+    clearClubError()
     deleteConfirmText.textContent = `„${club.name}“ wirklich löschen? Aufgezeichnete Schläge bleiben erhalten.`
     deleteConfirm.classList.remove('hidden')
     deleteConfirm.scrollIntoView?.({ block: 'nearest' })
     el.querySelector('#cancel-delete')?.focus({ preventScroll: true })
   }
 
-  function cancelDelete() {
+  function cancelDelete({ restoreFocus = true } = {}) {
+    const cancelledId = bagUi.confirmDeleteId
     bagUi = { ...bagUi, confirmDeleteId: null }
     onBagUiChange?.(bagUi)
     deleteConfirm.classList.add('hidden')
+    if (restoreFocus && cancelledId) {
+      el.querySelector(`.club-list li[data-id="${cancelledId}"] .club-row-delete`)?.focus({
+        preventScroll: true,
+      })
+    }
   }
+
+  // Escape means Cancel: the dialog closes, nothing is deleted, and the focus
+  // returns to the row's delete button (the confirmation gets the focus when
+  // it opens, so the keydown lands inside the view).
+  el.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || deleteConfirm.classList.contains('hidden')) return
+    event.preventDefault()
+    cancelDelete()
+  })
 
   el.querySelector('#add-club')?.addEventListener('click', openAdd)
   el.querySelector('#empty-add-club')?.addEventListener('click', openAdd)
   el.querySelector('#cancel-club')?.addEventListener('click', closeForm)
-  el.querySelector('#cancel-delete')?.addEventListener('click', cancelDelete)
+  el.querySelector('#cancel-delete')?.addEventListener('click', () => cancelDelete())
   el.querySelector('#confirm-delete')?.addEventListener('click', () => {
     if (bagUi.confirmDeleteId) onDeleteClub?.(bagUi.confirmDeleteId)
   })
@@ -995,6 +1019,31 @@ export function refreshSwitchStates(root) {
   for (const input of switches) {
     input.setAttribute('aria-checked', String(input.checked))
   }
+}
+
+/** Focuses the heading of the freshly rendered view (navigation target). */
+export function focusViewHeading(root) {
+  const heading = root?.querySelector?.('.view h1') ?? null
+  if (!heading) return false
+  try {
+    heading.focus({ preventScroll: true })
+  } catch {
+    heading.focus()
+  }
+  return true
+}
+
+/** Focuses the row of a saved/restored club (the visible result of the save). */
+export function focusClubRow(root, clubId) {
+  if (!clubId) return false
+  const row = root?.querySelector?.(`.club-list li[data-id="${clubId}"] .club-row-main`) ?? null
+  if (!row) return false
+  try {
+    row.focus({ preventScroll: true })
+  } catch {
+    row.focus()
+  }
+  return true
 }
 
 /* ------------------------------------------------------------------ */
