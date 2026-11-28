@@ -30,9 +30,10 @@ Der Change behebt genau diese Punkte – ohne Redesign, ohne Schwellen-Semantik 
 ### Modified Capabilities
 
 - `settings-screen`: Sync-Rückmeldung/Dirty-Zustand und Index-Hinweis, stabiler Header mit zentriertem Titel, 44-px-Schalter mit `role="switch"`, Schwellen-Grammatik, Fokus nach Navigation/Speichern, Escape im Löschdialog und dessen Exklusivität, Build-Stempel ≥12 px.
+- `club-configuration`: Bearbeiten/Löschen sind exklusive Modi, Escape bricht die Löschbestätigung ab, Fokus nach Speichern auf der Zeile, Bearbeiten-Aktionen einzeilig und ≥44 px. Die Distanz-/Einheiten-Szenarien bleiben unverändert.
 - `e2e-tests`: erweiterte Browser-Regression für den Sync-Dirty-/Gespeichert-Pfad, Header-Geometrie bei 390×844, Schalter-Trefferflächen und -Rollen, Escape/Fokus und den Build-Stempel.
 
-`club-configuration` bleibt inhaltlich unverändert: Die Lösch-/Bearbeiten-Exklusivität und die gestapelten Formularaktionen sind Verhalten der Einstellungen-Oberfläche, keine Änderung der Bag-Semantik; die bestehenden Szenarien (Titel, Aktionen, Undo) gelten weiter.
+`session-tolerance`, `shot-sync`, `session-export` und `server-export` bleiben unberührt.
 
 ## Impact
 
