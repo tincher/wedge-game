@@ -559,7 +559,7 @@ export async function initApp(container) {
     if (swActive) {
       return { className: 'status-bar ready', text: 'Offline-fähig' }
     }
-    return { className: 'status-bar pending', text: 'Initialisieren …' }
+    return { className: 'status-bar pending', text: 'Wird vorbereitet …' }
   }
 
   function renderStatus() {

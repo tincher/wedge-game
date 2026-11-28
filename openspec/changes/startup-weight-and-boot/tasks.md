@@ -9,7 +9,7 @@
 
 ## 2. Statuszeile
 
-- [ ] 2.1 `app.js`: `pending`-Text „Wird vorbereitet …“ statt „Initialisieren …“; `ready`/`offline` unverändert, In-Place-Update bleibt; Verifikation: Vitest prüft die drei Texte, `offline.spec.js` bleibt grün.
+- [x] 2.1 `app.js`: `pending`-Text „Wird vorbereitet …“ statt „Initialisieren …“; `ready`/`offline` unverändert, In-Place-Update bleibt; Verifikation: Vitest prüft die drei Texte, `offline.spec.js` bleibt grün.
 
 ## 3. Sprach-Stack entkoppeln
 

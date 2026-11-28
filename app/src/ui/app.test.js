@@ -397,6 +397,52 @@ describe('app', () => {
     expect(banner?.textContent).toBe('db unavailable')
   })
 
+  /** Last rendered status bar node (renderStatus is appended on every render). */
+  function lastStatusBar() {
+    return container.appendChild.mock.calls
+      .map(([node]) => node)
+      .filter(
+        (node) => typeof node.className === 'string' && node.className.startsWith('status-bar')
+      )
+      .at(-1)
+  }
+
+  it('names the preparation status as preparation, not as initialization', async () => {
+    // No service worker support and online: the app is preparing offline use.
+    Object.defineProperty(globalThis, 'navigator', {
+      value: { onLine: true, mediaDevices: { getUserMedia: vi.fn() } },
+      configurable: true,
+      writable: true,
+    })
+
+    await initApp(container)
+
+    const status = lastStatusBar()
+    expect(status.className).toContain('pending')
+    expect(status.textContent).toBe('Wird vorbereitet …')
+  })
+
+  it('keeps the ready status wording', async () => {
+    await initApp(container)
+
+    await vi.waitFor(() => expect(lastStatusBar()?.textContent).toBe('Offline-fähig'))
+    expect(lastStatusBar().className).toContain('ready')
+  })
+
+  it('keeps the offline status wording', async () => {
+    Object.defineProperty(globalThis.navigator, 'onLine', {
+      value: false,
+      configurable: true,
+      writable: true,
+    })
+
+    await initApp(container)
+
+    const status = lastStatusBar()
+    expect(status.className).toContain('offline')
+    expect(status.textContent).toBe('Offline – App funktioniert lokal weiter')
+  })
+
   it('starts continuous voice capture when a session starts', async () => {
     await initApp(container)
     await startSession()
