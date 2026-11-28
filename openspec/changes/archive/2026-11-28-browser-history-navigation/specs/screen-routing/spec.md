@@ -1,5 +1,9 @@
 # Screen Routing Specification
 
+## Purpose
+
+Jeder Screen der App ist über eine lesbare URL adressierbar; der Browser-Verlauf wird zum Navigationsmodell, sodass Back/Forward, Deep-Links und Reloads – auch offline – den richtigen Screen samt Session-Zustand wiederherstellen.
+
 ## ADDED Requirements
 
 ### Requirement: Jeder Screen ist über eine lesbare URL adressierbar
