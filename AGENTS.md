@@ -61,10 +61,11 @@ varlock run -- <command>           # Prozess mit injizierter, validierter Konfig
 varlock encrypt --file .env.local  # Host-Workflow: sensible Werte lokal verschlüsseln
 
 # Docker-Deployment (aus dem Repo-Root)
-docker compose build
+sh scripts/docker-build.sh         # stempelt den Web-Build; plain `docker compose build` bricht ab
 docker compose up -d
 docker compose down
-docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d --build
+sh scripts/docker-build.sh -f docker-compose.yml -f docker-compose.varlock.yml
+docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d
 ```
 
 varlock liest das Schema aus dem aktuellen Arbeitsverzeichnis (es läuft nicht in Elternverzeichnisse); Server-/Test-Kommandos laufen deshalb aus dem Repo-Root. So wird auch der relative `WEDGE_DB_PATH`-Default (`server/data/wedge.db`) relativ zum Repo-Root aufgelöst.
@@ -100,7 +101,7 @@ curl -sSfL https://varlock.dev/install.sh | sh
 `docker-compose.yml` startet zwei Container: `web` (Caddy, liefert den PWA-Build aus und proxyt `/api/*` an `server:8000`) und `server` (FastAPI, SQLite unter `/data/wedge.db` im benannten Volume `wedge-data`). Build-Kontext beider Images ist das Repo-Root; `.dockerignore` hält `node_modules`, `dist`, `.venv`, `data`, `models`, `certs` und alle `.env*`-Werte aus dem Kontext. `WEDGE_HTTP_PORT` (Default 8080) ist der einzige veröffentlichte Port.
 
 - **Plain-Modus (Default):** `sh scripts/docker-build.sh && docker compose up -d`; Konfiguration über `environment:` und optional eine gitignorierte `.env` (per `env_file`, z. B. für `WEDGE_SYNC_SECRET`). Der Entrypoint-Adapter `server/src/server/container_entrypoint.py` validiert die plain Werte und versorgt das generierte Env-Modul – der App-Code bleibt unverändert.
-- **Build-Stempel:** Das Image kann den Commit nicht selbst lesen (`.git` ist im Build-Kontext via `.dockerignore` ausgeschlossen), deshalb stempelt `scripts/docker-build.sh` den Web-Build mit „`<kurzer HEAD> <UTC>`“ aus dem Checkout (auch detached HEAD) und reicht ihn als Build-Arg `WEDGE_BUILD_STAMP` durch (`vite.config.js`: Env-Wert vor git-HEAD-Fallback). Nur so nennt der Settings-Footer den laufenden Commit. Ein direktes `docker compose build` zeigt bewusst „Build: unknown“; eine veraltete precache-Shell erkennt man am Footer-Stempel gegenüber dem deployten Commit. `docker compose restart` ohne Rebuild liefert weiterhin das alte Image aus. Ohne git warnt das Skript und baut mit „unknown“ statt abzubrechen.
+- **Build-Stempel:** Das Image kann den Commit nicht selbst lesen (`.git` ist im Build-Kontext via `.dockerignore` ausgeschlossen), deshalb stempelt `scripts/docker-build.sh` den Web-Build mit „`<kurzer HEAD> <UTC>`“ aus dem Checkout (auch detached HEAD) und reicht ihn als Build-Arg `WEDGE_BUILD_STAMP` durch (`vite.config.js`: Env-Wert vor git-HEAD-Fallback). Nur so nennt der Settings-Footer den laufenden Commit. Ein direktes `docker compose build` bricht jetzt bewusst ab: der Guard in `app/Dockerfile` (`scripts/check-build-stamp.sh`) lehnt ein Image ohne Stempel ab, weil der Footer sonst „Build: unknown“ zeigt und eine veraltete precache-Shell nicht mehr vom aktuellen Build zu unterscheiden wäre. Bewusst ungestempelt (nur Entwicklung): `WEDGE_ALLOW_UNSTAMPED=1 docker compose build` oder `WEDGE_ALLOW_UNSTAMPED=1 sh scripts/docker-build.sh`; ohne git warnt das Skript und bricht ab, außer `WEDGE_ALLOW_UNSTAMPED=1` macht den Build zur bewussten Entscheidung. `docker compose restart` ohne Rebuild liefert weiterhin das alte Image aus.
 - **varlock-Override:** `docker-compose.varlock.yml` tauscht nur Entrypoint (`varlock run -- /usr/local/bin/wedge-server`) und Mounts (`.env.schema`, `.env.local` read-only). Es validiert beim Start und redigiert `@sensitive`-Werte in den Logs. `.env.local` muss existieren und enthält **plaintext**-Werte: Container haben kein Verschlüsselungs-Backend, host-verschlüsselte `varlock(...)`-Werte scheitern beim Start mit `Decryption failed` (Crash-Schleife). Verschlüsselung at rest ist hier nicht möglich – der Mehrwert ist Validierung + Log-Redaktion.
 - **Persistenz:** `docker compose down` behält das Volume; `--force-recreate` ersetzt Container ohne Datenverlust. `docker compose down -v` löscht die Datenbank.
 - **Cloudflare-ready:** Caddy lauscht nur auf `:80` ohne Auto-HTTPS/Weiterleitung; TLS terminiert extern, ein Tunnel zeigt auf den veröffentlichten Port. Tunnel-/DNS-Konfiguration ist nicht Teil des Repos.
