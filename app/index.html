@@ -26,8 +26,15 @@
            rendered screen (see src/ui/app.js render()). It deliberately sits in
            the status-bar slot so nothing jumps when the app takes over. -->
       <div id="boot" class="boot" role="status" aria-live="polite">
+        <!-- The failure surface stays hidden until the watchdog decides: the
+             loading state keeps its single line and no layout jump. -->
+        <h1 id="boot-title" class="boot-title" hidden></h1>
         <p id="boot-text" class="boot-text">Wird geladen …</p>
-        <button id="boot-retry" class="btn btn-secondary boot-retry" type="button" hidden>
+        <details id="boot-details" class="boot-details" hidden>
+          <summary>Details</summary>
+          <p id="boot-details-text" class="boot-details-text"></p>
+        </details>
+        <button id="boot-retry" class="btn btn-primary boot-retry" type="button" hidden>
           Erneut laden
         </button>
       </div>
