@@ -1,13 +1,12 @@
 import { test, expect } from '@playwright/test'
+import { openSettings, openVoice } from './helpers/settings.js'
 
 test('voice settings show enable toggle and Vosk model label, and persist after reload', async ({ page }) => {
-  await page.goto('/')
+  await openSettings(page)
+  await openVoice(page)
 
-  // Navigate to settings
-  await page.click('text=Einstellungen')
-
-  // Voice section should be visible
-  await expect(page.locator('h2:has-text("Spracheingabe")')).toBeVisible()
+  // Voice screen should be visible
+  await expect(page.locator('h1')).toHaveText('Spracheingabe')
   await expect(page.locator('#settings-voice-enabled')).toBeVisible()
 
   // Model label shows the single Vosk model (no dropdown anymore)
@@ -25,6 +24,7 @@ test('voice settings show enable toggle and Vosk model label, and persist after 
 
   // Reload and verify persistence
   await page.reload()
-  await page.click('text=Einstellungen')
+  await openSettings(page)
+  await openVoice(page)
   await expect(page.locator('#settings-voice-enabled')).toBeChecked()
 })

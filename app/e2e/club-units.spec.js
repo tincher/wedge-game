@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { addClub, openSettings } from './helpers/voiceMocks.js'
+import { openSettings, openUnit, openBag, addClub } from './helpers/settings.js'
 
 async function readClubsFromIndexedDB(page) {
   return page.evaluate(
@@ -48,11 +48,11 @@ async function readDisplayUnitFromIndexedDB(page) {
   )
 }
 
+// The display unit autosaves on change (no save button); wait for persistence.
 async function setDisplayUnit(page, unit) {
+  await openUnit(page)
   await page.selectOption('#settings-unit', unit)
-  await page.click('text=Einstellungen speichern')
   await expect.poll(() => readDisplayUnitFromIndexedDB(page)).toBe(unit)
-  await expect(page.locator('.unit-label')).toHaveText(unit)
 }
 
 test('editing a yard club while displaying meters preserves its stored unit and distances', async ({ page }) => {
@@ -60,18 +60,23 @@ test('editing a yard club while displaying meters preserves its stored unit and 
   await addClub(page, { name: 'PW', min: '100', max: '135' })
 
   await setDisplayUnit(page, 'm')
-  await expect(page.locator('.club-list li')).toContainText('PW — 91–123 m')
+  await openBag(page)
+  await expect(page.locator('.club-list li')).toContainText('PW')
+  await expect(page.locator('.club-list li')).toContainText('91–123 m')
 
-  await page.click('.btn-edit')
+  // Open the explicit edit panel and save unchanged.
+  await page.click('.club-row-main')
+  await expect(page.locator('#club-form-title')).toContainText('Schläger bearbeiten')
+  await expect(page.locator('.unit-label')).toHaveText('m')
   await page.click('#save-club')
-  await expect(page.locator('#save-club')).toHaveText('Hinzufügen')
   // The app's submit handler persists asynchronously without exposing a save
   // completion signal; wait before checking the no-op edit's rendered result.
   await page.waitForTimeout(500)
-  await expect(page.locator('.club-list li')).toContainText('PW — 91–123 m')
+  await expect(page.locator('.club-list li')).toContainText('91–123 m')
 
   await setDisplayUnit(page, 'yd')
-  await expect(page.locator('.club-list li')).toContainText('PW — 100–135 yd')
+  await openBag(page)
+  await expect(page.locator('.club-list li')).toContainText('100–135 yd')
 
   await expect.poll(() => readClubsFromIndexedDB(page)).toEqual([
     { name: 'PW', minDistance: 100, maxDistance: 135, unit: 'yd' },

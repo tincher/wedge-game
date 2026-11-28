@@ -1,4 +1,4 @@
-import { getAllClubs, createClub, updateClub, deleteClub } from '../repos/clubsRepo.js'
+import { getAllClubs, createClub, updateClub, deleteClub, restoreClub } from '../repos/clubsRepo.js'
 import { getSettings, updateSettings } from '../repos/settingsRepo.js'
 import { createSession, endSession, getAllSessions } from '../repos/sessionsRepo.js'
 import { createShot, deleteShot, getShotsBySession, getAllShots, updateShot } from '../repos/shotsRepo.js'
@@ -41,10 +41,33 @@ const SPEAK_WATCHDOG_MS = 3500
 // `speechSynthesis.speaking` – after this the utterance is considered done
 // no matter what.
 const SPEAK_HARD_CAP_MS = 15000
+// Undo window for a deleted club (in-memory only; a reload drops it).
+const UNDO_WINDOW_MS = 5000
+// Maps a settings key to the field id whose draft is cleared after a successful
+// save. Drafts are never cleared on render or screen change – only on save.
+const SETTING_FIELD_IDS = {
+  unit: 'settings-unit',
+  thresholdMode: 'settings-threshold-mode',
+  threshold: 'settings-threshold',
+  voiceEnabled: 'settings-voice-enabled',
+  serverUrl: 'settings-server',
+  syncEnabled: 'settings-sync-enabled',
+  syncSecret: 'settings-sync-secret',
+  storageMode: 'settings-storage-mode',
+  retentionDays: 'settings-retention-days',
+}
+const CLUB_DRAFT_IDS = ['club-name', 'club-min', 'club-max', 'club-id']
 
 export async function initApp(container) {
   const state = {
     view: 'setup', // 'setup' | 'config' | 'session' | 'stats' | 'sessions'
+    configScreen: 'index', // 'index' | 'clubs' | 'unit' | 'voice' | 'data' | 'sync'
+    configBackTarget: 'setup', // 'setup' | 'stats' – where the settings were opened from
+    bagUi: { form: 'closed', editingId: null, confirmDeleteId: null },
+    undoClub: null,
+    // Persistent draft store: survives renders and screen changes; cleared only
+    // after a successful save. configDraft.js stays unchanged.
+    configDraft: { fields: {}, focus: null },
     machine: createMachine(),
     clubs: [],
     settings: null,
@@ -67,6 +90,7 @@ export async function initApp(container) {
 
   let confirmTimer = null
   let countdownInterval = null
+  let undoTimer = null
   let isSpeaking = false
   let speakWatchdog = null
   let speakHardCap = null
@@ -125,14 +149,48 @@ export async function initApp(container) {
     )
   }
 
-  async function openConfig() {
+  async function openConfig(from = 'setup') {
     await run(
       (async () => {
         state.pendingCount = await countPendingRecords()
+        state.configBackTarget = from === 'stats' ? 'stats' : 'setup'
+        state.configScreen = 'index'
         state.view = 'config'
         render()
       })()
     )
+  }
+
+  function navigateConfig(screen) {
+    state.configScreen = screen
+    render()
+  }
+
+  function backFromConfig() {
+    if (state.configScreen === 'index') {
+      state.view = state.configBackTarget
+    } else {
+      state.configScreen = 'index'
+    }
+    render()
+  }
+
+  function clearDraftFields(ids) {
+    for (const id of ids) delete state.configDraft.fields[id]
+  }
+
+  function clearDraftFieldsForSettings(updates) {
+    clearDraftFields(Object.keys(updates).map((key) => SETTING_FIELD_IDS[key]).filter(Boolean))
+  }
+
+  function handleBagUiChange(partial) {
+    state.bagUi = { ...state.bagUi, ...partial }
+  }
+
+  function handleClubDraftChange({ name, min, max }) {
+    state.configDraft.fields['club-name'] = { id: 'club-name', value: name }
+    state.configDraft.fields['club-min'] = { id: 'club-min', value: min }
+    state.configDraft.fields['club-max'] = { id: 'club-max', value: max }
   }
 
   async function handleTestSyncConnection({ serverUrl, syncSecret }) {
@@ -372,14 +430,22 @@ export async function initApp(container) {
     }
   }
 
-  function render() {
-    // A render rebuilds the settings view from the *stored* settings. While the
-    // user is typing there (a server URL before a connection test, a club
-    // draft) any async render – an auto sync finishing in the background, an
-    // error, a fallback – would revert the fields and drop the focus. Capture
-    // the live draft first and re-apply it after the view is built, so every
-    // render path is harmless to what the user has typed.
-    const configDraft = state.view === 'config' ? captureConfigDraft(container) : null
+  function render(options = {}) {
+    const { skipDraftCapture = false } = options
+    // A render rebuilds the settings screen from the *stored* settings. While
+    // the user is typing (a server URL before a connection test, a club draft)
+    // any async render – an auto sync finishing in the background, an error –
+    // would revert the fields and drop the focus. Capture the live draft into
+    // the persistent store first and re-apply it after the screen is built, so
+    // every render path is harmless to what the user has typed. The store also
+    // survives screen changes; it is cleared only after a successful save.
+    if (state.view === 'config' && !skipDraftCapture) {
+      const live = captureConfigDraft(container)
+      if (live) {
+        for (const field of live.fields) state.configDraft.fields[field.id] = field
+        if (live.focus) state.configDraft.focus = live.focus
+      }
+    }
 
     container.innerHTML = ''
     container.appendChild(renderStatus())
@@ -394,6 +460,7 @@ export async function initApp(container) {
     if (state.view === 'config') {
       container.appendChild(
         renderConfigView({
+          screen: state.configScreen,
           clubs: state.clubs,
           settings: state.settings,
           voiceStatus: getAsrStatus(),
@@ -401,9 +468,13 @@ export async function initApp(container) {
           syncTestResult: state.syncTestResult,
           syncResult: state.syncResult,
           syncing: state.syncing,
+          bagUi: state.bagUi,
+          undoClub: state.undoClub,
           onSaveClub: handleSaveClub,
           onDeleteClub: handleDeleteClub,
+          onUndoDelete: handleUndoDelete,
           onUpdateSettings: handleUpdateSettings,
+          onAutosaveSettings: handleAutosaveSettings,
           onToggleVoiceEnabled: handleToggleVoiceEnabled,
           onTestSyncConnection: handleTestSyncConnection,
           onSyncNow: () => maybeAutoSync({ force: true }),
@@ -413,13 +484,19 @@ export async function initApp(container) {
               serverUrl: state.settings?.serverUrl,
               syncSecret: state.settings?.syncSecret,
             }),
-          onBack: () => {
-            state.view = 'setup'
-            render()
-          },
+          onBack: backFromConfig,
+          onNavigate: navigateConfig,
+          onBagUiChange: handleBagUiChange,
+          onClubDraftChange: handleClubDraftChange,
         })
       )
-      restoreConfigDraft(container, configDraft)
+      restoreConfigDraft(container, {
+        fields: Object.values(state.configDraft.fields),
+        focus: state.configDraft.focus,
+      })
+      // Re-sync the threshold validation after a draft restore (an invalid
+      // restored value shows its error again without scheduling a save).
+      container.querySelector('.config-view')?.revalidateThreshold?.()
       return
     }
 
@@ -436,7 +513,7 @@ export async function initApp(container) {
             render()
           },
           onConfig: () => {
-            void openConfig()
+            void openConfig('stats')
           },
           onOpenSessions: async () => {
             await run(loadSessions())
@@ -481,7 +558,7 @@ export async function initApp(container) {
           settings: state.settings,
           onStartSession: handleStartSession,
           onOpenConfig: () => {
-            void openConfig()
+            void openConfig('setup')
           },
           onOpenSessions: async () => {
             await run(loadSessions())
@@ -542,7 +619,9 @@ export async function initApp(container) {
           await createClub({ ...club, unit: state.settings.unit })
         }
         await loadData()
-        render()
+        state.bagUi = { form: 'closed', editingId: null, confirmDeleteId: null }
+        clearDraftFields(CLUB_DRAFT_IDS)
+        render({ skipDraftCapture: true })
       })()
     )
   }
@@ -550,7 +629,35 @@ export async function initApp(container) {
   async function handleDeleteClub(id) {
     await run(
       (async () => {
+        const club = state.clubs.find((c) => c.id === id)
         await deleteClub(id)
+        await loadData()
+        state.bagUi = { form: 'closed', editingId: null, confirmDeleteId: null }
+        if (club) {
+          state.undoClub = club
+          if (undoTimer) clearTimeout(undoTimer)
+          undoTimer = setTimeout(() => {
+            state.undoClub = null
+            undoTimer = null
+            if (state.view === 'config' && state.configScreen === 'clubs') render()
+          }, UNDO_WINDOW_MS)
+        }
+        render()
+      })()
+    )
+  }
+
+  async function handleUndoDelete() {
+    await run(
+      (async () => {
+        if (!state.undoClub) return
+        if (undoTimer) {
+          clearTimeout(undoTimer)
+          undoTimer = null
+        }
+        const club = state.undoClub
+        state.undoClub = null
+        await restoreClub(club)
         await loadData()
         render()
       })()
@@ -561,20 +668,38 @@ export async function initApp(container) {
     await run(
       (async () => {
         state.settings = await updateSettings(updates)
-        render()
+        clearDraftFieldsForSettings(updates)
+        render({ skipDraftCapture: true })
       })()
     )
+  }
+
+  // Autosave (unit/threshold/voice) updates the stored settings without a
+  // re-render, so the focus and the typed draft stay intact while typing. The
+  // index summary refreshes on the next navigation (render from state.settings).
+  async function handleAutosaveSettings(updates) {
+    try {
+      state.settings = await updateSettings(updates)
+      clearDraftFieldsForSettings(updates)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      render()
+      throw err
+    }
   }
 
   async function handleToggleVoiceEnabled(enabled) {
     await run(
       (async () => {
         state.settings = await updateSettings({ voiceEnabled: enabled })
+        clearDraftFields(['settings-voice-enabled'])
         if (enabled && !window.__E2E_VOICE_MOCK__) {
           loadVoiceModelInBackground()
         } else {
           state.voiceState = VOICE_STATES.IDLE
-          render()
+          // Patch the status line in place; no re-render, so the voice screen
+          // (and its "Gespeichert" feedback) keeps its nodes.
+          updateVoiceStatusInPlace()
         }
       })()
     )

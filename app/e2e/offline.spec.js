@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openSettings, addClub } from './helpers/settings.js'
 
 test('service worker precaches app shell and works offline', async ({ page, context }) => {
   await page.goto('/')
@@ -15,11 +16,8 @@ test('service worker precaches app shell and works offline', async ({ page, cont
   }, { timeout: 60000 })
 
   // Add a club so the app has some state
-  await page.getByRole('button', { name: 'Einstellungen' }).click()
-  await page.fill('#club-name', 'SW')
-  await page.fill('#club-min', '60')
-  await page.fill('#club-max', '110')
-  await page.click('#save-club')
+  await openSettings(page)
+  await addClub(page, { name: 'SW', min: '60', max: '110' })
   await expect(page.locator('.club-list li')).toContainText('SW')
 
   // Reopen the app with a fresh top-level navigation (like a home-screen
@@ -41,6 +39,8 @@ test('service worker precaches app shell and works offline', async ({ page, cont
   // Settings page is served from cache too; IndexedDB data survived the reload
   await page.getByRole('button', { name: 'Einstellungen' }).click()
   await expect(page.locator('h1')).toHaveText('Einstellungen')
-  await expect(page.locator('h2').first()).toHaveText('Schläger')
+  await page.click('#settings-row-clubs')
+  await expect(page.locator('.bag-view')).toBeVisible()
+  await expect(page.locator('h1')).toHaveText('Schläger')
   await expect(page.locator('.club-list li')).toContainText('SW')
 })

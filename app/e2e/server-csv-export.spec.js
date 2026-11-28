@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { openSettings } from './helpers/voiceMocks.js'
+import { openSettings, openSync, openData } from './helpers/voiceMocks.js'
 
 const SERVER_URL = 'https://sync.example.test'
 const SECRET = 's3cret'
@@ -12,10 +12,11 @@ const CSV_BODY =
   '2026-11-27T10:00:00.000Z,2026-11-27T10:30:00.000Z,SW,carry,60,110,percent,10,yd,2,80,70,10,yd,no,yes\r\n'
 
 async function enableSync(page) {
+  await openSync(page)
   await page.check('#settings-sync-enabled')
   await page.fill('#settings-server', SERVER_URL)
   await page.fill('#settings-sync-secret', SECRET)
-  await page.click('text=Einstellungen speichern')
+  await page.click('#save-sync')
   await expect(page.locator('#config-back')).toBeVisible()
 }
 
@@ -30,10 +31,12 @@ async function readDownloadText(download) {
 
 test('server export button is only visible with configured sync', async ({ page }) => {
   await openSettings(page)
+  await openData(page)
   await expect(page.locator('#export-all-csv')).toBeVisible()
   await expect(page.locator('#export-server-csv')).toHaveCount(0)
 
   await enableSync(page)
+  await openData(page)
 
   await expect(page.locator('#export-server-csv')).toBeVisible()
   await expect(page.locator('#export-server-csv')).toHaveText('Vom Server exportieren')
@@ -55,6 +58,7 @@ test('server export requests /api/export with the bearer secret and downloads th
 
   await openSettings(page)
   await enableSync(page)
+  await openData(page)
 
   const downloadPromise = page.waitForEvent('download')
   await page.click('#export-server-csv')
@@ -86,6 +90,7 @@ test('server export 401 shows a readable error and downloads nothing', async ({ 
 
   await openSettings(page)
   await enableSync(page)
+  await openData(page)
   await page.click('#export-server-csv')
 
   const notice = page.locator('#export-server-notice')
@@ -102,6 +107,7 @@ test('server export while offline shows a readable error and downloads nothing',
 
   await openSettings(page)
   await enableSync(page)
+  await openData(page)
 
   await context.setOffline(true)
   await page.click('#export-server-csv')

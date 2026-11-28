@@ -9,11 +9,12 @@ colors:
   floodlight-white: "#f3f4f6"
   flag-shadow: "#9ca3af"
   distant-pin: "#6b7280"
-  floodlit-green: "#16a34a"
-  floodlit-green-deep: "#15803d"
+  floodlit-green: "#15803d"
+  floodlit-green-deep: "#166534"
   sight-green: "#4ade80"
-  penalty-red: "#ef4444"
-  penalty-red-deep: "#dc2626"
+  penalty-red: "#dc2626"
+  penalty-red-deep: "#b91c1c"
+  penalty-red-light: "#f87171"
   marshal-amber: "#f59e0b"
   dusk-chrome: "#1a1a1a"
   on-accent: "#ffffff"
@@ -87,6 +88,7 @@ components:
   input-field:
     backgroundColor: "{colors.night-turf}"
     textColor: "{colors.chalk-dust}"
+    borderColor: "{colors.distant-pin}"
     rounded: "{rounded.control}"
     padding: "12px"
   keypad-key:
@@ -133,9 +135,9 @@ Die Grundlage sind die Tailwind-Graustufen (900/800/700/400 mit `system-ui`), ab
 Kühles Nachtgrau als Bühne, Weiß als Schrift, ein einziges Grün als Handlungssignal – plus Rot und Amber ausschließlich für Fehler-, Gefahr- und Offline-Zustände.
 
 ### Primary
-- **Floodlit Green** (#16a34a): die einzige Handlungsfarbe. Primärbuttons, `accent-color` von Checkbox und Radio, „Speichern"/„Session starten"/„Weiter". Bewusst dunkler als das Tailwind-Grün 500, weil die Fläche insgesamt dunkel ist und helles Grün bei Außenlicht blutet.
-- **Floodlit Green Deep** (#15803d): Hover- und Druckvariante des Primärbuttons; nie als Fläche ohne Weißtext.
-- **Sight Green** (#4ade80): nur Schriftfarbe auf dunkler Fläche – der Offline-Status „Offline-fähig" und künftige Erfolgsmeldungen. Nie als Fläche, nie als Rahmen.
+- **Floodlit Green** (#15803d): die einzige Handlungsfarbe. Primärbuttons, `accent-color` von Checkbox und Radio, „Speichern"/„Session starten"/„Weiter". Bewusst dunkel genug, dass Weißtext 4.5:1 erreicht – helles Grün bei Außenlicht blutet und trägt keinen weißen Text.
+- **Floodlit Green Deep** (#166534): Hover- und Druckvariante des Primärbuttons; nie als Fläche ohne Weißtext.
+- **Sight Green** (#4ade80): nur Schriftfarbe auf dunkler Fläche – der Offline-Status „Offline-fähig", Erfolgsmeldungen und die „Gespeichert"-Rückmeldung. Nie als Fläche, nie als Rahmen.
 
 ### Neutral
 - **Peat Night** (#111827): Seiten- und App-Hintergrund (`--bg`). Alles, was nicht Fläche ist, liegt hier.
@@ -150,7 +152,8 @@ Kühles Nachtgrau als Bühne, Weiß als Schrift, ein einziges Grün als Handlung
 - **Dusk Chrome** (#1a1a1a): Manifest-`theme_color`/`background_color` und Icon-Hintergrund der installierten PWA. Bewusst nicht `--bg`; der Splash und die iOS-Statusleiste liegen eine Spur dunkler als die App selbst.
 
 ### Tertiary (Zustand)
-- **Penalty Red** (#ef4444) / **Penalty Red Deep** (#dc2626): Zerstören (Löschen), laufende Aufnahme, Fehlerbanner und Fehlertext.
+- **Penalty Red** (#dc2626) / **Penalty Red Deep** (#b91c1c): Zerstören (Löschen) und laufende Aufnahme – dunkel genug für Weißtext (≥4.5:1). Die ruhige Zeilenaktion bleibt sekundär; Rot erscheint erst in der Bestätigung.
+- **Penalty Red Light** (#f87171): Fehlertext und Fehlerbanner auf dunkler Fläche (≥4.5:1). Nie als Fläche.
 - **Marshal Amber** (#f59e0b): ausschließlich der Offline-Hinweis in der Statusleiste und der iOS-Speicher-Warnhinweis.
 
 ### Named Rules
@@ -217,7 +220,7 @@ Weich, aber nicht verspielt: Bedienelemente tragen 10px (`control`), Karten, Key
 - **Header-Aktionen:** sekundäre Buttons in 0.875rem mit 8px/12px Polsterung, `white-space: nowrap`.
 
 ### Inputs / Fields
-- **Style:** volle Breite, `Night Turf`, 1px `Rope Line`, 10px Radius, 12px Innenabstand, 1rem Text (verhindert iOS-Zoom). Selects erben dieselbe Form; das native Chevron bleibt.
+- **Style:** volle Breite, `Night Turf`, 1px `Distant Pin` (Feldrahmen ≥3:1 auf Fläche), 10px Radius, 12px Innenabstand, 1rem Text (verhindert iOS-Zoom). Placeholder in `Flag Shadow` (≥4.5:1). Selects erben dieselbe Form; das native Chevron bleibt.
 - **Labels:** 0.875rem, `Floodlight White`, 6px über dem Feld; Gruppen liegen 12px auseinander.
 - **Native Controls:** Checkbox und Radio nutzen `accent-color: var(--accent)`; die Checkbox ist auf 48×28px skaliert und dient als Schalter. Der Radio-/Checkbox-Zustand ist der einzige Ort, an dem das System die Plattform-Optik unverändert lässt.
 - **Error:** Feldübergreifend als `.error` in `Penalty Red` mit 0.875rem, per `.hidden` ausgeblendet; globale Fehler als Banner (`Penalty Red`, Weiß, 10px Radius, 12px/16px).

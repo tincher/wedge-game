@@ -1,45 +1,42 @@
 import { test, expect } from '@playwright/test'
+import { openSettings, openBag, addClub } from './helpers/settings.js'
 
-test('add-club flow says Hinzufügen, edit flow says Speichern', async ({ page }) => {
-  await page.goto('/')
-  await page.click('text=Einstellungen')
+test('add-club flow says Hinzufügen, edit flow says Änderungen speichern', async ({ page }) => {
+  await openSettings(page)
+  await openBag(page)
 
   // Adding a club.
+  await page.click('#add-club')
   await expect(page.locator('#save-club')).toHaveText('Hinzufügen')
   await page.fill('#club-name', 'SW')
   await page.fill('#club-min', '60')
   await page.fill('#club-max', '110')
   await page.click('#save-club')
   await expect(page.locator('.club-list li')).toContainText('SW')
-  await expect(page.locator('#save-club')).toHaveText('Hinzufügen')
 
-  // Editing keeps the established "Speichern" wording.
-  await page.click('.btn-edit')
-  await expect(page.locator('#save-club')).toHaveText('Speichern')
+  // Editing opens the explicit panel with "Änderungen speichern".
+  await page.click('.club-row-main')
+  await expect(page.locator('#club-form-title')).toContainText('Schläger bearbeiten')
+  await expect(page.locator('#save-club')).toHaveText('Änderungen speichern')
   await page.fill('#club-max', '120')
   await page.click('#save-club')
   await expect(page.locator('.club-list li')).toContainText('120')
+
+  // A fresh add flow still says "Hinzufügen".
+  await page.click('#add-club')
   await expect(page.locator('#save-club')).toHaveText('Hinzufügen')
 })
 
 test('adds a new club and shows it in the list', async ({ page }) => {
-  await page.goto('/')
-
-  // Open settings
-  await page.click('text=Einstellungen')
+  await openSettings(page)
   await expect(page.locator('h1')).toHaveText('Einstellungen')
 
-  // Fill club form
-  await page.fill('#club-name', 'SW')
-  await page.fill('#club-min', '60')
-  await page.fill('#club-max', '110')
-  await page.click('#save-club')
-
-  // Wait for the async IndexedDB write to complete
+  await addClub(page, { name: 'SW', min: '60', max: '110' })
   await expect(page.locator('.club-list li')).toHaveCount(1)
   await expect(page.locator('.club-list li')).toContainText('SW')
 
-  // Go back and verify club is selectable
-  await page.click('text=Zurück')
+  // Go back (bag -> index -> setup) and verify the club is selectable.
+  await page.click('#config-back')
+  await page.click('#config-back')
   await expect(page.locator('#club-select option')).toContainText('SW')
 })

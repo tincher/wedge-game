@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openSettings, openVoice, addClub } from './helpers/settings.js'
 
 const MODEL_CHUNK_BYTES = 1024
 const MODEL_TOTAL_BYTES = 100 * 1024
@@ -60,47 +61,51 @@ async function pushProgress(page, times) {
 
 test('other settings stay editable while the speech model downloads', async ({ page }) => {
   await installSlowModelDownload(page)
-  await page.goto('/')
-  await page.click('text=Einstellungen')
+  await openSettings(page)
+  await openVoice(page)
 
   // Enabling voice starts the (slow) model download.
   await page.check('#settings-voice-enabled')
   await expect(page.locator('#voice-status')).toContainText('Wird geladen …')
 
-  // The user works on unrelated settings while the download runs.
-  await page.fill('#club-name', 'Eisen 7')
-  await page.fill('#settings-threshold', '7')
-  await page.focus('#club-name')
+  // Tag the voice screen structure; progress must not replace it.
+  await page.evaluate(() => {
+    window.__voiceFormNode = document.querySelector('#voice-form')
+    window.__voiceToggleNode = document.querySelector('#settings-voice-enabled')
+  })
 
   await pushProgress(page, 5)
 
   // Only the download line reflects the download state …
   await expect(page.locator('#voice-status')).toContainText(/Wird geladen … \d+%/)
-  // … the rest of the form keeps focus and the pending input.
-  const focusedId = await page.evaluate(() => document.activeElement?.id ?? '')
-  expect(focusedId).toBe('club-name')
-  await expect(page.locator('#club-name')).toHaveValue('Eisen 7')
-  await expect(page.locator('#settings-threshold')).toHaveValue('7')
-  await expect(page.locator('#settings-voice-enabled')).toBeChecked()
+  // … the rest of the voice screen keeps its nodes and the toggle state.
+  const observed = await page.evaluate(() => ({
+    sameForm: document.querySelector('#voice-form') === window.__voiceFormNode,
+    sameToggle: document.querySelector('#settings-voice-enabled') === window.__voiceToggleNode,
+    checked: document.querySelector('#settings-voice-enabled')?.checked,
+  }))
+  expect(observed.sameForm).toBe(true)
+  expect(observed.sameToggle).toBe(true)
+  expect(observed.checked).toBe(true)
 
-  // And the settings can actually be saved during the download.
-  await page.selectOption('#settings-unit', 'm')
-  await page.click('text=Einstellungen speichern')
-  await expect(page.locator('#settings-unit')).toHaveValue('m')
+  // The rest of the app stays usable during the download: navigate away and
+  // add a club (the download progress must not block or rebuild other screens).
+  await addClub(page, { name: 'Eisen 7', min: '60', max: '110' })
+  await expect(page.locator('.club-list li')).toContainText('Eisen 7')
 })
 
 test('download progress updates only the voice status line', async ({ page }) => {
   await installSlowModelDownload(page)
-  await page.goto('/')
-  await page.click('text=Einstellungen')
+  await openSettings(page)
+  await openVoice(page)
 
   await page.check('#settings-voice-enabled')
   await expect(page.locator('#voice-status')).toContainText('Wird geladen …')
 
-  // Tag the status line and the settings form; progress must not replace them.
+  // Tag the status line and the voice screen; progress must not replace them.
   await page.evaluate(() => {
     window.__voiceStatusNode = document.querySelector('#voice-status')
-    window.__settingsFormNode = document.querySelector('#settings-form')
+    window.__voiceFormNode = document.querySelector('#voice-form')
     window.__voiceStatusTexts = new Set()
     window.__voiceStatusTexts.add(window.__voiceStatusNode.textContent)
   })
@@ -109,7 +114,7 @@ test('download progress updates only the voice status line', async ({ page }) =>
 
   const observed = await page.evaluate(() => ({
     sameStatusNode: document.querySelector('#voice-status') === window.__voiceStatusNode,
-    sameFormNode: document.querySelector('#settings-form') === window.__settingsFormNode,
+    sameFormNode: document.querySelector('#voice-form') === window.__voiceFormNode,
     statusText: document.querySelector('#voice-status')?.textContent ?? '',
     previousTexts: [...window.__voiceStatusTexts],
   }))
