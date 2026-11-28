@@ -10,6 +10,7 @@ import { renderSetupView } from './setupView.js'
 import { renderSessionView, formatCountdownText } from './sessionView.js'
 import { renderConfigView, getVoiceStatusText, getSyncTestResultText, getSyncStatusText } from './configView.js'
 import { captureConfigDraft, restoreConfigDraft } from './configDraft.js'
+import { persistDraftOnInput, restoreDraft, clearDraft } from './settingsDraftStorage.js'
 import { renderStatsView } from './statsView.js'
 import { renderSessionsView } from './sessionsView.js'
 import { isPending, syncNow, testConnection } from '../sync/syncService.js'
@@ -28,6 +29,8 @@ import {
 import { getAsrStatus } from '../voice/asr.js'
 
 const CONFIRM_DELAY_MS = 3000
+// sessionStorage scope of the settings draft (see settingsDraftStorage.js).
+const SETTINGS_DRAFT_SCOPE = 'settings'
 // iOS sometimes never fires utterance onend/onerror (e.g. when the audio
 // session is taken over by the microphone). Without a fallback, isSpeaking
 // would stay true forever and all further voice results would be dropped.
@@ -77,6 +80,19 @@ export async function initApp(container) {
   // shot leaks contexts (iOS kills/suspends them after a few) and contexts
   // created outside a user gesture start suspended, i.e. silent.
   let feedbackAudioContext = null
+
+  // Mirror settings edits into sessionStorage so a navigation (the one-time
+  // service-worker reload, an iOS tab restore) does not lose the draft – a
+  // reload never runs render(), so the in-memory capture cannot help there.
+  // One listener on the container covers every render of the settings view.
+  const configDraftPersistence = persistDraftOnInput(SETTINGS_DRAFT_SCOPE, container, {
+    isActive: () => state.view === 'config',
+  })
+
+  function dropConfigDraft() {
+    configDraftPersistence.cancel()
+    clearDraft(SETTINGS_DRAFT_SCOPE)
+  }
 
   async function loadData() {
     const [clubs, settings] = await Promise.all([getAllClubs(), getSettings()])
@@ -414,12 +430,22 @@ export async function initApp(container) {
               syncSecret: state.settings?.syncSecret,
             }),
           onBack: () => {
+            // Leaving the settings view means the draft is dismissed (not
+            // saved): a later visit shows the stored settings again.
+            dropConfigDraft()
             state.view = 'setup'
             render()
           },
         })
       )
-      restoreConfigDraft(container, configDraft)
+      if (configDraft) {
+        restoreConfigDraft(container, configDraft)
+      } else {
+        // First build after a navigation (reload, tab restore): re-apply the
+        // sessionStorage mirror. On every later render the in-memory draft
+        // above wins, so this stays additive to the render-time behaviour.
+        restoreDraft(SETTINGS_DRAFT_SCOPE, container)
+      }
       return
     }
 
@@ -561,6 +587,8 @@ export async function initApp(container) {
     await run(
       (async () => {
         state.settings = await updateSettings(updates)
+        // Explicit save: the draft is now the stored state, drop the mirror.
+        dropConfigDraft()
         render()
       })()
     )
