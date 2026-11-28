@@ -8,7 +8,7 @@ import { convert } from '../logic/units.js'
 import { computeStats } from '../logic/stats.js'
 import { renderSetupView } from './setupView.js'
 import { renderSessionView, formatCountdownText } from './sessionView.js'
-import { renderConfigView, getVoiceStatusText, getSyncTestResultText, getSyncStatusText } from './configView.js'
+import { renderConfigView, getVoiceStatusText, getSyncTestResultText, getSyncStatusText, hasSyncDraft } from './configView.js'
 import { captureConfigDraft, restoreConfigDraft } from './configDraft.js'
 import {
   persistDraftOnInput,
@@ -534,6 +534,11 @@ export async function initApp(container) {
           syncing: state.syncing,
           bagUi: state.bagUi,
           undoClub: state.undoClub,
+          // The index reports the stored truth; "unsaved" only adds a marker
+          // for a draft that actually differs (see hasSyncDraft).
+          unsavedDrafts: {
+            sync: hasSyncDraft(state.settings, state.configDraft.fields),
+          },
           onSaveClub: handleSaveClub,
           onDeleteClub: handleDeleteClub,
           onUndoDelete: handleUndoDelete,
@@ -561,6 +566,8 @@ export async function initApp(container) {
       // Re-sync the threshold validation after a draft restore (an invalid
       // restored value shows its error again without scheduling a save).
       container.querySelector('.config-view')?.revalidateThreshold?.()
+      // A restored sync draft (toggle/URL) must mark the form as unsaved.
+      container.querySelector('.config-view')?.refreshSyncDirtyState?.()
       return
     }
 
@@ -733,7 +740,12 @@ export async function initApp(container) {
       (async () => {
         state.settings = await updateSettings(updates)
         clearDraftFieldsForSettings(updates)
-        render({ skipDraftCapture: true })
+        // Confirm in place instead of re-rendering: the freshly rendered live
+        // region would be replaced and the focus would fall to <body> again.
+        const view = container.querySelector?.('.config-view')
+        if (view?.markSyncSaved) {
+          view.markSyncSaved(state.settings)
+        }
       })()
     )
   }

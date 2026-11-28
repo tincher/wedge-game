@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderConfigView, sortClubs } from './configView.js'
+import {
+  renderConfigView,
+  sortClubs,
+  getStoredSyncValues,
+  syncValuesDiffer,
+  hasSyncDraft,
+} from './configView.js'
 
 const baseSettings = {
   unit: 'yd',
@@ -455,6 +461,117 @@ describe('sync screen', () => {
     expect(el.querySelector('#sync-test-result').textContent).toContain('erreichbar')
     expect(el.querySelector('#settings-sync-enabled').checked).toBe(true)
     expect(el.querySelector('#sync-now').disabled).toBe(false)
+  })
+})
+
+describe('sync draft state', () => {
+  const stored = {
+    ...baseSettings,
+    syncEnabled: true,
+    serverUrl: 'https://sync.example.test',
+    syncSecret: 'secret',
+  }
+
+  it('derives the stored sync values with the view defaults', () => {
+    expect(getStoredSyncValues(undefined)).toEqual({
+      syncEnabled: false,
+      serverUrl: 'https://tincher.de',
+      syncSecret: '',
+      storageMode: 'local-first',
+      retentionDays: 30,
+    })
+    expect(getStoredSyncValues(stored)).toMatchObject({
+      syncEnabled: true,
+      serverUrl: 'https://sync.example.test',
+      syncSecret: 'secret',
+    })
+  })
+
+  it('only counts a real value difference as dirty', () => {
+    const values = getStoredSyncValues(stored)
+    expect(syncValuesDiffer(stored, values)).toBe(false)
+    // A render captures untouched fields too – that is not a change.
+    expect(
+      hasSyncDraft(stored, {
+        'settings-server': { id: 'settings-server', value: 'https://sync.example.test' },
+        'settings-sync-enabled': { id: 'settings-sync-enabled', checked: true },
+      })
+    ).toBe(false)
+    expect(
+      hasSyncDraft(stored, {
+        'settings-sync-enabled': { id: 'settings-sync-enabled', checked: false },
+      })
+    ).toBe(true)
+    // The URL is compared trimmed, matching the submit path.
+    expect(
+      syncValuesDiffer(stored, { ...values, serverUrl: ' https://sync.example.test ' })
+    ).toBe(false)
+  })
+
+  it('treats a changed secret, storage mode or retention as dirty', () => {
+    const values = getStoredSyncValues(stored)
+    expect(syncValuesDiffer(stored, { ...values, syncSecret: 'other' })).toBe(true)
+    expect(syncValuesDiffer(stored, { ...values, storageMode: 'minimal-local' })).toBe(true)
+    expect(syncValuesDiffer(stored, { ...values, retentionDays: 0 })).toBe(true)
+  })
+
+  it('marks the index sync row without changing its stored summary', () => {
+    const el = render({
+      settings: { ...baseSettings, syncEnabled: false },
+      unsavedDrafts: { sync: true },
+    })
+    const row = el.querySelector('#settings-row-sync')
+    expect(row.querySelector('.settings-row-summary').textContent).toBe('Aus')
+    expect(row.querySelector('.settings-row-unsaved').textContent).toBe('Ungespeicherte Änderung')
+  })
+
+  it('omits the unsaved marker when no draft differs', () => {
+    const el = render({ unsavedDrafts: { sync: false } })
+    expect(el.querySelector('.settings-row-unsaved')).toBeNull()
+  })
+})
+
+describe('sync screen draft feedback', () => {
+  function renderSync(overrides = {}) {
+    return render({ screen: 'sync', ...overrides })
+  }
+
+  it('renders an empty polite save line in a sticky bar and live test result', () => {
+    const el = renderSync()
+    const saved = el.querySelector('#sync-saved')
+    expect(saved.getAttribute('role')).toBe('status')
+    expect(saved.getAttribute('aria-live')).toBe('polite')
+    expect(saved.textContent).toBe('')
+    expect(el.querySelector('.sync-save-bar #save-sync')).not.toBeNull()
+    const testResult = el.querySelector('#sync-test-result')
+    expect(testResult.getAttribute('role')).toBe('status')
+    expect(testResult.getAttribute('aria-live')).toBe('polite')
+  })
+
+  it('marks an unsaved toggle and confirms a save in place', () => {
+    const el = renderSync()
+    const toggle = el.querySelector('#settings-sync-enabled')
+    toggle.checked = true
+    toggle.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(el.querySelector('#sync-saved').textContent).toBe('Ungespeicherte Änderungen')
+    expect(el.querySelector('#sync-save-bar').classList.contains('dirty')).toBe(true)
+
+    el.markSyncSaved({ ...baseSettings, syncEnabled: true })
+    expect(el.querySelector('#sync-saved').textContent).toBe('Gespeichert')
+    expect(el.querySelector('#sync-save-bar').classList.contains('dirty')).toBe(false)
+    expect(el.querySelector('#sync-now').disabled).toBe(false)
+  })
+
+  it('clears the dirty line when the edit returns to the stored value', () => {
+    const el = renderSync()
+    const url = el.querySelector('#settings-server')
+    url.value = 'https://other.example.test'
+    url.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(el.querySelector('#sync-saved').textContent).toBe('Ungespeicherte Änderungen')
+
+    url.value = 'http://wedge.internal'
+    url.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(el.querySelector('#sync-saved').textContent).toBe('')
   })
 })
 

@@ -79,6 +79,83 @@ function thresholdSummary(settings) {
   return mode === 'percent' ? `${threshold} %` : `${threshold} ${thresholdUnit}`
 }
 
+/* ------------------------------------------------------------------ */
+/* Sync draft state (explicit save, honest feedback)                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Field ids of the sync group. Shared with `SETTING_FIELD_IDS` in `app.js` so
+ * the draft store, the dirty derivation and the clear-on-save path name the
+ * same fields.
+ */
+export const SYNC_FIELD_IDS = [
+  'settings-sync-enabled',
+  'settings-server',
+  'settings-sync-secret',
+  'settings-storage-mode',
+  'settings-retention-days',
+]
+
+/** The persisted sync values, normalised to the defaults the view renders. */
+export function getStoredSyncValues(settings) {
+  return {
+    syncEnabled: Boolean(settings?.syncEnabled),
+    serverUrl: settings?.serverUrl ?? 'https://tincher.de',
+    syncSecret: settings?.syncSecret ?? '',
+    storageMode: settings?.storageMode ?? 'local-first',
+    retentionDays: Number(settings?.retentionDays ?? 30),
+  }
+}
+
+/**
+ * Whether a form/draft state differs from what is stored.
+ *
+ * A render captures every field of the settings view - untouched ones too -
+ * so "a draft exists" would be a false positive. Only an actual value
+ * difference counts. The URL is compared trimmed (matching the submit path)
+ * and the retention window numerically.
+ */
+export function syncValuesDiffer(stored, values) {
+  // Normalise the baseline too: callers pass either raw settings or an
+  // already-normalised object (the draft path), and a missing field must not
+  // compare as NaN/undefined.
+  const base = getStoredSyncValues(stored)
+  const next = values ?? {}
+  return (
+    Boolean(next.syncEnabled) !== base.syncEnabled ||
+    String(next.serverUrl ?? '').trim() !== String(base.serverUrl ?? '').trim() ||
+    String(next.syncSecret ?? '') !== String(base.syncSecret ?? '') ||
+    String(next.storageMode ?? '') !== String(base.storageMode ?? '') ||
+    Number(next.retentionDays) !== Number(base.retentionDays)
+  )
+}
+
+/**
+ * Whether the in-memory settings draft (`state.configDraft.fields`, keyed by
+ * field id) holds an unsaved sync change. Used by the index row so it can keep
+ * telling the stored truth and still flag the differing draft.
+ */
+export function hasSyncDraft(settings, draftFields) {
+  const fields = draftFields ?? {}
+  if (!SYNC_FIELD_IDS.some((id) => Object.prototype.hasOwnProperty.call(fields, id))) {
+    return false
+  }
+  const stored = getStoredSyncValues(settings)
+  const pick = (id, fallback) => {
+    const field = fields[id]
+    if (!field) return fallback
+    return field.checked !== undefined ? field.checked : field.value
+  }
+  return syncValuesDiffer(stored, {
+    syncEnabled: pick('settings-sync-enabled', stored.syncEnabled),
+    serverUrl: pick('settings-server', stored.serverUrl),
+    syncSecret: pick('settings-sync-secret', stored.syncSecret),
+    storageMode: pick('settings-storage-mode', stored.storageMode),
+    retentionDays: pick('settings-retention-days', stored.retentionDays),
+  })
+}
+
+
 function escapeHtml(value) {
   return String(value)
     .replaceAll('&', '&amp;')
@@ -118,7 +195,7 @@ function wireBack(el, onBack) {
 /* Index                                                              */
 /* ------------------------------------------------------------------ */
 
-function renderIndexView({ clubs, settings, onNavigate, onBack }) {
+function renderIndexView({ clubs, settings, unsavedDrafts = {}, onNavigate, onBack }) {
   const el = document.createElement('section')
   el.className = 'view config-view settings-index-view'
   const unit = settings?.unit ?? 'yd'
@@ -129,6 +206,8 @@ function renderIndexView({ clubs, settings, onNavigate, onBack }) {
     : `${sorted.length} · ${displayValue(sorted[0].minDistance, sorted[0].unit, unit)}–${displayValue(sorted[sorted.length - 1].maxDistance, sorted[sorted.length - 1].unit, unit)} ${unit}`
   const unitSummary = `${unitLabel(unit)} · ${thresholdSummary(settings)}`
   const voiceSummary = settings?.voiceEnabled ? 'An' : 'Aus'
+  // The summary keeps reporting the *stored* state; the draft only adds a
+  // marker, so the index never looks saved while IndexedDB still says "Aus".
   const syncSummary = settings?.syncEnabled ? 'An' : 'Aus'
 
   const rows = [
@@ -136,7 +215,13 @@ function renderIndexView({ clubs, settings, onNavigate, onBack }) {
     { id: 'settings-row-unit', screen: 'unit', label: 'Einheit und Schwelle', summary: unitSummary },
     { id: 'settings-row-voice', screen: 'voice', label: 'Spracheingabe', summary: voiceSummary },
     { id: 'settings-row-data', screen: 'data', label: 'Daten', summary: 'CSV-Export' },
-    { id: 'settings-row-sync', screen: 'sync', label: 'Sync', summary: syncSummary },
+    {
+      id: 'settings-row-sync',
+      screen: 'sync',
+      label: 'Sync',
+      summary: syncSummary,
+      unsaved: Boolean(unsavedDrafts.sync),
+    },
   ]
 
   el.innerHTML = `
@@ -146,6 +231,7 @@ function renderIndexView({ clubs, settings, onNavigate, onBack }) {
         <button type="button" class="settings-row btn" id="${row.id}" data-screen="${row.screen}">
           <span class="settings-row-label">${row.label}</span>
           <span class="settings-row-summary">${escapeHtml(row.summary)}</span>
+          ${row.unsaved ? '<span class="settings-row-unsaved">Ungespeicherte Änderung</span>' : ''}
           <span class="settings-row-chevron" aria-hidden="true">›</span>
         </button>
       `).join('')}
@@ -405,18 +491,19 @@ function renderSyncSettingsView({
 }) {
   const el = document.createElement('section')
   el.className = 'view config-view sync-view'
-  const serverUrl = settings?.serverUrl ?? 'https://tincher.de'
-  const syncEnabled = Boolean(settings?.syncEnabled)
-  const syncSecret = settings?.syncSecret ?? ''
-  const storageMode = settings?.storageMode ?? 'local-first'
-  const retentionDays = settings?.retentionDays ?? 30
+  let storedSync = getStoredSyncValues(settings)
+  const serverUrl = storedSync.serverUrl
+  const syncEnabled = storedSync.syncEnabled
+  const syncSecret = storedSync.syncSecret
+  const storageMode = storedSync.storageMode
+  const retentionDays = storedSync.retentionDays
 
   const syncStatusText = getSyncStatusText({ pendingCount, settings, syncResult })
   const testText = getSyncTestResultText(syncTestResult)
 
   el.innerHTML = `
     ${settingsHeader('Sync')}
-    <form class="settings-form" id="settings-form" novalidate>
+    <form class="settings-form sync-form" id="settings-form" novalidate>
       <label class="toggle-row" for="settings-sync-enabled">
         <span>Sync aktivieren</span>
         <input id="settings-sync-enabled" type="checkbox" switch ${syncEnabled ? 'checked' : ''}>
@@ -449,18 +536,80 @@ function renderSyncSettingsView({
         #sync-test-result and #sync-status are rendered unconditionally (empty
         text is fine): the in-place updaters in app.js patch exactly these nodes
         and must never fall back to a full render, which would revert a settings
-        draft (e.g. a typed server URL) on the device.
+        draft (e.g. a typed server URL) on the device. Both are live regions so
+        a failed connection test is announced.
       -->
-      <p id="sync-test-result" class="sync-status ${syncTestResult?.ok === false ? 'error' : syncTestResult?.ok ? 'success' : ''}">${testText}</p>
+      <p id="sync-test-result" class="sync-status ${syncTestResult?.ok === false ? 'error' : syncTestResult?.ok ? 'success' : ''}" role="status" aria-live="polite">${testText}</p>
       <p id="sync-status" class="sync-status ${syncResult?.status === 'error' ? 'error' : ''}">${syncStatusText}</p>
 
       <p class="ios-warning">Hinweis: iOS kann lokale Daten bei längerem Nicht-Gebrauch der App löschen. Synchronisiere regelmäßig, um Daten zu sichern.</p>
 
-      <button type="submit" class="btn btn-primary" id="save-sync">Speichern</button>
+      <!-- Sync is the one explicit-save group. The bar sticks to the bottom of
+           the viewport so the action is reachable without scrolling; the live
+           line marks an unsaved draft and confirms a successful save. -->
+      <div class="sync-save-bar" id="sync-save-bar">
+        <p class="saved-feedback" id="sync-saved" role="status" aria-live="polite" tabindex="-1"></p>
+        <button type="submit" class="btn btn-primary" id="save-sync">Speichern</button>
+      </div>
     </form>
   `
 
-  el.querySelector('#settings-form')?.addEventListener('submit', (e) => {
+  const form = el.querySelector('#settings-form')
+  const savedEl = el.querySelector('#sync-saved')
+  const saveBar = el.querySelector('#sync-save-bar')
+
+  function readFormValues() {
+    return {
+      syncEnabled: el.querySelector('#settings-sync-enabled').checked,
+      serverUrl: el.querySelector('#settings-server').value,
+      syncSecret: el.querySelector('#settings-sync-secret').value,
+      storageMode: el.querySelector('#settings-storage-mode').value,
+      retentionDays: el.querySelector('#settings-retention-days').value,
+    }
+  }
+
+  /**
+   * The form is the source of truth for "unsaved": a fresh render captures
+   * untouched fields too, so only a value difference against the stored
+   * settings counts.
+   */
+  function refreshSyncDirtyState() {
+    const dirty = syncValuesDiffer(storedSync, readFormValues())
+    saveBar.classList.toggle('dirty', dirty)
+    if (dirty) {
+      savedEl.textContent = 'Ungespeicherte Änderungen'
+    } else if (savedEl.textContent === 'Ungespeicherte Änderungen') {
+      savedEl.textContent = ''
+    }
+  }
+
+  form.addEventListener('input', refreshSyncDirtyState)
+  form.addEventListener('change', refreshSyncDirtyState)
+
+  /**
+   * Confirms a successful explicit save in place (app.js calls this after the
+   * settings were written). No re-render: the freshly rendered live region
+   * would be replaced and the focus lost again.
+   */
+  el.markSyncSaved = (nextSettings) => {
+    storedSync = getStoredSyncValues(nextSettings)
+    saveBar.classList.remove('dirty')
+    savedEl.textContent = 'Gespeichert'
+    const syncNowButton = el.querySelector('#sync-now')
+    if (syncNowButton) syncNowButton.disabled = syncing || !storedSync.syncEnabled
+    try {
+      savedEl.focus({ preventScroll: true })
+    } catch {
+      savedEl.focus()
+    }
+  }
+
+  // app.js re-runs this after restoring a draft (a restored toggle/URL must
+  // mark the form dirty even though the initial render happened before it).
+  el.refreshSyncDirtyState = refreshSyncDirtyState
+  refreshSyncDirtyState()
+
+  form.addEventListener('submit', (e) => {
     e.preventDefault()
     const retentionInput = el.querySelector('#settings-retention-days')
     const retentionError = el.querySelector('#settings-retention-error')

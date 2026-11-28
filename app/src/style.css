@@ -302,6 +302,37 @@ body {
   color: var(--danger-text);
 }
 
+/* Sync is the one explicit-save group: its action sticks to the bottom of the
+   viewport so the user never has to scroll past the form to save. The surface
+   is opaque and carries the same 1px edge as the rest of the system. */
+.sync-save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px -12px -12px;
+  padding: 12px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 10px 10px;
+}
+
+.sync-save-bar .saved-feedback {
+  min-height: 1.2em;
+  text-align: center;
+}
+
+.sync-save-bar .btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+.sync-save-bar.dirty .saved-feedback {
+  color: var(--text-h);
+}
+
 .club-list {
   list-style: none;
   padding: 0;
@@ -428,6 +459,15 @@ body {
 
 .settings-row-chevron {
   color: var(--placeholder);
+}
+
+/* The index row keeps naming the stored value; this marker only flags that a
+   draft differs from it (e.g. a toggled but unsaved Sync). */
+.settings-row-unsaved {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-h);
+  white-space: nowrap;
 }
 
 .settings-footer {

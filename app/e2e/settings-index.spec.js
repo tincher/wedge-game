@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { installVoiceMocks, startSession } from './helpers/voiceMocks.js'
-import { openSettings, openUnit, addClub, readSettings } from './helpers/settings.js'
+import { openSettings, openUnit, openSync, addClub, readSettings } from './helpers/settings.js'
 
 // The settings index is the phone entry point: assert it at iPhone width.
 test.use({ viewport: { width: 390, height: 844 } })
@@ -158,4 +158,47 @@ test('a decimal threshold is valid in percent mode and clears the error', async 
   await expect(page.locator('#unit-saved')).toHaveText('Gespeichert', { timeout: 5000 })
   await expect.poll(() => readSettings(page).then((s) => s.threshold)).toBe(7.5)
   await expect.poll(() => readSettings(page).then((s) => s.thresholdMode)).toBe('percent')
+})
+
+test('sync stays an explicit save: dirty marker, saved confirmation and stored summary', async ({ page }) => {
+  await openSettings(page)
+  await openSync(page)
+
+  // Both feedback lines are polite live regions.
+  const saved = page.locator('#sync-saved')
+  await expect(saved).toHaveAttribute('role', 'status')
+  await expect(saved).toHaveAttribute('aria-live', 'polite')
+  await expect(saved).toHaveText('')
+  await expect(page.locator('#sync-test-result')).toHaveAttribute('role', 'status')
+  await expect(page.locator('#sync-test-result')).toHaveAttribute('aria-live', 'polite')
+
+  // The save action is inside the first viewport and thumb-sized.
+  const saveBox = await page.locator('#save-sync').boundingBox()
+  expect(saveBox).not.toBeNull()
+  expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(844)
+  expect(saveBox.height).toBeGreaterThanOrEqual(44)
+
+  // Toggling alone changes nothing in the store, but is marked as unsaved.
+  await page.check('#settings-sync-enabled')
+  await expect(saved).toHaveText('Ungespeicherte Änderungen')
+  expect(await readSettings(page).then((settings) => settings.syncEnabled)).toBe(false)
+
+  // The index keeps naming the stored state and flags the differing draft.
+  await page.click('#config-back')
+  const syncRow = page.locator('#settings-row-sync')
+  await expect(syncRow.locator('.settings-row-summary')).toHaveText('Aus')
+  await expect(syncRow.locator('.settings-row-unsaved')).toHaveText('Ungespeicherte Änderung')
+
+  // Re-entering restores the draft; saving confirms in place and keeps focus.
+  await page.click('#settings-row-sync')
+  await expect(page.locator('#settings-sync-enabled')).toBeChecked()
+  await page.click('#save-sync')
+  await expect(saved).toHaveText('Gespeichert')
+  await expect.poll(() => readSettings(page).then((settings) => settings.syncEnabled)).toBe(true)
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('sync-saved')
+
+  // The index now reports the saved state and the marker is gone.
+  await page.click('#config-back')
+  await expect(page.locator('#settings-row-sync .settings-row-summary')).toHaveText('An')
+  await expect(page.locator('.settings-row-unsaved')).toHaveCount(0)
 })
