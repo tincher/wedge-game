@@ -188,6 +188,7 @@ const sessionsView = await import('./sessionsView.js')
 const statsView = await import('./statsView.js')
 const csvExportService = await import('../export/csvExportService.js')
 const serverCsvExportService = await import('../export/serverCsvExportService.js')
+const statsLogic = await import('../logic/stats.js')
 
 /**
  * Minimal in-memory History/Location pair for jsdom-free tests. `back()`
@@ -919,6 +920,89 @@ describe('app', () => {
 
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
     expect(globalThis.AudioContext).toHaveBeenCalled()
+  })
+
+  /** Saves one shot through the manual input + countdown. Target is mocked to 80. */
+  async function saveShot(value) {
+    capturedSessionViewProps.onInputValue(String(value))
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
+    await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
+    await vi.advanceTimersByTimeAsync(3100)
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
+  }
+
+  it('keeps no verdict or undo offer before the first shot or in the countdown', async () => {
+    await initApp(container)
+    await startSession()
+
+    expect(capturedSessionViewProps.lastSavedShot).toBeNull()
+    expect(capturedSessionViewProps.lastShotVerdict).toBeNull()
+
+    capturedSessionViewProps.onInputValue('73')
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
+    expect(capturedSessionViewProps.lastSavedShot).toBeNull()
+    expect(capturedSessionViewProps.lastShotVerdict).toBeNull()
+  })
+
+  it('shows an exact verdict for the saved shot until the next shot starts', async () => {
+    await initApp(container)
+    await startSession()
+    await saveShot(73)
+
+    expect(capturedSessionViewProps.lastSavedShot.actualDistance).toBe(73)
+    expect(capturedSessionViewProps.lastShotVerdict).toEqual({
+      within: true,
+      text: '✓ Innerhalb · 7 yd',
+    })
+
+    // A new shot starts: the verdict of the previous one belongs to the loop no
+    // longer, and the countdown must never show it.
+    capturedSessionViewProps.onInputValue('85')
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
+    expect(capturedSessionViewProps.lastSavedShot).toBeNull()
+    expect(capturedSessionViewProps.lastShotVerdict).toBeNull()
+  })
+
+  it('uses the same tolerance decision as the summary for the verdict copy', async () => {
+    await initApp(container)
+    await startSession()
+
+    statsLogic.isWithinTolerance.mockReturnValueOnce(false)
+    await saveShot(70)
+
+    expect(capturedSessionViewProps.lastShotVerdict).toEqual({
+      within: false,
+      text: '– 10 yd daneben',
+    })
+  })
+
+  it('undoes exactly the last saved shot, restores its target and announces it again', async () => {
+    await initApp(container)
+    await startSession()
+    expect(navigation.location.hash).toMatch(/^#\/session\//)
+
+    await saveShot(73)
+    await saveShot(85)
+    expect(mockShots).toHaveLength(2)
+    const lastShot = mockShots[1]
+
+    await capturedSessionViewProps.onUndoShot()
+    expect(mockShots).toHaveLength(1)
+    expect(mockShots[0].actualDistance).toBe(73)
+
+    // Machine back on the deleted shot's target/value, session still open.
+    expect(capturedSessionViewProps.machine.state).toBe('awaiting-result')
+    expect(capturedSessionViewProps.machine.context.targetDistance).toBe(lastShot.targetDistance)
+    expect(capturedSessionViewProps.sessionShots).toHaveLength(1)
+    expect(capturedSessionViewProps.lastSavedShot).toBeNull()
+    expect(capturedSessionViewProps.lastShotVerdict).toBeNull()
+    expect(navigation.location.hash).toMatch(/^#\/session\//)
+
+    // The restored target is announced again; no new target was drawn.
+    await vi.waitFor(() => {
+      const spoken = globalThis.speechSynthesis.speak.mock.calls.map((call) => call[0].text)
+      if (spoken.at(-1) !== `${lastShot.targetDistance} yd`) throw new Error('target not re-announced')
+    })
   })
 
   it('ends the session and stops voice capture', async () => {

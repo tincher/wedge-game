@@ -101,6 +101,25 @@ describe('sessionMachine', () => {
     expect(machine.context).not.toHaveProperty('lastShot')
   })
 
+  it('restores the last saved shot with restoreShot in awaiting-result', () => {
+    let machine = transition(createMachine(), {
+      type: 'startSession',
+      session: { id: 's1' },
+      targetDistance: 80,
+    })
+    machine = transition(machine, { type: 'beginInput' })
+    machine = transition(machine, {
+      type: 'restoreShot',
+      targetDistance: 76,
+      inputValue: '80',
+    })
+    expect(machine.state).toBe(states.AWAITING_RESULT)
+    expect(machine.context.targetDistance).toBe(76)
+    expect(machine.context.inputValue).toBe('80')
+    // Undo never draws a new target; the next save does.
+    expect(machine.context.session).toEqual({ id: 's1' })
+  })
+
   it('transitions confirming-countdown -> session-ended on endSession', () => {
     let machine = transition(createMachine(), {
       type: 'startSession',

@@ -132,6 +132,164 @@ describe('sessionView', () => {
   })
 })
 
+describe('sessionView target context', () => {
+  function renderSession(props = {}) {
+    return render(props)
+  }
+
+  it('keeps a permanent target line above the actual number', () => {
+    const el = renderSession({
+      machine: {
+        state: states.AWAITING_RESULT,
+        context: { session: { clubName: 'SW', mode: 'carry' }, targetDistance: 76, inputValue: null },
+      },
+    })
+
+    const line = el.querySelector('.session-display .target-line')
+    expect(line).not.toBeNull()
+    expect(line.textContent.replace(/\s+/g, ' ').trim()).toBe('Ziel 76 yd')
+    expect(line.getAttribute('aria-label')).toBe('Ziel-Distanz 76 yd')
+    // The target slot must not re-announce itself on every state change.
+    expect(line.closest('[role="status"], [aria-live]')).toBeNull()
+    expect(el.querySelector('.display-label').textContent).toBe('Ist')
+  })
+
+  it('does not change the target line while typing, nudging or clearing', () => {
+    const el = renderSession({
+      machine: {
+        state: states.AWAITING_RESULT,
+        context: { session: { clubName: 'SW', mode: 'carry' }, targetDistance: 76, inputValue: null },
+      },
+    })
+    const line = el.querySelector('.target-line')
+
+    el.querySelector('[data-key="8"]').click()
+    el.querySelector('[data-key="0"]').click()
+    expect(line.textContent.replace(/\s+/g, ' ').trim()).toBe('Ziel 76 yd')
+    expect(el.querySelector('.input-display').textContent).toContain('80')
+    expect(el.querySelector('.input-display').getAttribute('aria-label')).toBe('Ist-Distanz 80 yd')
+
+    el.querySelector('[data-delta="+5"]').click()
+    expect(el.querySelector('.input-display').textContent).toContain('85')
+    expect(line.textContent.replace(/\s+/g, ' ').trim()).toBe('Ziel 76 yd')
+
+    el.querySelector('[data-key="back"]').click()
+    expect(line.textContent.replace(/\s+/g, ' ').trim()).toBe('Ziel 76 yd')
+  })
+
+  it('names the pre-filled value and drops the hint on the first change', () => {
+    const el = renderSession({
+      machine: {
+        state: states.AWAITING_RESULT,
+        context: { session: { clubName: 'SW', mode: 'carry' }, targetDistance: 76, inputValue: null },
+      },
+    })
+    const hint = el.querySelector('.prefill-hint')
+    expect(hint).not.toBeNull()
+    expect(hint.textContent).toBe('Ziel übernommen')
+    expect(hint.hidden).toBe(false)
+    // The hint is a sibling of the number, not part of its text.
+    expect(el.querySelector('.input-display').textContent).not.toContain('Ziel übernommen')
+
+    el.querySelector('[data-key="8"]').click()
+    expect(hint.hidden).toBe(true)
+  })
+
+  it('clears only the actual input on C and keeps the target', () => {
+    const el = renderSession({
+      machine: {
+        state: states.AWAITING_RESULT,
+        context: { session: { clubName: 'SW', mode: 'carry' }, targetDistance: 114, inputValue: null },
+      },
+    })
+
+    el.querySelector('[data-key="1"]').click()
+    el.querySelector('[data-key="1"]').click()
+    el.querySelector('[data-key="8"]').click()
+    expect(el.querySelector('.input-display').textContent).toContain('118')
+
+    el.querySelector('[data-key="clear"]').click()
+    expect(el.querySelector('.input-display').textContent).toContain('0')
+    expect(el.querySelector('#submit-input').disabled).toBe(true)
+    expect(el.querySelector('.target-line').textContent.replace(/\s+/g, ' ').trim()).toBe(
+      'Ziel 114 yd'
+    )
+    expect(el.querySelector('.input-display').getAttribute('aria-label')).toBe('Ist-Distanz 0 yd')
+  })
+
+  it('shows the target line in the confirm countdown', () => {
+    const el = renderSession({
+      machine: {
+        state: states.CONFIRMING_COUNTDOWN,
+        context: { session: { clubName: 'SW', mode: 'carry' }, targetDistance: 76, inputValue: '80' },
+      },
+      countdownRemaining: 3000,
+    })
+
+    expect(el.querySelector('.confirm-display .target-line').textContent.replace(/\s+/g, ' ').trim()).toBe(
+      'Ziel 76 yd'
+    )
+    expect(el.querySelector('.confirm-label').textContent).toBe('Erkannte Distanz')
+    expect(el.querySelector('.confirm-value').textContent).toContain('80')
+  })
+
+  it('puts the voice status in the display block as a live region', () => {
+    const el = renderSession({ voiceState: VOICE_STATES.LISTENING })
+
+    const status = el.querySelector('.session-display .voice-status')
+    expect(status).not.toBeNull()
+    expect(status.textContent).toContain('Hört zu')
+    expect(status.getAttribute('role')).toBe('status')
+    expect(status.getAttribute('aria-live')).toBe('polite')
+    expect(status.querySelector('.voice-dot')).not.toBeNull()
+    expect(status.classList.contains('is-listening')).toBe(true)
+  })
+
+  it('distinguishes enabled-but-idle from disabled', () => {
+    const idle = renderSession({ voiceState: VOICE_STATES.IDLE, voiceEnabled: true })
+    expect(idle.querySelector('.voice-status-text').textContent).toBe('Sprache bereit')
+    expect(idle.querySelector('.voice-status').classList.contains('is-listening')).toBe(false)
+
+    const disabled = renderSession({ voiceState: VOICE_STATES.IDLE, voiceEnabled: false })
+    expect(disabled.querySelector('.voice-status')).toBeNull()
+  })
+
+  it('renders the verdict and Undo for the saved shot only with a saved shot', () => {
+    const onUndoShot = vi.fn()
+    const verdict = { within: true, text: '✓ Innerhalb · 2 yd' }
+    const el = renderSession({
+      lastSavedShot: { id: 'shot-1' },
+      lastShotVerdict: verdict,
+      onUndoShot,
+    })
+
+    const feedback = el.querySelector('.session-display .shot-feedback')
+    expect(feedback).not.toBeNull()
+    const line = feedback.querySelector('.shot-verdict')
+    expect(line.textContent).toBe('✓ Innerhalb · 2 yd')
+    expect(line.getAttribute('role')).toBe('status')
+
+    const undo = feedback.querySelector('#undo-shot')
+    expect(undo.getAttribute('aria-label')).toBe('Letzten Schlag rückgängig machen')
+    expect(undo.textContent).toBe('Rückgängig')
+    undo.click()
+    expect(onUndoShot).toHaveBeenCalled()
+
+    const withoutShot = renderSession({ lastShotVerdict: verdict })
+    expect(withoutShot.querySelector('#undo-shot')).toBeNull()
+
+    const countdown = renderSession({
+      machine: {
+        state: states.CONFIRMING_COUNTDOWN,
+        context: { session: { clubName: 'SW', mode: 'carry' }, targetDistance: 76, inputValue: '80' },
+      },
+      lastSavedShot: { id: 'shot-1' },
+      lastShotVerdict: verdict,
+    })
+    expect(countdown.querySelector('#undo-shot')).toBeNull()
+  })
+})
+
 describe('sessionView club name (untrusted)', () => {
   it('renders a markup payload as literal text in the header, without markup', () => {
     const payload = '<img src=x onerror="window.__xss=1">'
