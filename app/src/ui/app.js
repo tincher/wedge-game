@@ -6,7 +6,7 @@ import { createMachine, transition, states } from '../state/sessionMachine.js'
 import { randomInteger } from '../logic/randomTarget.js'
 import { convert } from '../logic/units.js'
 import { computeStats } from '../logic/stats.js'
-import { computeHistoryStats } from '../logic/historyStats.js'
+import { computeHistoryStats, computeSessionResult } from '../logic/historyStats.js'
 import { renderSetupView, resolveSetupDefaults } from './setupView.js'
 import { renderSessionView, formatCountdownText } from './sessionView.js'
 import {
@@ -371,13 +371,20 @@ export async function initApp(container) {
     for (const shot of allShots) {
       shotCountBySession.set(shot.sessionId, (shotCountBySession.get(shot.sessionId) ?? 0) + 1)
     }
-    // Newest first.
+    const displayUnit = state.settings?.unit ?? 'yd'
+    // Newest first. A row carries its own result (`X von Y in Schwelle`, legacy
+    // or empty) so opening a summary is no longer needed to compare sessions;
+    // running rows stay without a result and are marked live by the view.
     state.sessions = sessions
-      .map((session) => ({ ...session, shotCount: shotCountBySession.get(session.id) ?? 0 }))
+      .map((session) => ({
+        ...session,
+        shotCount: shotCountBySession.get(session.id) ?? 0,
+        result: session.endedAt ? computeSessionResult(session, allShots, displayUnit) : null,
+      }))
       .sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))
     // The KPI row is computed from the same rows, so every visit (including the
     // return from a shot correction) shows the current database state.
-    state.historyStats = computeHistoryStats(sessions, allShots, state.settings?.unit ?? 'yd')
+    state.historyStats = computeHistoryStats(sessions, allShots, displayUnit)
   }
 
   async function refreshSessionShots() {
@@ -819,14 +826,23 @@ export async function initApp(container) {
           sessions: state.sessions,
           settings: state.settings,
           historyStats: state.historyStats,
+          hasClubs: state.clubs.length > 0,
           onOpenSession: (session) => {
+            // Only `endedAt` rows reach this callback (see sessionsView).
             return openSessionReview(session)
+          },
+          onResumeSession: (session) => {
+            // An open session continues where it stopped; it must never become
+            // a summary or set SESSION_ENDED. ensureLiveSession restores the
+            // shots, the numpad and the voice input.
+            return router.navigate({ view: 'session', sessionId: session.id })
           },
           onNewSession: () => {
             state.machine = createMachine()
             state.sessionShots = []
             return router.navigate({ view: 'setup' })
           },
+          onCreateClub: () => navigateConfig('clubs'),
           onOpenConfig: () => {
             return openConfig()
           },

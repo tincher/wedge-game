@@ -1283,6 +1283,60 @@ describe('app', () => {
     expect(capturedStatsViewProps.shots[0].clubName).toBe('SW')
   })
 
+  it('resumes an open session from the sessions overview instead of opening a review', async () => {
+    const openSession = {
+      id: 'session-open',
+      clubId: 'club-1',
+      clubName: 'SW',
+      mode: 'carry',
+      rangeMin: 60,
+      rangeMax: 110,
+      unit: 'yd',
+      startedAt: '2026-10-31T10:00:00.000Z',
+      endedAt: null,
+      toleranceMode: 'absolute',
+      tolerance: 5,
+      toleranceUnit: 'yd',
+    }
+    mockSessions.push(openSession)
+
+    await initApp(container)
+    await capturedSetupViewProps.onOpenSessions()
+    await vi.waitFor(() => capturedSessionsViewProps !== null)
+
+    // The hub derives "live" from endedAt and keeps it out of the cards.
+    expect(capturedSessionsViewProps.sessions[0].result).toBeNull()
+    expect(capturedSessionsViewProps.historyStats.sessionCount).toBe(0)
+    expect(capturedSessionsViewProps.historyStats.openSessionCount).toBe(1)
+
+    await capturedSessionsViewProps.onResumeSession(openSession)
+    await vi.waitFor(() => {
+      if (navigation.location.hash !== '#/session/session-open') {
+        throw new Error('live session not opened yet')
+      }
+    })
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
+
+    expect(capturedStatsViewProps).toBeNull()
+    expect(capturedSessionViewProps.machine.state).not.toBe('SESSION_ENDED')
+    expect(mockSessions[0].endedAt).toBeNull()
+  })
+
+  it('opens the club screen from the empty hub when no club exists', async () => {
+    clubsRepo.getAllClubs.mockResolvedValueOnce([])
+
+    await initApp(container)
+    await capturedSetupViewProps.onOpenSessions()
+    await vi.waitFor(() => capturedSessionsViewProps !== null)
+    expect(capturedSessionsViewProps.hasClubs).toBe(false)
+
+    await capturedSessionsViewProps.onCreateClub()
+    await vi.waitFor(() => {
+      if (capturedConfigViewProps?.screen !== 'clubs') throw new Error('club screen not rendered yet')
+    })
+    expect(navigation.location.hash).toBe('#/einstellungen/schlaeger')
+  })
+
   it('auto-syncs on app open when sync is enabled, online and pending data exists', async () => {
     settingsRepo.getSettings.mockResolvedValue({
       unit: 'yd',
