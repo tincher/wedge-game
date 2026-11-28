@@ -26,8 +26,8 @@
 
 ## 5. E2E-Regression Start
 
-- [ ] 5.1 `app/e2e/startup.spec.js` schreiben: Boot-Zeile vor/nach dem ersten Render, Wachhund nach blockiertem Modul, Fehlerfläche bei abgelehntem `initApp`, Status „Wird vorbereitet …“, keine `vosk-browser`-/Modell-Anfrage auf `/` bei deaktivierter Sprache; Verifikation: `npx playwright test e2e/startup.spec.js` grün.
-- [ ] 5.2 Bestehende Specs prüfen, die auf den ersten Screen warten (`navigation.spec.js`, `offline.spec.js`, `deployment.spec.js`): Boot-Shell darf keine Assertion stören; Verifikation: die drei Specs einzeln grün.
+- [x] 5.1 `app/e2e/startup.spec.js` schreiben: Boot-Zeile vor/nach dem ersten Render, Wachhund nach blockiertem Modul, Fehlerfläche bei abgelehntem `initApp`, Status „Wird vorbereitet …“, keine `vosk-browser`-/Modell-Anfrage auf `/` bei deaktivierter Sprache; Verifikation: `npx playwright test e2e/startup.spec.js` grün.
+- [x] 5.2 Bestehende Specs prüfen, die auf den ersten Screen warten (`navigation.spec.js`, `offline.spec.js`, `deployment.spec.js`): Boot-Shell darf keine Assertion stören; Verifikation: die drei Specs einzeln grün.
 
 ## 6. Gate
 
