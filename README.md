@@ -59,7 +59,7 @@ Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) �
 
 ### Einstellungen
 
-Die Einstellungen sind über den Button im Session-Setup erreichbar und gliedern sich in Schläger, App-Einstellungen (inklusive Sync), Datenexport und Spracheingabe. Änderungen werden erst mit **Einstellungen speichern** übernommen; ein nicht gespeicherter Entwurf bleibt bei Neu-Renders, Reloads und iOS-Tab-Restores erhalten. Unten steht der Build-Stempel.
+Die Einstellungen sind über den Button im Session-Setup erreichbar und gliedern sich in Schläger, App-Einstellungen (inklusive Sync), Datenexport und Spracheingabe. Die Felder der App-Einstellungen werden erst mit **Einstellungen speichern** übernommen; Schläger und der Sprachschalter speichern sofort. Ein nicht gespeicherter Entwurf der App-Einstellungen bleibt bei Neu-Renders, Reloads und iOS-Tab-Restores erhalten. Unten steht der Build-Stempel.
 
 **Anzeige-Einheit.** Yards oder Meter. Gespeicherte Werte bleiben in ihrer Eingabeeinheit erhalten; umgerechnet wird nur für die Anzeige (1 Yard = 0,9144 m, gerundet auf ganze Zahlen).
 
