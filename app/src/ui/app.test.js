@@ -255,17 +255,29 @@ describe('app', () => {
 
   beforeEach(() => {
     navigation = createFakeNavigation()
-    const mockEl = () => ({
-      innerHTML: '',
-      className: '',
-      classList: { add: vi.fn(), remove: vi.fn(), contains: vi.fn() },
-      appendChild: vi.fn(),
-      addEventListener: vi.fn(),
-      setAttribute: vi.fn(),
-      querySelector: vi.fn(() => null),
-      querySelectorAll: vi.fn(() => []),
-      textContent: '',
-    })
+    const mockEl = () => {
+      const el = {
+        innerHTML: '',
+        className: '',
+        id: '',
+        hidden: false,
+        classList: { add: vi.fn(), remove: vi.fn(), contains: vi.fn(), toggle: vi.fn() },
+        appendChild: vi.fn((child) => {
+          el.children.push(child)
+          return child
+        }),
+        addEventListener: vi.fn((type, listener) => {
+          ;(el.listeners[type] ??= []).push(listener)
+        }),
+        setAttribute: vi.fn(),
+        querySelector: vi.fn(() => null),
+        querySelectorAll: vi.fn(() => []),
+        textContent: '',
+        children: [],
+        listeners: {},
+      }
+      return el
+    }
     globalThis.document = {
       createElement: vi.fn(() => mockEl()),
     }
@@ -294,6 +306,7 @@ describe('app', () => {
         onLine: true,
         serviceWorker: {
           addEventListener: vi.fn(),
+          register: vi.fn(() => Promise.resolve({ active: { state: 'activated' } })),
           getRegistration: vi.fn(() => Promise.resolve({ active: { state: 'activated' } })),
           ready: Promise.resolve({ active: { state: 'activated' } }),
         },
@@ -316,6 +329,9 @@ describe('app', () => {
     mockShots.length = 0
     mockShotId = 0
     mockSessions.length = 0
+    clubsRepo.getAllClubs.mockResolvedValue([
+      { id: 'club-1', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd' },
+    ])
     sessionsRepo.createSession.mockClear()
     sessionsRepo.closeStaleSessions.mockClear()
     settingsRepo.updateSettings.mockClear()
@@ -331,7 +347,8 @@ describe('app', () => {
         voiceEnabled: true,
       })
     )
-    syncService.syncNow.mockClear()
+    syncService.syncNow.mockReset()
+    syncService.syncNow.mockResolvedValue({ status: 'success', count: 0 })
     syncService.testConnection.mockClear()
     syncService.testConnection.mockResolvedValue(true)
     configView.renderConfigView.mockClear()
@@ -408,14 +425,50 @@ describe('app', () => {
     expect(banner?.textContent).toBe('db unavailable')
   })
 
-  /** Last rendered status bar node (renderStatus is appended on every render). */
-  function lastStatusBar() {
+  /** Every render appends the same status node again – collect the appends. */
+  function statusBars() {
     return container.appendChild.mock.calls
       .map(([node]) => node)
       .filter(
         (node) => typeof node.className === 'string' && node.className.startsWith('status-bar')
       )
-      .at(-1)
+  }
+
+  /** The status node is created once and re-attached, so this is stable. */
+  function lastStatusBar() {
+    return statusBars().at(-1)
+  }
+
+  function statusPart(status, className) {
+    return status?.children.find(
+      (child) =>
+        typeof child.className === 'string' && child.className.split(' ').includes(className)
+    )
+  }
+
+  function statusText(status = lastStatusBar()) {
+    return statusPart(status, 'status-bar-text')?.textContent
+  }
+
+  function statusHint(status = lastStatusBar()) {
+    return statusPart(status, 'status-bar-hint')
+  }
+
+  function statusRetry(status = lastStatusBar()) {
+    return statusPart(status, 'status-bar-retry')
+  }
+
+  /** All appended error banners (same instance is re-appended on a render). */
+  function errorBanners() {
+    return container.appendChild.mock.calls
+      .map(([node]) => node)
+      .filter(
+        (node) => typeof node.className === 'string' && node.className.includes('error-banner')
+      )
+  }
+
+  function hasRoleAlert(node) {
+    return node.setAttribute.mock.calls.some(([name, value]) => name === 'role' && value === 'alert')
   }
 
   it('names the preparation status as preparation, not as initialization', async () => {
@@ -430,13 +483,13 @@ describe('app', () => {
 
     const status = lastStatusBar()
     expect(status.className).toContain('pending')
-    expect(status.textContent).toBe('Wird vorbereitet …')
+    expect(statusText(status)).toBe('Wird vorbereitet …')
   })
 
   it('keeps the ready status wording', async () => {
     await initApp(container)
 
-    await vi.waitFor(() => expect(lastStatusBar()?.textContent).toBe('Offline-fähig'))
+    await vi.waitFor(() => expect(statusText()).toBe('Offline-fähig'))
     expect(lastStatusBar().className).toContain('ready')
   })
 
@@ -451,7 +504,225 @@ describe('app', () => {
 
     const status = lastStatusBar()
     expect(status.className).toContain('offline')
-    expect(status.textContent).toBe('Offline – App funktioniert lokal weiter')
+    expect(statusText(status)).toBe('Offline – App funktioniert lokal weiter')
+  })
+
+  it('ends the preparation status when the registration rejects', async () => {
+    globalThis.navigator.serviceWorker.getRegistration.mockResolvedValue(undefined)
+    globalThis.navigator.serviceWorker.register.mockRejectedValueOnce(new Error('blocked'))
+
+    await initApp(container)
+
+    await vi.waitFor(() => expect(lastStatusBar().className).toContain('failed'))
+    const status = lastStatusBar()
+    expect(statusText(status)).toBe('Offline-Modus konnte nicht eingerichtet werden.')
+    expect(statusHint(status).textContent).toBe(
+      'Die App funktioniert weiter, ist aber nicht offline verfügbar.'
+    )
+    expect(statusHint(status).hidden).toBe(false)
+    expect(statusRetry(status).hidden).toBe(false)
+    expect(statusRetry(status).textContent).toBe('Erneut versuchen')
+  })
+
+  it('ends the preparation status after 15 s without a registration', async () => {
+    globalThis.navigator.serviceWorker.register.mockImplementation(() => new Promise(() => {}))
+    globalThis.navigator.serviceWorker.ready = new Promise(() => {})
+    globalThis.navigator.serviceWorker.getRegistration.mockResolvedValue(undefined)
+
+    await initApp(container)
+    expect(statusText()).toBe('Wird vorbereitet …')
+
+    await vi.advanceTimersByTimeAsync(15000)
+
+    expect(lastStatusBar().className).toContain('failed')
+    expect(statusText()).toBe('Offline-Modus konnte nicht eingerichtet werden.')
+  })
+
+  it('keeps the preparation status while an installation is running', async () => {
+    globalThis.navigator.serviceWorker.register.mockImplementation(() => new Promise(() => {}))
+    globalThis.navigator.serviceWorker.ready = new Promise(() => {})
+    globalThis.navigator.serviceWorker.getRegistration.mockResolvedValue({
+      installing: { state: 'installing' },
+    })
+
+    await initApp(container)
+
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(lastStatusBar().className).toContain('pending')
+    expect(statusText()).toBe('Wird vorbereitet …')
+
+    // The check re-arms instead of failing while the install is alive.
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(lastStatusBar().className).toContain('pending')
+  })
+
+  it('retry resets the status and starts the registration again', async () => {
+    const register = globalThis.navigator.serviceWorker.register
+    register.mockRejectedValueOnce(new Error('blocked'))
+    register.mockImplementation(() => new Promise(() => {}))
+    globalThis.navigator.serviceWorker.ready = new Promise(() => {})
+    globalThis.navigator.serviceWorker.getRegistration.mockResolvedValue(undefined)
+
+    await initApp(container)
+    await vi.waitFor(() => expect(lastStatusBar().className).toContain('failed'))
+    expect(register).toHaveBeenCalledTimes(1)
+
+    statusRetry().listeners.click[0]()
+
+    expect(register).toHaveBeenCalledTimes(2)
+    expect(lastStatusBar().className).toContain('pending')
+    expect(statusText()).toBe('Wird vorbereitet …')
+    expect(statusRetry().hidden).toBe(true)
+  })
+
+  it('keeps the same status node across a screen change', async () => {
+    await initApp(container)
+    await vi.waitFor(() => expect(statusText()).toBe('Offline-fähig'))
+    const first = lastStatusBar()
+
+    await capturedSetupViewProps.onOpenSessions()
+    await vi.waitFor(() => expect(capturedSessionsViewProps).not.toBeNull())
+
+    expect(lastStatusBar()).toBe(first)
+    expect(statusBars().every((node) => node === first)).toBe(true)
+  })
+
+  it('writes the status text only when the state changes', async () => {
+    await initApp(container)
+    await vi.waitFor(() => expect(statusText()).toBe('Offline-fähig'))
+
+    const text = statusPart(lastStatusBar(), 'status-bar-text')
+    let writes = 0
+    let value = text.textContent
+    Object.defineProperty(text, 'textContent', {
+      configurable: true,
+      get: () => value,
+      set: (next) => {
+        writes += 1
+        value = next
+      },
+    })
+
+    await capturedSetupViewProps.onOpenSessions()
+    await vi.waitFor(() => expect(capturedSessionsViewProps).not.toBeNull())
+
+    expect(writes).toBe(0)
+    expect(value).toBe('Offline-fähig')
+  })
+
+  it('renders a sync error as a calm, dismissible alert banner', async () => {
+    // No pending records, so the startup auto-sync stays out of the way.
+    clubsRepo.getAllClubs.mockResolvedValue([
+      { id: 'club-1', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd', syncStatus: 'synced' },
+    ])
+    settingsRepo.getSettings.mockResolvedValue({
+      unit: 'yd',
+      thresholdMode: 'absolute',
+      threshold: 5,
+      thresholdUnit: 'm',
+      ttsLang: 'de-DE',
+      voiceEnabled: false,
+      syncEnabled: true,
+      serverUrl: 'https://sync.example.test',
+      syncSecret: 's3cret',
+    })
+    syncService.syncNow.mockResolvedValueOnce({
+      status: 'error',
+      message: 'Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.',
+    })
+
+    await initApp(container)
+    await capturedSetupViewProps.onOpenConfig()
+    await vi.waitFor(() => expect(capturedConfigViewProps).not.toBeNull())
+
+    capturedConfigViewProps.onSyncNow()
+    await vi.waitFor(() => expect(errorBanners().length).toBeGreaterThan(0))
+
+    const banner = errorBanners().at(-1)
+    expect(banner.className).toBe('error-banner error-banner-sync')
+    expect(hasRoleAlert(banner)).toBe(true)
+    const message = banner.children.find((child) => child.className === 'error-banner-message')
+    expect(message.textContent).toBe(
+      'Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.'
+    )
+    const actions = banner.children.find((child) => child.className === 'error-banner-actions')
+    const ids = actions.children.map((child) => child.id)
+    expect(ids).toEqual(['error-banner-retry', 'error-banner-dismiss'])
+    expect(actions.children[0].textContent).toBe('Erneut synchronisieren')
+    expect(actions.children[1].textContent).toBe('Schließen')
+    expect(
+      actions.children[1].setAttribute.mock.calls.some(
+        ([name, value]) => name === 'aria-label' && value === 'Hinweis schließen'
+      )
+    ).toBe(true)
+  })
+
+  it('keeps one banner node for the same error and lets a new one reappear', async () => {
+    clubsRepo.getAllClubs.mockResolvedValue([
+      { id: 'club-1', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd', syncStatus: 'synced' },
+    ])
+    settingsRepo.getSettings.mockResolvedValue({
+      unit: 'yd',
+      thresholdMode: 'absolute',
+      threshold: 5,
+      thresholdUnit: 'm',
+      ttsLang: 'de-DE',
+      voiceEnabled: false,
+      syncEnabled: true,
+      serverUrl: 'https://sync.example.test',
+      syncSecret: 's3cret',
+    })
+    syncService.syncNow.mockResolvedValue({
+      status: 'error',
+      message: 'Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.',
+    })
+
+    await initApp(container)
+    await capturedSetupViewProps.onOpenConfig()
+    await vi.waitFor(() => expect(capturedConfigViewProps).not.toBeNull())
+
+    capturedConfigViewProps.onSyncNow()
+    await vi.waitFor(() => expect(errorBanners().length).toBeGreaterThan(0))
+    const first = errorBanners().at(-1)
+
+    // A screen change without a status change keeps the banner node.
+    const before = errorBanners().length
+    await capturedConfigViewProps.onBack()
+    await vi.waitFor(() => expect(capturedSetupViewProps).not.toBeNull())
+    expect(errorBanners().length).toBe(before + 1)
+    expect(errorBanners().every((node) => node === first)).toBe(true)
+
+    // Dismiss hides exactly this occurrence; an unrelated render stays quiet.
+    const actions = first.children.find((child) => child.className === 'error-banner-actions')
+    const dismiss = actions.children.find((child) => child.id === 'error-banner-dismiss')
+    dismiss.listeners.click[0]()
+    expect(errorBanners().every((node) => node === first)).toBe(true)
+
+    await capturedSetupViewProps.onOpenSessions()
+    await vi.waitFor(() => expect(capturedSessionsViewProps).not.toBeNull())
+    expect(errorBanners().every((node) => node === first)).toBe(true)
+
+    // A new occurrence (same wording) is a new alert node.
+    await capturedSetupViewProps.onOpenConfig()
+    await vi.waitFor(() => expect(capturedConfigViewProps).not.toBeNull())
+    capturedConfigViewProps.onSyncNow()
+    await vi.waitFor(() => expect(errorBanners().at(-1)).not.toBe(first))
+  })
+
+  it('keeps the danger surface for data errors', async () => {
+    // The start loads the setup once; the sessions route is the failing load.
+    sessionsRepo.getAllSessions
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new Error('Daten nicht lesbar'))
+
+    await initApp(container)
+    await capturedSetupViewProps.onOpenSessions()
+    await vi.waitFor(() => expect(errorBanners().length).toBeGreaterThan(0))
+
+    const banner = errorBanners().at(-1)
+    expect(banner.className).toBe('error-banner')
+    expect(banner.textContent).toBe('Daten nicht lesbar')
+    expect(hasRoleAlert(banner)).toBe(true)
   })
 
   it('starts continuous voice capture when a session starts', async () => {

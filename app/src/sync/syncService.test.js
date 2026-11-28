@@ -199,8 +199,11 @@ describe('syncService', () => {
 
     expect(result.status).toBe('error')
     expect(result.code).toBe(401)
-    expect(result.message).toContain('401')
+    // The HTTP code stays in `code`, not in the visible message.
+    expect(result.message).not.toContain('401')
+    expect(result.message).toContain('Sync abgelehnt')
     expect(result.message).toContain('Secret')
+    expect(result.message).toContain('Daten bleiben lokal')
     expect((await getAllSessions())[0].syncStatus).toBe('pending')
     expect((await getAllShots()).every((shot) => shot.syncStatus === 'pending')).toBe(true)
     const settings = await getSettings()
