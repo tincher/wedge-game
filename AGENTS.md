@@ -29,7 +29,7 @@ Wedge Game ist eine offline-first Progressive Web App (PWA) für Golf-Distanztra
 
 - **App:** Kein JS-Framework in `app/`. Vanilla-JS mit Vite.
 - **Server:** Python ausschließlich via `uv`. Kein manuelles `pip install` oder systemweite Python-Pakete.
-- **Konfiguration:** Alle Projekt-Variablen stehen in der committeten `.env.schema` (Typ, Default, Beschreibung, `@sensitive`); neue Variablen dort deklarieren, bevor Code sie liest. Server-/Test-/Skript-Prozesse laufen über `varlock run --`, damit die Konfiguration validiert und typisiert ankommt. Sensible Werte niemals im Klartext – lokal verschlüsselt in `.env.local`. Details siehe „Konfiguration (varlock)".
+- **Konfiguration:** Alle Projekt-Variablen stehen in der committeten `.env.schema` (Typ, Default, Beschreibung, `@sensitive`); neue Variablen dort deklarieren, bevor Code sie liest. Server-/Test-/Skript-Prozesse laufen über `varlock run --`, damit die Konfiguration validiert und typisiert ankommt. Sensible Werte im Host-Workflow verschlüsselt in `.env.local`; im Docker-Override ist die gemountete `.env.local` plaintext, weil Container kein Verschlüsselungs-Backend haben. Details siehe „Konfiguration (varlock)“.
 - **Datenbank:** Pfad über `WEDGE_DB_PATH` überschreibbar; Default ist `server/data/wedge.db` (deklariert in `.env.schema`).
 - **Commits:** Klein und fokussiert. Ein Commit pro inhaltlichem Schritt.
 - **PWA:** App-Shell wird via `vite-plugin-pwa` geprecached; Offline-Fähigkeit ist Kernanforderung. Das Vosk-Sprachmodell (`app/public/models/*.zip`) wird ebenfalls geprecached, damit Spracheingabe auch außerhalb des Heimnetzes funktioniert (Server nicht erreichbar → Modell aus dem Cache, wie im Flugmodus).
@@ -58,7 +58,7 @@ varlock run -- uv run --project server python -c "from server.api import create_
 # Konfiguration
 varlock load                       # aufgelöste, validierte Konfiguration anzeigen
 varlock run -- <command>           # Prozess mit injizierter, validierter Konfiguration starten
-varlock encrypt --file .env.local  # sensible Werte lokal verschlüsseln
+varlock encrypt --file .env.local  # Host-Workflow: sensible Werte lokal verschlüsseln
 
 # Docker-Deployment (aus dem Repo-Root)
 docker compose build
@@ -80,7 +80,7 @@ curl -sSfL https://varlock.dev/install.sh | sh
 
 - **Schema:** `.env.schema` im Repo-Root ist die einzige Konfigurations-Oberfläche (Namen, Typen, Defaults, Beschreibungen, `@sensitive`). Keine geheimen Werte eintragen; Agenten lesen nur das Schema.
 - **Typisiertes Modul:** `server/src/server/env.py` wird aus dem Schema generiert (bei `varlock load`/`varlock run`). Der Server liest `ENV.<KEY>` aus `server.env`; Import ohne varlock ist seitenwirkungsfrei, der erste `ENV`-Zugriff nennt das fehlende `varlock run`-Präfix.
-- **Werte:** Defaults aus dem Schema reichen für die Entwicklung. Lokale Overrides gehören in die gitignored `.env.local` und werden mit `varlock encrypt --file .env.local` verschlüsselt (Geräteverschlüsselung, keine Klartext-Secret-Datei). Dev und Prod nutzen unterschiedliche Secrets; Prod setzt sie als plain Umgebungsvariable (z. B. im Compose-Override).
+- **Werte:** Defaults aus dem Schema reichen für die Entwicklung. Lokale Overrides gehören in die gitignored `.env.local`; im Host-Workflow werden sie mit `varlock encrypt --file .env.local` verschlüsselt (Geräteverschlüsselung, keine Klartext-Secret-Datei). Dev und Prod nutzen unterschiedliche Secrets; Prod setzt sie als plain Umgebungsvariable (z. B. im Compose-Override). **Nicht host-verschlüsselt** wird die Datei, die in den varlock-Container gemountet wird: dort ist sie plaintext (siehe „Docker“).
 - **Leak-Schutz:** Der versionierte Pre-Commit-Hook `scripts/git-hooks/pre-commit` führt `varlock scan --staged` aus und blockiert Commits mit aufgelösten Secret-Werten. Installation in das gemeinsame Git-Verzeichnis:
 
   ```bash
@@ -92,7 +92,7 @@ curl -sSfL https://varlock.dev/install.sh | sh
 - **Escape Hatch:** `WEDGE_SKIP_LEAK_SCAN=1 git commit …` überspringt den Scan mit lauter Warnung – nur für bewusste Einzelfälle und nie für echte Secret-Werte.
 
 - **Redaktion:** Prozesse unter `varlock run` geben `@sensitive`-Werte nur redigiert aus; das gilt auch für Server-/Container-Logs.
-- **Docker:** Self-Hoster-Default sind plain Umgebungsvariablen im Compose-File (kein varlock nötig). Optional schaltet `docker-compose.varlock.yml` (aus `docker-deployment`) den Entrypoint auf `varlock run --`, mountet `.env.schema` und die verschlüsselte Env-Datei und nutzt das versionierte `ghcr.io/dmno-dev/varlock`-Binary aus dem Server-Image – Validierung beim Start plus Log-Redaktion. Details siehe README.
+- **Docker:** Self-Hoster-Default sind plain Umgebungsvariablen im Compose-File (kein varlock nötig). Optional schaltet `docker-compose.varlock.yml` (aus `docker-deployment`) den Entrypoint auf `varlock run --`, mountet `.env.schema` und eine plaintext `.env.local` und nutzt das versionierte `ghcr.io/dmno-dev/varlock`-Binary aus dem Server-Image – Validierung beim Start plus Log-Redaktion. Verschlüsselung at rest gibt es im Container nicht; der Mehrwert ist Validierung + Redaktion. Details siehe README.
 - **Agent-Skill:** `.opencode/skills/varlock/SKILL.md` (via `npx skills add dmno-dev/varlock -a opencode`) bringt Schema-Checkliste, CLI-Nutzung und `--agent`-Flags mit.
 
 ## Docker-Deployment
@@ -100,7 +100,7 @@ curl -sSfL https://varlock.dev/install.sh | sh
 `docker-compose.yml` startet zwei Container: `web` (Caddy, liefert den PWA-Build aus und proxyt `/api/*` an `server:8000`) und `server` (FastAPI, SQLite unter `/data/wedge.db` im benannten Volume `wedge-data`). Build-Kontext beider Images ist das Repo-Root; `.dockerignore` hält `node_modules`, `dist`, `.venv`, `data`, `models`, `certs` und alle `.env*`-Werte aus dem Kontext. `WEDGE_HTTP_PORT` (Default 8080) ist der einzige veröffentlichte Port.
 
 - **Plain-Modus (Default):** `docker compose up -d --build`; Konfiguration über `environment:` und optional eine gitignorierte `.env` (per `env_file`, z. B. für `WEDGE_SYNC_SECRET`). Der Entrypoint-Adapter `server/src/server/container_entrypoint.py` validiert die plain Werte und versorgt das generierte Env-Modul – der App-Code bleibt unverändert.
-- **varlock-Override:** `docker-compose.varlock.yml` tauscht nur Entrypoint (`varlock run -- /usr/local/bin/wedge-server`) und Mounts (`.env.schema`, `.env.local` read-only). Es validiert beim Start und redigiert `@sensitive`-Werte in den Logs. `.env.local` muss existieren; gerätegebundene `varlock(...)`-Werte brauchen den Host-Key-Store im Container (auf macOS nicht möglich → plain Modus).
+- **varlock-Override:** `docker-compose.varlock.yml` tauscht nur Entrypoint (`varlock run -- /usr/local/bin/wedge-server`) und Mounts (`.env.schema`, `.env.local` read-only). Es validiert beim Start und redigiert `@sensitive`-Werte in den Logs. `.env.local` muss existieren und enthält **plaintext**-Werte: Container haben kein Verschlüsselungs-Backend, host-verschlüsselte `varlock(...)`-Werte scheitern beim Start mit `Decryption failed` (Crash-Schleife). Verschlüsselung at rest ist hier nicht möglich – der Mehrwert ist Validierung + Log-Redaktion.
 - **Persistenz:** `docker compose down` behält das Volume; `--force-recreate` ersetzt Container ohne Datenverlust. `docker compose down -v` löscht die Datenbank.
 - **Cloudflare-ready:** Caddy lauscht nur auf `:80` ohne Auto-HTTPS/Weiterleitung; TLS terminiert extern, ein Tunnel zeigt auf den veröffentlichten Port. Tunnel-/DNS-Konfiguration ist nicht Teil des Repos.
 - **E2E gegen den Stack:** `docker compose up -d`, dann `cd app && E2E_BASE_URL=http://localhost:8080 npx playwright test e2e/deployment.spec.js`. Ohne `E2E_BASE_URL` wird die Spec übersprungen; `npm run test:e2e` bleibt der lokale Preview-Lauf.

@@ -25,13 +25,16 @@ Das Projekt ist als Monorepo aufgebaut:
 Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) – mit Typ, Default und Beschreibung, aber ohne geheime Werte. Diese Datei ist die Konfigurations-Oberfläche für Menschen, Tools und AI-Agents; neue Variablen werden dort deklariert, bevor Code sie liest.
 
 - **Server und Tests immer über `varlock run --` starten.** Das Präfix löst die Konfiguration auf, validiert sie und injiziert alle Variablen als plain Umgebungsvariablen. Ohne Präfix scheitert der Start mit einer klaren varlock-Meldung statt mit stillen Defaults. Server-/Test-Kommandos laufen aus dem Repo-Root; varlock findet das Schema dort, und relative Pfade wie der `WEDGE_DB_PATH`-Default (`server/data/wedge.db`) werden relativ zum Repo-Root aufgelöst.
-- **Lokale Overrides** gehören in die gitignored `.env.local`. Sensible Werte dort niemals im Klartext ablegen, sondern verschlüsseln:
+- **Lokale Overrides** gehören in die gitignored `.env.local`. Im Dev-Workflow auf dem Host sensible Werte dort niemals im Klartext ablegen, sondern verschlüsseln:
 
   ```bash
   varlock encrypt --file .env.local
   ```
 
   Die Datei enthält danach nur noch `varlock("local:…")`-Referenzen; Klartext-Secret-Dateien existieren nicht.
+
+  Für Docker gilt das **nicht**: Container haben kein Verschlüsselungs-Backend, deshalb enthält die in den Container gemountete `.env.local` plaintext-Werte (gitignored, read-only). Details unter „Deployment (Docker Compose)“.
+
 - **Generiertes Env-Modul:** `server/src/server/env.py` wird bei jedem `varlock load`/`varlock run` aus dem Schema erzeugt und ist mitcommittet. Schema-Änderungen immer zusammen mit dem regenerierten Modul committen.
 - **Leak-Schutz als Pre-Commit-Hook** blockiert Commits, die einen aufgelösten `@sensitive`-Wert im Klartext enthalten. Der Hook ist versioniert (`scripts/git-hooks/pre-commit`) und wird ins gemeinsame Git-Verzeichnis installiert; er gilt damit für master und alle Worktrees:
 
@@ -138,14 +141,14 @@ curl http://localhost:8080/api/health   # {"status":"ok"}
 **Optionaler varlock-Modus** (Schema-Validierung beim Start + Redaktion sensibler Werte in den Logs):
 
 ```bash
-touch .env.local   # einmalig; lokale Werte/Overrides dort eintragen (gitignored)
+touch .env.local   # einmalig; unverschlüsselte Werte/Overrides eintragen (gitignored)
 docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d --build
 ```
 
 Das Override tauscht ausschließlich den Server-Entrypoint (`varlock run -- /usr/local/bin/wedge-server`) und mountet `.env.schema` + `.env.local` read-only. Ein ungültiger Wert verhindert den Start mit benannter Fehlermeldung; `@sensitive`-Werte erscheinen in den Logs redigiert (`▒`). Das varlock-Binary wird aus dem versionierten Image `ghcr.io/dmno-dev/varlock:1.25.0` ins Server-Image kopiert (kein curl/Node); die App-Images enthalten kein varlock. Im Plain-Modus arbeitet ein kleiner Entrypoint-Adapter (`server/src/server/container_entrypoint.py`) mit denselben Werten – der App-Code ist in beiden Modi identisch.
 
-- **Grenze der Verschlüsselung:** `varlock encrypt --file .env.local` verschlüsselt gerätegebunden. Der Container kann solche Werte nur entschlüsseln, wenn der varlock-Key-Store des Hosts im Container verfügbar ist (Linux/File-Fallback: das Verzeichnis `~/.config/varlock` read-only mounten); auf macOS (Secure Enclave) ist das nicht möglich. Dann den Plain-Modus nutzen oder unverschlüsselte, gitignorierte Overrides in `.env.local` akzeptieren.
-- **Grenze des Secrets:** Das Sync-Secret liegt zur Laufzeit im Prozessspeicher (unvermeidbar für ein inbound Secret); varlock schützt at-rest, in Logs und in der Agent-Oberfläche. Dev und Prod nutzen unterschiedliche Secret-Werte.
+- **Werte im Container sind plaintext:** Der varlock-Modus bringt Schema-Validierung beim Start und Log-Redaktion – **keine Verschlüsselung at rest**. Container haben kein Verschlüsselungs-Backend; varlock weicht dort auf einen flüchtigen Datei-Key aus. Host-verschlüsselte Werte (`varlock("local:…")`) scheitern deshalb mit `Decryption failed`, und der Container startet in einer Crash-Schleife. Die Docker-gemountete `.env.local` (oder die plain `.env`) enthält die Werte daher unverschlüsselt; sie ist gitignored, read-only gemountet und verlässt den Host nicht.
+- **Grenze des Secrets:** Das Sync-Secret liegt zur Laufzeit im Prozessspeicher (unvermeidbar für ein inbound Secret); varlock schützt es in Logs und in der Agent-Oberfläche. Dev und Prod nutzen unterschiedliche Secret-Werte.
 
 **Cloudflare-ready:** Der Stack braucht genau einen HTTP-Port. Ein späterer Cloudflare Tunnel zeigt auf `http://localhost:8080`; TLS, DNS und Access-Policies bleiben außerhalb dieses Repos.
 
