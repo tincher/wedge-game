@@ -127,6 +127,65 @@ describe('configView club form', () => {
     expect(el.querySelector('#club-id').value).toBe('')
     expect(el.querySelector('#save-club').textContent).toBe('Hinzufügen')
   })
+
+  it('keeps unchanged club distances and stored unit when editing in meters', () => {
+    const yardClub = { id: 'pw-1', name: 'PW', minDistance: 100, maxDistance: 135, unit: 'yd' }
+    const onSaveClub = vi.fn()
+    const el = render({
+      clubs: [yardClub],
+      settings: {
+        unit: 'm',
+        thresholdMode: 'absolute',
+        threshold: 5,
+        thresholdUnit: 'm',
+        serverUrl: 'http://wedge.internal',
+        voiceEnabled: false,
+      },
+      onSaveClub,
+    })
+
+    el.querySelector('.btn-edit').click()
+    expect(el.querySelector('#club-min').value).toBe('91')
+    expect(el.querySelector('#club-max').value).toBe('123')
+    submitClub(el)
+
+    expect(onSaveClub).toHaveBeenCalledWith({
+      id: 'pw-1',
+      name: 'PW',
+      minDistance: 100,
+      maxDistance: 135,
+      unit: 'yd',
+    })
+  })
+
+  it('converts a changed displayed distance back to the stored unit', () => {
+    const yardClub = { id: 'pw-1', name: 'PW', minDistance: 100, maxDistance: 135, unit: 'yd' }
+    const onSaveClub = vi.fn()
+    const el = render({
+      clubs: [yardClub],
+      settings: {
+        unit: 'm',
+        thresholdMode: 'absolute',
+        threshold: 5,
+        thresholdUnit: 'm',
+        serverUrl: 'http://wedge.internal',
+        voiceEnabled: false,
+      },
+      onSaveClub,
+    })
+
+    el.querySelector('.btn-edit').click()
+    el.querySelector('#club-max').value = '124'
+    submitClub(el)
+
+    expect(onSaveClub).toHaveBeenCalledWith({
+      id: 'pw-1',
+      name: 'PW',
+      minDistance: 100,
+      maxDistance: 136,
+      unit: 'yd',
+    })
+  })
 })
 
 describe('configView sync settings', () => {
