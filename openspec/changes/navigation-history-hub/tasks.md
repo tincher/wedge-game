@@ -48,7 +48,7 @@
 ## Gruppe 6 — Design, Validierung, Abschluss
 
 - [x] 6.1 `DESIGN.md`: Navigation präzisieren (Chevron auf Sessions/Zusammenfassung, „Beenden“ im Session-Kopf, Einstellungen als Fußaktion im Verlauf), Layout um die Kennzahlenzeile ergänzen, Undo aus der Session-Beschreibung entfernen (falls dort erwähnt); kein neues Token, keine neue Fläche.
-- [ ] 6.2 Sichtprüfung bei 390×844 und 320×700: Kopfzeilen 57 px, Titel nicht vom Chevron überdeckt, Session-Kopf nicht umbrechend, Kennzahlenzeile lesbar, Leerzustand unverändert. Screenshots als Beleg.
+- [x] 6.2 Sichtprüfung bei 390×844 und 320×700: Kopfzeilen 57 px, Titel nicht vom Chevron überdeckt, Session-Kopf nicht umbrechend, Kennzahlenzeile lesbar, Leerzustand unverändert. Screenshots als Beleg. Nachbefund: der lange Titel „Session-Zusammenfassung“ lief bei 375/320 px unter den Chevron; behoben mit einer 52-px-Spaltenreservierung unter 390 px (`app/src/style.css`), belegt bei 390/375/320 px in `/home/joel/.cache/opencode/tmp/opencode/navigation-hub/fix/` und durch den neuen 375/320-Fall in `app/e2e/navigation-hub.spec.js`.
 - [x] 6.3 Scope-Guard prüfen: Die Einstellungen sind visuell unverändert (Header-Markup vor/nach dem Refactor vergleichen, bestehende `settings-index.spec.js`-Geometrie-Tests grün); keine Route, kein Screen und keine Abhängigkeit hinzugefügt.
 - [x] 6.4 `openspec validate navigation-history-hub --strict` erfolgreich.
 - [x] 6.5 Finales Gate: `cd app && npm run build && npm run test:e2e && npm test` — Build exit 0, E2E 0 failures, Vitest grün.
