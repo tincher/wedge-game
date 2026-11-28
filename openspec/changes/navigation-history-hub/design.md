@@ -60,6 +60,7 @@ Diese Entscheidungen wurden in der Planungssitzung getroffen und sind nicht mehr
 - **Einstellungen bleiben inhaltlich unverändert.** Sie liefern nur das Header-Muster; angepasst wird ausschließlich das Zurück-Ziel (Sessions als Ursprung).
 - **Keine neuen Routen, Screens oder Abhängigkeiten.** Die Zusammenfassung bleibt `#/statistik/<id>`, die Liste `#/sessions`.
 - **Ehrliche Kennzahlen.** Keine Ø-Abweichung über Sessions hinweg, keine Trefferquote über Sessions ohne gültige Schwelle.
+- **Copy bleibt „Sessions“.** Die Liste heißt weiter „Deine Sessions“, der Kopf-Button weiter „Sessions“; „Verlauf“ bleibt die Beschreibung des Modells, nicht ein neuer Begriff in der UI.
 
 ## Decisions
 
@@ -112,3 +113,9 @@ Unten bleiben nur die Aktionen der Schlag-Schleife (`Weiter`, `Bestätigen`/`Kor
 ### 6. Keine Routen- oder Datenänderung
 
 Die Routen bleiben unverändert. `loadSessions` lädt weiterhin Sessions und alle Schläge; zusätzlich berechnet `computeHistoryStats(sessions, shots, displayUnit)` die Kartenwerte. Die Funktion ist rein und wird in `logic/historyStats.js` unit-getestet. Nach Rückkehr aus der Zusammenfassung wendet der Router die Sessions-Route erneut an, sodass die Kennzahlen ohne zusätzliche Invalidierung frisch sind.
+
+### 7. Das Setup ist die Wurzel, kein vierter Unterseiten-Kopf
+
+Das Setup behält seinen Titel und seine zwei Kopf-Aktionen („Sessions“, „Einstellungen“); es bekommt keinen Chevron. Weil zwei Textaktionen rechts keinen viewport-zentrierten Titel zulassen, bleibt der Titel im Fluss zwischen den Aktionen und wird strikt einzeilig: `.view-header h1` erhält `min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`, die Kopfzeile `min-height: 57px`. Bei 390 px steht „Neue Session“ vollständig; bei 320 px kürzt die Ellipse den sichtbaren Text, während beide Aktionen vollständig sichtbar bleiben und der zugängliche Name „Neue Session“ unverändert ist. Ein Umbruch in zwei Zeilen – heute wächst der Kopf dadurch auf 75 px – ist damit ausgeschlossen.
+
+*Alternativen:* Eine Aktion in den Fuß verschieben (kostet Sichtbarkeit für den Erststart-Hinweis „Lege in den Einstellungen …“) oder einen Icon-Button einführen (es gibt keine Icon-Sprache im System) – beide verworfen. Die Ellipse betrifft nur Geräte unter 360 px; das Design-Ziel bleibt 390 px.

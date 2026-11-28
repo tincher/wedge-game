@@ -1,5 +1,26 @@
 # Screen Routing Specification
 
+## ADDED Requirements
+
+### Requirement: Einheitliche Kopfzeile mit einzeiligem Titel
+
+Jede Ansicht SHALL eine Kopfzeile mit einzeiligem Titel und einer Höhe von 57 px (±1 px) führen. Unterseiten (Sessions, Session-Zusammenfassung, Einstellungen, Einstellungs-Unterseiten) nutzen den gemeinsamen Kopf mit einem 44×44-px-Chevron links und einem zentrierten Titel. Das Setup ist die Wurzel: kein Chevron, der Titel steht im Fluss zwischen den Aktionen, rechts stehen die zwei sekundären Kopf-Aktionen „Sessions“ und „Einstellungen“. Sein Titel MUST einzeilig bleiben und bei zu wenig Platz mit Ellipse gekürzt werden, statt umzubrechen; der zugängliche Name bleibt vollständig. Die laufende Session führt statt eines Titels die Metazeile, die Trefferzahl und die Aktion „Beenden“.
+
+#### Scenario: Setup-Kopf bei 390 px
+
+- **WHEN** der Test das Setup bei 390×844 öffnet
+- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel steht in einer Zeile und beide Aktionen „Sessions“ und „Einstellungen“ sind vollständig sichtbar
+
+#### Scenario: Setup-Kopf bleibt bei 320 px einzeilig
+
+- **WHEN** der Test das Setup bei 320×700 öffnet
+- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel belegt genau eine Zeile (Ellipse erlaubt), beide Aktionen sind sichtbar, und der zugängliche Name der Überschrift ist weiterhin „Neue Session“
+
+#### Scenario: Unterseiten bleiben einzeilig
+
+- **WHEN** der Test Sessions, eine Zusammenfassung und die Einstellungen bei 390×844 öffnet
+- **THEN** sind alle Kopfzeilen 57 px (±1 px) hoch und ihre Titel einzeilig
+
 ## MODIFIED Requirements
 
 ### Requirement: In-App-Zurück nutzt den Verlauf ohne Doppel-Einträge

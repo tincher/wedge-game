@@ -19,6 +19,7 @@ Die Einstellungen selbst bleiben unangetastet – sie liefern das Header-Muster,
 - **Die Zusammenfassung bekommt einen echten Zurück-Weg:** Chevron im Kopf zurück zum Ursprung (Sessions-Liste, sonst Setup), ohne neuen History-Eintrag; „Alle Sessions“ entfällt; „Einstellungen“ bleibt als sekundäre Aktion im Fuß; „Neue Session“ bleibt die einzige primäre Aktion.
 - **Einstellungen sind überall erreichbar:** von der Sessions-Liste über eine sekundäre Fußaktion; der Zurück-Chevron des Einstellungs-Index kennt die Sessions-Liste als Ursprung.
 - **„Beenden“ verlässt den Daumenpfad:** als kompakte 44-px-Aktion in den Kopf der Session, in jedem Zustand; unten bleibt nur die Schlag-Schleife. Die Trefferzahl bleibt im Kopf sichtbar.
+- **Der Setup-Kopf bleibt einzeilig:** Titel und die zwei Aktionen „Sessions“/„Einstellungen“ passen bei 390 px vollständig; unter 360 px kürzt eine Ellipse den Titel, statt ihn zweizeilig zu machen, und die Kopfzeile bleibt 57 px hoch.
 - **Keine neuen Routen, Screens oder Abhängigkeiten.** Die Zusammenfassung bleibt `#/statistik/<id>`, die Liste `#/sessions`.
 
 ## Capabilities
@@ -32,7 +33,7 @@ Die Einstellungen selbst bleiben unangetastet – sie liefern das Header-Muster,
 - `session-history`: Kennzahlenzeile über der Liste, Verlauf als erreichbarer Hub, Einstellungen-Fußaktion, Chevron-Zurück zum Setup.
 - `session-stats`: Kopf-Chevron mit Ursprung, Fuß ohne „Alle Sessions“, Einstellungen als Fußaktion, zentrierter Titel.
 - `practice-session`: „Beenden“ im Kopf, getrennt von der primären Aktion, weiterhin in jedem Zustand.
-- `screen-routing`: `#stats-back` und Ursprungs-Zurück ohne Doppel-Einträge, Fallback auf Setup bei Deep-Links, Einstellungs-Ursprung Sessions.
+- `screen-routing`: `#stats-back` und Ursprungs-Zurück ohne Doppel-Einträge, Fallback auf Setup bei Deep-Links, Einstellungs-Ursprung Sessions, einheitliche Kopfzeile mit einzeiligem Titel (Setup eingeschlossen).
 - `settings-screen`: Zurück-Ziel des Index kennt die Sessions-Liste.
 - `e2e-tests`: neue Spec `app/e2e/navigation-hub.spec.js`, angepasste `session-tolerance.spec.js`, alle Specs grün.
 

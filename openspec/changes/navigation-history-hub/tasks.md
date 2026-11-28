@@ -12,7 +12,8 @@
 - [ ] 1.3 `app/src/ui/sessionsView.js`: Kopf über `renderViewHeader` (`#back-to-setup`, Titel „Deine Sessions“, `h1 tabindex="-1"`); oberhalb der Liste `.history-stats` mit drei `.stat-card` („Sessions“, „Schläge“, „Innerhalb Schwelle“) und, falls `unscoredShotCount > 0`, der leise Hinweis „Altdaten ohne Schwelle zählen nur bei den Schlägen.“; keine Karten ohne abgeschlossene Session; dritte Karte `–` ohne bewertbare Schläge; Fuß „Neue Session“ (primär) + „Einstellungen“ (`#open-config`, sekundär).
 - [ ] 1.4 `app/src/ui/app.js` + `app/src/style.css`: `loadSessions` berechnet die Verlaufs-Kennzahlen aus den bereits geladenen Sessions/Schlägen und übergibt sie an `renderSessionsView`; `openConfig`-Handler für die Liste; `state.configBackTarget` kennt `'sessions'` als Ursprung (Rückkehr in die Liste); `focusViewHeading` fokussiert dank `tabindex="-1"` auch die neue Überschrift. Kennzahlenzeile in der bestehenden `stats-cards`-Geometrie, kein neues Token, kein Schatten.
 - [ ] 1.5 Vitest: `app/src/logic/historyStats.test.js` (zwei Sessions, offene ausgeschlossen, Altdaten ohne Schwelle, keine bewertbaren Schläge → `null`, Gewichtung statt Mittel der Prozente) und `app/src/ui/sessionsView.test.js` (Karten/Hinweis/Leerzustand, Chevron-Aria, Fußaktionen, keine Karten ohne abgeschlossene Session, `h1` fokussierbar).
-- [ ] 1.6 Gate: `cd app && npm test` grün.
+- [ ] 1.6 `app/src/style.css`: Setup-Kopf einfangen – `.view-header` `min-height: 57px`, `.view-header h1` `min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`. Bei 390 px bleibt „Neue Session“ vollständig, bei 320 px einzeilig gekürzt; beide Kopf-Aktionen bleiben sichtbar.
+- [ ] 1.7 Gate: `cd app && npm test` grün.
 
 ## Gruppe 2 — Zurück aus der Zusammenfassung und Einstellungen im Fuß
 
@@ -31,7 +32,7 @@
 
 ## Gruppe 4 — E2E-Regression
 
-- [ ] 4.1 `app/e2e/navigation-hub.spec.js` neu: Szenarien aus `specs/e2e-tests/spec.md` — Kennzahlen (2 Sessions/2 Schläge/100 %, offene dritte Session zählt nicht), Kopf-Geometrie Sessions + Zusammenfassung (57 px, Chevron 44, Titelmitte ±1), Zurück aus der Zusammenfassung ohne History-Wachstum, Einstellungen-Ursprung Sessions/Statistik, Deep-Link-Zurück per Replace, Fokus auf der Überschrift, „Beenden“ im Kopf und unterer Block nur mit „Weiter“. Helfer: `installVoiceMocks`, `startSession`, `openSettings`, `addClub`; Viewport 390×844.
+- [ ] 4.1 `app/e2e/navigation-hub.spec.js` neu: Szenarien aus `specs/e2e-tests/spec.md` — Kennzahlen (2 Sessions/2 Schläge/100 %, offene dritte Session zählt nicht), Kopf-Geometrie Sessions + Zusammenfassung (57 px, Chevron 44, Titelmitte ±1), Zurück aus der Zusammenfassung ohne History-Wachstum, Einstellungen-Ursprung Sessions/Statistik, Deep-Link-Zurück per Replace, Fokus auf der Überschrift, Setup-Kopf bei 320×700 einzeilig mit vollständigem zugänglichem Namen, „Beenden“ im Kopf und unterer Block nur mit „Weiter“. Helfer: `installVoiceMocks`, `startSession`, `openSettings`, `addClub`; Viewport 390×844, Setup-Kopf zusätzlich 320×700.
 - [ ] 4.2 `app/e2e/session-tolerance.spec.js`: `#open-sessions` nach dem Reload der Zusammenfassung durch `#stats-back` ersetzen. `app/e2e/navigation.spec.js` und `app/e2e/sync.spec.js` prüfen, dass ihre `#open-sessions`-Klicks weiterhin auf das Setup zeigen; nur bei Bedarf anpassen.
 - [ ] 4.3 `cd app && npm run build && npm run test:e2e` grün inklusive `navigation-hub.spec.js`, `navigation.spec.js`, `session-tolerance.spec.js`, `session-flow.spec.js`, `voice-input.spec.js`, `csv-export.spec.js`, `sync.spec.js`, `settings-index.spec.js`.
 

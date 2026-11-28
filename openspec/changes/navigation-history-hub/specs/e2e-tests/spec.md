@@ -21,6 +21,11 @@ Die Playwright-Spec `app/e2e/navigation-hub.spec.js` SHALL den neuen Navigations
 - **WHEN** der Test die Sessions-Übersicht und eine Zusammenfassung öffnet
 - **THEN** ist die Kopfzeile jeweils 57 px (±1 px) hoch, der Zurück-Chevron 44×44 px ohne Umbruch und der Titel-Mittelpunkt innerhalb 1 px um die Viewport-Mitte
 
+#### Scenario: Setup-Kopf bleibt bei 320 px einzeilig
+
+- **WHEN** der Test das Setup bei 320×700 öffnet
+- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel belegt eine Zeile, beide Aktionen sind sichtbar und der zugängliche Name der Überschrift ist „Neue Session“
+
 #### Scenario: Zurück aus der Zusammenfassung ohne neuen Eintrag
 
 - **WHEN** der Test in der Sessions-Liste eine Session öffnet, die History-Länge liest und `#stats-back` tippt
