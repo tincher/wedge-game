@@ -231,7 +231,7 @@ Weich, aber nicht verspielt: Bedienelemente tragen 10px (`control`), Karten, Key
 - **Listenzeile (`club-list li`):** `Night Turf`, 12px, 12px Polsterung, kein Rahmen; Aktionen rechts in einer 8px-Zeile.
 
 ### Navigation
-Kein Tab-Bar, kein Menü. Navigation besteht aus Kopf-Aktionen („Sessions", „Einstellungen"), einem „← Zurück"-Button in der Kopfzeile der Unterseiten und einem leeren Platzhalter, der den Titel zentriert. Der Zustand ist die Ansicht selbst; es gibt keinen aktiven Navigationspunkt.
+Kein Tab-Bar, kein Menü. Navigation besteht aus Kopf-Aktionen („Sessions", „Einstellungen"), einem kompakten Zurück-Chevron (`←`, 44×44 px, zugänglicher Name „Zurück") links in der absolut gesetzten Seitenspalte der Unterseiten und der Überschrift als einzigem In-Flow-Element: der Titel bleibt dadurch bei 390 px exakt zentriert und einzeilig, die Kopfzeile auf allen Screens 57 px hoch. Der Zustand ist die Ansicht selbst; es gibt keinen aktiven Navigationspunkt.
 
 ### Signature Components
 - **Status Bar:** die schmalste Fläche des Systems (`Night Turf`, 0.75rem, zentriert, 1px Unterkante) mit drei Zuständen: `ready` in Sight Green („Offline-fähig"), `offline` in Marshal Amber, `pending` in Chalk Dust. Sie ist `role="status"` mit `aria-live="polite"` und der einzige dauerhafte Systemhinweis.

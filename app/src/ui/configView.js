@@ -463,7 +463,7 @@ function renderVoiceSettingsView({ settings, voiceStatus, onToggleVoiceEnabled, 
     <div class="settings-form" id="voice-form">
       <label class="toggle-row" for="settings-voice-enabled">
         <span>Spracheingabe</span>
-        <input id="settings-voice-enabled" type="checkbox" role="switch" aria-checked="${settings?.voiceEnabled ? 'true' : 'false'}" switch ${settings?.voiceEnabled ? 'checked' : ''}>
+        <input id="settings-voice-enabled" type="checkbox" role="switch" aria-checked="${settings?.voiceEnabled ? 'true' : 'false'}" ${settings?.voiceEnabled ? 'checked' : ''}>
       </label>
       <p class="voice-model-label">Modell: <strong>Vosk de (1–250)</strong></p>
       <p class="hint">Das Modell wird einmal heruntergeladen und dann offline genutzt. Audio verlässt das Gerät nicht.</p>
@@ -582,7 +582,7 @@ function renderSyncSettingsView({
     <form class="settings-form sync-form" id="settings-form" novalidate>
       <label class="toggle-row" for="settings-sync-enabled">
         <span>Sync aktivieren</span>
-        <input id="settings-sync-enabled" type="checkbox" role="switch" aria-checked="${syncEnabled ? 'true' : 'false'}" switch ${syncEnabled ? 'checked' : ''}>
+        <input id="settings-sync-enabled" type="checkbox" role="switch" aria-checked="${syncEnabled ? 'true' : 'false'}" ${syncEnabled ? 'checked' : ''}>
       </label>
       <p class="hint">Aus (Default): Alle Daten bleiben ausschließlich lokal. Eine leere Server-URL gilt als nicht konfiguriert.</p>
 
