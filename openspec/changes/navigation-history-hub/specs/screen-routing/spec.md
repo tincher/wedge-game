@@ -25,7 +25,7 @@ Jede Ansicht SHALL eine Kopfzeile mit einzeiligem Titel und einer Höhe von 57 p
 
 ### Requirement: In-App-Zurück nutzt den Verlauf ohne Doppel-Einträge
 
-Die In-App-Zurück-Affordances (`#config-back` in den Einstellungen, `#back-to-setup` in der Sessions-Liste, `#stats-back` in der Session-Zusammenfassung) SHALL einen vorhandenen internen Verlaufseintrag zurückgehen, statt einen neuen anzulegen. Bei einem Deep-Link ohne internen Vorgänger SHALL das aktuelle Ziel sinnvoll ersetzt werden (Einstellungs-Unterseite → Index, Einstellungs-Index → Ursprung Setup, Statistik oder Sessions, Sessions → Setup, Zusammenfassung → Setup), sodass Back die App anschließend verlässt. In-Place-Renders (Sync-Status, Countdown, Undo, Autosave) dürfen keinen History-Eintrag erzeugen.
+Die In-App-Zurück-Affordances (`#config-back` in den Einstellungen, `#back-to-setup` in der Sessions-Liste, `#stats-back` in der Session-Zusammenfassung) SHALL einen vorhandenen internen Verlaufseintrag zurückgehen, statt einen neuen anzulegen. Bei einem Deep-Link ohne internen Vorgänger SHALL das aktuelle Ziel sinnvoll ersetzt werden (Einstellungs-Unterseite → Index, Einstellungs-Index → Ursprung Setup, Statistik oder Sessions, Sessions → Setup, Zusammenfassung → Setup), sodass Back die App anschließend verlässt. In-Place-Renders (Sync-Status, Countdown, Autosave) dürfen keinen History-Eintrag erzeugen.
 
 #### Scenario: Zurück aus einer Unterseite
 

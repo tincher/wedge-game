@@ -4,7 +4,7 @@
 
 ### Requirement: E2E-Suite deckt Verlauf-Hub und Navigationswege ab
 
-Die Playwright-Spec `app/e2e/navigation-hub.spec.js` SHALL den neuen Navigationsfluss bei 390×844 prüfen. Sie nutzt die gemeinsamen Helfer `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `startSession`) und `app/e2e/helpers/settings.js` (`openSettings`, `addClub`) und erzeugt die Verlaufsdaten ausschließlich über die echte UI (Session starten, vorbefülltes Ziel bestätigen, beenden). Die Spec MUST beweisen, dass die Kennzahlenzeile (`.history-stats`) nur abgeschlossene Sessions zählt, dass Zurück aus der Zusammenfassung (`#stats-back`) in die Sessions-Liste keinen History-Eintrag anlegt, dass der Einstellungs-Index seinen Ursprung kennt, dass ein Deep-Link auf die Zusammenfassung per Replace zum Setup zurückfällt, dass die Überschrift nach Navigation den Fokus hat und dass „Beenden“ (`#end-session`) im Session-Kopf statt im unteren Aktionsblock liegt. `app/e2e/session-tolerance.spec.js` SHALL den bisherigen `#open-sessions`-Klick nach einem Reload der Zusammenfassung durch `#stats-back` ersetzen; `app/e2e/navigation.spec.js` SHALL die Sessions-Liste weiterhin über `#open-sessions` im Setup und `#back-to-setup` verlassen.
+Die Playwright-Spec `app/e2e/navigation-hub.spec.js` SHALL den neuen Navigationsfluss bei 390×844 prüfen. Sie nutzt die gemeinsamen Helfer `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `startSession`) und `app/e2e/helpers/settings.js` (`openSettings`, `addClub`, `readStore`) und erzeugt die Verlaufsdaten ausschließlich über die echte UI (Session starten, vorbefülltes Ziel bestätigen, beenden). Für den Auto-Close-Fall verschiebt die Spec `startedAt` der Session und `createdAt` ihrer Schläge per IndexedDB in die Vergangenheit und lädt die Seite neu. Die Spec MUST beweisen, dass die Kennzahlenzeile (`.history-stats`) nur abgeschlossene Sessions zählt, dass eine 25 Stunden alte offene Session beim Reload geschlossen wird und nicht mehr fortsetzbar ist, dass eine frische offene Session offen bleibt, dass Zurück aus der Zusammenfassung (`#stats-back`) in die Sessions-Liste keinen History-Eintrag anlegt, dass der Einstellungs-Index seinen Ursprung kennt, dass ein Deep-Link auf die Zusammenfassung per Replace zum Setup zurückfällt, dass die Überschrift nach Navigation den Fokus hat, dass „Beenden“ (`#end-session`) im Session-Kopf statt im unteren Aktionsblock liegt und dass keine Undo-Aktion (`#undo-shot`) mehr existiert. `app/e2e/session-tolerance.spec.js` SHALL den bisherigen `#open-sessions`-Klick nach einem Reload der Zusammenfassung durch `#stats-back` ersetzen; `app/e2e/navigation.spec.js` SHALL die Sessions-Liste weiterhin über `#open-sessions` im Setup und `#back-to-setup` verlassen.
 
 #### Scenario: Kennzahlenzeile zählt abgeschlossene Sessions
 
@@ -15,6 +15,16 @@ Die Playwright-Spec `app/e2e/navigation-hub.spec.js` SHALL den neuen Navigations
 
 - **WHEN** der Test eine dritte Session startet, ohne sie zu beenden, und zur Sessions-Übersicht zurückkehrt
 - **THEN** bleiben die Karten bei 2 Sessions und 2 Schlägen, während die Liste drei Einträge zeigt
+
+#### Scenario: 25 Stunden alte Session wird beim Reload geschlossen
+
+- **WHEN** der Test die Zeitstempel einer offenen Session per IndexedDB auf vor 25 Stunden setzt und die Seite neu lädt
+- **THEN** zählt die Session in `.history-stats` als abgeschlossen, und `#/session/<id>` leitet auf `#/statistik/<id>` um statt das Numpad zu zeigen
+
+#### Scenario: Undo ist aus der Session-Ansicht entfernt
+
+- **WHEN** der Test eine laufende Session in jedem erreichbaren Zustand rendert
+- **THEN** existiert kein `#undo-shot` und keine sichtbare „Rückgängig“-Aktion
 
 #### Scenario: Kopf-Geometrie auf Sessions und Zusammenfassung
 

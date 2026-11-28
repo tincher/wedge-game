@@ -21,7 +21,7 @@ Jeder Schlag MUST gegen die unveränderliche Schwelle seiner Session (`tolerance
 
 #### Scenario: Offene Sessions zählen nicht
 
-- **WHEN** eine Session noch kein `endedAt` hat und der Nutzer die Sessions-Übersicht öffnet
+- **WHEN** eine Session noch kein `endedAt` hat (jünger als 24 Stunden) und der Nutzer die Sessions-Übersicht öffnet
 - **THEN** fehlt diese Session in „Sessions“, „Schläge“ und der Trefferquote, erscheint aber weiterhin in der Liste
 
 #### Scenario: Altdaten ohne Schwelle zählen nur bei den Schlägen
