@@ -1082,7 +1082,12 @@ body {
   min-height: 0;
   gap: 10px;
   padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  overflow: hidden;
+  /* The split layout (fixed display, scrolling numpad, fixed action) keeps
+     the action above the fold. Only when the display block alone no longer
+     fits (320 px at 200 % text) does this outer scroll become active, so the
+     action never becomes unreachable. */
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .target-display,
@@ -1129,6 +1134,15 @@ body {
 
 .session-submit {
   flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  /* Sticky footer of the session: the primary action never scrolls out of the
+     viewport, also when the display block alone is taller than the screen. */
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-top: 6px;
+  background: var(--bg);
 }
 
 .target-label,
