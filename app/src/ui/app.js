@@ -1,6 +1,6 @@
 import { getAllClubs, createClub, updateClub, deleteClub, restoreClub } from '../repos/clubsRepo.js'
 import { getSettings, updateSettings } from '../repos/settingsRepo.js'
-import { createSession, endSession, getAllSessions, getSession } from '../repos/sessionsRepo.js'
+import { createSession, endSession, getAllSessions, getSession, closeStaleSessions } from '../repos/sessionsRepo.js'
 import { createShot, deleteShot, getShotsBySession, getAllShots, updateShot } from '../repos/shotsRepo.js'
 import { createMachine, transition, states } from '../state/sessionMachine.js'
 import { randomInteger } from '../logic/randomTarget.js'
@@ -303,7 +303,24 @@ export async function initApp(container) {
     state.settings = settings
   }
 
+  /**
+   * Closes open sessions whose last activity is older than 24 hours (see
+   * logic/staleSessions.js). Runs at app start and before every load of the
+   * history hub, idempotent. Housekeeping must never block the app: a failure
+   * is handled like a load error and the sessions simply stay open.
+   */
+  async function closeStaleSessionsSafely() {
+    try {
+      await closeStaleSessions()
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error))
+    }
+  }
+
   async function loadSessions() {
+    // A long-running tab may still show a session that became stale while it
+    // was open – close before reading, not only at app start.
+    await closeStaleSessionsSafely()
     const [sessions, allShots] = await Promise.all([getAllSessions(), getAllShots()])
     const shotCountBySession = new Map()
     for (const shot of allShots) {
@@ -1382,6 +1399,10 @@ export async function initApp(container) {
   }
 
   await loadData()
+  // Auto-close orphaned sessions before the first route is applied, so a
+  // deep link to a stale live session redirects to its summary. Failures are
+  // reported but never keep the app from starting.
+  await closeStaleSessionsSafely()
   state.pendingCount = await countPendingRecords()
   // The URL decides the first screen (reload/deep link), not a hard-coded
   // setup render. applyRoute loads whatever data that screen needs.

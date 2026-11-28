@@ -36,6 +36,7 @@ vi.mock('../repos/sessionsRepo.js', () => ({
   }),
   getAllSessions: vi.fn(() => Promise.resolve([...mockSessions])),
   getSession: vi.fn((id) => Promise.resolve(mockSessions.find((s) => s.id === id) ?? null)),
+  closeStaleSessions: vi.fn(() => Promise.resolve(0)),
 }))
 
 vi.mock('../repos/shotsRepo.js', () => ({
