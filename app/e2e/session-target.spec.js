@@ -236,24 +236,57 @@ test('keeps the primary action visible at 375, 320 and 200 % text', async ({ pag
     expect(geometry.scrollWidth).toBe(geometry.clientWidth)
   }
 
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.evaluate(() => {
-    document.documentElement.style.fontSize = '32px'
-  })
+  // 200 % root text: the number yields, the action does not.
+  for (const [width, height] of [
+    [390, 844],
+    [320, 568],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '32px'
+    })
 
-  const large = await page.evaluate(() => {
-    const box = document.querySelector('#submit-input').getBoundingClientRect()
+    const large = await page.evaluate(() => {
+      const box = document.querySelector('#submit-input').getBoundingClientRect()
+      return {
+        top: box.top,
+        bottom: box.bottom,
+        height: box.height,
+        viewportHeight: innerHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }
+    })
+
+    expect(large.bottom).toBeLessThanOrEqual(large.viewportHeight)
+    expect(large.top).toBeGreaterThanOrEqual(0)
+    expect(large.height).toBeGreaterThanOrEqual(44)
+    expect(large.scrollWidth).toBe(large.clientWidth)
+  }
+})
+
+test('keeps both countdown actions reachable at 320×568', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await prepareWithClub(page)
+  await startSession(page)
+
+  const target = await readTargetLine(page)
+  await page.click('#submit-input')
+  await expect(page.locator('.confirm-value')).toBeVisible()
+
+  const geometry = await page.evaluate(() => {
+    const box = (selector) => document.querySelector(selector).getBoundingClientRect()
+    const viewport = innerHeight
     return {
-      top: box.top,
-      bottom: box.bottom,
-      height: box.height,
-      viewportHeight: innerHeight,
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
+      confirm: box('#confirm-shot'),
+      correct: box('#correct-shot'),
+      viewport,
     }
   })
 
-  expect(large.bottom).toBeLessThanOrEqual(large.viewportHeight)
-  expect(large.height).toBeGreaterThanOrEqual(44)
-  expect(large.scrollWidth).toBe(large.clientWidth)
+  expect(geometry.confirm.bottom).toBeLessThanOrEqual(geometry.viewport)
+  expect(geometry.confirm.height).toBeGreaterThanOrEqual(44)
+  expect(geometry.correct.bottom).toBeLessThanOrEqual(geometry.viewport)
+  expect(geometry.correct.height).toBeGreaterThanOrEqual(44)
+  await expect(page.locator('.target-line')).toHaveText(target.text)
 })
