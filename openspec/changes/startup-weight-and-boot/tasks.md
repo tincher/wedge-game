@@ -21,8 +21,8 @@
 
 ## 4. Precache und Offline
 
-- [ ] 4.1 `cd app && npm run build` und in `dist/sw.js` prüfen, dass ein Precache-Eintrag mit `vosk-browser-` und `.js` existiert und die Modell-Zip enthalten bleibt; Verifikation: `grep -o 'vosk-browser-[^"]*\.js' dist/sw.js` liefert mindestens einen Treffer.
-- [ ] 4.2 `cd app && E2E_BASE_URL=http://localhost:<port> npx playwright test e2e/offline.spec.js` gegen den Preview-Build; Verifikation: Flugmodus-Szenarien grün, Spracheingabe startet im Offline-Fall.
+- [x] 4.1 `cd app && npm run build` und in `dist/sw.js` prüfen, dass ein Precache-Eintrag mit `vosk-browser-` und `.js` existiert und die Modell-Zip enthalten bleibt; Verifikation: `grep -o 'vosk-browser-[^"]*\.js' dist/sw.js` liefert mindestens einen Treffer.
+- [x] 4.2 `cd app && E2E_BASE_URL=http://localhost:<port> npx playwright test e2e/offline.spec.js` gegen den Preview-Build; Verifikation: Flugmodus-Szenarien grün, Spracheingabe startet im Offline-Fall.
 
 ## 5. E2E-Regression Start
 
