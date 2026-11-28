@@ -118,10 +118,6 @@ body {
   color: #fff;
 }
 
-.btn-primary:hover {
-  background: var(--accent-hover);
-}
-
 .btn-primary:disabled,
 .btn:disabled {
   opacity: 0.5;
@@ -134,17 +130,26 @@ body {
   border: 1px solid var(--border);
 }
 
-.btn-secondary:hover {
-  background: #374151;
-}
-
 .btn-danger {
   background: var(--danger);
   color: #fff;
 }
 
-.btn-danger:hover {
-  background: var(--danger-hover);
+/* Hover colours only for hover-capable pointers. iOS Safari applies `:hover`
+   after a tap and keeps it until the next tap, so buttons changed their
+   colour on their own (the "Bestätigen" button mid-session). */
+@media (hover: hover) {
+  .btn-primary:hover {
+    background: var(--accent-hover);
+  }
+
+  .btn-secondary:hover {
+    background: #374151;
+  }
+
+  .btn-danger:hover {
+    background: var(--danger-hover);
+  }
 }
 
 .btn-large {

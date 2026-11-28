@@ -1,6 +1,19 @@
 import { states } from '../state/sessionMachine.js'
 import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
 
+/**
+ * Text of the confirm countdown. Exported so the running session can update
+ * just this line while the countdown ticks (`app.js`) instead of re-rendering
+ * the whole view – a full re-render four times per second replaced the
+ * "Bestätigen" button node and made its colour flicker on iOS.
+ */
+export function formatCountdownText(countdownRemaining) {
+  const seconds = Math.ceil(countdownRemaining / 1000)
+  return countdownRemaining > 0
+    ? `Wird in ${seconds} Sekunde${seconds === 1 ? '' : 'n'} gespeichert …`
+    : 'Ansage läuft …'
+}
+
 export function renderSessionView({
   machine,
   settings,
@@ -139,16 +152,12 @@ export function renderSessionView({
     // While the value is still being announced the countdown has not started
     // yet (countdownRemaining is 0) – show a speaking hint instead of a
     // misleading "0 seconds" countdown.
-    const countdownText =
-      countdownRemaining > 0
-        ? `Wird in ${Math.ceil(countdownRemaining / 1000)} Sekunde${Math.ceil(countdownRemaining / 1000) === 1 ? '' : 'n'} gespeichert …`
-        : 'Ansage läuft …'
     el.innerHTML = `
       ${header}
       <div class="confirm-display">
         <div class="confirm-label">Erkannte Distanz</div>
         <div class="confirm-value">${inputValue} <span class="target-unit">${unit}</span></div>
-        <div class="countdown">${countdownText}</div>
+        <div class="countdown" id="confirm-countdown">${formatCountdownText(countdownRemaining)}</div>
       </div>
       <div class="confirm-actions">
         <button type="button" class="btn btn-primary btn-large" id="confirm-shot">Bestätigen</button>

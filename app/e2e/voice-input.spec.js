@@ -42,6 +42,50 @@ test('recognized value is auto-confirmed after the countdown', async ({ page }) 
   await expect(page.locator('.numpad')).toBeVisible()
 })
 
+test('confirm button keeps one node and a steady colour during the countdown', async ({ page }) => {
+  await installVoiceMocks(page, ['dreiundsiebzig'])
+  await openSettings(page)
+  await addClub(page)
+  await enableVoice(page)
+  await startSession(page)
+
+  await expect(page.locator('.confirm-value')).toContainText('73', { timeout: 10000 })
+  // The specified countdown visual is present and running.
+  await expect(page.locator('.countdown')).toContainText('Wird in')
+
+  // Watch the confirm button while the countdown ticks: the node must not be
+  // replaced and its background colour must stay the same. A full re-render
+  // per countdown tick (every 250 ms) used to swap the button node, which made
+  // its colour flicker on iOS.
+  const observed = await page.evaluate(async () => {
+    const button = document.querySelector('#confirm-shot')
+    const backgrounds = new Set()
+    const countdownStart = document.querySelector('#confirm-countdown')?.textContent ?? ''
+
+    const sample = () => {
+      const current = document.querySelector('#confirm-shot')
+      if (current) backgrounds.add(getComputedStyle(current).backgroundColor)
+    }
+    const timer = setInterval(sample, 50)
+    sample()
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    clearInterval(timer)
+
+    return {
+      sameNode: document.querySelector('#confirm-shot') === button,
+      backgrounds: [...backgrounds],
+      countdownStart,
+      countdownEnd: document.querySelector('#confirm-countdown')?.textContent ?? '',
+    }
+  })
+
+  expect(observed.sameNode).toBe(true)
+  expect(observed.backgrounds).toHaveLength(1)
+  // The countdown visual itself keeps ticking (specified behaviour).
+  expect(observed.countdownEnd).not.toBe(observed.countdownStart)
+  expect(observed.countdownEnd).toMatch(/Wird in \d Sekunden gespeichert/)
+})
+
 test('unrecognized speech keeps listening and manual input available', async ({ page }) => {
   await installVoiceMocks(page, ['ähm das war nix verständliches'])
   await openSettings(page)

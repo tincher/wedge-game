@@ -7,7 +7,7 @@ import { randomInteger } from '../logic/randomTarget.js'
 import { convert } from '../logic/units.js'
 import { computeStats } from '../logic/stats.js'
 import { renderSetupView } from './setupView.js'
-import { renderSessionView } from './sessionView.js'
+import { renderSessionView, formatCountdownText } from './sessionView.js'
 import { renderConfigView, getVoiceStatusText } from './configView.js'
 import { renderStatsView } from './statsView.js'
 import { renderSessionsView } from './sessionsView.js'
@@ -290,6 +290,21 @@ export async function initApp(container) {
     const status = getAsrStatus()
     statusEl.textContent = getVoiceStatusText(status, state.settings)
     statusEl.classList.toggle('error', status?.state === VOICE_STATES.ERROR)
+  }
+
+  /**
+   * Updates the confirm countdown line in place. The countdown ticks four
+   * times per second; re-rendering the whole session view on every tick
+   * replaced the "Bestätigen" button node and made its colour flicker on iOS.
+   */
+  function updateCountdownInPlace() {
+    const countdownEl = container.querySelector?.('#confirm-countdown')
+    if (!countdownEl) {
+      render()
+      return
+    }
+    const text = formatCountdownText(state.countdownRemaining)
+    if (countdownEl.textContent !== text) countdownEl.textContent = text
   }
 
   function render() {
@@ -600,7 +615,7 @@ export async function initApp(container) {
     countdownInterval = setInterval(() => {
       state.countdownRemaining = Math.max(0, state.countdownRemaining - 250)
       if (state.machine.state === states.CONFIRMING_COUNTDOWN) {
-        render()
+        updateCountdownInPlace()
       }
     }, 250)
   }

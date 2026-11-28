@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { renderSessionView } from './sessionView.js'
+import { renderSessionView, formatCountdownText } from './sessionView.js'
 import { states } from '../state/sessionMachine.js'
 import { VOICE_STATES } from '../voice/voiceInput.js'
 
@@ -53,6 +53,22 @@ describe('sessionView', () => {
     })
     expect(el.textContent).toContain('Ansage läuft')
     expect(el.textContent).not.toContain('Wird in')
+  })
+
+  it('formats the countdown text and exposes it for in-place updates', () => {
+    expect(formatCountdownText(3000)).toBe('Wird in 3 Sekunden gespeichert …')
+    expect(formatCountdownText(1000)).toBe('Wird in 1 Sekunde gespeichert …')
+    expect(formatCountdownText(0)).toBe('Ansage läuft …')
+
+    // The running session updates only this node while the countdown ticks;
+    // its stable id keeps the "Bestätigen" button from being re-rendered.
+    const el = render({
+      machine: { state: states.CONFIRMING_COUNTDOWN, context: { session: { clubName: 'SW', mode: 'carry' }, targetDistance: 75, inputValue: '73' } },
+      countdownRemaining: 2000,
+    })
+    const countdown = el.querySelector('#confirm-countdown')
+    expect(countdown).not.toBeNull()
+    expect(countdown.textContent).toBe('Wird in 2 Sekunden gespeichert …')
   })
 
   it('shows voice listening status in awaiting-result', () => {
