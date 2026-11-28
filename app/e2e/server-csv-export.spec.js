@@ -64,7 +64,13 @@ test('server export requests /api/export with the bearer secret and downloads th
   await page.click('#export-server-csv')
   const download = await downloadPromise
 
-  expect(download.suggestedFilename()).toBe('wedge-server-all-sessions-2026-11-28.csv')
+  // The cross-origin response header is not exposed to the page, so the app
+  // falls back to the local date in the file name (see serverCsvExportService).
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`
+  expect(download.suggestedFilename()).toBe(`wedge-server-all-sessions-${today}.csv`)
   expect(await readDownloadText(download)).toBe(CSV_BODY)
 
   expect(requests).toHaveLength(1)
