@@ -438,6 +438,16 @@ body {
   text-align: center;
 }
 
+/* Which shell is really running (see src/buildInfo.js). Quiet, but always
+   visible in the index footer - it is the one-glance stale-PWA diagnostic. */
+.build-stamp {
+  display: inline-block;
+  padding-top: 8px;
+  font-size: 0.6875rem;
+  color: var(--placeholder);
+  opacity: 0.8;
+}
+
 .saved-feedback {
   margin: 0;
   min-height: 1.2em;

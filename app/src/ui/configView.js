@@ -1,6 +1,7 @@
 import { displayValue } from '../logic/units.js'
 import { normalizeServerUrl } from '../sync/syncService.js'
 import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
+import { getBuildStamp } from '../buildInfo.js'
 
 /**
  * Text of the voice model status line. Shared with the in-place updater in
@@ -149,7 +150,7 @@ function renderIndexView({ clubs, settings, onNavigate, onBack }) {
         </button>
       `).join('')}
     </nav>
-    <p id="settings-footer" class="settings-footer"></p>
+    <p id="settings-footer" class="settings-footer"><span class="build-stamp" id="build-stamp">Build: ${escapeHtml(getBuildStamp())}</span></p>
   `
 
   el.querySelectorAll('.settings-row').forEach((btn) => {
