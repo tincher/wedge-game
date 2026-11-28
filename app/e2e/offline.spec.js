@@ -28,13 +28,13 @@ test('service worker precaches app shell and works offline', async ({ page, cont
   // – Chromium retains the controller state across reloads. (The app may
   // reload itself once on controllerchange, see app.js.)
   await page.goto('/?relaunch=1')
-  await expect(page.getByRole('button', { name: 'Session starten' })).toBeVisible()
+  await expect(page.locator('#start-session')).toBeVisible()
   await page.waitForTimeout(1000)
 
   // Go offline and reload – the app shell must come from the SW precache.
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Session starten' })).toBeVisible()
+  await expect(page.locator('#start-session')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Einstellungen' })).toBeVisible()
   await expect(page.locator('.status-bar')).toContainText('Offline')
 
@@ -65,7 +65,7 @@ test('a stale session closes offline and a full session still works in flight mo
   // Same relaunch as above: a fresh top-level navigation lets the activated
   // worker control this document, so an offline reload is served from cache.
   await page.goto('/?relaunch=1')
-  await expect(page.getByRole('button', { name: 'Session starten' })).toBeVisible()
+  await expect(page.locator('#start-session')).toBeVisible()
   await page.waitForTimeout(1000)
 
   await openSettings(page)

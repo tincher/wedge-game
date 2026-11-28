@@ -164,12 +164,17 @@ test('the threshold names its stored unit and shows the equivalent in the displa
   await openSettings(page)
   await openUnit(page)
 
-  await expect(page.locator('#settings-threshold-label')).toHaveText('Fehlschlag-Schwelle (Meter)')
+  await expect(page.locator('#settings-threshold-label')).toHaveText('Toleranz (Meter)')
   await expect(page.locator('#settings-threshold-hint')).toContainText('Metern')
+  // The hint explains the hit term in one sentence (a session capability,
+  // shown where the default is configured).
+  await expect(page.locator('#settings-threshold-hint')).toContainText(
+    'Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht.'
+  )
   await expect(page.locator('#settings-threshold-converted')).toHaveText('Entspricht etwa 5,5 yd.')
 
   await page.selectOption('#settings-threshold-mode', 'percent')
-  await expect(page.locator('#settings-threshold-label')).toHaveText('Fehlschlag-Schwelle (%)')
+  await expect(page.locator('#settings-threshold-label')).toHaveText('Toleranz (%)')
   await expect(page.locator('#settings-threshold-converted')).toBeHidden()
 })
 

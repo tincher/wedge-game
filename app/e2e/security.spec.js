@@ -57,10 +57,10 @@ function escapeRegExp(value) {
 /** First load creates the database; seed afterwards, then reload into it. */
 async function loadAndSeed(page, data) {
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Session starten' })).toBeVisible()
+  await expect(page.locator('#start-session')).toBeVisible()
   await seedSecurityData(page, data)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Session starten' })).toBeVisible()
+  await expect(page.locator('#start-session')).toBeVisible()
 }
 
 function collectErrors(page) {
@@ -194,7 +194,7 @@ test('CSP blockiert einen manuell eingeschleusten Inline-Handler', async ({ page
   })
 
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Session starten' })).toBeVisible()
+  await expect(page.locator('#start-session')).toBeVisible()
 
   // Am Escaping vorbei direkt ins DOM: die CSP muss den Handler stoppen.
   await page.evaluate(() => {

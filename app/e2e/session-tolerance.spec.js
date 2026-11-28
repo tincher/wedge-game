@@ -34,6 +34,14 @@ async function backToSetup(page) {
   await expect(page.locator('.setup-view')).toBeVisible()
 }
 
+// The tolerance left the critical path: its fields only exist behind
+// "Toleranz ändern" (pre-shot card). The read-only row always names the value.
+async function openTolerance(page) {
+  await expect(page.locator('#tolerance-readonly')).toContainText('Toleranz')
+  await page.click('#tolerance-disclosure')
+  await expect(page.locator('#tolerance-fields')).toBeVisible()
+}
+
 async function enterShot(page, value) {
   for (const digit of String(value)) {
     await page.click(`.numpad-key[data-key="${digit}"]`)
@@ -78,6 +86,9 @@ test('settings threshold mode is pre-filled into the session setup', async ({ pa
 
   await backToSetup(page)
   await expect(page.locator('.setup-view')).toBeVisible()
+  // The card names the default as a read-only line; the fields carry it too.
+  await expect(page.locator('#tolerance-display')).toHaveText('10 %')
+  await openTolerance(page)
   await expect(page.locator('#tolerance-mode')).toHaveValue('percent')
   await expect(page.locator('#tolerance-value')).toHaveValue('10')
   await expect(page.locator('#tolerance-unit')).toHaveText('%')
@@ -91,6 +102,7 @@ test('setup override changes only the session, not the settings', async ({ page 
   await setThresholdSettings(page, { mode: 'percent', value: 10 })
 
   await backToSetup(page)
+  await openTolerance(page)
   await page.fill('#tolerance-value', '5')
   await startSessionFromSetup(page)
 
@@ -159,6 +171,7 @@ test('session threshold survives a reload', async ({ page }) => {
   await setThresholdSettings(page, { mode: 'percent', value: 10 })
 
   await backToSetup(page)
+  await openTolerance(page)
   await page.fill('#tolerance-value', '5')
   await startSessionFromSetup(page)
 

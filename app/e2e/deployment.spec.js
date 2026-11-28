@@ -89,7 +89,7 @@ test('liefert App-Shell, Service Worker und Vosk-Modell aus dem Container', asyn
   expect(model.headers()['content-type']).toContain('zip')
 
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Session starten' })).toBeVisible()
+  await expect(page.locator('#start-session')).toBeVisible()
 
   await page.waitForFunction(
     async () => {
@@ -103,12 +103,12 @@ test('liefert App-Shell, Service Worker und Vosk-Modell aus dem Container', asyn
   // (wie beim Relaunch einer Home-Screen-PWA). Kurz warten: die App lädt
   // sich bei controllerchange ggf. selbst einmal neu.
   await page.goto('/?relaunch=1')
-  await expect(page.getByRole('button', { name: 'Session starten' })).toBeVisible()
+  await expect(page.locator('#start-session')).toBeVisible()
   await page.waitForTimeout(1000)
 
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Session starten' })).toBeVisible()
+  await expect(page.locator('#start-session')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Einstellungen' })).toBeVisible()
   await expect(page.locator('.status-bar')).toContainText('Offline')
 })

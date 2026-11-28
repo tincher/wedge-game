@@ -457,25 +457,25 @@ test('the setup header stays on one line at 390 and 320 px', async ({ page }) =>
     const box = await header.boundingBox()
     expect(Math.abs(box.height - 57)).toBeLessThanOrEqual(1)
 
+    // The header carries only the title: navigation moved to the footer.
+    await expect(header.locator('button')).toHaveCount(0)
+
     const heading = page.locator('.setup-view .view-header h1')
     await expect(heading).toBeVisible()
-    // The accessible name stays complete even when the ellipsis truncates the
-    // visible text.
     await expect(heading).toHaveAccessibleName('Neue Session')
     expect(await heading.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('nowrap')
-    expect(await heading.evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis')
     const headingBox = await heading.boundingBox()
     // One line, not a header that grew to 75 px through wrapping.
     expect(headingBox.height).toBeLessThan(40)
+    // Full title at both widths – the setup no longer has to shrink for two
+    // header actions (spec: "vollständig lesbar und einzeilig").
+    expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
 
-    // At the phone width the title still fits without truncation; the narrow
-    // width below is allowed to shorten it with the ellipse.
-    if (width === 390) {
-      expect(
-        await heading.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
-      ).toBe(true)
-    }
-
+    // "Sessions" and "Einstellungen" are secondary footer actions under the
+    // primary action, fully inside the viewport and at least 44 px high.
+    const startBox = page.locator('#start-session')
+    await expect(startBox).toBeVisible()
+    const startBounding = await startBox.boundingBox()
     for (const [id, label] of [
       ['#open-sessions', 'Sessions'],
       ['#open-config', 'Einstellungen'],
@@ -484,9 +484,11 @@ test('the setup header stays on one line at 390 and 320 px', async ({ page }) =>
       await expect(action).toBeVisible()
       await expect(action).toHaveText(label)
       const actionBox = await action.boundingBox()
+      expect(actionBox.height).toBeGreaterThanOrEqual(44)
       // Fully visible inside the viewport, not clipped by the narrow width.
       expect(actionBox.x).toBeGreaterThanOrEqual(0)
       expect(actionBox.x + actionBox.width).toBeLessThanOrEqual(width)
+      expect(actionBox.y).toBeGreaterThanOrEqual(startBounding.y + startBounding.height)
       expect(
         await action.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
       ).toBe(true)

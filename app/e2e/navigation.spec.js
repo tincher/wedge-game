@@ -93,7 +93,7 @@ test('a deep link works offline from the service-worker precache', async ({ page
   // A fresh top-level navigation lets the activated worker take control (the
   // generated SW has no clients.claim(), same as app/e2e/offline.spec.js).
   await page.goto('/?relaunch=1')
-  await expect(page.getByRole('button', { name: 'Session starten' })).toBeVisible()
+  await expect(page.locator('#start-session')).toBeVisible()
   await page.waitForTimeout(1000)
 
   await context.setOffline(true)
