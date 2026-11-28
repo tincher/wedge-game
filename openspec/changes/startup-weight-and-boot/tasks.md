@@ -31,5 +31,5 @@
 
 ## 6. Gate
 
-- [ ] 6.1 `cd app && npm run build && npm run test:e2e && npm test` — Build exit 0, E2E 0 failures (inklusive `startup.spec.js`), Vitest grün.
-- [ ] 6.2 `openspec validate startup-weight-and-boot --strict` erfolgreich; Verifikation: Exit 0.
+- [x] 6.1 `cd app && npm run build && npm run test:e2e && npm test` — Build exit 0, E2E 0 failures (inklusive `startup.spec.js`), Vitest grün.
+- [x] 6.2 `openspec validate startup-weight-and-boot --strict` erfolgreich; Verifikation: Exit 0.
