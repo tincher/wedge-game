@@ -7,7 +7,7 @@ import { randomInteger } from '../logic/randomTarget.js'
 import { convert } from '../logic/units.js'
 import { computeStats } from '../logic/stats.js'
 import { computeHistoryStats } from '../logic/historyStats.js'
-import { renderSetupView } from './setupView.js'
+import { renderSetupView, resolveSetupDefaults } from './setupView.js'
 import { renderSessionView, formatCountdownText } from './sessionView.js'
 import {
   renderConfigView,
@@ -90,6 +90,12 @@ export async function initApp(container) {
     machine: createMachine(),
     clubs: [],
     settings: null,
+    // Pre-shot card state. It lives here, not in the DOM, so a re-render (an
+    // online-status change, a sync error) keeps the selection.
+    setup: null,
+    // True between the tap on the primary action and the session view; makes a
+    // second tap while the target is announced a no-op.
+    starting: false,
     sessionShots: [],
     sessions: [],
     historyStats: null,
@@ -290,6 +296,9 @@ export async function initApp(container) {
       // capture, so a fresh session start is not duplicated).
       startVoiceCaptureIfEnabled()
     } else {
+      if (previousView !== 'setup' || !state.setup) {
+        await loadSetupState()
+      }
       state.view = 'setup'
     }
 
@@ -301,6 +310,30 @@ export async function initApp(container) {
     const [clubs, settings] = await Promise.all([getAllClubs(), getSettings()])
     state.clubs = clubs
     state.settings = settings
+  }
+
+  /**
+   * Defaults of the pre-shot card: the last completed session wins, then the
+   * club of the most recent session, then the first club (see setupView).
+   * Loaded whenever the setup is entered, so a newly created club or a
+   * just-ended session is reflected; a plain re-render of the same screen keeps
+   * the user's edits (the model lives in `state.setup`).
+   */
+  async function loadSetupState() {
+    const sessions = await getAllSessions()
+    const newestFirst = [...sessions].sort((a, b) =>
+      String(b.startedAt ?? '').localeCompare(String(a.startedAt ?? ''))
+    )
+    // "Letzte Session" means the last session with an end; no other product
+    // definition (docs/setup-critique-roadmap.md §1).
+    const lastSession = newestFirst.find((session) => session?.endedAt) ?? null
+    const lastUsedClubId = newestFirst.find((session) => session?.clubId)?.clubId ?? null
+    state.setup = resolveSetupDefaults({
+      clubs: state.clubs,
+      settings: state.settings,
+      lastSession,
+      lastClubId: lastUsedClubId,
+    })
   }
 
   /**
@@ -794,9 +827,15 @@ export async function initApp(container) {
     if (state.view === 'setup' || state.machine.state === states.SETUP) {
       container.appendChild(
         renderSetupView({
+          setup: state.setup,
           clubs: state.clubs,
           settings: state.settings,
+          starting: state.starting,
+          onSetupChange: (next) => {
+            state.setup = next
+          },
           onStartSession: handleStartSession,
+          onCreateClub: () => navigateConfig('clubs'),
           onOpenConfig: () => {
             return openConfig()
           },
@@ -1263,57 +1302,71 @@ export async function initApp(container) {
   }
 
   async function handleStartSession({ clubId, rangeMin, rangeMax, mode, toleranceMode, tolerance }) {
-    await run(
-      (async () => {
-        const club = state.clubs.find((c) => c.id === clubId)
-        const targetDistance = randomInteger(rangeMin, rangeMax)
+    // A second tap while the target is announced must not create a second
+    // session (spec: "Start ist gegen Doppeltipp geschützt"). The setup has
+    // already switched its action to "Startet …" (disabled, aria-busy).
+    if (state.starting) return
+    state.starting = true
+    if (state.view === 'setup') render()
+    try {
+      await run(
+        (async () => {
+          const club = state.clubs.find((c) => c.id === clubId)
+          if (!club) throw new Error('Schläger nicht gefunden')
+          const targetDistance = randomInteger(rangeMin, rangeMax)
 
-        // Resolve the failure threshold for this session. An explicit setup
-        // override is already in the session unit (absolute) or percent.
-        // Otherwise the settings default applies: absolute values are
-        // converted exactly into the session unit (no rounding); percent
-        // values are unit-independent.
-        const sessionUnit = state.settings.unit
-        const sessionToleranceMode = toleranceMode ?? state.settings.thresholdMode ?? 'absolute'
-        const sessionTolerance =
-          tolerance ??
-          (sessionToleranceMode === 'percent'
-            ? state.settings.threshold
-            : convert(state.settings.threshold, state.settings.thresholdUnit, sessionUnit))
+          // Resolve the failure threshold for this session. An explicit setup
+          // override is already in the session unit (absolute) or percent.
+          // Otherwise the settings default applies: absolute values are
+          // converted exactly into the session unit (no rounding); percent
+          // values are unit-independent.
+          const sessionUnit = state.settings.unit
+          const sessionToleranceMode = toleranceMode ?? state.settings.thresholdMode ?? 'absolute'
+          const sessionTolerance =
+            tolerance ??
+            (sessionToleranceMode === 'percent'
+              ? state.settings.threshold
+              : convert(state.settings.threshold, state.settings.thresholdUnit, sessionUnit))
 
-        // Unlock the shared feedback AudioContext inside the user gesture.
-        unlockFeedbackAudio()
+          // Unlock the shared feedback AudioContext inside the user gesture.
+          unlockFeedbackAudio()
 
-        // Initialize and perform first TTS synchronously inside the user
-        // gesture for iOS Safari, and wait for the announcement to finish
-        // before activating the microphone. Starting getUserMedia while TTS is
-        // speaking makes iOS switch the audio session to record mode, which
-        // silences the announcement and can kill the just-started recorder.
-        await announceTarget(targetDistance)
+          // Initialize and perform first TTS synchronously inside the user
+          // gesture for iOS Safari, and wait for the announcement to finish
+          // before activating the microphone. Starting getUserMedia while TTS is
+          // speaking makes iOS switch the audio session to record mode, which
+          // silences the announcement and can kill the just-started recorder.
+          await announceTarget(targetDistance)
 
-        const session = await createSession({
-          clubId: club.id,
-          clubName: club.name,
-          mode,
-          rangeMin,
-          rangeMax,
-          unit: sessionUnit,
-          toleranceMode: sessionToleranceMode,
-          tolerance: sessionTolerance,
-          toleranceUnit: sessionUnit,
-        })
-        state.machine = transition(createMachine(), {
-          type: 'startSession',
-          session,
-          targetDistance,
-        })
-        // Hands-free: immediately switch to input mode and start listening.
-        state.machine = transition(state.machine, { type: 'beginInput' })
-        state.sessionShots = []
-        startVoiceCaptureIfEnabled()
-        await router.navigate({ view: 'session', sessionId: session.id })
-      })()
-    )
+          const session = await createSession({
+            clubId: club.id,
+            clubName: club.name,
+            mode,
+            rangeMin,
+            rangeMax,
+            unit: sessionUnit,
+            toleranceMode: sessionToleranceMode,
+            tolerance: sessionTolerance,
+            toleranceUnit: sessionUnit,
+          })
+          state.machine = transition(createMachine(), {
+            type: 'startSession',
+            session,
+            targetDistance,
+          })
+          // Hands-free: immediately switch to input mode and start listening.
+          state.machine = transition(state.machine, { type: 'beginInput' })
+          state.sessionShots = []
+          startVoiceCaptureIfEnabled()
+          await router.navigate({ view: 'session', sessionId: session.id })
+        })()
+      )
+    } finally {
+      // Success navigates away; a failure (announcement, database) returns the
+      // setup to its normal action so the user can retry.
+      state.starting = false
+      if (state.view === 'setup') render()
+    }
   }
 
   async function handleConfirmShot() {

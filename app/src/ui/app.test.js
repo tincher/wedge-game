@@ -63,14 +63,18 @@ vi.mock('../logic/stats.js', () => ({
   isWithinTolerance: vi.fn(() => true),
 }))
 
-vi.mock('./setupView.js', () => ({
-  renderSetupView: vi.fn((props) => {
-    capturedSetupViewProps = props
-    const el = document.createElement('div')
-    el.id = 'setup-view'
-    return el
-  }),
-}))
+vi.mock('./setupView.js', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    renderSetupView: vi.fn((props) => {
+      capturedSetupViewProps = props
+      const el = document.createElement('div')
+      el.id = 'setup-view'
+      return el
+    }),
+  }
+})
 
 let capturedSessionsViewProps = null
 
@@ -301,6 +305,7 @@ describe('app', () => {
     mockShots.length = 0
     mockShotId = 0
     mockSessions.length = 0
+    sessionsRepo.createSession.mockClear()
     sessionsRepo.closeStaleSessions.mockClear()
     settingsRepo.updateSettings.mockClear()
     settingsRepo.getSettings.mockReset()
@@ -398,6 +403,123 @@ describe('app', () => {
 
     expect(continuousCaptureOptions.length).toBe(1)
     expect(continuousCaptureActive).toBe(true)
+  })
+
+  it('pre-fills the card from the last completed session', async () => {
+    mockSessions.push(
+      {
+        id: 'session-old',
+        clubId: 'club-1',
+        clubName: 'SW',
+        mode: 'carry',
+        rangeMin: 60,
+        rangeMax: 110,
+        unit: 'yd',
+        toleranceMode: 'absolute',
+        tolerance: 5,
+        toleranceUnit: 'yd',
+        startedAt: '2026-11-20T10:00:00.000Z',
+        endedAt: '2026-11-20T10:30:00.000Z',
+      },
+      {
+        id: 'session-new',
+        clubId: 'club-1',
+        clubName: 'SW',
+        mode: 'total',
+        rangeMin: 130,
+        rangeMax: 145,
+        unit: 'yd',
+        toleranceMode: 'absolute',
+        tolerance: 8,
+        toleranceUnit: 'yd',
+        startedAt: '2026-11-27T10:00:00.000Z',
+        endedAt: '2026-11-27T10:30:00.000Z',
+      }
+    )
+
+    await initApp(container)
+
+    expect(capturedSetupViewProps.setup).toMatchObject({
+      clubId: 'club-1',
+      rangeMin: 130,
+      rangeMax: 145,
+      mode: 'total',
+      toleranceMode: 'absolute',
+      tolerance: 8,
+      origin: 'last-session',
+    })
+  })
+
+  it('falls back to the club of the most recent open session', async () => {
+    clubsRepo.getAllClubs.mockResolvedValueOnce([
+      { id: 'club-1', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd' },
+      { id: 'club-2', name: 'PW', minDistance: 90, maxDistance: 120, unit: 'yd' },
+    ])
+    mockSessions.push({
+      id: 'session-open',
+      clubId: 'club-2',
+      clubName: 'PW',
+      mode: 'total',
+      rangeMin: 90,
+      rangeMax: 120,
+      unit: 'yd',
+      startedAt: '2026-11-27T10:00:00.000Z',
+      endedAt: null,
+    })
+
+    await initApp(container)
+
+    expect(capturedSetupViewProps.setup).toMatchObject({
+      clubId: 'club-2',
+      rangeMin: 90,
+      rangeMax: 120,
+      mode: 'carry',
+      origin: 'club',
+    })
+  })
+
+  it('falls back to the first club when the last session club was deleted', async () => {
+    mockSessions.push({
+      id: 'session-old',
+      clubId: 'club-deleted',
+      clubName: 'Altes Eisen',
+      mode: 'total',
+      rangeMin: 30,
+      rangeMax: 40,
+      unit: 'yd',
+      toleranceMode: 'absolute',
+      tolerance: 4,
+      toleranceUnit: 'yd',
+      startedAt: '2026-11-27T10:00:00.000Z',
+      endedAt: '2026-11-27T10:30:00.000Z',
+    })
+
+    await initApp(container)
+
+    expect(capturedSetupViewProps.setup).toMatchObject({
+      clubId: 'club-1',
+      rangeMin: 60,
+      rangeMax: 110,
+      origin: 'club',
+    })
+  })
+
+  it('creates exactly one session when the primary action is tapped twice', async () => {
+    await initApp(container)
+    const payload = { clubId: 'club-1', rangeMin: 60, rangeMax: 110, mode: 'carry' }
+    const onStartSession = capturedSetupViewProps.onStartSession
+
+    onStartSession(payload)
+    // The action is already in its starting state and a second tap must be a
+    // no-op (spec: "Start ist gegen Doppeltipp geschützt").
+    expect(capturedSetupViewProps.starting).toBe(true)
+    onStartSession(payload)
+
+    await vi.waitFor(() => {
+      if (capturedSessionViewProps === null) throw new Error('session view not rendered yet')
+    })
+    expect(sessionsRepo.createSession).toHaveBeenCalledTimes(1)
+    expect(mockSessions).toHaveLength(1)
   })
 
   it('stores the settings threshold converted exactly into the session unit', async () => {

@@ -1,15 +1,28 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { renderSetupView } from './setupView.js'
+import {
+  clubRangeInUnit,
+  formatToleranceValue,
+  parseNumberInput,
+  renderSetupView,
+  resolveSetupDefaults,
+  settingsToleranceBase,
+  setupDiffersFromDefaults,
+  toleranceDisplayText,
+  validateSetupValues,
+} from './setupView.js'
 
 const club = { id: 'club-1', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd' }
+const secondClub = { id: 'club-2', name: 'Eisen 7', minDistance: 130, maxDistance: 145, unit: 'yd' }
+const settings = { unit: 'yd', thresholdMode: 'absolute', threshold: 5, thresholdUnit: 'm' }
 
 function render(overrides = {}) {
   return renderSetupView({
     clubs: [club],
-    settings: { unit: 'yd', thresholdMode: 'absolute', threshold: 5, thresholdUnit: 'm' },
+    settings,
     onStartSession: vi.fn(),
     onOpenConfig: vi.fn(),
     onOpenSessions: vi.fn(),
+    onCreateClub: vi.fn(),
     ...overrides,
   })
 }
@@ -18,92 +31,485 @@ function start(el) {
   el.querySelector('#start-session').click()
 }
 
+function openTolerance(el) {
+  el.querySelector('#tolerance-disclosure').click()
+}
+
+function setRange(el, min, max) {
+  el.querySelector('#range-min').value = String(min)
+  el.querySelector('#range-max').value = String(max)
+  el.querySelector('#range-min').dispatchEvent(new Event('input'))
+  el.querySelector('#range-max').dispatchEvent(new Event('input'))
+}
+
 afterEach(() => {
+  document.body.innerHTML = ''
   vi.restoreAllMocks()
 })
 
-describe('setupView tolerance override', () => {
-  it('pre-fills the settings default in the session unit', () => {
-    const el = render()
+describe('resolveSetupDefaults', () => {
+  it('uses the last completed session with its club, range, mode and tolerance', () => {
+    const setup = resolveSetupDefaults({
+      clubs: [club, secondClub],
+      settings,
+      lastSession: {
+        clubId: 'club-2',
+        rangeMin: 130,
+        rangeMax: 145,
+        unit: 'yd',
+        mode: 'total',
+        toleranceMode: 'absolute',
+        tolerance: 5,
+        toleranceUnit: 'yd',
+        endedAt: '2026-11-27T10:00:00.000Z',
+      },
+    })
 
+    expect(setup.clubId).toBe('club-2')
+    expect(setup.rangeMin).toBe(130)
+    expect(setup.rangeMax).toBe(145)
+    expect(setup.mode).toBe('total')
+    expect(setup.toleranceMode).toBe('absolute')
+    expect(setup.tolerance).toBe(5)
+    expect(setup.origin).toBe('last-session')
+    expect(setupDiffersFromDefaults(setup)).toEqual({ range: false, tolerance: false })
+  })
+
+  it('falls back to the club of the most recent session when none is completed', () => {
+    const setup = resolveSetupDefaults({
+      clubs: [club, secondClub],
+      settings,
+      lastSession: null,
+      lastClubId: 'club-2',
+    })
+
+    expect(setup.clubId).toBe('club-2')
+    expect(setup.rangeMin).toBe(130)
+    expect(setup.rangeMax).toBe(145)
+    expect(setup.mode).toBe('carry')
+    expect(setup.origin).toBe('club')
+  })
+
+  it('falls back to the first club when the last session club was deleted', () => {
+    const setup = resolveSetupDefaults({
+      clubs: [club, secondClub],
+      settings,
+      lastSession: { clubId: 'club-deleted', rangeMin: 30, rangeMax: 40, unit: 'yd', endedAt: 'x' },
+      lastClubId: 'club-deleted',
+    })
+
+    expect(setup.clubId).toBe('club-1')
+    expect(setup.rangeMin).toBe(60)
+    expect(setup.rangeMax).toBe(110)
+    expect(setup.origin).toBe('club')
+  })
+
+  it('converts the tolerance default exactly into the display unit', () => {
+    const setup = resolveSetupDefaults({ clubs: [club], settings })
+    expect(setup.toleranceMode).toBe('absolute')
+    expect(setup.tolerance).toBeCloseTo(5 / 0.9144, 10)
+    expect(toleranceDisplayText({ mode: setup.toleranceMode, value: setup.tolerance, unit: 'yd' })).toBe(
+      '5,5 yd'
+    )
+  })
+
+  it('keeps a percent default as a percent value', () => {
+    const setup = resolveSetupDefaults({
+      clubs: [club],
+      settings: { ...settings, thresholdMode: 'percent', threshold: 7.5 },
+    })
+    expect(setup.toleranceMode).toBe('percent')
+    expect(setup.tolerance).toBe(7.5)
+  })
+
+  it('marks the card empty without clubs', () => {
+    const setup = resolveSetupDefaults({ clubs: [], settings })
+    expect(setup.empty).toBe(true)
+    expect(setup.clubId).toBeNull()
+  })
+})
+
+describe('setup model helpers', () => {
+  it('formats the tolerance with at most one decimal place', () => {
+    expect(formatToleranceValue(5 / 0.9144, 'yd')).toBe('5,5 yd')
+    expect(formatToleranceValue(5, 'yd')).toBe('5 yd')
+    expect(formatToleranceValue(7.5, '%')).toBe('7,5 %')
+  })
+
+  it('converts a club range into the display unit', () => {
+    const metres = { ...club, minDistance: 55, maxDistance: 100, unit: 'm' }
+    expect(clubRangeInUnit(metres, 'yd')).toEqual({ min: 60, max: 109 })
+  })
+
+  it('detects an adjusted range and an adjusted tolerance', () => {
+    const setup = resolveSetupDefaults({ clubs: [club], settings })
+    expect(setupDiffersFromDefaults(setup)).toEqual({ range: false, tolerance: false })
+
+    expect(setupDiffersFromDefaults({ ...setup, rangeMax: 100 })).toEqual({
+      range: true,
+      tolerance: false,
+    })
+    expect(setupDiffersFromDefaults({ ...setup, toleranceMode: 'percent', tolerance: 5 })).toEqual({
+      range: false,
+      tolerance: true,
+    })
+  })
+
+  it('accepts a decimal comma as separator and never drops it', () => {
+    expect(parseNumberInput('12,5')).toEqual({ ok: true, value: 12.5 })
+    expect(parseNumberInput('12.5')).toEqual({ ok: true, value: 12.5 })
+    expect(parseNumberInput('12,5,5')).toEqual({ ok: false, reason: 'format' })
+    expect(parseNumberInput('')).toEqual({ ok: false, reason: 'empty' })
+  })
+
+  it('keeps the exact settings default when nothing was edited', () => {
+    expect(settingsToleranceBase(settings).value).toBeCloseTo(5 / 0.9144, 10)
+  })
+})
+
+describe('validateSetupValues', () => {
+  const base = { rangeMinRaw: '60', rangeMaxRaw: '110', toleranceMode: 'absolute', toleranceRaw: '5' }
+
+  it('accepts valid values', () => {
+    expect(validateSetupValues(base).valid).toBe(true)
+    expect(validateSetupValues({ ...base, toleranceMode: 'percent', toleranceRaw: '7,5' }).valid).toBe(true)
+  })
+
+  it('rejects an empty range', () => {
+    const result = validateSetupValues({ ...base, rangeMinRaw: '' })
+    expect(result.valid).toBe(false)
+    expect(result.field).toBe('range-min')
+  })
+
+  it('rejects zero', () => {
+    const result = validateSetupValues({ ...base, rangeMaxRaw: '0' })
+    expect(result.valid).toBe(false)
+    expect(result.field).toBe('range-max')
+    expect(result.message).toContain('größer als 0')
+  })
+
+  it('rejects Min >= Max', () => {
+    const result = validateSetupValues({ ...base, rangeMinRaw: '200', rangeMaxRaw: '150' })
+    expect(result.valid).toBe(false)
+    expect(result.field).toBe('range-max')
+    expect(result.message).toBe('Min muss kleiner als Max sein.')
+  })
+
+  it('rejects a non-integer range', () => {
+    const result = validateSetupValues({ ...base, rangeMinRaw: '60.5' })
+    expect(result.valid).toBe(false)
+    expect(result.message).toContain('ganze Zahl')
+  })
+
+  it('rejects a comma in the absolute tolerance instead of reinterpreting it', () => {
+    const result = validateSetupValues({ ...base, toleranceRaw: '5,5' })
+    expect(result.valid).toBe(false)
+    expect(result.field).toBe('tolerance')
+    expect(result.message).toContain('ganze Zahl')
+  })
+
+  it('rejects more than 250 with voice input and names the limit', () => {
+    const result = validateSetupValues({ ...base, rangeMaxRaw: '300', maxRange: 250, voiceEnabled: true })
+    expect(result.valid).toBe(false)
+    expect(result.message).toContain('250')
+    expect(result.message).toContain('Spracheingabe')
+  })
+
+  it('allows up to 999 without voice input', () => {
+    expect(validateSetupValues({ ...base, rangeMaxRaw: '300', maxRange: 999 }).valid).toBe(true)
+  })
+
+  it('skips the tolerance check for the untouched exact default', () => {
+    expect(
+      validateSetupValues({ ...base, toleranceRaw: '5,5', toleranceEdited: false }).valid
+    ).toBe(true)
+  })
+})
+
+describe('renderSetupView card', () => {
+  it('renders origin, club, range as display number, facts and the action', () => {
+    const el = render({
+      clubs: [secondClub],
+      setup: resolveSetupDefaults({
+        clubs: [secondClub],
+        settings,
+        lastSession: {
+          clubId: 'club-2',
+          rangeMin: 130,
+          rangeMax: 145,
+          unit: 'yd',
+          mode: 'carry',
+          toleranceMode: 'absolute',
+          tolerance: 5,
+          toleranceUnit: 'yd',
+          endedAt: 'x',
+        },
+      }),
+    })
+
+    expect(el.querySelector('#setup-origin').hidden).toBe(false)
+    expect(el.querySelector('#setup-origin').textContent).toBe('Wie letzte Session')
+    expect(el.querySelector('#setup-club-name').textContent).toBe('Eisen 7')
+    expect(el.querySelector('#setup-range-value').textContent).toBe('130–145')
+    expect(el.querySelector('#setup-range-unit').textContent).toBe('yd')
+    expect(el.querySelector('#setup-facts').textContent).toBe('Carry · Toleranz ±5 yd')
+    expect(el.querySelector('#tolerance-display').textContent).toBe('5 yd')
+    expect(el.querySelector('#start-session').textContent).toBe('Session starten')
+    // Footer navigation, not header actions.
+    expect(el.querySelector('#open-sessions').textContent).toBe('Sessions')
+    expect(el.querySelector('#open-config').textContent).toBe('Einstellungen')
+    expect(el.querySelector('.view-header #open-sessions')).toBeNull()
+    expect(el.querySelector('.view-header #open-config')).toBeNull()
+  })
+
+  it('hides the origin for the club fallback and voices the mode as a radio group', () => {
+    const el = render()
+    expect(el.querySelector('#setup-origin').hidden).toBe(true)
+    const group = el.querySelector('.segment-group')
+    expect(group.getAttribute('role')).toBe('radiogroup')
+    expect(group.getAttribute('aria-labelledby')).toBe('mode-label')
+    expect(el.querySelector('#mode-label').textContent).toBe('Modus')
+    expect(el.querySelectorAll('input[name="mode"]')).toHaveLength(2)
+    expect(el.querySelector('input[name="mode"][value="carry"]').checked).toBe(true)
+
+    const total = el.querySelector('input[name="mode"][value="total"]')
+    total.checked = true
+    total.dispatchEvent(new Event('change'))
+    expect(el.querySelector('#setup-facts').textContent).toContain('Total')
+  })
+
+  it('starts with the displayed range, mode and exact tolerance', () => {
+    const onStartSession = vi.fn()
+    const el = render({ onStartSession })
+
+    start(el)
+
+    expect(onStartSession).toHaveBeenCalledWith({
+      clubId: 'club-1',
+      rangeMin: 60,
+      rangeMax: 110,
+      mode: 'carry',
+      toleranceMode: 'absolute',
+      // The exact converted settings value, not the rounded display 5,5.
+      tolerance: 5 / 0.9144,
+    })
+  })
+
+  it('keeps the model in app state on every change', () => {
+    const onSetupChange = vi.fn()
+    const el = render({ onSetupChange })
+
+    el.querySelector('#range-disclosure').click()
+    setRange(el, '70', '120')
+
+    expect(onSetupChange).toHaveBeenCalled()
+    expect(onSetupChange.mock.lastCall[0]).toMatchObject({ rangeMin: 70, rangeMax: 120 })
+  })
+
+  it('switching the club resets range, mode and tolerance and drops the origin', () => {
+    const onSetupChange = vi.fn()
+    const el = render({
+      clubs: [club, secondClub],
+      onSetupChange,
+      setup: resolveSetupDefaults({
+        clubs: [club, secondClub],
+        settings,
+        lastSession: {
+          clubId: 'club-1',
+          rangeMin: 50,
+          rangeMax: 100,
+          unit: 'yd',
+          mode: 'total',
+          toleranceMode: 'absolute',
+          tolerance: 8,
+          toleranceUnit: 'yd',
+          endedAt: 'x',
+        },
+      }),
+    })
+
+    el.querySelector('#club-disclosure').click()
+    const select = el.querySelector('#club-select')
+    select.value = 'club-2'
+    select.dispatchEvent(new Event('change'))
+
+    expect(el.querySelector('#setup-origin').hidden).toBe(true)
+    expect(el.querySelector('#setup-club-name').textContent).toBe('Eisen 7')
+    expect(el.querySelector('#setup-range-value').textContent).toBe('130–145')
+    expect(el.querySelector('#setup-facts').textContent).toBe('Carry · Toleranz ±5,5 yd')
+    expect(el.querySelector('#range-min').value).toBe('130')
+    expect(onSetupChange.mock.lastCall[0]).toMatchObject({
+      clubId: 'club-2',
+      rangeMin: 130,
+      rangeMax: 145,
+      mode: 'carry',
+      origin: 'club',
+    })
+  })
+
+  it('marks an adjusted range and resets it to the club range', () => {
+    const el = render()
+    el.querySelector('#range-disclosure').click()
+    setRange(el, 70, 120)
+
+    expect(el.querySelector('#range-adjust').hidden).toBe(false)
+    expect(el.querySelector('#range-adjust').textContent).toContain('angepasst')
+    expect(el.querySelector('#range-adjust').textContent).toContain('zurücksetzen')
+
+    el.querySelector('#range-reset').click()
+
+    expect(el.querySelector('#range-adjust').hidden).toBe(true)
+    expect(el.querySelector('#range-min').value).toBe('60')
+    expect(el.querySelector('#range-max').value).toBe('110')
+    expect(el.querySelector('#setup-range-value').textContent).toBe('60–110')
+  })
+
+  it('keeps the open disclosure in the model so a re-render stays open', () => {
+    const onSetupChange = vi.fn()
+    const el = render({ onSetupChange })
+    el.querySelector('#range-disclosure').click()
+
+    const model = onSetupChange.mock.lastCall[0]
+    expect(model.rangeOpened).toBe(true)
+
+    const again = render({ setup: model })
+    expect(again.querySelector('#range-fields').hidden).toBe(false)
+    expect(again.querySelector('#range-disclosure').getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('shows the exact tolerance read-only and opens the fields on demand', () => {
+    const el = render()
+    const fields = el.querySelector('#tolerance-fields')
+    expect(fields.hidden).toBe(true)
+    expect(el.querySelector('#tolerance-display').textContent).toBe('5,5 yd')
+    expect(el.querySelector('#tolerance-readonly').textContent).toContain('Toleranz')
+
+    openTolerance(el)
+
+    const button = el.querySelector('#tolerance-disclosure')
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(button.getAttribute('aria-controls')).toBe('tolerance-fields')
+    expect(fields.hidden).toBe(false)
     expect(el.querySelector('#tolerance-mode').value).toBe('absolute')
-    // 5 m displayed in yards (rounded for the input) …
-    expect(el.querySelector('#tolerance-value').value).toBe('5')
+    expect(el.querySelector('#tolerance-value').value).toBe('5,5')
     expect(el.querySelector('#tolerance-unit').textContent).toBe('yd')
   })
 
-  it('passes null when the absolute default is unchanged so the exact value is used', () => {
-    const onStartSession = vi.fn()
-    const el = render({ onStartSession })
+  it('marks an adjusted tolerance and resets it to the settings default', () => {
+    const el = render()
+    openTolerance(el)
+    const input = el.querySelector('#tolerance-value')
+    input.value = '6'
+    input.dispatchEvent(new Event('input'))
 
-    start(el)
+    expect(el.querySelector('#tolerance-adjust').hidden).toBe(false)
+    expect(el.querySelector('#tolerance-display').textContent).toBe('6 yd')
 
-    expect(onStartSession).toHaveBeenCalledWith(
-      expect.objectContaining({ toleranceMode: 'absolute', tolerance: null })
-    )
+    el.querySelector('#tolerance-reset').click()
+
+    expect(el.querySelector('#tolerance-adjust').hidden).toBe(true)
+    expect(el.querySelector('#tolerance-display').textContent).toBe('5,5 yd')
+    expect(input.value).toBe('5,5')
   })
 
-  it('passes a changed absolute value in the session unit', () => {
+  it('a tolerance mode switch clears the value instead of reinterpreting the digit', () => {
     const onStartSession = vi.fn()
     const el = render({ onStartSession })
-
-    el.querySelector('#tolerance-value').value = '6'
-    start(el)
-
-    expect(onStartSession).toHaveBeenCalledWith(
-      expect.objectContaining({ toleranceMode: 'absolute', tolerance: 6 })
-    )
-  })
-
-  it('pre-fills and passes a percent default', () => {
-    const onStartSession = vi.fn()
-    const el = render({
-      onStartSession,
-      settings: { unit: 'yd', thresholdMode: 'percent', threshold: 7.5, thresholdUnit: 'm' },
-    })
-
-    expect(el.querySelector('#tolerance-mode').value).toBe('percent')
-    expect(el.querySelector('#tolerance-value').value).toBe('7.5')
-    expect(el.querySelector('#tolerance-unit').textContent).toBe('%')
-
-    start(el)
-
-    expect(onStartSession).toHaveBeenCalledWith(
-      expect.objectContaining({ toleranceMode: 'percent', tolerance: 7.5 })
-    )
-  })
-
-  it('allows switching the mode for this session only', () => {
-    const onStartSession = vi.fn()
-    const el = render({ onStartSession })
+    openTolerance(el)
 
     const mode = el.querySelector('#tolerance-mode')
     mode.value = 'percent'
     mode.dispatchEvent(new Event('change'))
+
+    expect(el.querySelector('#tolerance-value').value).toBe('')
     expect(el.querySelector('#tolerance-unit').textContent).toBe('%')
+    expect(el.querySelector('#setup-facts').textContent).toContain('Toleranz –')
 
-    el.querySelector('#tolerance-value').value = '12'
+    // 5 did not silently become 5 %: a start is blocked until a value exists.
     start(el)
-
-    expect(onStartSession).toHaveBeenCalledWith(
-      expect.objectContaining({ toleranceMode: 'percent', tolerance: 12 })
-    )
+    expect(onStartSession).not.toHaveBeenCalled()
+    expect(el.querySelector('#tolerance-error').hidden).toBe(false)
   })
 
-  it('rejects a non-integer absolute override', () => {
+  it('validates inline instead of window.alert and focuses the range', () => {
     const onStartSession = vi.fn()
     const alert = vi.spyOn(window, 'alert').mockImplementation(() => {})
     const el = render({ onStartSession })
+    document.body.appendChild(el)
+    el.querySelector('#range-disclosure').click()
+    setRange(el, 200, 150)
 
-    el.querySelector('#tolerance-value').value = '5.5'
+    start(el)
+
+    expect(alert).not.toHaveBeenCalled()
+    expect(onStartSession).not.toHaveBeenCalled()
+    expect(el.querySelector('#range-error').hidden).toBe(false)
+    expect(el.querySelector('#range-error').textContent).toBe('Min muss kleiner als Max sein.')
+    expect(el.querySelector('#range-max').getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(el.querySelector('#range-max'))
+    expect(el.querySelector('#start-session').getAttribute('aria-disabled')).toBe('true')
+    expect(el.querySelector('#start-reason').textContent).toContain('Min muss kleiner')
+  })
+
+  it('blocks a range above 250 when voice input is enabled', () => {
+    const onStartSession = vi.fn()
+    const el = render({ onStartSession, settings: { ...settings, voiceEnabled: true } })
+    el.querySelector('#range-disclosure').click()
+    setRange(el, 60, 300)
+
     start(el)
 
     expect(onStartSession).not.toHaveBeenCalled()
-    expect(alert).toHaveBeenCalled()
+    expect(el.querySelector('#range-error').textContent).toContain('250')
+    expect(el.querySelector('#range-unit-hint').textContent).toContain('250')
+  })
+
+  it('accepts a decimal comma in the percent tolerance', () => {
+    const onStartSession = vi.fn()
+    const el = render({ onStartSession })
+    openTolerance(el)
+    const mode = el.querySelector('#tolerance-mode')
+    mode.value = 'percent'
+    mode.dispatchEvent(new Event('change'))
+    const input = el.querySelector('#tolerance-value')
+    input.value = '12,5'
+    input.dispatchEvent(new Event('input'))
+    start(el)
+
+    expect(onStartSession).toHaveBeenCalledWith(
+      expect.objectContaining({ toleranceMode: 'percent', tolerance: 12.5 })
+    )
+  })
+
+  it('shows the in-flight state on the action', () => {
+    const el = render({ starting: true })
+    const button = el.querySelector('#start-session')
+    expect(button.textContent).toBe('Startet …')
+    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-busy')).toBe('true')
+  })
+
+  it('renders the first-start path without a disabled session action', () => {
+    const onCreateClub = vi.fn()
+    const onStartSession = vi.fn()
+    const el = render({ clubs: [], onCreateClub, onStartSession })
+
+    const button = el.querySelector('#start-session')
+    expect(button.textContent).toBe('Ersten Schläger anlegen')
+    expect(button.disabled).toBe(false)
+    expect(el.querySelector('#club-select')).toBeNull()
+    expect(el.querySelector('#range-min')).toBeNull()
+    expect(el.querySelector('.segment-group')).toBeNull()
+    expect(el.querySelector('#tolerance-readonly')).toBeNull()
+    expect(el.textContent).toContain('Ohne Schläger kann keine Session starten.')
+
+    button.click()
+    expect(onCreateClub).toHaveBeenCalled()
+    expect(onStartSession).not.toHaveBeenCalled()
   })
 })
 
-describe('setupView club options (untrusted names)', () => {
+describe('renderSetupView club options (untrusted names)', () => {
   it('renders a markup name as option text, never as markup', () => {
     const payload = '<b>Eisen</b>'
     const el = render({ clubs: [{ ...club, name: payload }] })
@@ -112,6 +518,9 @@ describe('setupView club options (untrusted names)', () => {
     expect(option.textContent).toBe(`${payload} (60–110 yd)`)
     expect(option.querySelector('b')).toBeNull()
     expect(el.querySelectorAll('#club-select option')).toHaveLength(1)
+    // The name is also plain text on the card.
+    expect(el.querySelector('#setup-club-name').textContent).toBe(payload)
+    expect(el.querySelector('#setup-club-name b')).toBeNull()
   })
 
   it('keeps an </option> payload inside its own option', () => {
