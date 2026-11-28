@@ -90,7 +90,47 @@ describe('configView threshold settings', () => {
   })
 })
 
-describe('configView sync settings', () => {  it('renders sync off by default with local-first and 30 days', () => {
+describe('configView club form', () => {
+  const club = { id: 'club-1', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd' }
+
+  function submitClub(el) {
+    el.querySelector('#club-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  }
+
+  it('labels the add flow "Hinzufügen" and keeps it for a new club', () => {
+    const onSaveClub = vi.fn()
+    const el = render({ onSaveClub })
+
+    expect(el.querySelector('#save-club').textContent).toBe('Hinzufügen')
+
+    el.querySelector('#club-name').value = 'SW'
+    el.querySelector('#club-min').value = '60'
+    el.querySelector('#club-max').value = '110'
+    submitClub(el)
+
+    expect(onSaveClub).toHaveBeenCalledWith(expect.objectContaining({ id: undefined, name: 'SW' }))
+    expect(el.querySelector('#save-club').textContent).toBe('Hinzufügen')
+  })
+
+  it('switches to "Speichern" while editing an existing club and back afterwards', () => {
+    const onSaveClub = vi.fn()
+    const el = render({ clubs: [club], onSaveClub })
+
+    el.querySelector('.btn-edit').click()
+    expect(el.querySelector('#club-name').value).toBe('SW')
+    expect(el.querySelector('#save-club').textContent).toBe('Speichern')
+
+    el.querySelector('#club-max').value = '120'
+    submitClub(el)
+
+    expect(onSaveClub).toHaveBeenCalledWith(expect.objectContaining({ id: 'club-1', maxDistance: 120 }))
+    expect(el.querySelector('#club-id').value).toBe('')
+    expect(el.querySelector('#save-club').textContent).toBe('Hinzufügen')
+  })
+})
+
+describe('configView sync settings', () => {
+  it('renders sync off by default with local-first and 30 days', () => {
     const el = render()
 
     expect(el.querySelector('#settings-sync-enabled').checked).toBe(false)

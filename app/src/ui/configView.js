@@ -91,7 +91,7 @@ export function renderConfigView({
         </div>
 
         <p class="error hidden" id="club-error">Min muss kleiner als Max sein und beide größer als 0.</p>
-        <button type="submit" class="btn btn-primary" id="save-club">Speichern</button>
+        <button type="submit" class="btn btn-primary" id="save-club">Hinzufügen</button>
       </form>
     </section>
 
@@ -193,6 +193,9 @@ export function renderConfigView({
   const clubMinInput = el.querySelector('#club-min')
   const clubMaxInput = el.querySelector('#club-max')
   const clubError = el.querySelector('#club-error')
+  // The same form adds a club and edits an existing one. The label follows
+  // the mode ("Schläger anlegen" vs. "Schläger bearbeiten").
+  const clubSaveButton = el.querySelector('#save-club')
 
   el.querySelectorAll('.btn-edit').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -202,6 +205,7 @@ export function renderConfigView({
       clubNameInput.value = club.name
       clubMinInput.value = displayValue(club.minDistance, club.unit, unit)
       clubMaxInput.value = displayValue(club.maxDistance, club.unit, unit)
+      clubSaveButton.textContent = 'Speichern'
     })
   })
 
@@ -233,6 +237,7 @@ export function renderConfigView({
 
     clubForm.reset()
     clubIdInput.value = ''
+    clubSaveButton.textContent = 'Hinzufügen'
   })
 
   function getVoiceStatusText(status, settings) {
