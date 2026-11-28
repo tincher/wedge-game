@@ -6,16 +6,62 @@ import { getBuildStamp } from './buildInfo.js'
 // is running (see src/buildInfo.js and the stamp in the settings footer).
 console.log(`[wedge] build ${getBuildStamp()}`)
 
-// Register the service worker ourselves instead of relying on the generated
-// registerSW.js: updateViaCache: 'none' makes iOS fetch sw.js (and its
-// imports) bypassing the HTTP cache on every update check. Without this, a
-// stale HTTP-cached sw.js can keep an outdated worker alive across reboots.
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch((err) => {
-      console.error('[sw] registration failed:', err)
-    })
-  })
+// The service worker is registered by ui/app.js: the status line owns the
+// "Offline-Modus konnte nicht eingerichtet werden." state and its retry, so the
+// registration and its error path live in one place (see initApp).
+
+/**
+ * The three start failures the app can actually meet on an iPhone: a blocked
+ * or missing IndexedDB (private mode, storage pressure), a full device storage
+ * and everything else. Each class has its own cause and next step; the heading
+ * and the action stay the same.
+ *
+ * Pure and heuristic by design: an unknown IndexedDB error is reported as
+ * "unexpected", which is honest – the raw engine text stays behind the details
+ * disclosure and never becomes the primary line.
+ */
+const START_ERROR_COPY = {
+  storage: {
+    message: 'Der Speicher der App ist nicht verfügbar.',
+    hint: 'Schließe den Privatmodus oder gib Speicher frei und lade die App neu.',
+  },
+  quota: {
+    message: 'Der Gerätespeicher ist voll.',
+    hint: 'Gib Speicher frei und lade die App neu.',
+  },
+  unknown: {
+    message: 'Ein unerwarteter Fehler ist aufgetreten.',
+    hint: 'Lade die App neu. Bleibt der Fehler, öffne Wedge Game außerhalb des Privatmodus.',
+  },
+}
+
+// Names the browser/IndexedDB layer uses when the database is blocked.
+const STORAGE_ERROR_NAMES = new Set(['InvalidStateError', 'UnknownError', 'NotAllowedError'])
+
+function errorText(error) {
+  if (error === undefined || error === null) return ''
+  if (typeof error === 'string') return error
+  if (typeof error.message === 'string') return error.message
+  return String(error)
+}
+
+export function classifyStartError(error) {
+  const name = typeof error?.name === 'string' ? error.name : ''
+  const message = errorText(error)
+
+  // Quota first: it is the one exact name and can also be raised while the
+  // database structure mentions IndexedDB in its message.
+  if (name === 'QuotaExceededError' || /quotaexceeded/i.test(message)) {
+    return { kind: 'quota', ...START_ERROR_COPY.quota }
+  }
+
+  const idbUnavailable = typeof indexedDB === 'undefined' || indexedDB === null
+  const mentionsIdb = /indexeddb|\bidb\b/i.test(message)
+  if (idbUnavailable || STORAGE_ERROR_NAMES.has(name) || mentionsIdb) {
+    return { kind: 'storage', ...START_ERROR_COPY.storage }
+  }
+
+  return { kind: 'unknown', ...START_ERROR_COPY.unknown }
 }
 
 /**
@@ -29,11 +75,15 @@ function markBooted() {
 }
 
 /**
- * Start error surface instead of a raw paragraph: heading, the error message
- * as a text node (never markup, see escape-untrusted-strings) and the same
- * retry action the watchdog offers.
+ * Start error surface instead of a raw paragraph: heading, the classified
+ * German cause and next step, the raw error message behind "Technische
+ * Details" (always a text node, never markup, see escape-untrusted-strings)
+ * and the same retry action the watchdog offers.
  */
 function renderStartError(container, error) {
+  const { message: cause, hint } = classifyStartError(error)
+  const raw = errorText(error)
+
   const section = document.createElement('section')
   section.className = 'boot-error'
 
@@ -43,7 +93,21 @@ function renderStartError(container, error) {
 
   const message = document.createElement('p')
   message.className = 'boot-error-message'
-  message.textContent = error instanceof Error ? error.message : String(error)
+  message.textContent = cause
+
+  const hintLine = document.createElement('p')
+  hintLine.className = 'boot-error-hint'
+  hintLine.textContent = hint
+
+  const details = document.createElement('details')
+  details.className = 'boot-error-details'
+  const summary = document.createElement('summary')
+  summary.textContent = 'Technische Details'
+  const rawText = document.createElement('p')
+  rawText.className = 'boot-error-details-text'
+  rawText.textContent = raw
+  details.appendChild(summary)
+  details.appendChild(rawText)
 
   const retry = document.createElement('button')
   retry.type = 'button'
@@ -53,7 +117,7 @@ function renderStartError(container, error) {
     window.location.reload()
   })
 
-  section.replaceChildren(heading, message, retry)
+  section.replaceChildren(heading, message, hintLine, details, retry)
   container.replaceChildren(section)
 }
 
@@ -61,7 +125,7 @@ const app = document.querySelector('#app')
 if (app) {
   initApp(app).then(markBooted, (err) => {
     // err.message may contain markup (e.g. from a failed load): keep it a text
-    // node (see escape-untrusted-strings).
+    // node behind the details disclosure (see escape-untrusted-strings).
     renderStartError(app, err)
   })
 }
