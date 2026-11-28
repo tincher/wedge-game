@@ -1,5 +1,5 @@
-import { computeStats } from '../logic/stats.js'
-import { displayValue, formatDistance } from '../logic/units.js'
+import { computeStats, shotVerdict } from '../logic/stats.js'
+import { convert, displayValue, formatDistance } from '../logic/units.js'
 import { renderViewHeader } from './viewHeader.js'
 import { escapeHtml } from './escapeHtml.js'
 
@@ -10,6 +10,11 @@ import { escapeHtml } from './escapeHtml.js'
 function distanceText(value, fromUnit, unit) {
   const number = Number(value)
   return Number.isFinite(number) ? String(displayValue(number, fromUnit, unit)) : '–'
+}
+
+/** Number + unit in one non-breaking span, so "112 yd" never splits. */
+function distanceCell(value, fromUnit, unit) {
+  return `<span class="distance"><span class="value">${distanceText(value, fromUnit, unit)}</span> <span class="unit">${unit}</span></span>`
 }
 
 export function renderStatsView({ session, shots, settings, undoShot, onNewSession, onConfig, onBack, onUpdateShot, onDeleteShot, onUndoDelete, onExportCsv }) {
@@ -61,16 +66,39 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
     )
     .join('')
 
+  /** Ergebnis cell: mark + amount + direction, the judgement also as text. */
+  function verdictCell(shot) {
+    const verdict = hasTolerance
+      ? shotVerdict(shot, { toleranceMode, tolerance, toleranceUnit, displayUnit: unit })
+      : null
+    if (!verdict) {
+      return `
+        <span class="verdict-mark is-unknown" aria-hidden="true">–</span>
+        <span class="sr-only">Keine Schwelle gespeichert</span>
+      `
+    }
+
+    const mark = verdict.within ? '✓' : '×'
+    const judgement = verdict.within ? 'Innerhalb der Schwelle' : 'Außerhalb der Schwelle'
+    const amount = `${verdict.amount} ${unit}`
+    const text = verdict.direction ? `${amount} ${verdict.direction}` : amount
+
+    return `
+      <span class="verdict-mark ${verdict.within ? 'is-within' : 'is-outside'}" aria-hidden="true">${mark}</span>
+      <span class="verdict-text">${escapeHtml(text)}</span>
+      <span class="sr-only">${judgement}</span>
+    `
+  }
+
   const shotRows = shots
     .map(
       (shot, index) => `
-        <tr class="shot-row" data-shot-id="${escapeHtml(shot.id)}">
-          <td>${index + 1}</td>
-          <td class="shot-target">${distanceText(shot.targetDistance, shot.unit, unit)} ${unit}</td>
-          <td class="shot-actual">${distanceText(shot.actualDistance, shot.unit, unit)} ${unit}</td>
+        <tr class="shot-row" data-shot-id="${escapeHtml(shot.id)}" data-shot-index="${index + 1}">
+          <td class="shot-target">${distanceCell(shot.targetDistance, shot.unit, unit)}</td>
+          <td class="shot-actual"><span class="shot-arrow" aria-hidden="true">→ </span>${distanceCell(shot.actualDistance, shot.unit, unit)}</td>
+          <td class="shot-verdict">${verdictCell(shot)}</td>
           <td class="shot-actions">
-            <button type="button" class="btn btn-secondary btn-small" data-action="edit">Bearbeiten</button>
-            <button type="button" class="btn btn-danger btn-small" data-action="delete">Löschen</button>
+            <button type="button" class="btn btn-secondary btn-small" data-action="edit" aria-label="Schlag ${index + 1} bearbeiten">Bearbeiten</button>
           </td>
         </tr>
       `
@@ -82,6 +110,13 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
 
     <p class="stats-unit">Entfernungen in ${unitName}</p>
     <p class="session-tolerance">Toleranz: ${toleranceLabel}</p>
+
+    ${undoShot ? `
+      <div class="undo-snackbar" role="status" aria-live="polite">
+        <span>„Schlag ${escapeHtml(undoShot.position)}“ gelöscht.</span>
+        <button type="button" class="btn btn-secondary" id="undo-delete-shot">Rückgängig</button>
+      </div>
+    ` : ''}
 
     ${shots.length === 0
       ? '<p class="empty-session">Keine Schläge aufgezeichnet.</p>'
@@ -116,19 +151,21 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
         </table>
 
         <h2 class="shots-heading">Schläge</h2>
-        <table class="shots-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Ziel</th>
-              <th>Ist</th>
-              <th>Aktionen</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${shotRows}
-          </tbody>
-        </table>
+        <div class="shots-table-wrap">
+          <table class="shots-table">
+            <thead>
+              <tr>
+                <th>Ziel</th>
+                <th>Ist</th>
+                <th>Ergebnis</th>
+                <th>Aktion</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${shotRows}
+            </tbody>
+          </table>
+        </div>
       `
     }
 
@@ -145,43 +182,94 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
     if (session?.id) onExportCsv?.(session.id)
   })
   el.querySelector('#open-config')?.addEventListener('click', onConfig)
+  el.querySelector('#undo-delete-shot')?.addEventListener('click', () => {
+    onUndoDelete?.()
+  })
+
+  // Only one shot is edited at a time; the editor is its own row below the
+  // data row, so the data row and its neighbours keep their height.
+  let openEditorRow = null
+
+  function closeEditor() {
+    openEditorRow?.remove()
+    openEditorRow = null
+  }
 
   el.querySelectorAll('.shot-row').forEach((row) => {
     const shotId = row.dataset.shotId
     const shot = shots.find((s) => s.id === shotId)
     if (!shot) return
 
-    row.querySelector('[data-action="delete"]')?.addEventListener('click', () => {
-      onDeleteShot?.(shotId)
-    })
+    const editButton = row.querySelector('[data-action="edit"]')
+    const position = Number(row.dataset.shotIndex)
 
-    row.querySelector('[data-action="edit"]')?.addEventListener('click', () => {
-      const actualCell = row.querySelector('.shot-actual')
-      const actionsCell = row.querySelector('.shot-actions')
-      const originalValue = shot.actualDistance
+    editButton?.addEventListener('click', () => {
+      closeEditor()
 
-      actualCell.innerHTML = `<input type="number" class="shot-edit-input" value="${escapeHtml(originalValue)}" min="1" />`
-      actionsCell.innerHTML = `
-        <button type="button" class="btn btn-primary btn-small" data-action="save">Speichern</button>
-        <button type="button" class="btn btn-secondary btn-small" data-action="cancel">Abbrechen</button>
+      const editorId = `shot-edit-${position}`
+      const editRow = document.createElement('tr')
+      editRow.className = 'shot-edit-row'
+      editRow.innerHTML = `
+        <td colspan="4" class="shot-edit-cell">
+          <div class="shot-edit">
+            <label class="sr-only" for="${editorId}">Ist-Distanz für Schlag ${position} in ${unit}</label>
+            <div class="shot-edit-field">
+              <input id="${editorId}" class="shot-edit-input" type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(shot.actualDistance)}" />
+              <span class="shot-edit-unit" aria-hidden="true">${unit}</span>
+            </div>
+            <p class="shot-edit-error error" role="alert"></p>
+            <div class="shot-edit-actions">
+              <button type="button" class="btn btn-primary" data-action="save">Speichern</button>
+              <button type="button" class="btn btn-secondary" data-action="cancel">Abbrechen</button>
+              <button type="button" class="btn btn-danger" data-action="delete">Löschen</button>
+            </div>
+          </div>
+        </td>
       `
+      row.after(editRow)
+      openEditorRow = editRow
 
-      const input = actualCell.querySelector('input')
+      const input = editRow.querySelector('.shot-edit-input')
+      const error = editRow.querySelector('.shot-edit-error')
       input.focus()
+      input.select?.()
 
-      actionsCell.querySelector('[data-action="save"]')?.addEventListener('click', () => {
-        const newValue = Number(input.value)
-        if (Number.isFinite(newValue) && newValue > 0) {
-          onUpdateShot?.(shotId, { actualDistance: newValue })
+      input.addEventListener('input', () => {
+        input.setAttribute('aria-invalid', 'false')
+        error.textContent = ''
+      })
+
+      const save = () => {
+        const entered = Number(String(input.value).trim().replace(',', '.'))
+        if (!Number.isFinite(entered) || entered <= 0) {
+          input.setAttribute('aria-invalid', 'true')
+          error.textContent = 'Bitte eine Distanz größer als 0 eingeben.'
+          input.focus()
+          return
+        }
+        // The field shows the display unit; stored data keeps the shot's unit.
+        const actualDistance = convert(entered, unit, shot.unit)
+        closeEditor()
+        editButton?.focus()
+        onUpdateShot?.(shotId, { actualDistance })
+      }
+
+      editRow.querySelector('[data-action="save"]')?.addEventListener('click', save)
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          save()
         }
       })
 
-      actionsCell.querySelector('[data-action="cancel"]')?.addEventListener('click', () => {
-        actualCell.textContent = `${originalValue} ${unit}`
-        actionsCell.innerHTML = `
-          <button type="button" class="btn btn-secondary btn-small" data-action="edit">Bearbeiten</button>
-          <button type="button" class="btn btn-danger btn-small" data-action="delete">Löschen</button>
-        `
+      editRow.querySelector('[data-action="cancel"]')?.addEventListener('click', () => {
+        closeEditor()
+        editButton?.focus()
+      })
+
+      editRow.querySelector('[data-action="delete"]')?.addEventListener('click', () => {
+        closeEditor()
+        onDeleteShot?.(shotId)
       })
     })
   })

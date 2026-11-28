@@ -1224,6 +1224,187 @@ body {
   font-weight: 500;
 }
 
+/* Shots list (summary-payoff): a verdict table, not a browser table. */
+.shots-table-wrap {
+  container-type: inline-size;
+}
+
+.shots-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.shots-table th,
+.shots-table td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.shots-table th {
+  color: #9ca3af;
+  font-weight: 500;
+}
+
+.shots-table th:last-child {
+  text-align: right;
+}
+
+.shots-table .shot-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.shots-table .shot-actions .btn,
+.shot-edit-actions .btn {
+  min-height: 44px;
+}
+
+.shot-verdict {
+  white-space: nowrap;
+}
+
+.verdict-mark {
+  font-weight: 600;
+}
+
+.verdict-mark.is-within {
+  color: var(--accent-text);
+}
+
+.verdict-mark.is-outside,
+.verdict-mark.is-unknown {
+  color: #9ca3af;
+}
+
+/* Number and unit are one token: "112 yd" never splits between them. */
+.distance {
+  white-space: nowrap;
+}
+
+.distance .unit,
+.shot-edit-unit {
+  color: #9ca3af;
+}
+
+/* The arrow only appears in the two-line layout, where Ziel and Ist share a row. */
+.shot-arrow {
+  display: none;
+  color: #9ca3af;
+}
+
+/* Editor: its own row below the data row, so no neighbour ever moves. */
+.shots-table .shot-edit-cell {
+  padding-top: 0;
+}
+
+.shot-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.shot-edit-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shot-edit-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--field-border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.shot-edit-input[aria-invalid='true'] {
+  border-color: var(--danger-text);
+}
+
+.shot-edit-unit {
+  font-size: 0.9375rem;
+}
+
+.shot-edit-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.shot-edit-actions .btn {
+  width: 100%;
+}
+
+/* Below four columns (320 px, or 200 % text at 390 px) the row turns into two
+   lines instead of squeezing, cutting or letting the browser zoom out. The
+   query is in em, so it follows the root text size. */
+@container (max-width: 20em) {
+  .shots-table thead {
+    display: none;
+  }
+
+  .shots-table,
+  .shots-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .shots-table tr.shot-row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      'target actual'
+      'verdict actions';
+    column-gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .shots-table tr.shot-row td {
+    display: block;
+    padding: 4px 8px;
+    border-bottom: none;
+  }
+
+  .shot-target {
+    grid-area: target;
+  }
+
+  .shot-actual {
+    grid-area: actual;
+  }
+
+  .shot-verdict {
+    grid-area: verdict;
+  }
+
+  .shot-actions {
+    grid-area: actions;
+  }
+
+  .shot-arrow {
+    display: inline;
+  }
+
+  .shots-table tr.shot-edit-row,
+  .shots-table .shot-edit-cell {
+    display: block;
+    width: 100%;
+  }
+
+  .shots-table tr.shot-edit-row {
+    border-bottom: 1px solid var(--border);
+  }
+}
+
 .empty-session {
   text-align: center;
   color: #9ca3af;

@@ -195,11 +195,138 @@ describe('statsView', () => {
     expect(onExportCsv).toHaveBeenCalledWith('session-1')
   })
 
-  it('calls onDeleteShot when delete is clicked', () => {
+  it('calls onDeleteShot when delete is clicked in the editor', () => {
     const onDeleteShot = vi.fn()
     const el = render({ onDeleteShot })
-    el.querySelector('[data-action="delete"]').click()
+
+    el.querySelector('[data-action="edit"]').click()
+    el.querySelector('.shot-edit-row [data-action="delete"]').click()
     expect(onDeleteShot).toHaveBeenCalledWith('shot-1')
+  })
+
+  it('keeps exactly one action in the resting row and no delete there', () => {
+    const el = render()
+    const actions = el.querySelector('.shot-row .shot-actions')
+
+    expect(actions.querySelectorAll('button')).toHaveLength(1)
+    expect(actions.querySelector('[data-action="edit"]').textContent).toBe('Bearbeiten')
+    expect(actions.querySelector('[data-action="delete"]')).toBeNull()
+    expect(actions.querySelector('[data-action="edit"]').getAttribute('aria-label')).toBe(
+      'Schlag 1 bearbeiten'
+    )
+  })
+
+  it('renders Ziel, Ist, Ergebnis and Aktion instead of a numbering column', () => {
+    const el = render()
+    const heads = Array.from(el.querySelectorAll('.shots-table thead th')).map((th) =>
+      th.textContent.trim()
+    )
+
+    expect(heads).toEqual(['Ziel', 'Ist', 'Ergebnis', 'Aktion'])
+    expect(el.querySelector('.shots-table tbody tr').children).toHaveLength(4)
+  })
+
+  it('gives each shot its verdict with mark, amount, direction and screenreader text', () => {
+    const el = render({
+      shots: [
+        makeShot({ id: 'shot-1', targetDistance: 75, actualDistance: 73 }),
+        makeShot({ id: 'shot-2', targetDistance: 75, actualDistance: 83 }),
+      ],
+    })
+    const [hit, miss] = el.querySelectorAll('.shot-verdict')
+
+    expect(hit.querySelector('.verdict-mark').textContent).toBe('✓')
+    expect(hit.querySelector('.verdict-mark').classList.contains('is-within')).toBe(true)
+    expect(hit.querySelector('.verdict-text').textContent).toBe('2 yd zu kurz')
+    expect(hit.querySelector('.sr-only').textContent).toBe('Innerhalb der Schwelle')
+
+    expect(miss.querySelector('.verdict-mark').textContent).toBe('×')
+    expect(miss.querySelector('.verdict-mark').classList.contains('is-outside')).toBe(true)
+    expect(miss.querySelector('.verdict-text').textContent).toBe('8 yd zu weit')
+    expect(miss.querySelector('.sr-only').textContent).toBe('Außerhalb der Schwelle')
+  })
+
+  it('shows no verdict for a session without a stored threshold', () => {
+    const el = render({
+      session: { id: 'session-1', clubName: 'SW', unit: 'yd' },
+    })
+
+    expect(el.querySelector('.session-tolerance').textContent).toBe('Toleranz: nicht gespeichert')
+    const verdict = el.querySelector('.shot-verdict')
+    expect(verdict.querySelector('.verdict-mark').textContent).toBe('–')
+    expect(verdict.querySelector('.sr-only').textContent).toBe('Keine Schwelle gespeichert')
+  })
+
+  it('converts a saved display value back into the shot unit', () => {
+    const onUpdateShot = vi.fn()
+    const el = render({
+      session: {
+        id: 'session-1',
+        clubName: 'SW',
+        unit: 'm',
+        toleranceMode: 'absolute',
+        tolerance: 5,
+        toleranceUnit: 'm',
+      },
+      settings: { unit: 'yd' },
+      shots: [makeShot({ targetDistance: 60, actualDistance: 65, unit: 'm' })],
+      onUpdateShot,
+    })
+
+    el.querySelector('[data-action="edit"]').click()
+    const input = el.querySelector('.shot-edit-input')
+    input.value = '77'
+    el.querySelector('[data-action="save"]').click()
+
+    expect(onUpdateShot).toHaveBeenCalledTimes(1)
+    expect(onUpdateShot.mock.calls[0][1].actualDistance).toBeCloseTo(70.41, 2)
+  })
+
+  it('rejects an empty or zero value with a visible alert and writes nothing', () => {
+    const onUpdateShot = vi.fn()
+    const el = render({ onUpdateShot })
+
+    el.querySelector('[data-action="edit"]').click()
+    const input = el.querySelector('.shot-edit-input')
+    input.value = ''
+    el.querySelector('[data-action="save"]').click()
+
+    const error = el.querySelector('.shot-edit-error')
+    expect(error.getAttribute('role')).toBe('alert')
+    expect(error.textContent).toBe('Bitte eine Distanz größer als 0 eingeben.')
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    expect(el.querySelector('.shot-edit-row')).not.toBeNull()
+    expect(onUpdateShot).not.toHaveBeenCalled()
+
+    input.value = '0'
+    el.querySelector('[data-action="save"]').click()
+    expect(onUpdateShot).not.toHaveBeenCalled()
+    expect(error.textContent).toBe('Bitte eine Distanz größer als 0 eingeben.')
+  })
+
+  it('accepts a German decimal comma in the editor', () => {
+    const onUpdateShot = vi.fn()
+    const el = render({ onUpdateShot })
+
+    el.querySelector('[data-action="edit"]').click()
+    el.querySelector('.shot-edit-input').value = '73,5'
+    el.querySelector('[data-action="save"]').click()
+
+    expect(onUpdateShot).toHaveBeenCalledWith('shot-1', { actualDistance: 73.5 })
+  })
+
+  it('offers the undo snackbar and calls onUndoDelete', () => {
+    const onUndoDelete = vi.fn()
+    const el = render({ undoShot: { position: 4 }, onUndoDelete })
+
+    const snackbar = el.querySelector('.undo-snackbar')
+    expect(snackbar.getAttribute('role')).toBe('status')
+    expect(snackbar.textContent).toContain('„Schlag 4“ gelöscht.')
+    const undo = el.querySelector('#undo-delete-shot')
+    expect(undo.textContent).toBe('Rückgängig')
+
+    undo.click()
+    expect(onUndoDelete).toHaveBeenCalled()
   })
 
   it('switches to edit mode and calls onUpdateShot when saved', () => {
@@ -253,7 +380,7 @@ describe('statsView untrusted data', () => {
     expect(row.querySelector('img')).toBeNull()
     expect(el.querySelectorAll('.shot-row')).toHaveLength(1)
     // A non-numeric stored distance is neutralised instead of printed raw.
-    expect(el.querySelector('.shot-actual').textContent).toBe('– yd')
+    expect(el.querySelector('.shot-actual .distance').textContent).toBe('– yd')
     expect(el.querySelector('.shot-actual').innerHTML).not.toContain('<img')
 
     // Entering edit mode escapes the pre-filled value: exactly one input,

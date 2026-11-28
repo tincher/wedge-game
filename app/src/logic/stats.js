@@ -1,4 +1,4 @@
-import { convert } from './units.js'
+import { convert, displayValue, formatDistance } from './units.js'
 
 function average(values) {
   if (values.length === 0) return 0
@@ -25,6 +25,47 @@ export function isWithinTolerance(shot, { toleranceMode, tolerance, toleranceUni
   }
   const toleranceInDisplayUnit = convert(tolerance, toleranceUnit, displayUnit)
   return deviation <= toleranceInDisplayUnit
+}
+
+/**
+ * Per-shot verdict for the summary list.
+ *
+ * The within/outside decision is the exact one from `isWithinTolerance`; the
+ * shown amount is the difference of the two displayed (rounded) values, so a
+ * row adds up. Only when the exact deviation is below one display unit is the
+ * amount written with one decimal place – a failure must never read "0".
+ * Direction follows the exact sign, so a sub-unit miss still says which way.
+ *
+ * Returns `null` for a record whose distances are not finite numbers.
+ */
+export function shotVerdict(shot, { toleranceMode, tolerance, toleranceUnit, displayUnit }) {
+  const target = Number(shot.targetDistance)
+  const actual = Number(shot.actualDistance)
+  if (!Number.isFinite(target) || !Number.isFinite(actual)) return null
+
+  const options = { toleranceMode, tolerance, toleranceUnit, displayUnit }
+  const exactDeviation = rawDeviation(shot, displayUnit)
+  const exactDifference =
+    convert(actual, shot.unit, displayUnit) - convert(target, shot.unit, displayUnit)
+
+  const direction = exactDifference > 0 ? 'zu weit' : exactDifference < 0 ? 'zu kurz' : null
+
+  let amount
+  if (exactDeviation === 0) {
+    amount = '0'
+  } else if (exactDeviation < 1) {
+    amount = formatDistance(exactDeviation, displayUnit, displayUnit)
+  } else {
+    const shownTarget = displayValue(target, shot.unit, displayUnit)
+    const shownActual = displayValue(actual, shot.unit, displayUnit)
+    amount = String(Math.abs(shownActual - shownTarget))
+  }
+
+  return {
+    within: isWithinTolerance(shot, options),
+    amount,
+    direction,
+  }
 }
 
 function buildStats(shots, tolerance) {
