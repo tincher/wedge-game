@@ -142,6 +142,18 @@ describe('configView sync settings', () => {
     expect(el.querySelector('#sync-now').disabled).toBe(true)
   })
 
+  it('always renders the sync result and status nodes the in-place updaters patch', () => {
+    // app.js patches #sync-test-result/#sync-status in place and must not
+    // re-render as a fallback – so these nodes exist in every settings render,
+    // even before the first connection test (empty text is fine).
+    const el = render()
+
+    expect(el.querySelector('#sync-test-result')).not.toBeNull()
+    expect(el.querySelector('#sync-test-result').textContent).toBe('')
+    expect(el.querySelector('#sync-status')).not.toBeNull()
+    expect(el.querySelector('#sync-status').textContent).toContain('Ausstehend: 0')
+  })
+
   it('saves toggle, URL, secret, storage mode and retention', () => {
     const onUpdateSettings = vi.fn()
     const el = render({ onUpdateSettings })

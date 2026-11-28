@@ -187,6 +187,12 @@ export function renderConfigView({
             ${syncing ? 'Synchronisiere …' : 'Jetzt synchronisieren'}
           </button>
         </div>
+        <!--
+          #sync-test-result and #sync-status are rendered unconditionally (empty
+          text is fine): the in-place updaters in app.js patch exactly these
+          nodes and must never fall back to a full render, which would revert a
+          settings draft (e.g. a typed server URL) on the device.
+        -->
         <p id="sync-test-result" class="sync-status ${syncTestResult?.ok === false ? 'error' : syncTestResult?.ok ? 'success' : ''}">${testText}</p>
         <p id="sync-status" class="sync-status ${syncResult?.status === 'error' ? 'error' : ''}">
           ${syncStatusText}
