@@ -236,6 +236,7 @@ export function renderConfigView({
   const clubMinInput = el.querySelector('#club-min')
   const clubMaxInput = el.querySelector('#club-max')
   const clubError = el.querySelector('#club-error')
+  let editingClub = null
   // The same form adds a club and edits an existing one. The label follows
   // the mode ("Schläger anlegen" vs. "Schläger bearbeiten").
   const clubSaveButton = el.querySelector('#save-club')
@@ -244,6 +245,7 @@ export function renderConfigView({
     btn.addEventListener('click', () => {
       const club = clubs.find((c) => c.id === btn.dataset.id)
       if (!club) return
+      editingClub = club
       clubIdInput.value = club.id
       clubNameInput.value = club.name
       clubMinInput.value = displayValue(club.minDistance, club.unit, unit)
@@ -271,15 +273,26 @@ export function renderConfigView({
     }
     clubError.classList.add('hidden')
 
+    const storedUnit = editingClub?.unit ?? unit
+    const toStoredDistance = (value, originalDistance) => {
+      if (!editingClub || editingClub.unit === unit) return value
+      // The displayed value is rounded; preserve the original on a no-op edit
+      // and reverse changed values through displayValue's exact convert() path.
+      if (value === displayValue(originalDistance, editingClub.unit, unit)) return originalDistance
+      return displayValue(value, unit, editingClub.unit)
+    }
+
     onSaveClub({
       id: clubIdInput.value || undefined,
       name: clubNameInput.value.trim(),
-      minDistance: min,
-      maxDistance: max,
+      minDistance: toStoredDistance(min, editingClub?.minDistance),
+      maxDistance: toStoredDistance(max, editingClub?.maxDistance),
+      unit: storedUnit,
     })
 
     clubForm.reset()
     clubIdInput.value = ''
+    editingClub = null
     clubSaveButton.textContent = 'Hinzufügen'
   })
 
