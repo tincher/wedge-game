@@ -20,8 +20,8 @@
 
 ## 4. Sicherheits-Regression
 
-- [ ] 4.1 `app/e2e/security.spec.js` schreiben: Payload-Schläger über IndexedDB anlegen (Helfer in `app/e2e/helpers/`), Setup, Session (Voice-Mocks), Sessions-Liste und Statistik öffnen, `window.__xss`-Marker und Konsolen-Fehler prüfen; Verifikation: `cd app && npx playwright test e2e/security.spec.js` grün.
-- [ ] 4.2 Zweiten Payload mit Anführungszeichen/`onfocus=` und einen mit `</option>` abdecken; Verifikation: beide Szenarien im selben Spec grün, Literal in der Liste sichtbar.
+- [x] 4.1 `app/e2e/security.spec.js` schreiben: Payload-Schläger über IndexedDB anlegen (Helfer in `app/e2e/helpers/`), Setup, Session (Voice-Mocks), Sessions-Liste und Statistik öffnen, `window.__xss`-Marker und Konsolen-Fehler prüfen; Verifikation: `cd app && npx playwright test e2e/security.spec.js` grün.
+- [x] 4.2 Zweiten Payload mit Anführungszeichen/`onfocus=` und einen mit `</option>` abdecken; Verifikation: beide Szenarien im selben Spec grün, Literal in der Liste sichtbar.
 
 ## 5. Gate
 
