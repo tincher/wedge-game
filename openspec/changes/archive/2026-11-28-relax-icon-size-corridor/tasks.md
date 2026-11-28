@@ -9,4 +9,4 @@
 
 ## 2. Abschluss
 
-- [ ] 2.1 Change archivieren (`openspec archive relax-icon-size-corridor`) und Gesamtstand prüfen. — Verify: `openspec validate --archived --strict` meldet 0 failed, der Change liegt unter `openspec/changes/archive/2026-11-28-relax-icon-size-corridor`, und die Main-Spec `pwa-home-screen-branding` enthält die neuen Schwellen.
+- [x] 2.1 Change archivieren (`openspec archive relax-icon-size-corridor`) und Gesamtstand prüfen. — Verify: `openspec validate --archived --strict` meldet 0 failed, der Change liegt unter `openspec/changes/archive/2026-11-28-relax-icon-size-corridor`, und die Main-Spec `pwa-home-screen-branding` enthält die neuen Schwellen.
