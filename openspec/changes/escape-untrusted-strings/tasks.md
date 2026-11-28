@@ -2,8 +2,8 @@
 
 ## 1. Escaping-Helfer und Unit-Tests
 
-- [ ] 1.1 `app/src/ui/escapeHtml.js` mit `escapeHtml(value)` anlegen (`&`, `<`, `>`, `"`, `'`, `null`/`undefined` → leerer String) und in `configView.js` die lokale Kopie durch den Import ersetzen; Verifikation: `app/src/ui/escapeHtml.test.js` deckt alle fünf Zeichen, mehrfaches Vorkommen und Nicht-Strings ab, bestehende `configView.test.js` bleibt grün.
-- [ ] 1.2 Nachweise führen, dass der Helfer nur einmal pro Render-Stelle angewandt wird (kein doppeltes Escaping in `configView`); Verifikation: ein Name `Driver & 3W` erscheint unverändert in der Schlägerliste.
+- [x] 1.1 `app/src/ui/escapeHtml.js` mit `escapeHtml(value)` anlegen (`&`, `<`, `>`, `"`, `'`, `null`/`undefined` → leerer String) und in `configView.js` die lokale Kopie durch den Import ersetzen; Verifikation: `app/src/ui/escapeHtml.test.js` deckt alle fünf Zeichen, mehrfaches Vorkommen und Nicht-Strings ab, bestehende `configView.test.js` bleibt grün.
+- [x] 1.2 Nachweise führen, dass der Helfer nur einmal pro Render-Stelle angewandt wird (kein doppeltes Escaping in `configView`); Verifikation: ein Name `Driver & 3W` erscheint unverändert in der Schlägerliste.
 
 ## 2. Render-Stellen absichern
 

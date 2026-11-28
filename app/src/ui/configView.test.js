@@ -94,6 +94,31 @@ describe('settings index', () => {
   })
 })
 
+describe('club list escaping', () => {
+  it('shows "Driver & 3W" verbatim – escaped exactly once, not twice', () => {
+    const clubs = [{ id: 'a', name: 'Driver & 3W', minDistance: 200, maxDistance: 240, unit: 'yd' }]
+    const el = render({ screen: 'clubs', clubs })
+
+    const name = el.querySelector('.club-row-name')
+    expect(name.textContent).toBe('Driver & 3W')
+    expect(name.innerHTML).toBe('Driver &amp; 3W')
+    // Double escaping would surface the entity as visible text.
+    expect(el.textContent).not.toContain('&amp;')
+    expect(el.querySelector('.club-row-delete').getAttribute('aria-label')).toBe('Driver & 3W löschen')
+  })
+
+  it('keeps a markup payload inert in name and aria-label', () => {
+    const payload = '<img src=x onerror="window.__xss=1">'
+    const clubs = [{ id: 'a', name: payload, minDistance: 60, maxDistance: 110, unit: 'yd' }]
+    const el = render({ screen: 'clubs', clubs })
+
+    expect(el.querySelector('.club-row-name').textContent).toBe(payload)
+    expect(el.querySelector('.club-row-name img')).toBeNull()
+    expect(el.querySelector('.club-row-delete').getAttribute('aria-label')).toBe(`${payload} löschen`)
+    expect(window.__xss).toBeUndefined()
+  })
+})
+
 describe('club sorting', () => {
   it('sorts ascending by displayed min distance, not UUID order', () => {
     const clubs = [

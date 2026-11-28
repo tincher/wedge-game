@@ -3,6 +3,7 @@ import { normalizeServerUrl } from '../sync/syncService.js'
 import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
 import { getBuildStamp } from '../buildInfo.js'
 import { renderViewHeader } from './viewHeader.js'
+import { escapeHtml } from './escapeHtml.js'
 
 /**
  * Text of the voice model status line. Shared with the in-place updater in
@@ -195,14 +196,6 @@ export function hasSyncDraft(settings, draftFields) {
   })
 }
 
-
-function escapeHtml(value) {
-  return String(value)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-}
 
 /** Ascending by displayed min distance, then max distance, then name. */
 export function sortClubs(clubs, unit) {
