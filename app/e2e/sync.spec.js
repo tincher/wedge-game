@@ -77,6 +77,10 @@ async function enableSync(
   await page.click('text=Einstellungen speichern')
   await expect(page.locator('#config-back')).toBeVisible()
   await expect(page.locator('#settings-sync-enabled')).toBeChecked()
+  // The click only triggers an async save + render; wait until the settings are
+  // actually persisted so a following reload cannot race the IndexedDB write.
+  await expect.poll(async () => (await readStore(page, 'settings'))[0]?.syncEnabled).toBe(true)
+  await expect.poll(async () => (await readStore(page, 'settings'))[0]?.serverUrl).toBe(url)
 }
 
 async function enterShot(page, value) {
@@ -289,6 +293,148 @@ test('failed connection test keeps the typed URL and focus for a retry', async (
   await page.reload()
   await page.click('text=Einstellungen')
   await expect(page.locator('#settings-server')).toHaveValue(SERVER_URL)
+})
+
+test('the first connection test on a freshly opened settings view keeps the typed URL', async ({ page }) => {
+  // Device-realistic order: open settings, type a URL, tap the test button with
+  // a real click – nothing was tested before in this view. This documents the
+  // whole first-test flow on the device (draft, node identity, retry, save).
+  let health = 'down'
+  await page.route('**/api/health', async (route) => {
+    if (health === 'down') {
+      await route.abort('failed')
+      return
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ok"}' })
+  })
+
+  await openSettings(page)
+  await expect(page.locator('#settings-server')).toHaveValue('https://tincher.de')
+
+  const TYPO_URL = 'https://typo.example.test'
+  await page.fill('#settings-server', TYPO_URL)
+  await page.evaluate(() => {
+    window.__serverInputNode = document.querySelector('#settings-server')
+  })
+
+  // A real click (not a synthetic one from inside the page).
+  await page.click('#test-connection')
+  await expect(page.locator('#sync-test-result')).toContainText('nicht erreichbar')
+
+  const after = await page.evaluate(() => ({
+    value: document.querySelector('#settings-server').value,
+    sameNode: document.querySelector('#settings-server') === window.__serverInputNode,
+  }))
+  // No re-render at all: the exact node the user typed into keeps the draft.
+  expect(after.value).toBe(TYPO_URL)
+  expect(after.sameNode).toBe(true)
+
+  // The retry saves the corrected value.
+  health = 'ok'
+  await page.fill('#settings-server', SERVER_URL)
+  await page.click('#test-connection')
+  await expect(page.locator('#sync-test-result')).toContainText('erreichbar')
+  await page.click('text=Einstellungen speichern')
+  await expect
+    .poll(async () => (await readStore(page, 'settings'))[0].serverUrl)
+    .toBe(SERVER_URL)
+})
+
+test.describe('touch input', () => {
+  test.use({ hasTouch: true })
+
+  test('tapping the connection test with a finger keeps the typed URL', async ({ page }) => {
+    await page.route('**/api/health', (route) => route.abort('failed'))
+
+    await openSettings(page)
+    const TYPO_URL = 'https://typo.example.test'
+    await page.fill('#settings-server', TYPO_URL)
+    await page.evaluate(() => {
+      window.__serverInputNode = document.querySelector('#settings-server')
+    })
+
+    // A finger tap moves the focus to the button like on a phone.
+    await page.tap('#test-connection')
+    await expect(page.locator('#sync-test-result')).toContainText('nicht erreichbar')
+
+    const after = await page.evaluate(() => ({
+      value: document.querySelector('#settings-server').value,
+      sameNode: document.querySelector('#settings-server') === window.__serverInputNode,
+    }))
+    expect(after.value).toBe(TYPO_URL)
+    expect(after.sameNode).toBe(true)
+
+    // The user can keep editing and save the corrected value.
+    await page.tap('#settings-server')
+    await page.fill('#settings-server', SERVER_URL)
+    await page.tap('text=Einstellungen speichern')
+    await expect
+      .poll(async () => (await readStore(page, 'settings'))[0].serverUrl)
+      .toBe(SERVER_URL)
+  })
+})
+
+test.describe('auto-sync draft safety', () => {
+  test('a finishing auto-sync keeps a settings draft typed while it was running', async ({ page }) => {
+    // The device path the synthetic specs missed: the app opens with pending
+    // records (sync enabled), so the auto sync starts at launch and finishes
+    // *while* the user is on the settings view typing a server URL. Its
+    // completion renders the view – the draft must survive that.
+    await openSettings(page)
+    await addClub(page)
+    await enableSync(page)
+
+    // Hold the sync request open until the draft has been typed.
+    let releaseSync
+    const syncGate = new Promise((resolve) => {
+      releaseSync = resolve
+    })
+    let markSyncStarted
+    const syncStarted = new Promise((resolve) => {
+      markSyncStarted = resolve
+    })
+    await page.route('**/api/sync', async (route) => {
+      markSyncStarted()
+      await syncGate
+      const body = route.request().postDataJSON()
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ackedClubIds: body.clubs.map((club) => club.id),
+          ackedSessionIds: body.sessions.map((session) => session.id),
+          ackedShotIds: body.shots.map((shot) => shot.id),
+        }),
+      })
+    })
+
+    // App open = a fresh page load with pending data: this starts the auto sync.
+    await page.reload()
+    await syncStarted
+    await page.click('text=Einstellungen')
+    await expect(page.locator('#settings-server')).toHaveValue(SERVER_URL)
+
+    const TYPO_URL = 'https://typo.example.test'
+    await page.fill('#settings-server', TYPO_URL)
+    await page.focus('#settings-server')
+
+    // The sync finishes now and re-renders the settings view from the stored
+    // settings while the caret is still in the URL field.
+    releaseSync()
+    await expect(page.locator('#sync-status')).toContainText('Ausstehend: 0')
+    await expect(page.locator('#sync-status')).toContainText('Datensätze')
+
+    const after = await page.evaluate(() => ({
+      value: document.querySelector('#settings-server').value,
+      focused: document.activeElement?.id === 'settings-server',
+    }))
+    expect(after.value).toBe(TYPO_URL)
+    expect(after.focused).toBe(true)
+
+    // The draft was never persisted by the background render.
+    const stored = await readStore(page, 'settings')
+    expect(stored[0].serverUrl).toBe(SERVER_URL)
+  })
 })
 
 test('"minimal local" removes a synced session after a successful sync', async ({ page }) => {
