@@ -20,9 +20,9 @@ Diese Punkte sind nicht neu zu verhandeln. Wer sie ändern will, eskaliert an de
 
 | Change | Tasks | Artefakte | Validierung | Stand |
 | --- | --- | --- | --- | --- |
-| `escape-untrusted-strings` | 13 | 4/4 | `--strict` grün | Planung fertig, Umsetzung offen |
-| `setup-pre-shot-card` | 23 | 4/4 | `--strict` grün | Planung fertig, Umsetzung offen |
-| `startup-weight-and-boot` | 15 | 4/4 | `--strict` grün | Planung fertig, Umsetzung offen |
+| `escape-untrusted-strings` | 13 | 4/4 | `--strict` grün | umgesetzt, archiviert |
+| `setup-pre-shot-card` | 23 | 4/4 | `--strict` grün | umgesetzt, archiviert |
+| `startup-weight-and-boot` | 15 | 4/4 | `--strict` grün | umgesetzt, archiviert |
 
 Alle drei liegen als Verzeichnis unter `openspec/changes/<name>/` mit `proposal.md`, `specs/**/spec.md`, `design.md`, `tasks.md`. Kein App-Code wurde bisher geändert.
 
@@ -110,7 +110,7 @@ Diese Punkte kann die Lead-Session nicht allein entscheiden:
 | --- | --- | --- | --- | --- |
 | `escape-untrusted-strings` | `Change-1-Session (deepseek-v4.1-flash)` | `umgesetzt, archiviert` | `2026-11-28 · 9193dc5 · Build 0 · E2E 116/3 skipped · Vitest 381 · validate grün` | `– (3.3 ohne Compose belegt; deployment-Test 3 manuell äquivalent)` |
 | `setup-pre-shot-card` | `Change-2-Session (deepseek-v4.1-flash)` | `umgesetzt, archiviert` | `2026-11-28 · 75669e3 · Build 0 · E2E 128/3 skipped · Vitest 414 · validate grün` | `– (optische Abnahme gesammelt am Ende; iPhone-Safe-Area beim Nutzer)` |
-| `startup-weight-and-boot` | `Change-3-Session (deepseek-v4.1-flash)` | `umgesetzt, Gate grün; iPhone-Test offen` | `2026-11-28 · 158a4a6 · Build 0 · E2E 133/3 skipped · Vitest 432 · validate grün · Precache/CSP geprüft` | `3.4 iPhone-Test (Ansage/Aufnahme/Flugmodus); Archivierung danach` |
+| `startup-weight-and-boot` | `Change-3-Session (deepseek-v4.1-flash)` | `umgesetzt, archiviert` | `2026-11-28 · 158a4a6 · Build 0 · E2E 133/3 skipped · Vitest 432 · validate grün · Precache/CSP geprüft` | `– (iPhone-Test bestanden: Ansage/Aufnahme/Flugmodus)` |
 
 ## 10. Bekannte Risiken
 
