@@ -1,5 +1,7 @@
 import { getDB } from '../db/database.js'
 import { generateUUID } from '../logic/uuid.js'
+import { findStaleOpenSessions, STALE_SESSION_MAX_AGE_MS } from '../logic/staleSessions.js'
+import { getAllShots } from './shotsRepo.js'
 
 function newId() {
   return generateUUID()
@@ -63,6 +65,25 @@ export async function updateSession(id, updates) {
 
 export async function endSession(id) {
   return updateSession(id, { endedAt: new Date().toISOString() })
+}
+
+/**
+ * Closes orphaned open sessions (browser back, app kill, crash) whose last
+ * activity is older than `maxAgeMs`, with `endedAt` = that last activity.
+ * Local only; the update marks each session `pending` so the next sync carries
+ * the late end to the server. Idempotent: closed sessions are not open anymore,
+ * so a second call changes nothing. Returns the number of sessions closed.
+ */
+export async function closeStaleSessions({
+  now = new Date(),
+  maxAgeMs = STALE_SESSION_MAX_AGE_MS,
+} = {}) {
+  const [sessions, shots] = await Promise.all([getAllSessions(), getAllShots()])
+  const stale = findStaleOpenSessions(sessions, shots, { now, maxAgeMs })
+  for (const { id, endedAt } of stale) {
+    await updateSession(id, { endedAt })
+  }
+  return stale.length
 }
 
 export async function deleteSession(id) {

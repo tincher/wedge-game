@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createClub, getClub, getAllClubs, updateClub, deleteClub } from './clubsRepo.js'
 import { getSettings, updateSettings, defaultSettings } from './settingsRepo.js'
-import { createSession, getSession, endSession, deleteSession } from './sessionsRepo.js'
+import { createSession, getSession, endSession, deleteSession, updateSession, closeStaleSessions, markSessionsSynced } from './sessionsRepo.js'
 import { createShot, getShot, getShotsBySession, updateShot, deleteShot } from './shotsRepo.js'
 
 describe('clubsRepo', () => {
@@ -118,6 +118,64 @@ describe('sessionsRepo', () => {
 
     await deleteSession(session.id)
     expect(await getSession(session.id)).toBeUndefined()
+  })
+})
+
+describe('closeStaleSessions', () => {
+  it('closes only stale open sessions and is idempotent', async () => {
+    const HOUR = 60 * 60 * 1000
+    const now = new Date('2026-11-28T12:00:00.000Z')
+    const startedAt48h = new Date(now.getTime() - 48 * HOUR).toISOString()
+    const latestShot25h = new Date(now.getTime() - 25 * HOUR).toISOString()
+    const startedAt23h = new Date(now.getTime() - 23 * HOUR).toISOString()
+
+    const sessionData = {
+      clubId: 'club-1',
+      clubName: 'SW',
+      mode: 'carry',
+      rangeMin: 60,
+      rangeMax: 110,
+      unit: 'yd',
+      toleranceMode: 'absolute',
+      tolerance: 5,
+      toleranceUnit: 'yd',
+    }
+
+    const stale = await createSession(sessionData)
+    await updateSession(stale.id, { startedAt: startedAt48h })
+    const shot = await createShot({
+      sessionId: stale.id,
+      clubId: 'club-1',
+      clubName: 'SW',
+      targetDistance: 75,
+      actualDistance: 73,
+      unit: 'yd',
+      mode: 'carry',
+    })
+    await updateShot(shot.id, { createdAt: latestShot25h })
+    // Close it "again" later: the automatic close must mark it pending.
+    await markSessionsSynced([stale.id])
+    expect((await getSession(stale.id)).syncStatus).toBe('synced')
+
+    const young = await createSession(sessionData)
+    await updateSession(young.id, { startedAt: startedAt23h })
+
+    expect(await closeStaleSessions({ now })).toBe(1)
+
+    const closed = await getSession(stale.id)
+    // The end is the last shot, not the app-start time.
+    expect(closed.endedAt).toBe(latestShot25h)
+    expect(closed.syncStatus).toBe('pending')
+    expect((await getSession(young.id)).endedAt).toBeNull()
+
+    // Second run: nothing left to close, the rows stay byte-for-byte.
+    expect(await closeStaleSessions({ now })).toBe(0)
+    expect(await getSession(stale.id)).toEqual(closed)
+    expect((await getSession(young.id)).endedAt).toBeNull()
+
+    await deleteShot(shot.id)
+    await deleteSession(stale.id)
+    await deleteSession(young.id)
   })
 })
 
