@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { installVoiceMocks, openSettings, addClub, startSession } from './helpers/voiceMocks.js'
+import { installVoiceMocks, openSettings, addClub, startSession, openSync } from './helpers/voiceMocks.js'
 
 const SERVER_URL = 'https://sync.example.test'
 const SECRET = 's3cret'
@@ -69,12 +69,13 @@ async function enableSync(
   page,
   { url = SERVER_URL, secret = SECRET, storageMode = 'local-first', retentionDays = 30 } = {}
 ) {
+  await openSync(page)
   await page.check('#settings-sync-enabled')
   await page.fill('#settings-server', url)
   await page.fill('#settings-sync-secret', secret)
   await page.selectOption('#settings-storage-mode', storageMode)
   await page.fill('#settings-retention-days', String(retentionDays))
-  await page.click('text=Einstellungen speichern')
+  await page.click('#save-sync')
   await expect(page.locator('#config-back')).toBeVisible()
   await expect(page.locator('#settings-sync-enabled')).toBeChecked()
   // The click only triggers an async save + render; wait until the settings are
@@ -132,6 +133,7 @@ test('auto-sync at session end sends bearer batch and keeps acked records (Keep-
 
   // History remains visible and the status shows the successful sync.
   await page.click('#open-config')
+  await openSync(page)
   await expect(page.locator('#sync-status')).toContainText('Ausstehend: 0')
   await expect(page.locator('#sync-status')).toContainText('Letzter Sync')
   await expect(page.locator('#sync-status')).toContainText('Datensätze')
@@ -228,6 +230,7 @@ test('connection test reports reachable and failure', async ({ page }) => {
   })
 
   await openSettings(page)
+  await openSync(page)
   await page.fill('#settings-server', SERVER_URL)
   await page.fill('#settings-sync-secret', SECRET)
 
@@ -250,6 +253,7 @@ test('failed connection test keeps the typed URL and focus for a retry', async (
   })
 
   await openSettings(page)
+  await openSync(page)
   await expect(page.locator('#settings-server')).toHaveValue('https://tincher.de')
 
   // A typo in the URL and the caret still in the field, like after editing.
@@ -286,12 +290,13 @@ test('failed connection test keeps the typed URL and focus for a retry', async (
   await expect(page.locator('#settings-server')).toHaveValue(SERVER_URL)
 
   // Persisting stays an explicit save (no auto-save on a successful test).
-  await page.click('text=Einstellungen speichern')
+  await page.click('#save-sync')
   await expect
     .poll(async () => (await readStore(page, 'settings'))[0].serverUrl)
     .toBe(SERVER_URL)
   await page.reload()
-  await page.click('text=Einstellungen')
+  await page.getByRole('button', { name: 'Einstellungen' }).click()
+  await openSync(page)
   await expect(page.locator('#settings-server')).toHaveValue(SERVER_URL)
 })
 
@@ -309,6 +314,7 @@ test('the first connection test on a freshly opened settings view keeps the type
   })
 
   await openSettings(page)
+  await openSync(page)
   await expect(page.locator('#settings-server')).toHaveValue('https://tincher.de')
 
   const TYPO_URL = 'https://typo.example.test'
@@ -334,7 +340,7 @@ test('the first connection test on a freshly opened settings view keeps the type
   await page.fill('#settings-server', SERVER_URL)
   await page.click('#test-connection')
   await expect(page.locator('#sync-test-result')).toContainText('erreichbar')
-  await page.click('text=Einstellungen speichern')
+  await page.click('#save-sync')
   await expect
     .poll(async () => (await readStore(page, 'settings'))[0].serverUrl)
     .toBe(SERVER_URL)
@@ -347,6 +353,7 @@ test.describe('touch input', () => {
     await page.route('**/api/health', (route) => route.abort('failed'))
 
     await openSettings(page)
+    await openSync(page)
     const TYPO_URL = 'https://typo.example.test'
     await page.fill('#settings-server', TYPO_URL)
     await page.evaluate(() => {
@@ -367,7 +374,7 @@ test.describe('touch input', () => {
     // The user can keep editing and save the corrected value.
     await page.tap('#settings-server')
     await page.fill('#settings-server', SERVER_URL)
-    await page.tap('text=Einstellungen speichern')
+    await page.tap('#save-sync')
     await expect
       .poll(async () => (await readStore(page, 'settings'))[0].serverUrl)
       .toBe(SERVER_URL)
@@ -411,7 +418,8 @@ test.describe('auto-sync draft safety', () => {
     // App open = a fresh page load with pending data: this starts the auto sync.
     await page.reload()
     await syncStarted
-    await page.click('text=Einstellungen')
+    await page.getByRole('button', { name: 'Einstellungen' }).click()
+    await openSync(page)
     await expect(page.locator('#settings-server')).toHaveValue(SERVER_URL)
 
     const TYPO_URL = 'https://typo.example.test'

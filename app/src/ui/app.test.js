@@ -14,6 +14,7 @@ vi.mock('../repos/clubsRepo.js', () => ({
   createClub: vi.fn(),
   updateClub: vi.fn(),
   deleteClub: vi.fn(),
+  restoreClub: vi.fn((club) => Promise.resolve(club)),
 }))
 
 vi.mock('../repos/settingsRepo.js', () => ({
@@ -157,8 +158,11 @@ vi.mock('../export/serverCsvExportService.js', () => ({
 
 const { initApp } = await import('./app.js')
 const settingsRepo = await import('../repos/settingsRepo.js')
+const clubsRepo = await import('../repos/clubsRepo.js')
 const syncService = await import('../sync/syncService.js')
 const configView = await import('./configView.js')
+const setupView = await import('./setupView.js')
+const statsView = await import('./statsView.js')
 const csvExportService = await import('../export/csvExportService.js')
 const serverCsvExportService = await import('../export/serverCsvExportService.js')
 
@@ -898,8 +902,7 @@ describe('app', () => {
     expect(csvExportService.exportAllSessionsCsv).toHaveBeenCalledTimes(1)
   })
 
-  it('passes the configured server and secret to the server export from the settings view', async () => {
-    settingsRepo.getSettings.mockImplementation(() =>
+  it('passes the configured server and secret to the server export from the settings view', async () => {    settingsRepo.getSettings.mockImplementation(() =>
       Promise.resolve({
         unit: 'yd',
         thresholdMode: 'absolute',
@@ -924,5 +927,73 @@ describe('app', () => {
       serverUrl: 'https://sync.example.test',
       syncSecret: 'secret',
     })
+  })
+
+  async function openConfigFromSetup() {
+    await initApp(container)
+    capturedSetupViewProps.onOpenConfig()
+    await vi.waitFor(() => {
+      if (capturedConfigViewProps === null) throw new Error('config view not rendered yet')
+    })
+  }
+
+  it('opens the settings index and goes back to the setup view it came from', async () => {
+    await openConfigFromSetup()
+    expect(capturedConfigViewProps.screen).toBe('index')
+    expect(capturedConfigViewProps.settings).not.toBeNull()
+
+    const setupRendersBefore = setupView.renderSetupView.mock.calls.length
+    capturedConfigViewProps.onBack()
+
+    // Index back returns to the origin (setup), not to another settings screen.
+    expect(setupView.renderSetupView.mock.calls.length).toBe(setupRendersBefore + 1)
+  })
+
+  it('navigates from the index into a sub-screen and back to the index', async () => {
+    await openConfigFromSetup()
+
+    capturedConfigViewProps.onNavigate('unit')
+    expect(capturedConfigViewProps.screen).toBe('unit')
+
+    // A sub-screen back always lands on the index, never straight in setup.
+    const setupRendersBefore = setupView.renderSetupView.mock.calls.length
+    capturedConfigViewProps.onBack()
+    expect(capturedConfigViewProps.screen).toBe('index')
+    expect(setupView.renderSetupView.mock.calls.length).toBe(setupRendersBefore)
+
+    capturedConfigViewProps.onBack()
+    expect(setupView.renderSetupView.mock.calls.length).toBe(setupRendersBefore + 1)
+  })
+
+  it('remembers the stats view as the settings origin', async () => {
+    await initApp(container)
+    await startSession()
+    capturedSessionViewProps.onEndSession()
+    await vi.waitFor(() => {
+      if (capturedStatsViewProps === null) throw new Error('stats view not rendered yet')
+    })
+
+    capturedStatsViewProps.onConfig()
+    await vi.waitFor(() => {
+      if (capturedConfigViewProps?.screen !== 'index') throw new Error('config index not rendered yet')
+    })
+
+    const statsRendersBefore = statsView.renderStatsView.mock.calls.length
+    capturedConfigViewProps.onBack()
+    expect(statsView.renderStatsView.mock.calls.length).toBe(statsRendersBefore + 1)
+  })
+
+  it('deletes a club and restores it with its original id on undo', async () => {
+    await openConfigFromSetup()
+
+    await capturedConfigViewProps.onDeleteClub('club-1')
+    expect(clubsRepo.deleteClub).toHaveBeenCalledWith('club-1')
+    expect(capturedConfigViewProps.undoClub).toMatchObject({ id: 'club-1', name: 'SW' })
+
+    await capturedConfigViewProps.onUndoDelete()
+    expect(clubsRepo.restoreClub).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'club-1', name: 'SW' })
+    )
+    expect(capturedConfigViewProps.undoClub).toBeNull()
   })
 })

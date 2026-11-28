@@ -1,0 +1,262 @@
+---
+name: Wedge Game
+description: Offline-first Golf-Distanztraining am iPhone – dunkle Range bei Flutlicht.
+colors:
+  peat-night: "#111827"
+  night-turf: "#1f2937"
+  rope-line: "#374151"
+  chalk-dust: "#e5e7eb"
+  floodlight-white: "#f3f4f6"
+  flag-shadow: "#9ca3af"
+  distant-pin: "#6b7280"
+  floodlit-green: "#15803d"
+  floodlit-green-deep: "#166534"
+  sight-green: "#4ade80"
+  penalty-red: "#dc2626"
+  penalty-red-deep: "#b91c1c"
+  penalty-red-light: "#f87171"
+  marshal-amber: "#f59e0b"
+  dusk-chrome: "#1a1a1a"
+  on-accent: "#ffffff"
+typography:
+  display:
+    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "5rem"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "0em"
+  title:
+    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 700
+    lineHeight: 1.4
+  body:
+    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.4
+  label:
+    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.4
+  micro:
+    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "0.75rem"
+    fontWeight: 400
+    lineHeight: 1.4
+rounded:
+  control: "10px"
+  panel: "12px"
+  hero: "14px"
+spacing:
+  "2xs": "4px"
+  xs: "8px"
+  grid: "10px"
+  sm: "12px"
+  md: "16px"
+  lg: "24px"
+components:
+  button-primary:
+    backgroundColor: "{colors.floodlit-green}"
+    textColor: "{colors.on-accent}"
+    rounded: "{rounded.control}"
+    padding: "12px 16px"
+    typography: "{typography.body}"
+  button-primary-hover:
+    backgroundColor: "{colors.floodlit-green-deep}"
+  button-primary-large:
+    backgroundColor: "{colors.floodlit-green}"
+    textColor: "{colors.on-accent}"
+    rounded: "{rounded.hero}"
+    padding: "18px 24px"
+    typography: "{typography.title}"
+  button-secondary:
+    backgroundColor: "{colors.night-turf}"
+    textColor: "{colors.chalk-dust}"
+    rounded: "{rounded.control}"
+    padding: "12px 16px"
+  button-danger:
+    backgroundColor: "{colors.penalty-red}"
+    textColor: "{colors.on-accent}"
+    rounded: "{rounded.control}"
+    padding: "12px 16px"
+  button-small:
+    rounded: "{rounded.control}"
+    padding: "8px 12px"
+    typography: "{typography.label}"
+  input-field:
+    backgroundColor: "{colors.night-turf}"
+    textColor: "{colors.chalk-dust}"
+    borderColor: "{colors.distant-pin}"
+    rounded: "{rounded.control}"
+    padding: "12px"
+  keypad-key:
+    backgroundColor: "{colors.night-turf}"
+    textColor: "{colors.chalk-dust}"
+    rounded: "{rounded.panel}"
+  stat-card:
+    backgroundColor: "{colors.night-turf}"
+    rounded: "{rounded.panel}"
+    padding: "16px 8px"
+  session-item:
+    backgroundColor: "{colors.night-turf}"
+    textColor: "{colors.chalk-dust}"
+    rounded: "{rounded.panel}"
+    padding: "14px 16px"
+  status-bar-ready:
+    backgroundColor: "{colors.night-turf}"
+    textColor: "{colors.sight-green}"
+    padding: "4px 16px"
+    typography: "{typography.micro}"
+---
+
+# Design System: Wedge Game
+
+## Overview
+
+**Creative North Star: "The Floodlit Range"**
+
+Die Oberfläche ist eine Range nach Sonnenuntergang: das Grün der Zielscheibe leuchtet aus einer dunklen, ruhigen Fläche, alles andere tritt in den Schatten zurück. Es gibt keine dekorative Bewegung, keine Tiefe, keine zweite Stimme – nur Zahlen, die groß genug sind, um sie mit einem Blick aus einem Meter Entfernung und bei Außenlicht zu lesen, und Flächen, die groß genug sind, um sie mit dem Handschuh zu treffen.
+
+Das System ist Operate, nicht Persuade: Jeder Bildschirm hat genau eine primäre Handlung, ruht auf einer 480px-Spalte und verzichtet auf Navigation, die über Zurück, Einstellungen und Sessions hinausgeht. Dichte ist niedrig und wird bewusst mit Leerraum bezahlt; der Blick soll auf der 80px-Zahl landen, nicht auf dem Rahmen drumherum.
+
+Die Grundlage sind die Tailwind-Graustufen (900/800/700/400 mit `system-ui`), aber zu einer eigenen Welt verdichtet: eine einzige Akzentfarbe, zwei Tonstufen für Fläche und ein 10–14px-Radius, der die Flächen wie Range-Markierungen greifbar macht. Alles ist auf 390×844 (iPhone portrait) gezeichnet und funktioniert ohne Breakpoint, weil die Spalte gedeckelt ist.
+
+**Key Characteristics:**
+- Eine Spalte, max. 480px, ohne Breakpoints; 16px Rand, 16px Rhythmus.
+- Flach und tonal geschichtet: kein einziger Schatten im System.
+- Eine Akzentfarbe (Flutlicht-Grün) für Handlung und Erfolg, sonst nichts.
+- Zahlen sind die einzigen Display-Elemente (5rem, 700) und immer mit Einheit.
+- Trefferflächen ≥44px, Druck-Feedback über `scale(0.98)` statt Hover-Animation.
+
+## Colors
+
+Kühles Nachtgrau als Bühne, Weiß als Schrift, ein einziges Grün als Handlungssignal – plus Rot und Amber ausschließlich für Fehler-, Gefahr- und Offline-Zustände.
+
+### Primary
+- **Floodlit Green** (#15803d): die einzige Handlungsfarbe. Primärbuttons, `accent-color` von Checkbox und Radio, „Speichern"/„Session starten"/„Weiter". Bewusst dunkel genug, dass Weißtext 4.5:1 erreicht – helles Grün bei Außenlicht blutet und trägt keinen weißen Text.
+- **Floodlit Green Deep** (#166534): Hover- und Druckvariante des Primärbuttons; nie als Fläche ohne Weißtext.
+- **Sight Green** (#4ade80): nur Schriftfarbe auf dunkler Fläche – der Offline-Status „Offline-fähig", Erfolgsmeldungen und die „Gespeichert"-Rückmeldung. Nie als Fläche, nie als Rahmen.
+
+### Neutral
+- **Peat Night** (#111827): Seiten- und App-Hintergrund (`--bg`). Alles, was nicht Fläche ist, liegt hier.
+- **Night Turf** (#1f2937): die eine erhöhte Fläche – Statusleiste, Buttons, Karten, Formularfelder, Listenzeilen, Session-Items. Eine Stufe, kein zweites Niveau.
+- **Rope Line** (#374151): 1px-Rahmen und Trennlinien; zugleich der Druckzustand von Keypad-Tasten.
+- **Chalk Dust** (#e5e7eb): Fließtext und Buttonbeschriftung auf Fläche.
+- **Floodlight White** (#f3f4f6): Überschriften und die großen Zahlen – einen Hauch heller als Fließtext.
+- **Flag Shadow** (#9ca3af): Sekundärtext – Labels, Metadaten, Tabellenköpfe, Einheiten, Hinweise.
+- **Distant Pin** (#6b7280): die leiseste Stufe, nur für Timing-Debug-Ausgaben unter der Sprachzeile.
+
+### Secondary (Chrome, nicht UI)
+- **Dusk Chrome** (#1a1a1a): Manifest-`theme_color`/`background_color` und Icon-Hintergrund der installierten PWA. Bewusst nicht `--bg`; der Splash und die iOS-Statusleiste liegen eine Spur dunkler als die App selbst.
+
+### Tertiary (Zustand)
+- **Penalty Red** (#dc2626) / **Penalty Red Deep** (#b91c1c): Zerstören (Löschen) und laufende Aufnahme – dunkel genug für Weißtext (≥4.5:1). Die ruhige Zeilenaktion bleibt sekundär; Rot erscheint erst in der Bestätigung.
+- **Penalty Red Light** (#f87171): Fehlertext und Fehlerbanner auf dunkler Fläche (≥4.5:1). Nie als Fläche.
+- **Marshal Amber** (#f59e0b): ausschließlich der Offline-Hinweis in der Statusleiste und der iOS-Speicher-Warnhinweis.
+
+### Named Rules
+**The One Voice Rule.** Flutlicht-Grün bedeckt höchstens ~10 % eines Bildschirms: genau eine primäre Handlung pro Ansicht. Zwei grüne Flächen nebeneinander sind ein Fehler, nicht eine Hierarchie.
+
+**The No Gray Text on Green Rule.** Auf grüner Fläche steht Weiß (#ffffff). Sekundärtext auf farbiger Fläche wird aus derselben Familie getönt, nie grau.
+
+**The Chrome Is Not The Canvas Rule.** `#1a1a1a` gehört dem PWA-Chrome (Manifest, Icon, Splash). Innerhalb der App ist `#111827` der Grund; die beiden nie vertauschen.
+
+## Typography
+
+**Display Font:** `system-ui` (mit `-apple-system`, `BlinkMacSystemFont`, `Segoe UI`, `Roboto`, `sans-serif`)
+**Body Font:** dieselbe Stack – eine einzige Schriftfamilie im ganzen System.
+
+**Character:** Nüchtern und geräte-nativ: die Schrift des Telefons, nicht die der Marke. Der Charakter kommt aus Größe und Gewicht, nicht aus der Letterform – auf dem iPhone ist das SF, auf Android Roboto, und beides bleibt unangetastet, damit die App wie ein Systemwerkzeug wirkt und nicht wie eine Website.
+
+### Hierarchy
+- **Display** (700, 5rem/80px, line-height 1): die Ziel- und Ist-Distanz im Session-Flow. Immer zusammen mit der Einheit in 1.5rem/500, Flag Shadow. Genau eine pro Ansicht, zentriert.
+- **Title** (700, 1.25rem/20px, line-height 1.4): Bildschirmtitel (`h1`) und die Beschriftung großer Buttons. In Headern zentriert, mit `flex: 1` zwischen den Aktionen.
+- **Body** (400, 1rem/16px, line-height 1.4): Fließtext, Formularwerte, Buttonbeschriftung; Eingabefelder erben 1rem, damit iOS nicht hineinzoomt.
+- **Label** (400, 0.875rem/14px): Formularlabels, Fehlermeldungen, Hinweise, Metazeilen in Kopfbereichen. `target-label`/`confirm-label` sind die Ausnahme in Versalien mit 0.05em Sperrung und 1rem.
+- **Micro** (400, 0.75rem/12px): Statusleiste, Kartenlabels, Tabellenköpfe, Session-Metadaten (0.8125rem). Timing-Ausgaben nutzen `tabular-nums`.
+
+### Named Rules
+**The Number Speaks Rule.** Nur Distanzen dürfen Display-Größe tragen. Kein anderer Text im System wird größer als 1.5rem (die Einheit) – Zahlen sind der Grund, warum die App existiert.
+
+**The Unit Stays Attached Rule.** Jede Zahl außerhalb einer Tabelle steht mit ihrer Einheit in derselben Zeile, Einheit eine Stufe kleiner und in Flag Shadow. Keine nackten Zahlen.
+
+## Layout
+
+Eine einzige Spalte, `max-width: 480px`, horizontal zentriert, `min-height: 100svh`, als Flex-Spalte: Statusleiste oben (Vollbreite, 4px/16px Innenabstand), darunter die Ansicht mit `padding: 16px` und `gap: 16px`.
+
+- **Kopfbereich:** `view-header` ist eine Zeile mit 1px-Unterkante (`Rope Line`), 12px Abstand darunter, Titel zentriert zwischen den Aktionen (8px Abstand, Aktionen rechts). Auf Bildschirmen ohne linke Aktion hält ein leeres `<span>` den Titel zentriert.
+- **Primäre Handlung unten:** In Setup, Session und Statistik sitzt der eine große Button unter dem Inhalt, in der Session darunter noch eine Zeile sekundärer Aktionen (je `flex: 1`). Auf dem Statistik- und Sessions-Screen schiebt `margin-top: auto` die Aktionen an den unteren Rand.
+- **Raster:** Keypad 3 Spalten à 1.4 Seitenverhältnis mit 10px Lücke; Schnellkorrekturen 4 Spalten mit 8px; Statistik-Karten 3 Spalten mit 12px.
+- **Responsive:** Es gibt keine Media Queries. Die 480px-Deckelung ist die einzige Anpassung; auf Desktop erscheint dieselbe Telefonspalte zentriert. Neue Ansichten erben diese Spalte und erfinden kein zweites Raster.
+
+### Named Rules
+**The One Column Rule.** Keine Sidebar, kein Tab-Bar, kein Grid über 480px. Tiefe der App entsteht durch Ansichten (Setup → Session → Statistik → Sessions), nie durch Breite.
+
+**The Thumb Reaches It Rule.** Die primäre Aktion liegt am unteren Ende der Spalte und ist voll breit; jede Trefferfläche ist mindestens 44px hoch, Keypad-Tasten deutlich mehr.
+
+## Elevation & Depth
+
+Das System ist vollständig flach: es existiert kein `box-shadow` und kein Verlauf. Tiefe entsteht ausschließlich tonal – `Peat Night` als Grund, `Night Turf` eine Stufe darüber, `Rope Line` als 1px-Kante, die Flächen definiert, wenn der Tonunterschied bei Sonnenlicht nicht reicht. Erhöhte Flächen sind immer eine Tonstufe, nie ein Schatten; ein Dialog oder Overlay würde dieselbe Regel erben (native `<dialog>`-Ebene, keine künstliche Karte).
+
+### Named Rules
+**The Flat Turf Rule.** Kein Schatten, kein Blur, kein Verlauf, keine Glasfläche – auch nicht als Hover. Zustandswechsel laufen über Tonstufe, Rahmenfarbe oder Deckkraft.
+
+## Shapes
+
+Weich, aber nicht verspielt: Bedienelemente tragen 10px (`control`), Karten, Keypad-Tasten und Listenzeilen 12px (`panel`), der große Aktionsbutton 14px (`hero`). Kein Element ist eckig, keines ist pillenförmig – der Radius bleibt erkennbar unter der halben Höhe. Flächen haben 1px-Rahmen nur dort, wo sie sonst mit dem Grund verschmelzen würden (Felder, Keypad, Listenzeile, sekundärer Button, Kopf-Unterkante); Karten und Statistik-Karten leben ohne Rahmen allein vom Tonunterschied. Kein Clipping, keine schrägen Kanten, keine Icon-Geometrie als Dekoration.
+
+### Named Rules
+**The One Radius Per Surface Rule.** Eine Fläche hat einen Radius. Nicht verschachteln, nicht kombinieren (kein 10px-Feld in einer 12px-Karte mit eigener Rundung), keine doppelte Eckenrundung an Icons oder Badges.
+
+## Components
+
+### Buttons
+- **Shape:** 10px, große Variante 14px, volle Breite in Formularen und als Abschluss einer Ansicht.
+- **Primary:** `Floodlit Green` auf Weiß, `padding: 12px 16px`, 1rem/500; große Variante `18px 24px` in 1.25rem. Hover dunkelt auf `Floodlit Green Deep`; `:active` skaliert auf `0.98` in 50ms; `:disabled` senkt die Deckkraft auf 0.5 und setzt `cursor: not-allowed`.
+- **Secondary:** `Night Turf` mit `Rope Line`-Rahmen und `Chalk Dust`-Text; Hover hellt die Fläche auf `Rope Line`. Immer die Alternative, nie gleichwertig zum Primärbutton.
+- **Danger:** `Penalty Red` auf Weiß, nur für Löschen; Hover `Penalty Red Deep`. Steht in Listen und Tabellen als `btn-small` (8px/12px, 0.875rem).
+- **Header-Aktionen:** sekundäre Buttons in 0.875rem mit 8px/12px Polsterung, `white-space: nowrap`.
+
+### Inputs / Fields
+- **Style:** volle Breite, `Night Turf`, 1px `Distant Pin` (Feldrahmen ≥3:1 auf Fläche), 10px Radius, 12px Innenabstand, 1rem Text (verhindert iOS-Zoom). Placeholder in `Flag Shadow` (≥4.5:1). Selects erben dieselbe Form; das native Chevron bleibt.
+- **Labels:** 0.875rem, `Floodlight White`, 6px über dem Feld; Gruppen liegen 12px auseinander.
+- **Native Controls:** Checkbox und Radio nutzen `accent-color: var(--accent)`; die Checkbox ist auf 48×28px skaliert und dient als Schalter. Der Radio-/Checkbox-Zustand ist der einzige Ort, an dem das System die Plattform-Optik unverändert lässt.
+- **Error:** Feldübergreifend als `.error` in `Penalty Red` mit 0.875rem, per `.hidden` ausgeblendet; globale Fehler als Banner (`Penalty Red`, Weiß, 10px Radius, 12px/16px).
+
+### Cards / Containers
+- **Stat-Card:** `Night Turf`, 12px, `16px 8px`, zentriert; Label 0.75rem Flag Shadow, Wert 1.25rem/700 Floodlight White. Genau drei nebeneinander als Session-Kennzahlen.
+- **Panel (`club-form`, `settings-form`, Sessions-Karte):** `Night Turf`, 12px, 12px Innenabstand, als Formulargruppe ohne Rahmen.
+- **Listenzeile (`club-list li`):** `Night Turf`, 12px, 12px Polsterung, kein Rahmen; Aktionen rechts in einer 8px-Zeile.
+
+### Navigation
+Kein Tab-Bar, kein Menü. Navigation besteht aus Kopf-Aktionen („Sessions", „Einstellungen"), einem kompakten Zurück-Chevron (`←`, 44×44 px, zugänglicher Name „Zurück") links in der absolut gesetzten Seitenspalte der Unterseiten und der Überschrift als einzigem In-Flow-Element: der Titel bleibt dadurch bei 390 px exakt zentriert und einzeilig, die Kopfzeile auf allen Screens 57 px hoch. Der Zustand ist die Ansicht selbst; es gibt keinen aktiven Navigationspunkt.
+
+### Signature Components
+- **Status Bar:** die schmalste Fläche des Systems (`Night Turf`, 0.75rem, zentriert, 1px Unterkante) mit drei Zuständen: `ready` in Sight Green („Offline-fähig"), `offline` in Marshal Amber, `pending` in Chalk Dust. Sie ist `role="status"` mit `aria-live="polite"` und der einzige dauerhafte Systemhinweis.
+- **Target / Input / Confirm Display:** zentrierter 5rem-Block mit Versalien-Label darüber und Einheit inline; trägt jede Ansicht des Session-Flows allein, ohne Karte und ohne Rahmen.
+- **Keypad:** 3×4-Raster aus `Night Turf`-Tasten mit 12px Radius, 1.5rem/600 Ziffern; `⌫` und `C` als letzte Spalte. Druck färbt die Fläche auf `Rope Line`, nicht auf den Akzent.
+- **Session Item:** klickbare Zeile mit Schlägername (600), Metazeile (0.8125rem Flag Shadow) und Schlagzahl rechts; 1px-Rahmen, weil sie auf dem Grund liegt, nicht auf einer Karte.
+- **Voice Button:** sekundärer Button mit Icon + Text; im Aufnahmezustand `Penalty Red` mit pulsierender Deckkraft (1 → 0.7, 1.2s, infinite). Das ist die einzige Endlos-Animation im System.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** jede Ansicht mit genau einer primären Aktion in Flutlicht-Grün abschließen; sie liegt unten und ist voll breit.
+- **Do** Zahlen in 5rem/700 mit angehängter Einheit setzen und sie als einzigen Blickfang der Ansicht behandeln.
+- **Do** Tiefe ausschließlich mit `Peat Night` → `Night Turf` und 1px `Rope Line` bauen.
+- **Do** Trefferflächen ≥44px halten, Formularfelder in 1rem schreiben (iOS-Zoom) und `tabular-nums` für laufende Zahlen nutzen.
+- **Do** Zustände über Tonstufe, Rahmen oder Deckkraft ändern und `:active` als `scale(0.98)`-Druck beantworten.
+- **Do** Tabellen mit `stats-table` auszeichnen (`0.9375rem`, Zellen `10px 8px`, Unterkante pro Zeile) – unbearbeitete Tabellen sind im System nicht vorgesehen.
+- **Do** deutsche, knappe Aktionsverben verwenden („Speichern", „Weiter", „Bestätigen", „Korrigieren") – die Beschriftung nennt die Handlung.
+
+### Don't:
+- **Don't** einen zweiten Grünbereich auf denselben Bildschirm legen – Erfolg und Handlung teilen sich eine Farbe, aber nie zwei Flächen.
+- **Don't** Schatten, Blur, Verläufe oder eine zweite erhöhte Tonstufe einführen, auch nicht für Dialoge oder Hover.
+- **Don't** die Akzentfarbe als Textfarbe auf dunkler Fläche nutzen; dafür existiert `Sight Green`.
+- **Don't** `#1a1a1a` im App-Inneren verwenden – es gehört Manifest, Icon und Splash.
+- **Don't** Grau auf farbige Flächen legen; auf Grün und Rot steht Weiß.
+- **Don't** einen Breakpoint oder ein zweites Raster erfinden; die 480px-Spalte ist die Anpassung.
+- **Don't** Rahmen und Radius verschachteln oder zusätzliche Eckenrundungen an Icons, Badges und Bildern anbringen.
+- **Don't** Zahlen ohne Einheit oder in einer anderen Schrift als `system-ui` setzen.

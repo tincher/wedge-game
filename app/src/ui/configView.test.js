@@ -1,138 +1,495 @@
-import { describe, it, expect, vi } from 'vitest'
-import { renderConfigView } from './configView.js'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import {
+  renderConfigView,
+  sortClubs,
+  getStoredSyncValues,
+  syncValuesDiffer,
+  hasSyncDraft,
+  refreshSwitchStates,
+  thresholdHintText,
+  thresholdConvertedText,
+  focusViewHeading,
+  focusClubRow,
+} from './configView.js'
+
+const baseSettings = {
+  unit: 'yd',
+  thresholdMode: 'absolute',
+  threshold: 5,
+  thresholdUnit: 'm',
+  serverUrl: 'http://wedge.internal',
+  voiceEnabled: false,
+}
 
 function render(overrides = {}) {
   return renderConfigView({
+    screen: 'index',
     clubs: [],
-    settings: {
-      unit: 'yd',
-      thresholdMode: 'absolute',
-      threshold: 5,
-      thresholdUnit: 'm',
-      serverUrl: 'http://wedge.internal',
-      voiceEnabled: false,
-    },
+    settings: { ...baseSettings },
     voiceStatus: null,
+    bagUi: { form: 'closed', editingId: null, confirmDeleteId: null },
     onSaveClub: vi.fn(),
     onDeleteClub: vi.fn(),
+    onUndoDelete: vi.fn(),
     onUpdateSettings: vi.fn(),
-    onToggleVoiceEnabled: vi.fn(),
+    onAutosaveSettings: vi.fn(() => Promise.resolve()),
+    onToggleVoiceEnabled: vi.fn(() => Promise.resolve()),
+    onTestSyncConnection: vi.fn(),
+    onSyncNow: vi.fn(),
+    onExportAll: vi.fn(),
+    onExportServer: vi.fn(),
     onBack: vi.fn(),
+    onNavigate: vi.fn(),
+    onBagUiChange: vi.fn(),
+    onClubDraftChange: vi.fn(),
     ...overrides,
   })
 }
 
-function submitSettings(el) {
-  el.querySelector('#settings-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+function submitForm(el, selector) {
+  el.querySelector(selector).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
 }
 
-describe('configView threshold settings', () => {
-  it('pre-fills mode and value and shows the unit in absolute mode', () => {
-    const el = render()
+describe('settings index', () => {
+  it('renders group rows with summaries and chevrons, no save button', () => {
+    const clubs = [
+      { id: 'a', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd' },
+      { id: 'b', name: 'Dr', minDistance: 200, maxDistance: 240, unit: 'yd' },
+    ]
+    const el = render({ clubs })
 
+    expect(el.querySelector('h1').textContent).toBe('Einstellungen')
+    expect(el.querySelector('#settings-row-clubs')).not.toBeNull()
+    expect(el.querySelector('#settings-row-unit')).not.toBeNull()
+    expect(el.querySelector('#settings-row-voice')).not.toBeNull()
+    expect(el.querySelector('#settings-row-data')).not.toBeNull()
+    expect(el.querySelector('#settings-row-sync')).not.toBeNull()
+    // No save button on the index.
+    expect(el.querySelector('button[type="submit"]')).toBeNull()
+    // Footer slot for the build stamp.
+    expect(el.querySelector('#settings-footer')).not.toBeNull()
+    // Bag summary: count + overall range.
+    expect(el.querySelector('#settings-row-clubs').textContent).toContain('2')
+    expect(el.querySelector('#settings-row-clubs').textContent).toContain('60–240 yd')
+    // Unit + threshold summary.
+    expect(el.querySelector('#settings-row-unit').textContent).toContain('Yards')
+    expect(el.querySelector('#settings-row-unit').textContent).toContain('5 m')
+    // Voice off.
+    expect(el.querySelector('#settings-row-voice').textContent).toContain('Aus')
+  })
+
+  it('navigates to a sub-screen when a row is tapped', () => {
+    const onNavigate = vi.fn()
+    const el = render({ onNavigate })
+    el.querySelector('#settings-row-unit').click()
+    expect(onNavigate).toHaveBeenCalledWith('unit')
+    el.querySelector('#settings-row-clubs').click()
+    expect(onNavigate).toHaveBeenCalledWith('clubs')
+  })
+
+  it('shows an empty bag summary and percent threshold', () => {
+    const el = render({ settings: { ...baseSettings, thresholdMode: 'percent', threshold: 7.5 } })
+    expect(el.querySelector('#settings-row-clubs').textContent).toContain('Noch keine')
+    expect(el.querySelector('#settings-row-unit').textContent).toContain('7.5 %')
+  })
+})
+
+describe('club sorting', () => {
+  it('sorts ascending by displayed min distance, not UUID order', () => {
+    const clubs = [
+      { id: 'z', name: 'Dr', minDistance: 200, maxDistance: 240, unit: 'yd' },
+      { id: 'a', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd' },
+      { id: 'm', name: 'PW', minDistance: 100, maxDistance: 135, unit: 'yd' },
+    ]
+    const sorted = sortClubs(clubs, 'yd')
+    expect(sorted.map((c) => c.name)).toEqual(['SW', 'PW', 'Dr'])
+  })
+
+  it('sorts mixed units by their displayed (converted) distance', () => {
+    const clubs = [
+      { id: 'a', name: 'M', minDistance: 95, maxDistance: 120, unit: 'm' },
+      { id: 'b', name: 'Y', minDistance: 100, maxDistance: 135, unit: 'yd' },
+    ]
+    // 100 yd = 91 m displayed; 95 m stays 95 m -> Y first.
+    const sorted = sortClubs(clubs, 'm')
+    expect(sorted.map((c) => c.name)).toEqual(['Y', 'M'])
+  })
+})
+
+describe('unit threshold screen (autosave + validation gate)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function renderUnit(overrides = {}) {
+    return render({ screen: 'unit', ...overrides })
+  }
+
+  it('pre-fills mode and value and spells the stored unit out', () => {
+    const el = renderUnit()
     expect(el.querySelector('#settings-threshold-mode').value).toBe('absolute')
     expect(el.querySelector('#settings-threshold').value).toBe('5')
-    expect(el.querySelector('#settings-threshold-label').textContent).toContain('(m)')
+    expect(el.querySelector('#settings-threshold-label').textContent).toBe('Fehlschlag-Schwelle (Meter)')
+    expect(el.querySelector('#settings-threshold-hint').textContent).toContain('Metern')
+    expect(el.querySelector('#settings-threshold-hint').textContent).not.toContain('Absolut in m,')
+    // Yards display vs metre setting: the equivalent is disclosed, not relabelled.
+    expect(el.querySelector('#settings-threshold-converted').textContent).toBe('Entspricht etwa 5,5 yd.')
+    expect(el.querySelector('#settings-threshold-converted').classList.contains('hidden')).toBe(false)
+  })
+
+  it('explains metre = display unit without a converted line', () => {
+    const el = renderUnit({ settings: { ...baseSettings, unit: 'm' } })
+    expect(el.querySelector('#settings-threshold-hint').textContent).toContain('wie deine Anzeige-Einheit')
+    expect(el.querySelector('#settings-threshold-converted').textContent).toBe('')
+    expect(el.querySelector('#settings-threshold-converted').classList.contains('hidden')).toBe(true)
   })
 
   it('shows percent and allows decimals in percent mode', () => {
-    const onUpdateSettings = vi.fn()
-    const el = render({ onUpdateSettings })
+    const onAutosaveSettings = vi.fn(() => Promise.resolve())
+    const el = renderUnit({ onAutosaveSettings })
 
     const mode = el.querySelector('#settings-threshold-mode')
     mode.value = 'percent'
     mode.dispatchEvent(new Event('change'))
-
     expect(el.querySelector('#settings-threshold-label').textContent).toContain('(%)')
 
     el.querySelector('#settings-threshold').value = '7.5'
-    submitSettings(el)
+    el.querySelector('#settings-threshold').dispatchEvent(new Event('input'))
+    vi.advanceTimersByTime(400)
 
-    expect(onUpdateSettings).toHaveBeenCalledWith(
+    expect(onAutosaveSettings).toHaveBeenCalledWith(
       expect.objectContaining({ thresholdMode: 'percent', threshold: 7.5 })
     )
   })
 
   it('rejects a non-integer absolute threshold and does not save', () => {
-    const onUpdateSettings = vi.fn()
-    const el = render({ onUpdateSettings })
+    const onAutosaveSettings = vi.fn(() => Promise.resolve())
+    const el = renderUnit({ onAutosaveSettings })
 
-    el.querySelector('#settings-threshold').value = '5.5'
-    submitSettings(el)
+    const input = el.querySelector('#settings-threshold')
+    input.value = '5.5'
+    input.dispatchEvent(new Event('input'))
+    vi.advanceTimersByTime(400)
 
-    expect(onUpdateSettings).not.toHaveBeenCalled()
+    expect(onAutosaveSettings).not.toHaveBeenCalled()
     const error = el.querySelector('#settings-threshold-error')
     expect(error.classList.contains('hidden')).toBe(false)
     expect(error.textContent).toContain('ganze Zahl')
+    expect(input.getAttribute('aria-invalid')).toBe('true')
   })
 
   it('rejects a zero threshold', () => {
-    const onUpdateSettings = vi.fn()
-    const el = render({ onUpdateSettings })
+    const onAutosaveSettings = vi.fn(() => Promise.resolve())
+    const el = renderUnit({ onAutosaveSettings })
 
-    el.querySelector('#settings-threshold').value = '0'
-    submitSettings(el)
+    const input = el.querySelector('#settings-threshold')
+    input.value = '0'
+    input.dispatchEvent(new Event('input'))
+    vi.advanceTimersByTime(400)
 
-    expect(onUpdateSettings).not.toHaveBeenCalled()
+    expect(onAutosaveSettings).not.toHaveBeenCalled()
+    expect(el.querySelector('#settings-threshold-error').classList.contains('hidden')).toBe(false)
+  })
+
+  it('rejects an empty threshold', () => {
+    const onAutosaveSettings = vi.fn(() => Promise.resolve())
+    const el = renderUnit({ onAutosaveSettings })
+
+    const input = el.querySelector('#settings-threshold')
+    input.value = ''
+    input.dispatchEvent(new Event('input'))
+    vi.advanceTimersByTime(400)
+
+    expect(onAutosaveSettings).not.toHaveBeenCalled()
     expect(el.querySelector('#settings-threshold-error').classList.contains('hidden')).toBe(false)
   })
 
   it('saves an integer absolute threshold with the mode', () => {
-    const onUpdateSettings = vi.fn()
-    const el = render({ onUpdateSettings })
+    const onAutosaveSettings = vi.fn(() => Promise.resolve())
+    const el = renderUnit({ onAutosaveSettings })
 
     el.querySelector('#settings-threshold').value = '3'
-    submitSettings(el)
+    el.querySelector('#settings-threshold').dispatchEvent(new Event('input'))
+    vi.advanceTimersByTime(400)
 
-    expect(onUpdateSettings).toHaveBeenCalledWith(
+    expect(onAutosaveSettings).toHaveBeenCalledWith(
       expect.objectContaining({ thresholdMode: 'absolute', threshold: 3 })
+    )
+  })
+
+  it('debounces: a rapid sequence of inputs saves only the last value', () => {
+    const onAutosaveSettings = vi.fn(() => Promise.resolve())
+    const el = renderUnit({ onAutosaveSettings })
+    const input = el.querySelector('#settings-threshold')
+
+    for (const value of ['1', '12', '123']) {
+      input.value = value
+      input.dispatchEvent(new Event('input'))
+      vi.advanceTimersByTime(100)
+    }
+    expect(onAutosaveSettings).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(400)
+    expect(onAutosaveSettings).toHaveBeenCalledTimes(1)
+    expect(onAutosaveSettings).toHaveBeenCalledWith(expect.objectContaining({ threshold: 123 }))
+  })
+
+  it('a unit change writes only the unit', () => {
+    const onAutosaveSettings = vi.fn(() => Promise.resolve())
+    const el = renderUnit({ onAutosaveSettings })
+
+    const unit = el.querySelector('#settings-unit')
+    unit.value = 'm'
+    unit.dispatchEvent(new Event('change'))
+    vi.advanceTimersByTime(400)
+
+    expect(onAutosaveSettings).toHaveBeenCalledWith({ unit: 'm' })
+  })
+})
+
+describe('threshold grammar', () => {
+  it('names the stored unit and the display unit without changing the value', () => {
+    expect(thresholdHintText({ mode: 'absolute', thresholdUnit: 'm', unit: 'yd' })).toContain(
+      'Absolut in Metern gespeichert'
+    )
+    expect(thresholdHintText({ mode: 'absolute', thresholdUnit: 'm', unit: 'yd' })).toContain(
+      'Anzeige-Einheit ist Yards'
+    )
+    expect(thresholdHintText({ mode: 'absolute', thresholdUnit: 'yd', unit: 'yd' })).toContain(
+      'wie deine Anzeige-Einheit'
+    )
+    expect(thresholdHintText({ mode: 'percent', thresholdUnit: 'm', unit: 'yd' })).toBe(
+      'Gilt als Default für neue Sessions. Prozentual als Anteil der Ziel-Distanz.'
+    )
+    expect(thresholdConvertedText({ mode: 'percent', threshold: 7.5, thresholdUnit: 'm', unit: 'yd' })).toBe('')
+    expect(thresholdConvertedText({ mode: 'absolute', threshold: 7, thresholdUnit: 'm', unit: 'yd' })).toBe(
+      'Entspricht etwa 7,7 yd.'
+    )
+  })
+
+  it('separates display unit and tolerance in the index summary', () => {
+    const el = render()
+    expect(el.querySelector('#settings-row-unit .settings-row-summary').textContent).toBe(
+      'Yards · Toleranz 5 m'
     )
   })
 })
 
-describe('configView club form', () => {
+describe('bag screen club form', () => {
   const club = { id: 'club-1', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd' }
 
-  function submitClub(el) {
-    el.querySelector('#club-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  function renderBag(overrides = {}) {
+    return render({ screen: 'clubs', ...overrides })
   }
 
   it('labels the add flow "Hinzufügen" and keeps it for a new club', () => {
     const onSaveClub = vi.fn()
-    const el = render({ onSaveClub })
+    const el = renderBag({ onSaveClub })
 
+    el.querySelector('#add-club').click()
     expect(el.querySelector('#save-club').textContent).toBe('Hinzufügen')
 
     el.querySelector('#club-name').value = 'SW'
     el.querySelector('#club-min').value = '60'
     el.querySelector('#club-max').value = '110'
-    submitClub(el)
+    submitForm(el, '#club-form')
 
     expect(onSaveClub).toHaveBeenCalledWith(expect.objectContaining({ id: undefined, name: 'SW' }))
     expect(el.querySelector('#save-club').textContent).toBe('Hinzufügen')
   })
 
-  it('switches to "Speichern" while editing an existing club and back afterwards', () => {
+  it('switches to "Änderungen speichern" while editing an existing club', () => {
     const onSaveClub = vi.fn()
-    const el = render({ clubs: [club], onSaveClub })
+    const el = renderBag({ clubs: [club], onSaveClub })
 
-    el.querySelector('.btn-edit').click()
+    el.querySelector('.club-row-main').click()
+    expect(el.querySelector('#club-form-title').textContent).toContain('Schläger bearbeiten')
     expect(el.querySelector('#club-name').value).toBe('SW')
-    expect(el.querySelector('#save-club').textContent).toBe('Speichern')
+    expect(el.querySelector('#save-club').textContent).toBe('Änderungen speichern')
 
     el.querySelector('#club-max').value = '120'
-    submitClub(el)
+    submitForm(el, '#club-form')
 
     expect(onSaveClub).toHaveBeenCalledWith(expect.objectContaining({ id: 'club-1', maxDistance: 120 }))
+
+    // A fresh add flow returns to "Hinzufügen" with an empty id.
+    el.querySelector('#add-club').click()
     expect(el.querySelector('#club-id').value).toBe('')
     expect(el.querySelector('#save-club').textContent).toBe('Hinzufügen')
   })
+
+  it('rejects an empty name', () => {
+    const onSaveClub = vi.fn()
+    const el = renderBag({ onSaveClub })
+    el.querySelector('#add-club').click()
+    el.querySelector('#club-name').value = '   '
+    el.querySelector('#club-min').value = '60'
+    el.querySelector('#club-max').value = '110'
+    submitForm(el, '#club-form')
+    expect(onSaveClub).not.toHaveBeenCalled()
+    expect(el.querySelector('#club-error').classList.contains('hidden')).toBe(false)
+  })
+
+  it('keeps unchanged club distances and stored unit when editing in meters', () => {
+    const yardClub = { id: 'pw-1', name: 'PW', minDistance: 100, maxDistance: 135, unit: 'yd' }
+    const onSaveClub = vi.fn()
+    const el = renderBag({
+      clubs: [yardClub],
+      settings: { ...baseSettings, unit: 'm' },
+      onSaveClub,
+    })
+
+    el.querySelector('.club-row-main').click()
+    expect(el.querySelector('#club-min').value).toBe('91')
+    expect(el.querySelector('#club-max').value).toBe('123')
+    submitForm(el, '#club-form')
+
+    expect(onSaveClub).toHaveBeenCalledWith({
+      id: 'pw-1',
+      name: 'PW',
+      minDistance: 100,
+      maxDistance: 135,
+      unit: 'yd',
+    })
+  })
+
+  it('converts a changed displayed distance back to the stored unit', () => {
+    const yardClub = { id: 'pw-1', name: 'PW', minDistance: 100, maxDistance: 135, unit: 'yd' }
+    const onSaveClub = vi.fn()
+    const el = renderBag({
+      clubs: [yardClub],
+      settings: { ...baseSettings, unit: 'm' },
+      onSaveClub,
+    })
+
+    el.querySelector('.club-row-main').click()
+    el.querySelector('#club-max').value = '124'
+    submitForm(el, '#club-form')
+
+    expect(onSaveClub).toHaveBeenCalledWith({
+      id: 'pw-1',
+      name: 'PW',
+      minDistance: 100,
+      maxDistance: 136,
+      unit: 'yd',
+    })
+  })
+
+  it('renders an empty state with a CTA when there are no clubs', () => {
+    const el = renderBag()
+    expect(el.querySelector('.bag-empty')).not.toBeNull()
+    expect(el.querySelector('#empty-add-club')).not.toBeNull()
+    expect(el.querySelector('.club-list')).toBeNull()
+  })
+
+  it('gives every row button an accessible name containing the club name', () => {
+    const el = renderBag({ clubs: [club] })
+    const main = el.querySelector('.club-row-main')
+    const del = el.querySelector('.club-row-delete')
+    expect(main.textContent).toContain('SW')
+    expect(del.getAttribute('aria-label')).toContain('SW')
+  })
+
+  it('asks for delete confirmation naming the club, then calls onDeleteClub', () => {
+    const onDeleteClub = vi.fn()
+    const el = renderBag({ clubs: [club], onDeleteClub })
+    el.querySelector('.club-row-delete').click()
+    const confirm = el.querySelector('#delete-confirm')
+    expect(confirm.classList.contains('hidden')).toBe(false)
+    expect(el.querySelector('#delete-confirm-text').textContent).toContain('SW')
+    el.querySelector('#confirm-delete').click()
+    expect(onDeleteClub).toHaveBeenCalledWith('club-1')
+  })
+
+  it('renders an undo snackbar that calls onUndoDelete', () => {
+    const onUndoDelete = vi.fn()
+    const el = renderBag({ undoClub: club, onUndoDelete })
+    const undo = el.querySelector('#undo-delete')
+    expect(undo).not.toBeNull()
+    undo.click()
+    expect(onUndoDelete).toHaveBeenCalled()
+  })
+
+  it('closes the delete confirmation on Escape without deleting', () => {
+    const onDeleteClub = vi.fn()
+    const el = renderBag({ clubs: [club], onDeleteClub })
+    document.body.appendChild(el)
+
+    el.querySelector('.club-row-delete').click()
+    expect(el.querySelector('#delete-confirm').classList.contains('hidden')).toBe(false)
+
+    el.querySelector('#cancel-delete').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    )
+    expect(el.querySelector('#delete-confirm').classList.contains('hidden')).toBe(true)
+    expect(onDeleteClub).not.toHaveBeenCalled()
+    // Focus returns to the row's delete button.
+    expect(document.activeElement).toBe(el.querySelector('.club-row-delete'))
+  })
+
+  it('keeps the delete confirmation and the edit form mutually exclusive', () => {
+    const other = { id: 'club-2', name: 'PW', minDistance: 40, maxDistance: 80, unit: 'yd' }
+    const el = renderBag({ clubs: [club, other] })
+
+    el.querySelector('.club-row-main').click()
+    expect(el.querySelector('#club-form').classList.contains('hidden')).toBe(false)
+
+    // Deleting another club closes the still-open edit panel first.
+    el.querySelector('.club-row-delete').click()
+    expect(el.querySelector('#club-form').classList.contains('hidden')).toBe(true)
+    expect(el.querySelector('#delete-confirm').classList.contains('hidden')).toBe(false)
+
+    // Opening an edit closes the confirmation again.
+    el.querySelector('.club-row-main').click()
+    expect(el.querySelector('#delete-confirm').classList.contains('hidden')).toBe(true)
+    expect(el.querySelector('#club-form').classList.contains('hidden')).toBe(false)
+  })
+
+  it('stacks the club form actions but keeps the delete row side by side', () => {
+    const el = renderBag({ clubs: [club] })
+    el.querySelector('.club-row-main').click()
+    expect(el.querySelector('.club-form-actions').classList.contains('stacked')).toBe(true)
+    el.querySelector('#cancel-club').click()
+    el.querySelector('.club-row-delete').click()
+    expect(el.querySelector('#delete-confirm .club-form-actions').classList.contains('stacked')).toBe(false)
+  })
 })
 
-describe('configView sync settings', () => {
-  it('renders sync off by default with local-first and 30 days', () => {
-    const el = render()
+describe('focus helpers', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
 
+  it('focuses the heading as the navigation target', () => {
+    const el = render()
+    document.body.appendChild(el)
+    const heading = el.querySelector('h1')
+    expect(heading.getAttribute('tabindex')).toBe('-1')
+
+    expect(focusViewHeading(el)).toBe(true)
+    expect(document.activeElement).toBe(heading)
+  })
+
+  it('focuses the saved club row and ignores an unknown id', () => {
+    const club = { id: 'club-1', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd' }
+    const el = render({ screen: 'clubs', clubs: [club] })
+    document.body.appendChild(el)
+
+    expect(focusClubRow(el, 'club-1')).toBe(true)
+    expect(document.activeElement).toBe(el.querySelector('.club-row-main'))
+    expect(focusClubRow(el, 'missing')).toBe(false)
+  })
+})
+
+describe('sync screen', () => {
+  function renderSync(overrides = {}) {
+    return render({ screen: 'sync', ...overrides })
+  }
+
+  it('renders sync off by default with local-first and 30 days', () => {
+    const el = renderSync()
     expect(el.querySelector('#settings-sync-enabled').checked).toBe(false)
     expect(el.querySelector('#settings-storage-mode').value).toBe('local-first')
     expect(el.querySelector('#settings-retention-days').value).toBe('30')
@@ -143,11 +500,7 @@ describe('configView sync settings', () => {
   })
 
   it('always renders the sync result and status nodes the in-place updaters patch', () => {
-    // app.js patches #sync-test-result/#sync-status in place and must not
-    // re-render as a fallback – so these nodes exist in every settings render,
-    // even before the first connection test (empty text is fine).
-    const el = render()
-
+    const el = renderSync()
     expect(el.querySelector('#sync-test-result')).not.toBeNull()
     expect(el.querySelector('#sync-test-result').textContent).toBe('')
     expect(el.querySelector('#sync-status')).not.toBeNull()
@@ -156,14 +509,14 @@ describe('configView sync settings', () => {
 
   it('saves toggle, URL, secret, storage mode and retention', () => {
     const onUpdateSettings = vi.fn()
-    const el = render({ onUpdateSettings })
+    const el = renderSync({ onUpdateSettings })
 
     el.querySelector('#settings-sync-enabled').checked = true
     el.querySelector('#settings-server').value = 'https://sync.example.test'
     el.querySelector('#settings-sync-secret').value = 'top-secret'
     el.querySelector('#settings-storage-mode').value = 'minimal-local'
     el.querySelector('#settings-retention-days').value = '60'
-    submitSettings(el)
+    submitForm(el, '#settings-form')
 
     expect(onUpdateSettings).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -178,11 +531,11 @@ describe('configView sync settings', () => {
 
   it('rejects a negative or fractional retention window', () => {
     const onUpdateSettings = vi.fn()
-    const el = render({ onUpdateSettings })
+    const el = renderSync({ onUpdateSettings })
 
     for (const value of ['-1', '2.5', '']) {
       el.querySelector('#settings-retention-days').value = value
-      submitSettings(el)
+      submitForm(el, '#settings-form')
     }
 
     expect(onUpdateSettings).not.toHaveBeenCalled()
@@ -191,7 +544,7 @@ describe('configView sync settings', () => {
 
   it('passes the current form values to the connection test', () => {
     const onTestSyncConnection = vi.fn()
-    const el = render({ onTestSyncConnection })
+    const el = renderSync({ onTestSyncConnection })
 
     el.querySelector('#settings-server').value = 'https://sync.example.test'
     el.querySelector('#settings-sync-secret').value = 'secret'
@@ -204,13 +557,10 @@ describe('configView sync settings', () => {
   })
 
   it('shows pending count, last sync and test result; enables the manual button when on', () => {
-    const el = render({
+    const el = renderSync({
       pendingCount: 3,
       settings: {
-        unit: 'yd',
-        thresholdMode: 'absolute',
-        threshold: 5,
-        thresholdUnit: 'm',
+        ...baseSettings,
         serverUrl: 'https://sync.example.test',
         syncEnabled: true,
         lastSyncAt: '2026-11-27T10:30:00.000Z',
@@ -229,12 +579,127 @@ describe('configView sync settings', () => {
   })
 })
 
-describe('configView CSV export', () => {
+describe('sync draft state', () => {
+  const stored = {
+    ...baseSettings,
+    syncEnabled: true,
+    serverUrl: 'https://sync.example.test',
+    syncSecret: 'secret',
+  }
+
+  it('derives the stored sync values with the view defaults', () => {
+    expect(getStoredSyncValues(undefined)).toEqual({
+      syncEnabled: false,
+      serverUrl: 'https://tincher.de',
+      syncSecret: '',
+      storageMode: 'local-first',
+      retentionDays: 30,
+    })
+    expect(getStoredSyncValues(stored)).toMatchObject({
+      syncEnabled: true,
+      serverUrl: 'https://sync.example.test',
+      syncSecret: 'secret',
+    })
+  })
+
+  it('only counts a real value difference as dirty', () => {
+    const values = getStoredSyncValues(stored)
+    expect(syncValuesDiffer(stored, values)).toBe(false)
+    // A render captures untouched fields too – that is not a change.
+    expect(
+      hasSyncDraft(stored, {
+        'settings-server': { id: 'settings-server', value: 'https://sync.example.test' },
+        'settings-sync-enabled': { id: 'settings-sync-enabled', checked: true },
+      })
+    ).toBe(false)
+    expect(
+      hasSyncDraft(stored, {
+        'settings-sync-enabled': { id: 'settings-sync-enabled', checked: false },
+      })
+    ).toBe(true)
+    // The URL is compared trimmed, matching the submit path.
+    expect(
+      syncValuesDiffer(stored, { ...values, serverUrl: ' https://sync.example.test ' })
+    ).toBe(false)
+  })
+
+  it('treats a changed secret, storage mode or retention as dirty', () => {
+    const values = getStoredSyncValues(stored)
+    expect(syncValuesDiffer(stored, { ...values, syncSecret: 'other' })).toBe(true)
+    expect(syncValuesDiffer(stored, { ...values, storageMode: 'minimal-local' })).toBe(true)
+    expect(syncValuesDiffer(stored, { ...values, retentionDays: 0 })).toBe(true)
+  })
+
+  it('marks the index sync row without changing its stored summary', () => {
+    const el = render({
+      settings: { ...baseSettings, syncEnabled: false },
+      unsavedDrafts: { sync: true },
+    })
+    const row = el.querySelector('#settings-row-sync')
+    expect(row.querySelector('.settings-row-summary').textContent).toBe('Aus')
+    expect(row.querySelector('.settings-row-unsaved').textContent).toBe('Ungespeicherte Änderung')
+  })
+
+  it('omits the unsaved marker when no draft differs', () => {
+    const el = render({ unsavedDrafts: { sync: false } })
+    expect(el.querySelector('.settings-row-unsaved')).toBeNull()
+  })
+})
+
+describe('sync screen draft feedback', () => {
+  function renderSync(overrides = {}) {
+    return render({ screen: 'sync', ...overrides })
+  }
+
+  it('renders an empty polite save line in a sticky bar and live test result', () => {
+    const el = renderSync()
+    const saved = el.querySelector('#sync-saved')
+    expect(saved.getAttribute('role')).toBe('status')
+    expect(saved.getAttribute('aria-live')).toBe('polite')
+    expect(saved.textContent).toBe('')
+    expect(el.querySelector('.sync-save-bar #save-sync')).not.toBeNull()
+    const testResult = el.querySelector('#sync-test-result')
+    expect(testResult.getAttribute('role')).toBe('status')
+    expect(testResult.getAttribute('aria-live')).toBe('polite')
+  })
+
+  it('marks an unsaved toggle and confirms a save in place', () => {
+    const el = renderSync()
+    const toggle = el.querySelector('#settings-sync-enabled')
+    toggle.checked = true
+    toggle.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(el.querySelector('#sync-saved').textContent).toBe('Ungespeicherte Änderungen')
+    expect(el.querySelector('#sync-save-bar').classList.contains('dirty')).toBe(true)
+
+    el.markSyncSaved({ ...baseSettings, syncEnabled: true })
+    expect(el.querySelector('#sync-saved').textContent).toBe('Gespeichert')
+    expect(el.querySelector('#sync-save-bar').classList.contains('dirty')).toBe(false)
+    expect(el.querySelector('#sync-now').disabled).toBe(false)
+  })
+
+  it('clears the dirty line when the edit returns to the stored value', () => {
+    const el = renderSync()
+    const url = el.querySelector('#settings-server')
+    url.value = 'https://other.example.test'
+    url.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(el.querySelector('#sync-saved').textContent).toBe('Ungespeicherte Änderungen')
+
+    url.value = 'http://wedge.internal'
+    url.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(el.querySelector('#sync-saved').textContent).toBe('')
+  })
+})
+
+describe('data screen CSV export', () => {
+  function renderData(overrides = {}) {
+    return render({ screen: 'data', ...overrides })
+  }
+
   it('offers an export-all button and confirms a successful export', async () => {
     const onExportAll = vi.fn(() =>
       Promise.resolve({ ok: true, fileName: 'wedge-all-sessions-2026-11-28.csv', rowCount: 4 })
     )
-    const el = render({ onExportAll })
+    const el = renderData({ onExportAll })
 
     const button = el.querySelector('#export-all-csv')
     expect(button).not.toBeNull()
@@ -256,7 +721,7 @@ describe('configView CSV export', () => {
 
   it('shows a hint instead of a download when no session exists', async () => {
     const onExportAll = vi.fn(() => Promise.resolve({ ok: false, reason: 'no-sessions', rowCount: 0 }))
-    const el = render({ onExportAll })
+    const el = renderData({ onExportAll })
 
     el.querySelector('#export-all-csv').click()
 
@@ -270,7 +735,7 @@ describe('configView CSV export', () => {
 
   it('shows an error hint when the export fails', async () => {
     const onExportAll = vi.fn(() => Promise.reject(new Error('IndexedDB gesperrt')))
-    const el = render({ onExportAll })
+    const el = renderData({ onExportAll })
 
     el.querySelector('#export-all-csv').click()
 
@@ -283,33 +748,31 @@ describe('configView CSV export', () => {
   })
 })
 
-describe('configView server CSV export', () => {
+describe('data screen server CSV export', () => {
   const configured = {
-    unit: 'yd',
-    thresholdMode: 'absolute',
-    threshold: 5,
-    thresholdUnit: 'm',
+    ...baseSettings,
     serverUrl: 'https://sync.example.test',
     syncEnabled: true,
     syncSecret: 'secret',
   }
 
+  function renderData(overrides = {}) {
+    return render({ screen: 'data', ...overrides })
+  }
+
   it('hides the button while sync is not configured', () => {
-    const el = render()
+    const el = renderData()
     expect(el.querySelector('#export-server-csv')).toBeNull()
 
-    const enabledWithoutSecret = render({
-      settings: { ...configured, syncSecret: '' },
-    })
+    const enabledWithoutSecret = renderData({ settings: { ...configured, syncSecret: '' } })
     expect(enabledWithoutSecret.querySelector('#export-server-csv')).toBeNull()
 
-    const disabled = render({ settings: { ...configured, syncEnabled: false } })
+    const disabled = renderData({ settings: { ...configured, syncEnabled: false } })
     expect(disabled.querySelector('#export-server-csv')).toBeNull()
   })
 
   it('shows the button once sync is configured', () => {
-    const el = render({ settings: configured })
-
+    const el = renderData({ settings: configured })
     const button = el.querySelector('#export-server-csv')
     expect(button).not.toBeNull()
     expect(button.textContent).toBe('Vom Server exportieren')
@@ -319,7 +782,7 @@ describe('configView server CSV export', () => {
     const onExportServer = vi.fn(() =>
       Promise.resolve({ ok: true, fileName: 'wedge-server-all-sessions-2026-11-28.csv' })
     )
-    const el = render({ settings: configured, onExportServer })
+    const el = renderData({ settings: configured, onExportServer })
 
     el.querySelector('#export-server-csv').click()
 
@@ -341,7 +804,7 @@ describe('configView server CSV export', () => {
     const onExportServer = vi.fn(() =>
       Promise.reject(new Error('Export nicht autorisiert (401) – Shared Secret prüfen.'))
     )
-    const el = render({ settings: configured, onExportServer })
+    const el = renderData({ settings: configured, onExportServer })
 
     el.querySelector('#export-server-csv').click()
 
@@ -355,5 +818,60 @@ describe('configView server CSV export', () => {
     expect(notice.textContent).toContain('Export fehlgeschlagen')
     expect(notice.textContent).toContain('nicht autorisiert')
     expect(el.querySelector('#export-server-csv').disabled).toBe(false)
+  })
+})
+
+describe('settings header and switches', () => {
+  it('uses a compact back control with an accessible name and a single title', () => {
+    const el = render()
+    const back = el.querySelector('#config-back')
+    expect(back.getAttribute('aria-label')).toBe('Zurück')
+    expect(back.textContent.trim()).toBe('←')
+    expect(el.querySelector('.settings-header h1').textContent).toBe('Einstellungen')
+  })
+
+  it('exposes both toggles as switches with a matching aria-checked', () => {
+    const voice = render({ screen: 'voice', settings: { ...baseSettings, voiceEnabled: true } })
+    const voiceSwitch = voice.querySelector('#settings-voice-enabled')
+    expect(voiceSwitch.getAttribute('role')).toBe('switch')
+    expect(voiceSwitch.getAttribute('aria-checked')).toBe('true')
+
+    const sync = render({ screen: 'sync' })
+    const syncSwitch = sync.querySelector('#settings-sync-enabled')
+    expect(syncSwitch.getAttribute('role')).toBe('switch')
+    expect(syncSwitch.getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('keeps aria-checked in sync when the voice switch changes', () => {
+    const el = render({ screen: 'voice' })
+    const toggle = el.querySelector('#settings-voice-enabled')
+    toggle.checked = true
+    toggle.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('syncs aria-checked from a restored checkedness', () => {
+    const root = document.createElement('div')
+    const toggle = document.createElement('input')
+    toggle.type = 'checkbox'
+    toggle.setAttribute('role', 'switch')
+    toggle.setAttribute('aria-checked', 'false')
+    toggle.checked = true
+    root.appendChild(toggle)
+
+    refreshSwitchStates(root)
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+  })
+})
+
+describe('voice screen status', () => {
+  it('shows Deaktiviert when voice is off, even if the recognizer reports ready', () => {
+    const el = render({ screen: 'voice', settings: { ...baseSettings, voiceEnabled: false }, voiceStatus: { state: 'ready' } })
+    expect(el.querySelector('#voice-status').textContent).toBe('Deaktiviert')
+  })
+
+  it('shows Bereit when voice is on and the recognizer is ready', () => {
+    const el = render({ screen: 'voice', settings: { ...baseSettings, voiceEnabled: true }, voiceStatus: { state: 'ready' } })
+    expect(el.querySelector('#voice-status').textContent).toBe('Bereit')
   })
 })

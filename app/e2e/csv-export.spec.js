@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { installVoiceMocks, openSettings, addClub, startSession } from './helpers/voiceMocks.js'
+import { installVoiceMocks, openSettings, addClub, startSession, openUnit, openData } from './helpers/voiceMocks.js'
 
 const HEADER =
   'session_started,session_ended,club,mode,range_min,range_max,tolerance_mode,' +
@@ -37,10 +37,10 @@ function parseCsv(text) {
 }
 
 async function enablePercentTolerance(page, value) {
+  await openUnit(page)
   await page.selectOption('#settings-threshold-mode', 'percent')
   await page.fill('#settings-threshold', String(value))
-  await page.click('text=Einstellungen speichern')
-  await expect(page.locator('#config-back')).toBeVisible()
+  await expect(page.locator('#unit-saved')).toHaveText('Gespeichert', { timeout: 5000 })
 }
 
 async function enterShot(page, value) {
@@ -116,6 +116,7 @@ test('all export downloads every local session as one CSV', async ({ page }) => 
   await endSessionAndWaitForStats(page)
 
   await page.click('#open-config')
+  await openData(page)
   await expect(page.locator('#export-all-csv')).toBeVisible()
 
   const downloadPromise = page.waitForEvent('download')
@@ -163,6 +164,7 @@ test('export works offline with the service worker active', async ({ page, conte
 
   // The export must come entirely from IndexedDB – no network involved.
   await page.getByRole('button', { name: 'Einstellungen' }).click()
+  await openData(page)
   const downloadPromise = page.waitForEvent('download')
   await page.click('#export-all-csv')
   const download = await downloadPromise
@@ -179,6 +181,7 @@ test('all export shows a hint instead of a download when no session exists', asy
 
   await page.goto('/')
   await page.getByRole('button', { name: 'Einstellungen' }).click()
+  await openData(page)
   await expect(page.locator('#export-all-csv')).toBeVisible()
 
   await page.click('#export-all-csv')

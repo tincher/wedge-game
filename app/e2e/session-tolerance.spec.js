@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { installVoiceMocks, openSettings, addClub, startSession } from './helpers/voiceMocks.js'
+import { installVoiceMocks, openSettings, addClub, startSession, openUnit } from './helpers/voiceMocks.js'
 
 // The target distance is drawn with crypto.getRandomValues. Pin it by
 // returning a fixed 32-bit value, so a club range [min, max] always yields
@@ -18,11 +18,20 @@ async function pinRandomTarget(page, offset) {
 }
 
 async function setThresholdSettings(page, { mode, value }) {
+  await openUnit(page)
   await page.selectOption('#settings-threshold-mode', mode)
   await page.fill('#settings-threshold', String(value))
-  await page.click('text=Einstellungen speichern')
-  // Saving re-renders the config view; the back button belongs to the same view.
-  await expect(page.locator('#config-back')).toBeVisible()
+  // Autosave (debounce) replaces the explicit save; wait until it persisted.
+  await expect(page.locator('#unit-saved')).toHaveText('Gespeichert', { timeout: 5000 })
+}
+
+// From a settings sub-screen, back out to the setup view (sub-screen -> index
+// -> setup).
+async function backToSetup(page) {
+  while (await page.locator('#config-back').isVisible()) {
+    await page.click('#config-back')
+  }
+  await expect(page.locator('.setup-view')).toBeVisible()
 }
 
 async function enterShot(page, value) {
@@ -67,7 +76,7 @@ test('settings threshold mode is pre-filled into the session setup', async ({ pa
   await addClub(page)
   await setThresholdSettings(page, { mode: 'percent', value: 10 })
 
-  await page.click('#config-back')
+  await backToSetup(page)
   await expect(page.locator('.setup-view')).toBeVisible()
   await expect(page.locator('#tolerance-mode')).toHaveValue('percent')
   await expect(page.locator('#tolerance-value')).toHaveValue('10')
@@ -81,7 +90,7 @@ test('setup override changes only the session, not the settings', async ({ page 
   await addClub(page)
   await setThresholdSettings(page, { mode: 'percent', value: 10 })
 
-  await page.click('#config-back')
+  await backToSetup(page)
   await page.fill('#tolerance-value', '5')
   await startSessionFromSetup(page)
 
@@ -95,6 +104,7 @@ test('setup override changes only the session, not the settings', async ({ page 
 
   // The settings still hold the default 10 %.
   await page.click('#open-config')
+  await openUnit(page)
   await expect(page.locator('#settings-threshold-mode')).toHaveValue('percent')
   await expect(page.locator('#settings-threshold')).toHaveValue('10')
 })
@@ -148,7 +158,7 @@ test('session threshold survives a reload', async ({ page }) => {
   await addClub(page)
   await setThresholdSettings(page, { mode: 'percent', value: 10 })
 
-  await page.click('#config-back')
+  await backToSetup(page)
   await page.fill('#tolerance-value', '5')
   await startSessionFromSetup(page)
 

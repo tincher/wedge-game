@@ -50,7 +50,7 @@ Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) �
 
 - **Training:** Session mit Schläger, Distanz-Range, Modus Carry/Total und Fehlschlag-Schwelle; zufällige Ziel-Distanz per Sprachansage, Erfassung per Sprache oder Numpad, 3-Sekunden-Korrekturfenster, Undo und Session-Zusammenfassung mit Trefferquote und Ø-Abweichung (gesamt und pro Schläger).
 - **Spracheingabe:** Deutsches Vosk-Modell läuft on-device über WebAssembly; das Modell wird einmal geladen, vom Service Worker vorgehalten und funktioniert danach offline. Audio verlässt das Gerät nicht.
-- **Einstellungen:** Schlägerverwaltung, Anzeige-Einheit (Yards/Meter), Fehlschlag-Schwelle (absolut oder prozentual), Spracheingabe, Server-Sync und CSV-Export.
+- **Einstellungen:** Index mit fünf Gruppen (Schläger, Einheit und Schwelle, Spracheingabe, Daten, Sync), je eine Unterseite mit Wert-Zusammenfassung; Einheit, Schwelle und Sprache speichern per Autosave, Sync nur explizit, Schläger mit sichtbarem Bearbeiten-Modus und Löschen samt Rückgängig.
 - **Sync (optional, standardmäßig aus):** Auto-Sync beim App-Öffnen und am Session-Ende, manueller Sync, Verbindungstest, Keep-and-Mark und zwei Speichermodi mit Aufbewahrungsfrist. Die App bleibt ohne Sync vollständig lokal.
 - **CSV-Export:** Einzelne Session in der Zusammenfassung oder alle lokal gespeicherten Sessions in den Einstellungen – vollständig offline, ein einheitliches 16-Spalten-Schema. Zusätzlich kann die App den Server-Bestand exportieren.
 - **Offline-first PWA:** App-Shell und Sprachmodell werden precached; alle Trainingsfunktionen laufen nach dem ersten Laden auch im Flugmodus.
@@ -59,7 +59,11 @@ Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) �
 
 ### Einstellungen
 
-Die Einstellungen sind über den Button im Session-Setup erreichbar und gliedern sich in Schläger, App-Einstellungen (inklusive Sync), Datenexport und Spracheingabe. Die Felder der App-Einstellungen werden erst mit **Einstellungen speichern** übernommen; Schläger und der Sprachschalter speichern sofort. Ein nicht gespeicherter Entwurf der App-Einstellungen bleibt bei Neu-Renders, Reloads und iOS-Tab-Restores erhalten. Unten steht der Build-Stempel.
+Die Einstellungen sind über den Button im Session-Setup (und aus der Statistik) erreichbar und öffnen als Index fünf Gruppenzeilen mit Wert-Zusammenfassung: **Schläger**, **Einheit und Schwelle**, **Spracheingabe**, **Daten** und **Sync**. Jede Zeile führt zu ihrer Unterseite; Zurück geht zum Index, aus dem Index zum Ausgangspunkt. Der Index hat keinen Speichern-Button.
+
+**Autosave.** Einheit, Fehlschlag-Schwelle und Spracheingabe speichern nach kurzer Eingabepause automatisch; eine „Gespeichert“-Zeile bestätigt es. Eine ungültige Schwelle bleibt im Feld stehen und blockiert nur ihr eigenes Speichern. **Sync** speichert weiterhin nur über seinen Speichern-Button; ein ungespeicherter Sync-Entwurf ist auf der Unterseite und in der Index-Zeile markiert. Nicht gespeicherte Entwürfe überleben Neu-Renders, Reloads und iOS-Tab-Restores; das Sync-Secret wird nie persistiert. Unten im Index steht der Build-Stempel.
+
+**Schläger.** `+ Hinzufügen` öffnet das Formular „Schläger hinzufügen“ mit der Aktion „Hinzufügen“. Ein Tippen auf eine Zeile öffnet den sichtbaren Bearbeiten-Modus „Schläger bearbeiten – <Name>“ mit „Abbrechen“ und „Änderungen speichern“; die Distanz wird in der Einheit gespeichert, in der sie eingegeben wurde. Löschen ist eine ruhige Zeilenaktion mit Bestätigung (Escape bricht ab) und einer Rückgängig-Snackbar, die den Schläger samt Historie wiederherstellt.
 
 **Anzeige-Einheit.** Yards oder Meter. Gespeicherte Werte bleiben in ihrer Eingabeeinheit erhalten; umgerechnet wird nur für die Anzeige (1 Yard = 0,9144 m, gerundet auf ganze Zahlen).
 
@@ -178,11 +182,12 @@ Der Stack besteht aus zwei Containern: **Caddy** liefert den Produktions-Build d
 
 ```bash
 # aus dem Repo-Root
-docker compose build
+sh scripts/docker-build.sh
 docker compose up -d
 curl http://localhost:8080/api/health   # {"status":"ok"}
 ```
 
+- **Build-Stempel:** `sh scripts/docker-build.sh` stempelt den Web-Build mit „`<kurzer HEAD> <UTC>`“ aus dem aktuellen Checkout (funktioniert auch im detached HEAD). Nur so nennt der Footer der Einstellungen den Commit, der wirklich im Image läuft: der Build-Kontext enthält kein `.git` (`.dockerignore`), deshalb kann der Container den HEAD nicht selbst lesen. Ein direktes `docker compose build` **bricht jetzt bewusst ab** (Guard in `app/Dockerfile` via `scripts/check-build-stamp.sh`): ohne Stempel zeigt der Footer „Build: unknown“, und eine veraltete precache-Shell wäre nicht mehr vom aktuellen Build zu unterscheiden. Für ein absichtlich ungestempeltes Entwicklungs-Image: `WEDGE_ALLOW_UNSTAMPED=1 docker compose build` (bzw. `WEDGE_ALLOW_UNSTAMPED=1 sh scripts/docker-build.sh`, wenn kein git vorhanden ist). Ohne git warnt das Skript und bricht ab, außer `WEDGE_ALLOW_UNSTAMPED=1` macht den ungestempelten Build zur bewussten Entscheidung. Eine veraltete precache-Shell auf dem iPhone erkennt man, indem man den Footer-Stempel mit dem deployten Commit vergleicht. Nach einem `docker compose restart` (ohne Rebuild) läuft weiterhin das alte Image – neu bauen und `up -d` ausführen.
 - **Öffentlicher Port:** nur `WEDGE_HTTP_PORT` (Default `8080`, deklariert in `.env.schema`) wird auf dem Host veröffentlicht; der Server-Container bleibt intern. TLS terminiert extern (z. B. Cloudflare Tunnel), Caddy lauscht bewusst nur auf `:80` und erzwingt keine HTTPS-Weiterleitung – so entsteht hinter dem Terminierer kein Redirect-Loop.
 - **Konfiguration:** `WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_DB_PATH`, `WEDGE_ENV` als plain Umgebungsvariablen (Shell oder gitignorierte `.env` neben dem Compose-File). Ohne Overrides gelten container-taugliche Defaults: `0.0.0.0`, `8000`, `/data/wedge.db`, `production`.
 - **Secrets:** `WEDGE_SYNC_SECRET` in die gitignorierte `.env` schreiben (Compose reicht sie per `env_file` in den Server-Container) oder als Shell-Variable setzen. Weder Compose-Dateien noch Images enthalten einen Secret-Wert.
@@ -201,13 +206,14 @@ curl http://localhost:8080/api/health   # {"status":"ok"}
   print(sqlite3.connect("/data/wedge.db").execute("SELECT * FROM probe").fetchall())'
   ```
 
-- **Nach Codeänderungen:** `docker compose up -d --build` (oder `docker compose build && docker compose up -d`). Ein `docker compose restart` startet nur die vorhandenen Container neu und **baut nichts neu** – Änderungen an App oder Server bleiben dann unsichtbar. `--force-recreate` ersetzt Container, ohne das Volume zu verlieren.
+- **Nach Codeänderungen:** `sh scripts/docker-build.sh && docker compose up -d` (der Stempel-Schritt, siehe Build-Stempel oben). `--force-recreate` ersetzt Container, ohne das Volume zu verlieren. Ein `docker compose restart` startet nur die vorhandenen Container neu und **baut nichts neu** – Änderungen an App oder Server bleiben dann unsichtbar, der alte Build läuft weiter. Ein direktes `docker compose build` bricht ohne Build-Stempel ab (Guard in `app/Dockerfile`); `WEDGE_ALLOW_UNSTAMPED=1 docker compose build` erlaubt bewusst einen ungestempelten Entwicklungs-Build.
 
 **Optionaler varlock-Modus** (Schema-Validierung beim Start + Redaktion sensibler Werte in den Logs):
 
 ```bash
 touch .env.local   # einmalig; unverschlüsselte Werte/Overrides eintragen (gitignored)
-docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d --build
+sh scripts/docker-build.sh -f docker-compose.yml -f docker-compose.varlock.yml
+docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d
 ```
 
 Das Override tauscht ausschließlich den Server-Entrypoint (`varlock run -- /usr/local/bin/wedge-server`) und mountet `.env.schema` + `.env.local` read-only. Ein ungültiger Wert verhindert den Start mit benannter Fehlermeldung; `@sensitive`-Werte erscheinen in den Logs redigiert (`▒`). Das varlock-Binary wird aus dem versionierten Image `ghcr.io/dmno-dev/varlock:1.25.0` ins Server-Image kopiert (kein curl/Node); die App-Images enthalten kein varlock. Im Plain-Modus arbeitet ein kleiner Entrypoint-Adapter (`server/src/server/container_entrypoint.py`) mit denselben Werten – der App-Code ist in beiden Modi identisch.
@@ -219,7 +225,7 @@ Das Override tauscht ausschließlich den Server-Entrypoint (`varlock run -- /usr
 
 ### Troubleshooting: Der Browser zeigt noch den alten Build
 
-`docker compose restart` baut nichts neu; nach Codeänderungen immer `docker compose up -d --build` verwenden (siehe oben). Ob der Browser oder die installierte PWA wirklich den neuen Stand ausführt, zeigt der Build-Stempel unten in den Einstellungen. Ohne Blick in die App prüft dieser One-Liner das ausgelieferte Index-Asset:
+`docker compose restart` baut nichts neu; nach Codeänderungen immer `sh scripts/docker-build.sh && docker compose up -d` verwenden (siehe oben). Ob der Browser oder die installierte PWA wirklich den neuen Stand ausführt, zeigt der Build-Stempel unten in den Einstellungen. Ohne Blick in die App prüft dieser One-Liner das ausgelieferte Index-Asset:
 
 ```bash
 curl -s https://dein-server.example/ \

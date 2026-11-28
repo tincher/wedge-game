@@ -7,6 +7,17 @@ import { execSync } from 'child_process'
 // Build stamp: short git HEAD + UTC build time, baked into the bundle. The
 // settings footer shows it, so a device that still runs an old precached shell
 // can be recognised in one glance (see src/buildInfo.js).
+//
+// Precedence: WEDGE_BUILD_STAMP (trimmed, used verbatim) -> git HEAD + UTC ->
+// "unknown". Docker contexts have no .git (.dockerignore), so the image build
+// cannot read HEAD itself; scripts/docker-build.sh passes the stamp in as a
+// build arg instead. An empty value falls through to the git path, so plain
+// `npm run build` and `docker compose build` behave as before.
+function readEnvStamp() {
+  const value = process.env.WEDGE_BUILD_STAMP?.trim()
+  return value ? value : null
+}
+
 function readGitHead() {
   try {
     return execSync('git rev-parse --short HEAD', {
@@ -19,7 +30,7 @@ function readGitHead() {
   }
 }
 
-const buildStamp = `${readGitHead()} ${new Date().toISOString()}`
+const buildStamp = readEnvStamp() ?? `${readGitHead()} ${new Date().toISOString()}`
 
 const useHttps = process.env.HTTPS === 'true'
 function loadCert(file) {

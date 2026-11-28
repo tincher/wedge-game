@@ -85,8 +85,23 @@ export function saveDraft(scope, root, storage) {
     }
   }
 
+  // The settings live on several sub-screens, but every screen shares one
+  // scope and a save only sees the fields it currently renders. Merge the
+  // fresh values into the id-keyed payload so a draft typed on another screen
+  // survives; `clearDraftFields` removes entries after a successful save and
+  // `clearDraft` drops the whole mirror when the settings area is left.
+  let payload = values
   try {
-    store.setItem(valuesKey(scope), JSON.stringify(values))
+    const existing = JSON.parse(store.getItem(valuesKey(scope)) ?? 'null')
+    if (existing && typeof existing === 'object' && !Array.isArray(existing)) {
+      payload = { ...existing, ...values }
+    }
+  } catch {
+    // Malformed payload: overwrite it with the fresh values.
+  }
+
+  try {
+    store.setItem(valuesKey(scope), JSON.stringify(payload))
     if (focus) {
       store.setItem(focusKey(scope), JSON.stringify(focus))
     } else {
@@ -172,6 +187,40 @@ export function restoreDraft(scope, root, storage) {
 }
 
 /**
+ * Reads the persisted values (secret excluded) or returns null.
+ *
+ * The settings moved to several sub-screens. After a reload the app starts on
+ * the setup view, so the first settings screen that gets built (the index) has
+ * none of the draft's fields. Seeding the payload into the app's in-memory
+ * draft store keeps every sub-screen restoring its own share, without each
+ * rebuild overwriting newer input with an older mirror.
+ *
+ * @param {string} scope storage scope, e.g. 'settings'
+ * @param {Storage | null} [storage] overrides sessionStorage (tests)
+ * @returns {Record<string, string | boolean> | null}
+ */
+export function readDraft(scope, storage) {
+  const store = resolveStorage(storage)
+  if (!store) return null
+
+  try {
+    const raw = store.getItem(valuesKey(scope))
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+
+    const values = {}
+    for (const [id, value] of Object.entries(parsed)) {
+      if (isSecretField(id)) continue
+      if (typeof value === 'string' || typeof value === 'boolean') values[id] = value
+    }
+    return Object.keys(values).length > 0 ? values : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * Drops the persisted draft (values and focus).
  *
  * @param {string} scope storage scope, e.g. 'settings'
@@ -185,6 +234,50 @@ export function clearDraft(scope, storage) {
     store.removeItem(focusKey(scope))
   } catch {
     // Nothing to clear when storage is unavailable.
+  }
+}
+
+/**
+ * Removes single fields from the persisted draft after they were saved.
+ *
+ * Autosave and the explicit per-group save each persist only their own fields;
+ * the rest of the mirror (a draft from another sub-screen) must survive. The
+ * secret is never part of the payload, so it can never be named here either.
+ * When the last entry goes, the whole key is removed so a reload sees no draft.
+ *
+ * @param {string} scope storage scope, e.g. 'settings'
+ * @param {string[]} fieldIds field ids that were successfully saved
+ * @param {Storage | null} [storage] overrides sessionStorage (tests)
+ */
+export function clearDraftFields(scope, fieldIds, storage) {
+  const store = resolveStorage(storage)
+  if (!store) return
+  const ids = new Set((fieldIds ?? []).filter((id) => id && !isSecretField(id)))
+  if (ids.size === 0) return
+
+  try {
+    const raw = store.getItem(valuesKey(scope))
+    if (!raw) return
+    const values = JSON.parse(raw)
+    if (!values || typeof values !== 'object' || Array.isArray(values)) return
+
+    let removed = false
+    for (const id of ids) {
+      if (Object.prototype.hasOwnProperty.call(values, id)) {
+        delete values[id]
+        removed = true
+      }
+    }
+    if (!removed) return
+
+    if (Object.keys(values).length === 0) {
+      store.removeItem(valuesKey(scope))
+      store.removeItem(focusKey(scope))
+    } else {
+      store.setItem(valuesKey(scope), JSON.stringify(values))
+    }
+  } catch {
+    // Malformed or unavailable storage: the in-memory store remains the net.
   }
 }
 

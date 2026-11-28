@@ -151,23 +151,25 @@ export async function installVoiceMocks(page, transcripts = []) {
 }
 
 /** Opens the app and navigates to the settings (clubs) view. */
-export async function openSettings(page) {
-  await page.goto('/')
-  await page.click('text=Einstellungen')
-}
-
-/** Adds a club from the settings view and waits until it shows in the list. */
-export async function addClub(page, { name = 'SW', min = '60', max = '110' } = {}) {
-  await page.fill('#club-name', name)
-  await page.fill('#club-min', min)
-  await page.fill('#club-max', max)
-  await page.click('#save-club')
-  await expect(page.locator('.club-list li')).toHaveCount(1, { timeout: 10000 })
-  await expect(page.locator('.club-list li')).toContainText(name)
-}
+export {
+  openSettings,
+  addClub,
+  openBag,
+  readClubRows,
+  gotoSettingsIndex,
+  openUnit,
+  openSync,
+  openData,
+  openVoice,
+  readSettings,
+} from './settings.js'
+import { gotoSettingsIndex } from './settings.js'
 
 /** Enables voice input in the settings (mock ⇒ no real model download). */
 export async function enableVoice(page) {
+  await gotoSettingsIndex(page)
+  await page.click('#settings-row-voice')
+  await expect(page.locator('.voice-view')).toBeVisible()
   await page.check('#settings-voice-enabled')
   await expect(page.locator('#settings-voice-enabled')).toBeChecked()
 }
@@ -178,7 +180,10 @@ export async function enableVoice(page) {
  * mock installed this happens well below 2 s (first announcement ends at once).
  */
 export async function startSession(page) {
-  await page.click('text=Zurück')
+  // Back out of any settings sub-screen and the index to the setup view.
+  while (await page.locator('#config-back').isVisible()) {
+    await page.click('#config-back')
+  }
   await page.click('text=Session starten')
   await expect(page.locator('.numpad')).toBeVisible({ timeout: 5000 })
 }

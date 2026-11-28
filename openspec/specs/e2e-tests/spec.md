@@ -243,3 +243,261 @@ Da `env-config-encryption-scope` nur Spec-/Schema-Kommentare und das daraus gene
 #### Scenario: Container-Override bleibt ohne Repo-Secret
 - **WHEN** `git check-ignore .env.local` und ein Commit-Versuch mit einer plaintext `.env.local` im Arbeitsverzeichnis geprüft werden
 - **THEN** ist die Datei ignoriert, wird nicht committet, und der Container-Modus benötigt keine Code-Änderung
+
+### Requirement: Club-Einheiten sind im Browser regressionsgetestet
+
+Die Playwright-Spec `app/e2e/club-units.spec.js` SHALL die Anzeige und Speicherung der Schläger-Einheit am gebauten App-Bundle prüfen. Sie nutzt `openSettings` und `addClub` aus `app/e2e/helpers/voiceMocks.js`; Schläger werden für die Tests über die UI angelegt.
+
+#### Scenario: Unverändertes Bearbeiten erhält eine Yards-Range
+
+- **WHEN** der Test PW 100–135 yd über die UI anlegt, Meter als Anzeige-Einheit setzt und den Schläger unverändert speichert
+- **THEN** bleibt die Zeile bei 91–123 m, beim Zurückschalten erscheint 100–135 yd, und IndexedDB enthält unit `yd` sowie minDistance 100 und maxDistance 135
+
+#### Scenario: Neuer Schläger übernimmt die Meter-Einheit
+
+- **WHEN** der Test Meter als Anzeige-Einheit setzt und einen Schläger mit 60–110 anlegt
+- **THEN** enthält IndexedDB den Schläger mit unit `m`, minDistance 60 und maxDistance 110
+
+#### Scenario: Alle E2E-Tests laufen grün
+
+- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
+- **THEN** bestehen alle Tests der Suite (0 failures), einschließlich `club-units.spec.js` sowie der bestehenden `clubs.spec.js`, `settings.spec.js`, `settings-model-download.spec.js`, `sync.spec.js` und `offline.spec.js`
+
+### Requirement: E2E-Suite deckt den Einstellungs-Index ab
+
+Die Playwright-Spec `app/e2e/settings-index.spec.js` SHALL den Index prüfen: Gruppenzeilen mit Wert-Zusammenfassung und Chevron, kein Speichern-Button, Navigation zu den Unterseiten, das Zurück-Ziel (Statistik bzw. Setup), die Autosave-Rückmeldung und dass eine ungültige Schwelle die Eingabe behält. Die Tests setzen den Viewport pro Test auf 390×844 und nutzen `app/e2e/helpers/settings.js`.
+
+#### Scenario: Index zeigt Gruppen und Zusammenfassungen
+
+- **WHEN** der Test die Einstellungen öffnet
+- **THEN** sind die Gruppenzeilen (Schläger, Einheit und Schwelle, Spracheingabe, Daten, Sync) mit Zusammenfassung und Chevron sichtbar, ohne Speichern-Button
+
+#### Scenario: Zurück-Ziel aus der Statistik
+
+- **WHEN** der Test die Einstellungen aus der Statistik öffnet und Zurück tippt
+- **THEN** landet er wieder in der Statistik
+
+#### Scenario: Ungültige Schwelle behält Eingabe
+
+- **WHEN** der Test eine leere oder 0 Schwelle eingibt
+- **THEN** bleibt die Eingabe im Feld, ein deutscher Inline-Fehler erscheint und aria-invalid ist gesetzt
+
+### Requirement: E2E-Suite deckt die Schläger-Seite ab
+
+Die Playwright-Spec `app/e2e/bag-screen.spec.js` SHALL die Schläger-Seite prüfen: aufsteigende Reihenfolge, Anlegen hinter `+ Hinzufügen`, expliziten Bearbeitungsmodus (Titel/Abbrechen/hervorgehobene Zeile), Löschen mit Bestätigung und Rückgängig, Leerzustand, Kürzung langer Namen (`document.scrollWidth === document.clientWidth`), Trefferflächen per `boundingBox()` und zugängliche Namen. Ein berechnetes Kontrast-Paar (Weiß auf Primär bzw. Gefahr) SHALL mit mindestens 4.5:1 assertet werden. Schläger werden deterministisch über die UI oder IndexedDB angelegt, nie über zufällige UUID-Reihenfolge.
+
+#### Scenario: Reihenfolge und Anlegen
+
+- **WHEN** der Test Schläger mit unterschiedlichen Mindestdistanzen anlegt
+- **THEN** ist die Liste aufsteigend sortiert und das Formular erscheint erst nach `+ Hinzufügen`
+
+#### Scenario: Bearbeitungsmodus sichtbar
+
+- **WHEN** der Test eine Zeile antippt
+- **THEN** erscheint ein Panel mit Titel „Schläger bearbeiten – <Name>“, Abbrechen und „Änderungen speichern“, die Zeile ist hervorgehoben und das Namensfeld fokussiert
+
+#### Scenario: Löschen mit Rückgängig
+
+- **WHEN** der Test einen Schläger löscht und Rückgängig tippt
+- **THEN** ist der Schläger wieder in der Liste
+
+#### Scenario: Kein horizontaler Scroll und große Trefferflächen
+
+- **WHEN** der Test einen langen Namen anlegt und die Zeilen bei 390 px vermisst
+- **THEN** ist `document.scrollWidth === document.clientWidth`, die Zeilen-Buttons sind ≥44×44 px mit ≥12 px Abstand und der zugängliche Name enthält den Schlägernamen
+
+#### Scenario: Kontrast-Paar erfüllt AA
+
+- **WHEN** der Test die berechnete Vordergrund-/Hintergrundfarbe eines Primär- bzw. Gefahr-Buttons prüft
+- **THEN** beträgt das Kontrastverhältnis mindestens 4.5:1
+
+### Requirement: E2E-Suite deckt die Speicherpfade ab
+
+Die Playwright-Spec `app/e2e/settings-saves.spec.js` SHALL prüfen, dass kein stiller Entwurfsverlust auftritt: ein Schläger-Speichern verwirft keinen Schwellen-Entwurf, ein Einheitwechsel löscht keinen neuen Schläger-Entwurf, und Zurück lässt keine Änderung fallen. Zudem SHALL ein Einheitwechsel nur `settings.unit` schreiben und gespeicherte Sessions/Toleranzen unverändert lassen.
+
+#### Scenario: Schläger-Speichern behält Schwellen-Entwurf
+
+- **WHEN** der Test eine Schwelle tippt und einen Schläger speichert
+- **THEN** bleibt der Schwellen-Entwurf erhalten
+
+#### Scenario: Einheitwechsel behält Schläger-Entwurf
+
+- **WHEN** der Test einen neuen Schläger tippt und die Einheit ändert
+- **THEN** bleibt der Schläger-Entwurf erhalten
+
+#### Scenario: Einheitwechsel schreibt nur die Einheit
+
+- **WHEN** der Test die Einheit ändert und IndexedDB liest
+- **THEN** ist nur `settings.unit` geändert; Sessions und Toleranzen bleiben unverändert
+
+### Requirement: E2E-Suite deckt Build-Stempel und Reload-Entwürfe ab
+
+Die Playwright-Specs `app/e2e/settings-build-stamp.spec.js` und `app/e2e/settings-reload-drafts.spec.js` SHALL den portierten Gerätefix prüfen: der Build-Stempel ist im Index-Footer sichtbar und wird einmal beim Start geloggt; ein Settings-Entwurf überlebt einen vollen Reload, das Sync-Secret wird nie persistiert, und der Spiegel wird nach Speichern sowie beim Verlassen des Einstellungsbereichs geleert. Beide Specs nutzen `app/e2e/helpers/settings.js` für die Navigation und setzen 390×844. Die Secret-, Clear-on-Save- und Clear-on-Leave-Assertions MUST erhalten bleiben.
+
+#### Scenario: Build-Stempel sichtbar
+
+- **WHEN** der Test die Einstellungen öffnet
+- **THEN** zeigt `#build-stamp` im `#settings-footer` „Build: <HEAD> <UTC-Zeit>“ und die Konsole enthält genau eine Build-Zeile
+
+#### Scenario: Entwurf überlebt Reload ohne Secret
+
+- **WHEN** der Test URL und Schwelle tippt, das Secret tippt und die Seite neu lädt
+- **THEN** sind URL und Schwelle wieder da, das Secret steht auf dem gespeicherten Wert und der sessionStorage-Eintrag enthält weder Secret-Wert noch Secret-Feld-ID
+
+#### Scenario: Speichern und Verlassen leeren den Spiegel
+
+- **WHEN** der Test speichert bzw. den Einstellungsbereich verlässt
+- **THEN** ist der sessionStorage-Eintrag leer und ein Reload zeigt die gespeicherten Werte
+
+### Requirement: Settings-Helfer sind zentral gepflegt
+
+Die E2E-Suite SHALL die Settings-Helfer in `app/e2e/helpers/settings.js` bündeln: `openSettings(page)`, `openBag(page)`, `addClub(page, {name,min,max})`, `readClubRows(page)`. Die bestehenden Importe aus `app/e2e/helpers/voiceMocks.js` SHALL weiter funktionieren (Re-Export oder bewusste Aktualisierung aller Importeure); Voice-Mocks bleiben in `voiceMocks.js`.
+
+#### Scenario: Helfer zentral gepflegt
+
+- **WHEN** sich das Settings-UI ändert
+- **THEN** muss nur die gemeinsame Hilfsdatei angepasst werden, nicht jeder Spec einzeln
+
+#### Scenario: Alle E2E-Tests laufen grün
+
+- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
+- **THEN** bestehen alle Tests der Suite (0 failures), inklusive der neuen Specs `settings-index.spec.js`, `bag-screen.spec.js`, `settings-saves.spec.js`
+
+### Requirement: Bestehende Settings-Specs sind auf die neuen Seiten migriert
+
+Die E2E-Suite SHALL die bestehenden Settings-Specs auf Index + Unterseiten migrieren, ohne Assertions abzuschwächen: `settings.spec.js`, `clubs.spec.js`, `offline.spec.js`, `sync.spec.js`, `session-tolerance.spec.js`, `csv-export.spec.js`, `server-csv-export.spec.js`, `settings-model-download.spec.js`, `voice-settings.spec.js`, `voice-input.spec.js`, `voice-session.spec.js`, `session-flow.spec.js`, `session-input.spec.js` und `club-units.spec.js`. Selektoren wandern auf die neuen Seiten (z. B. `#settings-unit`/`#settings-threshold` auf Einheit und Schwelle, die Sync-IDs auf Sync, `#export-all-csv`/`#export-server-csv` auf Daten); die Schläger-IDs und `.club-list` bleiben auf der Schläger-Seite. Die drei Sync-Szenarien des anderen Leads („the first connection test on a freshly opened settings view keeps the typed URL“, „tapping the connection test with a finger keeps the typed URL“, „a finishing auto-sync keeps a settings draft typed while it was running“) SHALL wortgleich bleiben und auf den neuen Seiten bestehen.
+
+#### Scenario: Migrierte Specs bleiben grün
+
+- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
+- **THEN** bestehen alle migrierten Specs (0 failures), ohne dass Assertions abgeschwächt wurden
+
+#### Scenario: Sync-Draft-Szenarien bleiben wortgleich
+
+- **WHEN** die Sync-Specs auf den neuen Seiten laufen
+- **THEN** bestehen die drei Draft-Szenarien mit unveränderten Titeln und Assertions (URL, Knoten-Identität, Fokus, nichts persistiert)
+
+#### Scenario: Alle E2E-Tests laufen grün
+
+- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
+- **THEN** bestehen alle Tests der Suite (0 failures), inklusive aller migrierten Specs
+
+### Requirement: E2E-Suite deckt den Sync-Entwurf und die Speicherbestätigung ab
+
+Die Playwright-Spec `app/e2e/settings-index.spec.js` SHALL den expliziten Sync-Speicherpfad als zusammenhängenden Ablauf prüfen: Umlegen des Schalters ohne Speichern, sichtbarer Entwurfshinweis und entsperrter Speichern-Button im Viewport, danach Speichern mit „Gespeichert“-Bestätigung in einer `aria-live="polite"`-Zeile und anschließendem Index-Zustand. Die Spec nutzt die Helfer aus `app/e2e/helpers/settings.js` (`openSettings`, `openSync`, `readSettings`) und den Viewport 390×844. Die Assertions MUST beweisen, dass der Schalter allein nichts persistiert (IndexedDB bleibt auf dem alten Wert) und dass die Index-Zusammenfassung den gespeicherten Zustand nennt.
+
+#### Scenario: Umlegen markiert den Entwurf, ohne zu speichern
+
+- **WHEN** der Test die Sync-Unterseite öffnet, `#settings-sync-enabled` umlegt und `readSettings` liest
+- **THEN** zeigt `#sync-saved` „Ungespeicherte Änderungen“, der Speichern-Button `#save-sync` liegt vollständig im 844-px-Viewport und IndexedDB enthält weiterhin `syncEnabled: false`
+
+#### Scenario: Index nennt den gespeicherten Zustand plus Entwurfshinweis
+
+- **WHEN** der Test nach dem Umlegen zum Index zurückkehrt und die Sync-Unterseite erneut öffnet
+- **THEN** zeigt die Sync-Zeile „Aus“ und „Ungespeicherte Änderung“, und der Schalter steht durch den Entwurf auf „An“
+
+#### Scenario: Speichern bestätigt und aktualisiert den Index
+
+- **WHEN** der Test `#save-sync` klickt
+- **THEN** zeigt `#sync-saved` „Gespeichert“, `document.activeElement` ist `#sync-saved`, IndexedDB enthält `syncEnabled: true`, und nach Zurück zeigt die Sync-Zeile „An“ ohne Entwurfshinweis
+
+#### Scenario: Verbindungstest-Ergebnis ist eine Live-Region
+
+- **WHEN** der Test die Sync-Unterseite rendert
+- **THEN** trägt `#sync-test-result` `role="status"` und `aria-live="polite"`
+
+#### Scenario: Alle E2E-Tests laufen grün
+
+- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
+- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `settings-index.spec.js`
+
+### Requirement: E2E-Suite prüft Header-Geometrie, Schalter-Trefferflächen und Fokus
+
+Die Playwright-Spec `app/e2e/settings-index.spec.js` SHALL bei 390×844 die Kopfzeile jedes Einstellungs-Screens vermessen (Höhe 57 px ±1 px, Titel-Mittelpunkt ±1 px um die Viewport-Mitte, Zurück-Chevron einzeilig), die Toggle-Zeilen auf mindestens 44 px Höhe und `role="switch"` mit zustimmendem `aria-checked` prüfen und den Fokus nach Navigation und Sync-Speichern asserten. Die Messungen erfolgen per `boundingBox()` und `getBoundingClientRect()` im gebauten Bundle; die Spec nutzt `app/e2e/helpers/settings.js`.
+
+#### Scenario: Header bleibt auf allen fünf Screens stabil
+
+- **WHEN** der Test die fünf Gruppen öffnet und jeweils die Kopfzeile und den Titel vermisst
+- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel-Mittelpunkt liegt innerhalb 1 px um 195, und der Zurück-Button ist 44×44 px ohne Umbruch
+
+#### Scenario: Schalter-Zeilen sind 44 px hoch und melden sich als switch
+
+- **WHEN** der Test Spracheingabe und Sync öffnet
+- **THEN** ist jede `.toggle-row` mindestens 44 px hoch, und `getByRole('switch')` findet den Schalter mit passendem `aria-checked`
+
+#### Scenario: Navigation setzt den Fokus auf die Überschrift
+
+- **WHEN** der Test vom Index die Gruppe Einheit und Schwelle öffnet und danach zurückgeht
+- **THEN** ist `document.activeElement` jeweils die sichtbare `h1`
+
+#### Scenario: Alle E2E-Tests laufen grün
+
+- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
+- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `settings-index.spec.js`
+
+### Requirement: E2E-Suite prüft Löschdialog, Bearbeiten-Aktionen und Build-Stempel
+
+Die Playwright-Specs `app/e2e/bag-screen.spec.js` und `app/e2e/settings-build-stamp.spec.js` SHALL die verbleibenden Kritikpunkte abdecken: Escape schließt die Löschbestätigung ohne Löschung und gibt den Fokus auf den Zeilen-Button zurück; eine offene Bearbeitung und eine Löschbestätigung koexistieren nicht; die Bearbeiten-Aktionen sind je mindestens 44 px hoch und einzeilig; der Build-Stempel ist mindestens 12 px groß. Die Bag-Spec nutzt `openSettings`, `addClub` und `readClubRows` aus `app/e2e/helpers/settings.js`, die Build-Spec `openSettings`.
+
+#### Scenario: Escape schließt die Löschbestätigung
+
+- **WHEN** der Test einen Schläger löschen antippt und Escape drückt
+- **THEN** ist `#delete-confirm` geschlossen, der Schläger ist noch in der Liste, und `document.activeElement` ist der Löschen-Button der Zeile
+
+#### Scenario: Löschbestätigung schließt die Bearbeitung
+
+- **WHEN** der Test eine Bearbeitung öffnet und für einen anderen Schläger Löschen antippt
+- **THEN** ist `#club-form` geschlossen und nur die Bestätigung für den angetippten Schläger sichtbar
+
+#### Scenario: Bearbeiten-Aktionen sind einzeilig und 44 px hoch
+
+- **WHEN** der Test die Bearbeitung bei 390 px öffnet
+- **THEN** sind `#cancel-club` und `#save-club` je mindestens 44 px hoch, und ihre Beschriftungen passen in eine Zeile
+
+#### Scenario: Build-Stempel ist mindestens 12 px
+
+- **WHEN** der Test die Einstellungen öffnet
+- **THEN** berechnet der Browser für `#build-stamp` eine Schriftgröße von mindestens 12 px
+
+#### Scenario: Alle E2E-Tests laufen grün
+
+- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
+- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `bag-screen.spec.js` und `settings-build-stamp.spec.js`
+
+### Requirement: Build-Smoke prüft den Stempel im gebauten Bundle
+
+Da `docker-build-stamp-guard` nur Build-Konfiguration ändert (kein neues browser-sichtbares Verhalten), erfolgt die Abdeckung als CI-/Smoke-Schritt statt als neue Playwright-Spec.
+
+Der dokumentierte Smoke-Check SHALL beweisen, dass `WEDGE_BUILD_STAMP` im gebauten Bundle ankommt: Build mit gesetztem Stempel, danach Grep nach dem Stempel in `app/dist/assets/*.js`; zusätzlich ein Build ohne Env-Wert, dessen Stempel dem kurzen Git-HEAD entspricht. Zusätzlich SHALL derselbe Smoke-Check die Build-Ablehnung ohne Stempel prüfen, indem `scripts/check-build-stamp.sh` (die vom Dockerfile aufgerufene Guard-Logik, kein Duplikat der Meldung) direkt mit POSIX `sh` ausgeführt wird: ohne Stempel Exit 1 mit der Meldung, mit Stempel Exit 0, mit leerem Stempel und `WEDGE_ALLOW_UNSTAMPED=1` Exit 0 mit Warnung. Wo Docker verfügbar ist, MUST ein `docker compose build` ohne `WEDGE_BUILD_STAMP` ebenfalls scheitern; in Umgebungen ohne Docker ersetzt der direkte Guard-Lauf diesen Nachweis.
+
+Die bestehende Playwright-Spec `app/e2e/settings-build-stamp.spec.js` (nutzt `app/e2e/helpers/settings.js`, Viewport 390×844) deckt unverändert die Anzeige im Footer und die einmalige Konsolenzeile ab; die Voice-Mocks aus `app/e2e/helpers/voiceMocks.js` bleiben unberührt. Es wird keine neue Playwright-Spec benötigt, weil kein Browser-Verhalten hinzukommt.
+
+#### Scenario: Build-Stempel landet im Bundle
+
+- **WHEN** `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z" npm run build` ausgeführt und `app/dist/assets/*.js` nach `deadbeef` durchsucht wird
+- **THEN** ist der Stempel im Bundle vorhanden
+
+#### Scenario: Build ohne Env-Wert stempelt den Checkout
+
+- **WHEN** `npm run build` ohne `WEDGE_BUILD_STAMP` ausgeführt wird
+- **THEN** enthält das Bundle den kurzen HEAD des aktuellen Checkouts (`git rev-parse --short HEAD`)
+
+#### Scenario: Guard lehnt einen Build ohne Stempel ab
+
+- **WHEN** `sh scripts/check-build-stamp.sh` ohne `WEDGE_BUILD_STAMP` und ohne `WEDGE_ALLOW_UNSTAMPED=1` ausgeführt wird
+- **THEN** endet der Lauf mit Exit 1, und die Meldung nennt `sh scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED=1` sowie „Build: unknown“ und die nicht mehr unterscheidbaren veralteten precaches
+
+#### Scenario: Guard akzeptiert einen gestempelten Build
+
+- **WHEN** `WEDGE_BUILD_STAMP="e1c4be2 2026-11-28T00:00:00Z" sh scripts/check-build-stamp.sh` ausgeführt wird
+- **THEN** endet der Lauf mit Exit 0 ohne Warnung
+
+#### Scenario: Guard erlaubt den bewusst ungestempelten Build
+
+- **WHEN** `WEDGE_BUILD_STAMP="" WEDGE_ALLOW_UNSTAMPED=1 sh scripts/check-build-stamp.sh` ausgeführt wird
+- **THEN** endet der Lauf mit Exit 0 und einer Warnung, dass der Footer „Build: unknown“ zeigt
+
+#### Scenario: Alle E2E-Tests laufen grün
+
+- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
+- **THEN** bestehen alle Tests der Suite (0 failures, 79 passed/3 skipped), inklusive `settings-build-stamp.spec.js`, ohne dass eine Spec angepasst werden musste

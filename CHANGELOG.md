@@ -2,6 +2,24 @@
 
 Alle nennenswerten Änderungen an Wedge Game. Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Abschnitte folgen den ausgelieferten OpenSpec-Changes mit Archivdatum und Kurz-Hash des Archiv-Commits.
 
+## settings-redesign – 2026-11-28 (`5380fca`)
+
+### Geändert
+
+- Einstellungen als Index mit fünf Gruppenzeilen (Schläger, Einheit und Schwelle, Spracheingabe, Daten, Sync): jede Zeile zeigt ihren gespeicherten Zustand und führt zur Unterseite, Zurück führt zum Index.
+- Einheit, Fehlschlag-Schwelle und Spracheingabe speichern per Autosave mit Validierungstor – ein ungültiger Wert bleibt stehen, ohne zu speichern; Sync speichert weiterhin nur explizit und bestätigt in einer Live-Region.
+- Schläger: `+ Hinzufügen` und sichtbarer Bearbeiten-Modus („Abbrechen“/„Änderungen speichern“); Löschen ist eine ruhige Zeilenaktion mit Bestätigung, Escape und Rückgängig-Snackbar.
+- Bearbeiten eines Schlägers erhält die gespeicherte Einheit und die Rohwerte, statt sie in die Anzeige-Einheit umzuschreiben.
+
+### Behoben
+
+- Schalter sind echte `role="switch"`-Elemente mit `aria-checked`; Kopfzeile, Trefferflächen, Fokus nach Navigation/Speichern und der Löschdialog folgen der Spec.
+- Entwürfe überleben Reload und iOS-Tab-Restore auf allen Unterseiten, ohne Entwürfe anderer Screens zu überschreiben; das Sync-Secret wird nie persistiert.
+
+### Build & Deployment
+
+- Build-Stempel (`#build-stamp`) im Einstellungs-Footer und in der Konsole; `scripts/docker-build.sh` stempelt das Web-Image mit `<HEAD> <UTC>`, `app/Dockerfile` verweigert ungestempelte Images (`WEDGE_ALLOW_UNSTAMPED=1` als bewusste Ausnahme).
+
 ## Fixes – 2026-11-28
 
 ### Behoben

@@ -46,6 +46,18 @@ export async function deleteClub(id) {
 }
 
 /**
+ * Restores a previously deleted club with its original id (undo). Keeping the
+ * id preserves the club references of recorded sessions and shots. The record
+ * is marked pending so it re-syncs to the server.
+ */
+export async function restoreClub(club) {
+  const db = await getDB()
+  const restored = { ...club, syncStatus: 'pending' }
+  await db.put('clubs', restored)
+  return restored
+}
+
+/**
  * Marks exactly the given clubs as synced (Keep-and-Mark after a server ACK).
  * Never deletes anything; IDs that no longer exist are ignored.
  */

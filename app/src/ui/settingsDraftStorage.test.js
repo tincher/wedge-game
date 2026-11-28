@@ -3,7 +3,9 @@ import { renderConfigView } from './configView.js'
 import {
   saveDraft,
   restoreDraft,
+  readDraft,
   clearDraft,
+  clearDraftFields,
   persistDraftOnInput,
   DRAFT_KEY_PREFIX,
 } from './settingsDraftStorage.js'
@@ -21,8 +23,11 @@ const storedSettings = {
   voiceEnabled: false,
 }
 
-function renderView() {
+// The fields live on different sub-screens now; the mirror is one id-keyed
+// payload for the whole settings area and must span (and merge across) them.
+function renderView(screen = 'sync') {
   return renderConfigView({
+    screen,
     clubs: [],
     settings: storedSettings,
     voiceStatus: null,
@@ -38,10 +43,10 @@ function renderView() {
   })
 }
 
-function createRoot() {
+function createRoot(screen = 'sync') {
   const root = document.createElement('div')
   document.body.appendChild(root)
-  root.appendChild(renderView())
+  root.appendChild(renderView(screen))
   return root
 }
 
@@ -50,43 +55,51 @@ const VALUES_KEY = `${DRAFT_KEY_PREFIX}${SCOPE}`
 
 describe('settingsDraftStorage', () => {
   afterEach(() => {
+    document.body.innerHTML = ''
     sessionStorage.clear()
     vi.useRealTimers()
   })
 
-  it('saves and restores field values by id on a freshly built view', () => {
-    const root = createRoot()
-    root.querySelector('#settings-server').value = 'https://typo.example.test'
-    root.querySelector('#settings-threshold').value = '7'
-    root.querySelector('#settings-unit').value = 'm'
-    root.querySelector('#settings-sync-enabled').checked = true
-    root.querySelector('#settings-server').focus()
+  it('saves and restores field values by id on freshly built sub-screens', () => {
+    // Unit and threshold are typed first (no focus captured yet), then the
+    // sync draft with the caret – the payload merges both sub-screens.
+    const unitRoot = createRoot('unit')
+    unitRoot.querySelector('#settings-threshold').value = '7'
+    unitRoot.querySelector('#settings-unit').value = 'm'
+    saveDraft(SCOPE, unitRoot)
 
-    saveDraft(SCOPE, root)
+    const syncRoot = createRoot('sync')
+    syncRoot.querySelector('#settings-server').value = 'https://typo.example.test'
+    syncRoot.querySelector('#settings-sync-enabled').checked = true
+    syncRoot.querySelector('#settings-server').focus()
+    saveDraft(SCOPE, syncRoot)
 
-    // The payload is keyed by field id (DOM order does not matter).
+    // The payload is keyed by field id (DOM order does not matter) and keeps
+    // the entries of the other sub-screen.
     const stored = JSON.parse(sessionStorage.getItem(VALUES_KEY))
     expect(stored['settings-server']).toBe('https://typo.example.test')
     expect(stored['settings-unit']).toBe('m')
+    expect(stored['settings-threshold']).toBe('7')
     expect(stored['settings-sync-enabled']).toBe(true)
 
-    // A navigation builds the view from the stored settings again.
-    const freshRoot = document.createElement('div')
-    document.body.appendChild(freshRoot)
-    freshRoot.appendChild(renderView())
-    expect(freshRoot.querySelector('#settings-server').value).toBe('https://tincher.de')
+    // A navigation builds the screens from the stored settings again.
+    const freshUnitRoot = createRoot('unit')
+    expect(freshUnitRoot.querySelector('#settings-threshold').value).toBe('5')
+    const freshSyncRoot = createRoot('sync')
+    expect(freshSyncRoot.querySelector('#settings-server').value).toBe('https://tincher.de')
 
-    expect(restoreDraft(SCOPE, freshRoot)).toBe(true)
+    expect(restoreDraft(SCOPE, freshUnitRoot)).toBe(true)
+    expect(restoreDraft(SCOPE, freshSyncRoot)).toBe(true)
 
-    expect(freshRoot.querySelector('#settings-server').value).toBe('https://typo.example.test')
-    expect(freshRoot.querySelector('#settings-threshold').value).toBe('7')
-    expect(freshRoot.querySelector('#settings-unit').value).toBe('m')
-    expect(freshRoot.querySelector('#settings-sync-enabled').checked).toBe(true)
+    expect(freshUnitRoot.querySelector('#settings-threshold').value).toBe('7')
+    expect(freshUnitRoot.querySelector('#settings-unit').value).toBe('m')
+    expect(freshSyncRoot.querySelector('#settings-server').value).toBe('https://typo.example.test')
+    expect(freshSyncRoot.querySelector('#settings-sync-enabled').checked).toBe(true)
     expect(document.activeElement?.id).toBe('settings-server')
   })
 
   it('never persists the sync secret – value, field id and focus', () => {
-    const root = createRoot()
+    const root = createRoot('sync')
     root.querySelector('#settings-server').value = 'https://typo.example.test'
     root.querySelector('#settings-sync-secret').value = 'draft-secret'
     root.querySelector('#settings-sync-secret').focus()
@@ -99,10 +112,12 @@ describe('settingsDraftStorage', () => {
     expect(rawValues).not.toContain('settings-sync-secret')
     expect(rawFocus ?? '').not.toContain('settings-sync-secret')
 
+    // The app seeds its in-memory draft from this payload on boot; the secret
+    // must not appear there either.
+    expect(readDraft(SCOPE)).not.toHaveProperty('settings-sync-secret')
+
     // The secret falls back to the stored value, never to the typed one.
-    const freshRoot = document.createElement('div')
-    document.body.appendChild(freshRoot)
-    freshRoot.appendChild(renderView())
+    const freshRoot = createRoot('sync')
     restoreDraft(SCOPE, freshRoot)
     expect(freshRoot.querySelector('#settings-sync-secret').value).toBe('')
     // The mirror never focuses the secret field either.
@@ -110,7 +125,7 @@ describe('settingsDraftStorage', () => {
   })
 
   it('clears values and focus', () => {
-    const root = createRoot()
+    const root = createRoot('sync')
     root.querySelector('#settings-server').value = 'https://typo.example.test'
     saveDraft(SCOPE, root)
     expect(sessionStorage.getItem(VALUES_KEY)).not.toBeNull()
@@ -119,23 +134,50 @@ describe('settingsDraftStorage', () => {
 
     expect(sessionStorage.getItem(VALUES_KEY)).toBeNull()
     expect(sessionStorage.getItem(`${VALUES_KEY}.focus`)).toBeNull()
-    const freshRoot = document.createElement('div')
-    document.body.appendChild(freshRoot)
-    freshRoot.appendChild(renderView())
+    const freshRoot = createRoot('sync')
     expect(restoreDraft(SCOPE, freshRoot)).toBe(false)
+  })
+
+  it('drops only the fields a save persisted, keeping other sub-screen drafts', () => {
+    const unitRoot = createRoot('unit')
+    unitRoot.querySelector('#settings-threshold').value = '9'
+    saveDraft(SCOPE, unitRoot)
+    const syncRoot = createRoot('sync')
+    syncRoot.querySelector('#settings-server').value = 'https://typo.example.test'
+    saveDraft(SCOPE, syncRoot)
+
+    // A successful sync save clears exactly the sync fields; the unit draft
+    // (including untouched fields of that screen) stays.
+    clearDraftFields(SCOPE, [
+      'settings-server',
+      'settings-sync-enabled',
+      'settings-storage-mode',
+      'settings-retention-days',
+    ])
+
+    const remaining = JSON.parse(sessionStorage.getItem(VALUES_KEY))
+    expect(remaining['settings-threshold']).toBe('9')
+    expect(remaining).not.toHaveProperty('settings-server')
+
+    // The last unit field empties the payload, so a reload sees no draft.
+    clearDraftFields(SCOPE, ['settings-unit', 'settings-threshold-mode', 'settings-threshold'])
+    expect(sessionStorage.getItem(VALUES_KEY)).toBeNull()
   })
 
   it('ignores malformed or foreign-scope stored data', () => {
     sessionStorage.setItem(VALUES_KEY, '{not json')
-    expect(restoreDraft(SCOPE, createRoot())).toBe(false)
+    expect(restoreDraft(SCOPE, createRoot('sync'))).toBe(false)
+    expect(readDraft(SCOPE)).toBeNull()
 
-    sessionStorage.setItem(VALUES_KEY, JSON.stringify({ nope: true }))
-    expect(restoreDraft('other', createRoot())).toBe(false)
+    // Only string/boolean field values are a draft; anything else is ignored.
+    sessionStorage.setItem(VALUES_KEY, JSON.stringify({ nope: 42 }))
+    expect(readDraft(SCOPE)).toBeNull()
+    expect(restoreDraft('other', createRoot('sync'))).toBe(false)
   })
 
   it('mirrors edits after the debounce and flushes on pagehide', () => {
     vi.useFakeTimers()
-    const root = createRoot()
+    const root = createRoot('sync')
     const listener = persistDraftOnInput(SCOPE, root, { isActive: () => true, debounceMs: 200 })
 
     const input = root.querySelector('#settings-server')
@@ -161,7 +203,7 @@ describe('settingsDraftStorage', () => {
 
   it('does not mirror edits outside its view or after cancel', () => {
     vi.useFakeTimers()
-    const root = createRoot()
+    const root = createRoot('sync')
     let active = false
     const listener = persistDraftOnInput(SCOPE, root, { isActive: () => active, debounceMs: 200 })
 

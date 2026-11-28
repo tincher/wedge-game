@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { installVoiceMocks, openSettings, addClub, enableVoice, startSession } from './helpers/voiceMocks.js'
+import { installVoiceMocks, openSettings, addClub, enableVoice, startSession, openVoice } from './helpers/voiceMocks.js'
 
 test('spoken distance is recognized without a button click and saved on confirm', async ({ page }) => {
   await installVoiceMocks(page, ['dreiundsiebzig'])
@@ -212,6 +212,7 @@ test('voice toggle persists after reload', async ({ page }) => {
   }, { timeout: 10000 })
 
   await page.reload()
-  await page.click('text=Einstellungen')
+  await openSettings(page)
+  await openVoice(page)
   await expect(page.locator('#settings-voice-enabled')).toBeChecked()
 })

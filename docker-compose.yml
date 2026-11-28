@@ -15,6 +15,12 @@ services:
     build:
       context: .
       dockerfile: app/Dockerfile
+      args:
+        # Der Kontext enthält kein .git; scripts/docker-build.sh setzt den
+        # Stempel aus dem Checkout. Ohne Stempel bricht der Build ab; nur
+        # WEDGE_ALLOW_UNSTAMPED=1 erlaubt ein bewusst ungestempeltes Image.
+        WEDGE_BUILD_STAMP: "${WEDGE_BUILD_STAMP:-}"
+        WEDGE_ALLOW_UNSTAMPED: "${WEDGE_ALLOW_UNSTAMPED:-0}"
     image: wedge-game-web:local
     ports:
       # Genau ein öffentlicher HTTP-Port; TLS terminiert extern.
