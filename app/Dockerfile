@@ -17,6 +17,14 @@ COPY app/package.json app/package-lock.json ./
 RUN npm ci
 
 COPY app/ ./
+
+# Build-Stempel: der Build-Kontext enthält kein .git (.dockerignore), deshalb
+# kann vite.config.js den HEAD nicht selbst lesen. scripts/docker-build.sh
+# reicht "<HEAD> <UTC>" als Build-Arg herein; leer lässt den bisherigen
+# git-Fallback (lokal) bzw. "unknown" (Container) unverändert.
+ARG WEDGE_BUILD_STAMP=""
+ENV WEDGE_BUILD_STAMP=${WEDGE_BUILD_STAMP}
+
 RUN npm run build
 
 # --- Runtime: nur Caddy + dist, kein Node -----------------------------------
