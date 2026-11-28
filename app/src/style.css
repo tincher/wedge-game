@@ -435,6 +435,17 @@ body {
   text-overflow: ellipsis;
 }
 
+/* A long title ("Session-Zusammenfassung") is centred on the viewport while
+   the back chevron is absolutely positioned at the left edge; below 390 px
+   the full title would slide under it. Reserve one 52 px column per side
+   (44 px control + 8 px) so the title truncates with the existing ellipsis
+   instead. From 390 px up the full title fits, so nothing is reserved. */
+@media (max-width: 389.98px) {
+  .settings-header h1 {
+    max-width: calc(100% - 104px);
+  }
+}
+
 .settings-header .btn {
   min-height: 44px;
   padding: 8px 12px;
