@@ -33,8 +33,8 @@ Die In-App-Zurück-Affordances (`#config-back` in den Einstellungen, `#back-to-s
 
 #### Scenario: Deep-Link-Zurück ersetzt statt zu stapeln
 
-- **WHEN** der Test `#/einstellungen/sync` oder `#/statistik/<id>` direkt öffnet und den jeweiligen Zurück-Chevron tippt
-- **THEN** ist der Einstellungs-Index bzw. das Setup sichtbar und die History-Länge unverändert (Replace statt Push)
+- **WHEN** der Test `#/einstellungen/sync`, `#/sessions` oder `#/statistik/<id>` direkt öffnet und den jeweiligen Zurück-Chevron tippt
+- **THEN** ist der Einstellungs-Index, das Setup bzw. das Setup sichtbar und die History-Länge unverändert (Replace statt Push)
 
 #### Scenario: In-Place-Render erzeugt keinen Eintrag
 

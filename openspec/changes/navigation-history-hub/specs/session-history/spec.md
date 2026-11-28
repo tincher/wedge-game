@@ -16,7 +16,7 @@ Jeder Schlag MUST gegen die unveränderliche Schwelle seiner Session (`tolerance
 
 #### Scenario: Zwei abgeschlossene Sessions ergeben die Kennzahlen
 
-- **WHEN** der Nutzer zwei abgeschlossene Sessions mit je einem Schlag innerhalb der jeweiligen Schwelle öffnet die Sessions-Übersicht
+- **WHEN** der Nutzer zwei abgeschlossene Sessions mit je einem Schlag innerhalb der jeweiligen Schwelle hat und die Sessions-Übersicht öffnet
 - **THEN** zeigen die Karten „Sessions“ 2, „Schläge“ 2 und „Innerhalb Schwelle“ 100 %
 
 #### Scenario: Offene Sessions zählen nicht
@@ -43,6 +43,11 @@ Jeder Schlag MUST gegen die unveränderliche Schwelle seiner Session (`tolerance
 
 - **WHEN** das Gerät im Flugmodus ist und der Nutzer die Sessions-Übersicht öffnet
 - **THEN** werden Kennzahlen und Liste ausschließlich aus den lokal gespeicherten Daten berechnet
+
+#### Scenario: Kennzahlen folgen einer Schlag-Korrektur
+
+- **WHEN** der Nutzer in der Zusammenfassung einen Schlag löscht oder korrigiert und mit dem Chevron in die Sessions-Übersicht zurückgeht
+- **THEN** zeigen die Karten die aktualisierte Schlagzahl und Trefferquote derselben Datenbank
 
 ## MODIFIED Requirements
 
@@ -74,3 +79,8 @@ Die Sessions-Übersicht SHALL sowohl vom Session-Setup (Startseite) als auch von
 
 - **WHEN** der Test die Sessions-Übersicht bei 390×844 öffnet
 - **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Chevron 44×44 px ohne Umbruch und der Titel-Mittelpunkt innerhalb 1 px um die Viewport-Mitte
+
+#### Scenario: Fokus nach Navigation
+
+- **WHEN** der Nutzer vom Setup in die Sessions-Übersicht wechselt
+- **THEN** ist die sichtbare `h1` das fokussierte Element

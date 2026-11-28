@@ -4,7 +4,7 @@
 
 ### Requirement: E2E-Suite deckt Verlauf-Hub und Navigationswege ab
 
-Die Playwright-Spec `app/e2e/navigation-hub.spec.js` SHALL den neuen Navigationsfluss bei 390×844 prüfen. Sie nutzt die gemeinsamen Helfer `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `startSession`) und `app/e2e/helpers/settings.js` (`openSettings`, `addClub`) und erzeugt die Verlaufsdaten ausschließlich über die echte UI (Session starten, vorbefülltes Ziel bestätigen, beenden). Die Spec MUST beweisen, dass die Kennzahlenzeile nur abgeschlossene Sessions zählt, dass Zurück aus der Zusammenfassung in die Sessions-Liste keinen History-Eintrag anlegt, dass der Einstellungs-Index seinen Ursprung kennt, dass ein Deep-Link auf die Zusammenfassung per Replace zum Setup zurückfällt, und dass „Beenden“ im Session-Kopf statt im unteren Aktionsblock liegt. `app/e2e/session-tolerance.spec.js` SHALL den bisherigen `#open-sessions`-Klick nach einem Reload der Zusammenfassung durch `#stats-back` ersetzen; `app/e2e/navigation.spec.js` SHALL die Sessions-Liste weiterhin über `#open-sessions` im Setup und `#back-to-setup` verlassen.
+Die Playwright-Spec `app/e2e/navigation-hub.spec.js` SHALL den neuen Navigationsfluss bei 390×844 prüfen. Sie nutzt die gemeinsamen Helfer `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `startSession`) und `app/e2e/helpers/settings.js` (`openSettings`, `addClub`) und erzeugt die Verlaufsdaten ausschließlich über die echte UI (Session starten, vorbefülltes Ziel bestätigen, beenden). Die Spec MUST beweisen, dass die Kennzahlenzeile (`.history-stats`) nur abgeschlossene Sessions zählt, dass Zurück aus der Zusammenfassung (`#stats-back`) in die Sessions-Liste keinen History-Eintrag anlegt, dass der Einstellungs-Index seinen Ursprung kennt, dass ein Deep-Link auf die Zusammenfassung per Replace zum Setup zurückfällt, dass die Überschrift nach Navigation den Fokus hat und dass „Beenden“ (`#end-session`) im Session-Kopf statt im unteren Aktionsblock liegt. `app/e2e/session-tolerance.spec.js` SHALL den bisherigen `#open-sessions`-Klick nach einem Reload der Zusammenfassung durch `#stats-back` ersetzen; `app/e2e/navigation.spec.js` SHALL die Sessions-Liste weiterhin über `#open-sessions` im Setup und `#back-to-setup` verlassen.
 
 #### Scenario: Kennzahlenzeile zählt abgeschlossene Sessions
 
@@ -40,6 +40,11 @@ Die Playwright-Spec `app/e2e/navigation-hub.spec.js` SHALL den neuen Navigations
 
 - **WHEN** der Test eine Session startet und den Kopf sowie den unteren Aktionsblock vermisst
 - **THEN** liegt `#end-session` im Kopf, ist mindestens 44 px hoch, und der untere Aktionsblock enthält nur die Schlag-Schleife („Weiter“)
+
+#### Scenario: Fokus nach Navigation
+
+- **WHEN** der Test vom Setup in die Sessions-Übersicht bzw. aus der Liste in eine Zusammenfassung wechselt
+- **THEN** ist jeweils die sichtbare `h1` das fokussierte Element
 
 #### Scenario: Alle E2E-Tests laufen grün
 

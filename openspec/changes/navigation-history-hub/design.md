@@ -2,7 +2,7 @@
 
 ## Context
 
-`app/src/ui/app.js` hält den sichtbaren Screen in `state.view` und leitet ihn im Router aus dem Hash ab. Die vier Flächen sind Setup (`/`), laufende Session (`#/session/<id>`), Zusammenfassung (`#/statistik/<id>`), Sessions-Liste (`#/sessions`) und Einstellungen (`#/einstellungen` plus Unterseiten). Die Einstellungen haben bereits das Zielbild: `settingsHeader` in `configView.js` rendert einen 44×44-Chevron absolut links, einen zentrierten `h1` im Fluss und einen optionalen Header-Aktion absolut rechts; jedes Kind ist 44 px hoch, die Kopfzeile 57 px. Die übrigen Screens nutzen ältere Varianten davon.
+`app/src/ui/app.js` hält den sichtbaren Screen in `state.view` und leitet ihn im Router aus dem Hash ab. Die fünf Flächen sind Setup (`/`), laufende Session (`#/session/<id>`), Zusammenfassung (`#/statistik/<id>`), Sessions-Liste (`#/sessions`) und Einstellungen (`#/einstellungen` plus Unterseiten). Die Einstellungen haben bereits das Zielbild: `settingsHeader` in `configView.js` rendert einen 44×44-Chevron absolut links, einen zentrierten `h1` im Fluss und einen optionalen Header-Aktion absolut rechts; jedes Kind ist 44 px hoch, die Kopfzeile 57 px. Die übrigen Screens nutzen ältere Varianten davon.
 
 Die Navigation ist heute nicht falsch, aber unvollständig: Die Zusammenfassung hat weder Chevron noch Header-Aktion; die Sessions-Liste nutzt einen breiten „← Zurück“-Button; Einstellungen sind von der Liste aus nicht erreichbar. History-Verhalten liegt vollständig in `router.js` (`stack`, `skipPops`, `back(fallbackRoute)`), die Views kennen nur Callbacks.
 
@@ -20,6 +20,46 @@ Die Navigation ist heute nicht falsch, aber unvollständig: Die Zusammenfassung 
 - Per-Schläger-Trends, Diagramme, Filter oder Suche im Verlauf.
 - Undo im Hands-Free-Flow erreichbar machen (eigener Change).
 - Öffnen/Beenden offener Sessions aus der Liste (eigener Change).
+- Änderungen am Inhalt, an der Gruppenstruktur, am Autosave oder an den Meldungen der Einstellungen.
+
+## Ziel-Navigation
+
+Jeder Weg, den die App nach diesem Change anbietet – und die Wege, die sie bewusst nicht anbietet:
+
+| Von | Nach | Weg |
+| --- | --- | --- |
+| Start (Setup) | Laufende Session | „Session starten“ |
+| Start | Sessions / Verlauf | Kopf-Aktion „Sessions“ |
+| Start | Einstellungen | Kopf-Aktion „Einstellungen“ |
+| Sessions | Start | 44-px-Chevron links |
+| Sessions | Session-Zusammenfassung | Tipp auf eine Session-Zeile |
+| Sessions | Einstellungen | sekundäre Fußaktion |
+| Session-Zusammenfassung | Sessions oder Start | 44-px-Chevron links (Ursprung aus dem Router-Stack; nach Session-Ende und bei Deep-Link Start) |
+| Session-Zusammenfassung | Einstellungen | sekundäre Fußaktion |
+| Session-Zusammenfassung | Start | primäre Aktion „Neue Session“ |
+| Laufende Session | Session-Zusammenfassung | „Beenden“ im Kopf |
+| Einstellungen (Index) | Ursprung | 44-px-Chevron links (Start, Sessions oder Zusammenfassung) |
+| Einstellungen (Unterseite) | Einstellungs-Index | 44-px-Chevron links |
+
+**Bewusste Nicht-Wege:**
+- Die laufende Session hat **kein In-App-Zurück und keine Navigationsziele** (keine Einstellungen, keine Sessions-Liste). Wer sie verlässt, tut das über Browser-Zurück (die Session bleibt offen und wird beim Reload fortgesetzt) oder über „Beenden“ im Kopf. Ein Chevron würde einen halbfertigen Zustand suggerieren.
+- Das Setup hat keinen Chevron: Es ist die Wurzel.
+- Die Zusammenfassung hat keinen Vorwärts-Weg in die Liste; die Liste ist ihr Ursprung, der Chevron führt dorthin.
+- Keine Tab-Bar, kein Menü, kein aktiver Navigationspunkt.
+
+## Scope-Guard
+
+Die Einstellungen sind das Referenzbild und bleiben inhaltlich unangetastet: gleiche Gruppen, gleiche Reihenfolge, gleiches Autosave, gleiche Rückmeldungen, gleiche Fußzeile. Geändert werden nur zwei Dinge: `settingsHeader` delegiert an den gemeinsamen Renderer (identisches Markup, identische Klassen) und der Zurück-Ziel-Merker des Index kennt zusätzlich die Sessions-Liste als Ursprung.
+
+## Planungsentscheidungen (verbindlich)
+
+Diese Entscheidungen wurden in der Planungssitzung getroffen und sind nicht mehr offen:
+
+- **Modell B – Verlauf mit Kennzahlen.** Die bestehenden Screens und Routen bleiben; die Sessions-Liste wird der Verlauf-Hub mit drei Kennzahlen. Modell A (nur Konsistenz) und Modell C (neue Start-Übersicht) wurden verworfen; eine Tab-Bar widerspricht `DESIGN.md`.
+- **„Beenden“ in den Session-Kopf.** Nicht im unteren Aktionsblock, keine zusätzliche Rückfrage.
+- **Einstellungen bleiben inhaltlich unverändert.** Sie liefern nur das Header-Muster; angepasst wird ausschließlich das Zurück-Ziel (Sessions als Ursprung).
+- **Keine neuen Routen, Screens oder Abhängigkeiten.** Die Zusammenfassung bleibt `#/statistik/<id>`, die Liste `#/sessions`.
+- **Ehrliche Kennzahlen.** Keine Ø-Abweichung über Sessions hinweg, keine Trefferquote über Sessions ohne gültige Schwelle.
 
 ## Decisions
 
@@ -29,7 +69,7 @@ Die Navigation ist heute nicht falsch, aber unvollständig: Die Zusammenfassung 
 
 *Alternative:* Drei Kopien des Markups – verworfen, weil genau daraus die drei Muster entstanden sind.
 
-Der Chevron bekommt pro Screen eine eigene ID (`#config-back`, `#back-to-setup`, `#stats-back`), damit E2E-Helfer nicht versehentlich auf dem falschen Screen klicken. Der sichtbare Text bleibt `←`, der zugängliche Name „Zurück“.
+Der Chevron bekommt pro Screen eine eigene ID (`#config-back`, `#back-to-setup`, `#stats-back`), damit E2E-Helfer nicht versehentlich auf dem falschen Screen klicken. Der sichtbare Text bleibt `←`, der zugängliche Name „Zurück“. Der `h1` trägt wie in den Einstellungen `tabindex="-1"`, damit `focusViewHeading` nach jeder Navigation die neue Überschrift fokussiert – auch auf Sessions und in der Zusammenfassung.
 
 ### 2. Zurück heißt: Ursprung aus dem Router-Stack
 
@@ -55,7 +95,7 @@ Sessions ohne gültige Schwelle (Altdaten) zählen bei „Sessions“ und „Sch
 
 Eine Ø-Abweichung über Sessions hinweg wird bewusst nicht angezeigt: Sie mischt Schläger, Ziele und Einheiten und wäre eine Zahl ohne Bedeutung. Die Karten zeigen keine primäre Aktion und stehen in derselben `stats-cards`-Geometrie wie die Zusammenfassung (3 Spalten, 12 px).
 
-Ohne abgeschlossene Session entfällt die Kennzahlenzeile vollständig; die Liste und ihr Leerzustand bleiben unverändert.
+Ohne abgeschlossene Session entfällt die Kennzahlenzeile vollständig; die Liste und ihr Leerzustand bleiben unverändert. Die Karten werden bei jedem Betreten der Sessions-Route aus IndexedDB berechnet. Wer in der Zusammenfassung einen Schlag korrigiert oder löscht und zurückgeht, sieht dadurch automatisch aktualisierte Kennzahlen – ohne zusätzliche Invalidierung.
 
 ### 4. Einstellungen im Fuß, nicht im Kopf
 

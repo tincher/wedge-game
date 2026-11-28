@@ -35,3 +35,8 @@ Die Session-Zusammenfassung SHALL im Kopf einen 44×44-px-Zurück-Chevron (`←`
 
 - **WHEN** der Test die Zusammenfassung bei 390×844 öffnet
 - **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Chevron 44×44 px ohne Umbruch und der Titel-Mittelpunkt innerhalb 1 px um die Viewport-Mitte
+
+#### Scenario: Fokus nach Navigation
+
+- **WHEN** der Nutzer aus der Sessions-Liste eine Session öffnet
+- **THEN** ist die sichtbare `h1` das fokussierte Element

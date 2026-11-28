@@ -14,7 +14,7 @@ Die Einstellungen selbst bleiben unangetastet – sie liefern das Header-Muster,
 
 ## What Changes
 
-- **Ein Kopf-Muster für alle Unterseiten** (aus den Einstellungen): 44×44-Chevron links mit zugänglichem Namen „Zurück“, zentrierter einzeiliger Titel, 57 px Höhe. Sessions und Zusammenfassung übernehmen es; die Einstellungen behalten ihr Aussehen (gemeinsamer Renderer, identisches Markup und identische Klassen).
+- **Ein Kopf-Muster für alle Unterseiten** (aus den Einstellungen): 44×44-Chevron links mit zugänglichem Namen „Zurück“, zentrierter einzeiliger Titel, 57 px Höhe. Sessions und Zusammenfassung übernehmen es; die Einstellungen behalten ihr Aussehen (gemeinsamer Renderer, identisches Markup und identische Klassen). Die Überschrift trägt `tabindex="-1"`, damit Navigation sie fokussiert.
 - **Sessions wird der Verlauf-Hub:** oberhalb der Liste eine Kennzahlenzeile mit „Sessions“, „Schläge“ und „Innerhalb Schwelle“. Ehrlich gerechnet: nur abgeschlossene Sessions, jeder Schlag gegen die unveränderliche Schwelle seiner eigenen Session, keine Ø-Abweichung über gemischte Schläger; Altdaten ohne gültige Schwelle zählen bei den Schlägen, nicht in der Trefferquote, und ein leiser Hinweis erklärt das. Ohne abgeschlossene Session erscheint keine Kennzahlenzeile.
 - **Die Zusammenfassung bekommt einen echten Zurück-Weg:** Chevron im Kopf zurück zum Ursprung (Sessions-Liste, sonst Setup), ohne neuen History-Eintrag; „Alle Sessions“ entfällt; „Einstellungen“ bleibt als sekundäre Aktion im Fuß; „Neue Session“ bleibt die einzige primäre Aktion.
 - **Einstellungen sind überall erreichbar:** von der Sessions-Liste über eine sekundäre Fußaktion; der Zurück-Chevron des Einstellungs-Index kennt die Sessions-Liste als Ursprung.
@@ -25,7 +25,7 @@ Die Einstellungen selbst bleiben unangetastet – sie liefern das Header-Muster,
 
 ### New Capabilities
 
-- keine
+- keine (die bestehende `e2e-tests`-Capability wird erweitert und deshalb unter „Modified Capabilities“ geführt)
 
 ### Modified Capabilities
 
