@@ -13,10 +13,11 @@
 
 ## 3. Sprach-Stack entkoppeln
 
-- [ ] 3.1 `app/src/voice/asr.js`: statischen `vosk-browser`-Import durch memoisierten dynamischen Import in `loadAsrModel()` ersetzen; Verifikation: `app/src/voice/asr.test.js` grün, und ein Dev-Request-Log auf `/` enthält keinen `vosk-browser`-Eintrag.
-- [ ] 3.2 `app/src/voice/voiceStates.js` mit `VOICE_STATES`, `getVoiceStateLabel`, `DEFAULT_MODEL`, `ASR_MODELS` extrahieren und aus `voiceInput.js`/`asr.js` re-exportieren; Verifikation: bestehende Imports in `app.js`/`configView.js` funktionieren, Vitest grün.
-- [ ] 3.3 `app/src/voice/voiceRuntime.js` als memoisierte Fassade (`loadVoiceRuntime()`, `startCapture`, `stopCapture`, `isCaptureActive`) anlegen und `app.js` auf dynamisches Laden umstellen (Vorwärmen bei `voiceEnabled` beim Start, Start der Aufnahme nach der Ansage, No-op bei nicht geladenem Modul); Verifikation: Vitest für „Sprache aus → kein Import“, „Sprache an → Import einmal“, „Stop ohne Import ist No-op“.
+- [x] 3.1 `app/src/voice/asr.js`: statischen `vosk-browser`-Import durch memoisierten dynamischen Import in `loadAsrModel()` ersetzen; Verifikation: `app/src/voice/asr.test.js` grün, und ein Dev-Request-Log auf `/` enthält keinen `vosk-browser`-Eintrag.
+- [x] 3.2 `app/src/voice/voiceStates.js` mit `VOICE_STATES`, `getVoiceStateLabel`, `DEFAULT_MODEL`, `ASR_MODELS` extrahieren und aus `voiceInput.js`/`asr.js` re-exportieren; Verifikation: bestehende Imports in `app.js`/`configView.js` funktionieren, Vitest grün.
+- [x] 3.3 `app/src/voice/voiceRuntime.js` als memoisierte Fassade (`loadVoiceRuntime()`, `startCapture`, `stopCapture`, `isCaptureActive`) anlegen und `app.js` auf dynamisches Laden umstellen (Vorwärmen bei `voiceEnabled` beim Start, Start der Aufnahme nach der Ansage, No-op bei nicht geladenem Modul); Verifikation: Vitest für „Sprache aus → kein Import“, „Sprache an → Import einmal“, „Stop ohne Import ist No-op“.
 - [ ] 3.4 Ansage-Reihenfolge prüfen: `handleStartSession` spricht vor jedem `await` auf den Stack; Verifikation: `voice-session.spec.js` grün und ein manueller iPhone-Test (Ansage hörbar, Aufnahme startet danach) im Change notiert.
+  - **Offen (3.4):** E2E `e2e/voice-session.spec.js` grün (2/2, 2026-11-28). Der manuelle iPhone-Test – Ansage hörbar, Aufnahme startet danach, Flugmodus – ist per Nutzerentscheidung auf später gelegt und noch nicht bestätigt. Der Task bleibt deshalb offen; der Change wird nach dem Gate **nicht** archiviert.
 
 ## 4. Precache und Offline
 

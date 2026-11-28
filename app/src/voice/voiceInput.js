@@ -6,17 +6,10 @@
  * and `stopVoiceCapture`.
  */
 
-import { loadAsrModel, transcribe, createStreamingRecognizer, getAsrStatus, DEFAULT_MODEL, ASR_MODELS } from './asr.js'
+import { loadAsrModel, transcribe, createStreamingRecognizer, getAsrStatus } from './asr.js'
 import { startRecording, stopRecording, startStreamingRecording, stopStreamingRecording } from './recorder.js'
 import { extractDistance } from './numberParser.js'
-
-export const VOICE_STATES = {
-  IDLE: 'idle',
-  LOADING: 'loading',
-  LISTENING: 'listening',
-  RECOGNIZING: 'recognizing',
-  ERROR: 'error',
-}
+import { VOICE_STATES, DEFAULT_MODEL, ASR_MODELS } from './voiceStates.js'
 
 /**
  * Details about the most recent recognition, shown in the UI:
@@ -64,26 +57,6 @@ export async function prepareVoiceModel(modelKey = DEFAULT_MODEL, onProgress) {
   const result = await loadAsrModel(modelKey, onProgress)
   if (!result.success) {
     throw new Error(result.error || 'Sprachmodell konnte nicht geladen werden')
-  }
-}
-
-/**
- * Returns a human-readable status label for the current voice state.
- * @param {string} state
- * @returns {string}
- */
-export function getVoiceStateLabel(state) {
-  switch (state) {
-    case VOICE_STATES.LOADING:
-      return 'Modell wird geladen …'
-    case VOICE_STATES.LISTENING:
-      return 'Hört zu …'
-    case VOICE_STATES.RECOGNIZING:
-      return 'Erkennt …'
-    case VOICE_STATES.ERROR:
-      return 'Fehler'
-    default:
-      return ''
   }
 }
 
@@ -317,4 +290,7 @@ export function isContinuousVoiceCaptureActive() {
   return activeContinuousCapture !== null && !activeContinuousCapture.stopped
 }
 
-export { DEFAULT_MODEL, ASR_MODELS }
+// Re-exports keep the existing imports working (sessionView, configView,
+// tests). New code imports the tiny constants from voiceStates.js directly.
+export { DEFAULT_MODEL, ASR_MODELS, VOICE_STATES }
+export { getVoiceStateLabel } from './voiceStates.js'

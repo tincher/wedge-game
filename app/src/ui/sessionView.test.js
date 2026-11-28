@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderSessionView, formatCountdownText } from './sessionView.js'
 import { states } from '../state/sessionMachine.js'
-import { VOICE_STATES } from '../voice/voiceInput.js'
+import { VOICE_STATES } from '../voice/voiceStates.js'
 
 function render(props) {
   return renderSessionView({

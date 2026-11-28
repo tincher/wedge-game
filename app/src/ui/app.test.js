@@ -118,27 +118,25 @@ vi.mock('./statsView.js', () => ({
 
 const continuousCaptureOptions = []
 let continuousCaptureActive = false
+const mockVoiceRuntime = { prepareVoiceModel: vi.fn(() => Promise.resolve()) }
+let voiceRuntimePromise = null
+const loadVoiceRuntime = vi.fn(() => {
+  // Memoised like the real facade: repeated calls share one import.
+  if (!voiceRuntimePromise) voiceRuntimePromise = Promise.resolve(mockVoiceRuntime)
+  return voiceRuntimePromise
+})
 
-vi.mock('../voice/voiceInput.js', () => ({
-  prepareVoiceModel: vi.fn(() => Promise.resolve()),
-  startContinuousVoiceCapture: vi.fn((options) => {
+vi.mock('../voice/voiceRuntime.js', () => ({
+  loadVoiceRuntime,
+  startCapture: vi.fn((options) => {
     continuousCaptureOptions.push(options)
     continuousCaptureActive = true
+    return true
   }),
-  stopContinuousVoiceCapture: vi.fn(() => {
+  stopCapture: vi.fn(() => {
     continuousCaptureActive = false
   }),
-  isContinuousVoiceCaptureActive: vi.fn(() => continuousCaptureActive),
-  getVoiceStateLabel: vi.fn((state) => state),
-  VOICE_STATES: {
-    IDLE: 'idle',
-    LOADING: 'loading',
-    LISTENING: 'listening',
-    RECOGNIZING: 'recognizing',
-    ERROR: 'error',
-  },
-  DEFAULT_MODEL: 'vosk',
-  ASR_MODELS: { vosk: 'vosk-model-small-de-0.15' },
+  isCaptureActive: vi.fn(() => continuousCaptureActive),
 }))
 
 vi.mock('../voice/asr.js', () => ({
@@ -302,6 +300,9 @@ describe('app', () => {
     capturedConfigViewProps = null
     continuousCaptureOptions.length = 0
     continuousCaptureActive = false
+    voiceRuntimePromise = null
+    loadVoiceRuntime.mockClear()
+    mockVoiceRuntime.prepareVoiceModel.mockClear()
     mockShots.length = 0
     mockShotId = 0
     mockSessions.length = 0
@@ -448,6 +449,57 @@ describe('app', () => {
     await startSession()
 
     expect(continuousCaptureOptions.length).toBe(1)
+    expect(continuousCaptureActive).toBe(true)
+  })
+
+  it('does not load the speech runtime while voice is disabled', async () => {
+    settingsRepo.getSettings.mockResolvedValue({
+      unit: 'yd',
+      thresholdMode: 'absolute',
+      threshold: 5,
+      thresholdUnit: 'm',
+      ttsLang: 'de-DE',
+      voiceEnabled: false,
+    })
+
+    await initApp(container)
+
+    expect(loadVoiceRuntime).not.toHaveBeenCalled()
+  })
+
+  it('warms the speech runtime once at startup when voice is enabled', async () => {
+    await initApp(container)
+
+    // Startup warm-up and the model download share the same memoised import.
+    expect(loadVoiceRuntime).toHaveBeenCalled()
+    expect(await loadVoiceRuntime()).toBe(mockVoiceRuntime)
+    expect(mockVoiceRuntime.prepareVoiceModel).toHaveBeenCalledTimes(1)
+  })
+
+  it('announces the target before it waits for the speech runtime', async () => {
+    await initApp(container)
+
+    // The next runtime load hangs: the session start must neither wait for it
+    // before the TTS announcement nor before creating the session.
+    let resolveRuntime = null
+    loadVoiceRuntime.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRuntime = () => resolve(mockVoiceRuntime)
+        })
+    )
+
+    capturedSetupViewProps.onStartSession({ clubId: 'club-1', rangeMin: 60, rangeMax: 110, mode: 'carry' })
+    await vi.waitFor(() => {
+      if (capturedSessionViewProps === null) throw new Error('session view not rendered yet')
+    })
+
+    expect(globalThis.speechSynthesis.speak).toHaveBeenCalled()
+    expect(globalThis.speechSynthesis._utterances[0].text).toBe('80 yd')
+    expect(continuousCaptureOptions).toHaveLength(0)
+
+    resolveRuntime()
+    await vi.waitFor(() => expect(continuousCaptureOptions).toHaveLength(1))
     expect(continuousCaptureActive).toBe(true)
   })
 

@@ -1,6 +1,6 @@
 import { convert, displayValue } from '../logic/units.js'
 import { normalizeServerUrl } from '../sync/syncService.js'
-import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
+import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceStates.js'
 import { getBuildStamp } from '../buildInfo.js'
 import { renderViewHeader } from './viewHeader.js'
 import { escapeHtml } from './escapeHtml.js'

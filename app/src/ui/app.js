@@ -33,15 +33,13 @@ import { isPending, syncNow, testConnection } from '../sync/syncService.js'
 import { runRetentionCleanup } from '../sync/retention.js'
 import { exportSessionCsv, exportAllSessionsCsv } from '../export/csvExportService.js'
 import { exportServerCsv } from '../export/serverCsvExportService.js'
+import { VOICE_STATES, getVoiceStateLabel, DEFAULT_MODEL } from '../voice/voiceStates.js'
 import {
-  prepareVoiceModel,
-  startContinuousVoiceCapture,
-  stopContinuousVoiceCapture,
-  isContinuousVoiceCaptureActive,
-  getVoiceStateLabel,
-  VOICE_STATES,
-  DEFAULT_MODEL,
-} from '../voice/voiceInput.js'
+  loadVoiceRuntime,
+  startCapture,
+  stopCapture,
+  isCaptureActive,
+} from '../voice/voiceRuntime.js'
 import { getAsrStatus } from '../voice/asr.js'
 
 const CONFIRM_DELAY_MS = 3000
@@ -106,6 +104,9 @@ export async function initApp(container) {
     syncResult: null,
     syncing: false,
     voiceState: VOICE_STATES.IDLE,
+    // True while the speech stack is being awaited for a start request; a
+    // second request (route re-render, resume) must not start twice.
+    voiceStarting: false,
     voiceRecognized: false,
     countdownRemaining: 0,
     // iOS home-screen PWAs often report navigator.serviceWorker.controller
@@ -981,8 +982,17 @@ export async function initApp(container) {
       (async () => {
         state.settings = await updateSettings({ voiceEnabled: enabled })
         clearSettingsDraft(['settings-voice-enabled'])
-        if (enabled && !window.__E2E_VOICE_MOCK__) {
-          loadVoiceModelInBackground()
+        if (enabled) {
+          // Enabling is the explicit request to load the speech stack. In the
+          // E2E mock the model is mocked away, but the runtime still has to be
+          // there, otherwise hands-free listening would never start.
+          if (window.__E2E_VOICE_MOCK__) {
+            state.voiceState = VOICE_STATES.IDLE
+            updateVoiceStatusInPlace()
+            loadVoiceRuntime().catch(reportVoiceRuntimeError)
+          } else {
+            loadVoiceModelInBackground()
+          }
         } else {
           state.voiceState = VOICE_STATES.IDLE
           // Patch the status line in place; no re-render, so the voice screen
@@ -993,24 +1003,32 @@ export async function initApp(container) {
     )
   }
 
+  function reportVoiceRuntimeError(error) {
+    state.voiceState = VOICE_STATES.ERROR
+    setError(error instanceof Error ? error.message : String(error))
+    updateVoiceStatusInPlace()
+  }
+
   async function loadVoiceModelInBackground() {
     state.voiceState = VOICE_STATES.LOADING
-    // Progress arrives per network chunk. Keep the rest of the settings
-    // usable: update only the voice status line instead of re-rendering the
-    // whole form for every chunk.
-    const loading = prepareVoiceModel(state.settings?.voiceModel ?? DEFAULT_MODEL, () => {
-      state.voiceState = VOICE_STATES.LOADING
-      updateVoiceStatusInPlace()
-    })
     updateVoiceStatusInPlace()
     try {
+      // The runtime (ASR bundle) is loaded first; only then the model archive
+      // download may report progress. Both stay fire-and-forget for the rest
+      // of the settings, which only patches its status line.
+      const voice = await loadVoiceRuntime()
+      const loading = voice.prepareVoiceModel(
+        state.settings?.voiceModel ?? DEFAULT_MODEL,
+        () => {
+          state.voiceState = VOICE_STATES.LOADING
+          updateVoiceStatusInPlace()
+        }
+      )
       await loading
       state.voiceState = VOICE_STATES.IDLE
       updateVoiceStatusInPlace()
     } catch (error) {
-      state.voiceState = VOICE_STATES.ERROR
-      setError(error instanceof Error ? error.message : String(error))
-      updateVoiceStatusInPlace()
+      reportVoiceRuntimeError(error)
     }
   }
 
@@ -1022,69 +1040,88 @@ export async function initApp(container) {
   function startVoiceCaptureIfEnabled() {
     if (!state.settings?.voiceEnabled) return
     if (state.machine.state !== states.AWAITING_RESULT && state.machine.state !== states.CONFIRMING_COUNTDOWN) return
-    if (isContinuousVoiceCaptureActive()) return
+    if (state.voiceStarting || isCaptureActive()) return
 
     const session = state.machine.context.session
     const rangeMin = session?.rangeMin ?? 1
     const rangeMax = session?.rangeMax ?? 999
 
+    state.voiceStarting = true
     state.voiceState = VOICE_STATES.LISTENING
 
-    startContinuousVoiceCapture({
-      rangeMin,
-      rangeMax,
-      onPartialResult: ({ transcript }) => {
-        if (state.machine.state !== states.AWAITING_RESULT && state.machine.state !== states.CONFIRMING_COUNTDOWN) {
-          return
-        }
-        state.voiceState = VOICE_STATES.LISTENING
-        // Expose partial transcript for debugging / UI extensions.
-        if (typeof window !== 'undefined') {
-          window.__lastPartialTranscript = transcript
-        }
-      },
-      onResult: ({ value, transcript }) => {
-        if (isSpeaking) return
-        if (state.machine.state !== states.AWAITING_RESULT && state.machine.state !== states.CONFIRMING_COUNTDOWN) {
-          return
-        }
-        // A second/duplicate result during the countdown is a correction of the
-        // same view: patch the value and countdown line in place so the
-        // "Bestätigen"/"Korrigieren" buttons keep their nodes (a full render
-        // per recognized result made them flicker on iOS).
-        const wasConfirmingCountdown = state.machine.state === states.CONFIRMING_COUNTDOWN
-        state.voiceRecognized = true
-        // Stop a possibly running countdown immediately; the new one starts
-        // after the announcement finished (see startCountdownAfterAnnouncement).
-        clearConfirmCountdown()
-        state.machine = transition(state.machine, { type: 'inputValue', value: String(value) })
-        if (wasConfirmingCountdown) {
-          updateSessionViewInPlace()
-        } else {
-          render()
-        }
-        // The recorder must be stopped while the value is announced: iOS
-        // hands the audio session to speech output, which kills the active
-        // MediaRecorder and silences the utterance. Capture restarts after
-        // the announcement (see announceWhileMuted). The countdown starts
-        // only once the announcement is done, so long numbers leave enough
-        // time to correct (see startCountdownAfterAnnouncement).
-        startCountdownAfterAnnouncement(() => announceValue(value))
-        if (typeof window !== 'undefined') {
-          console.info(`[voice] recognized "${transcript}" → ${value}`)
-        }
-      },
-      onError: (error) => {
+    // The speech stack is imported lazily. Waiting for it here is safe for
+    // iOS: the announcement already ran inside the user gesture (see
+    // handleStartSession), and the microphone starts after TTS either way.
+    loadVoiceRuntime()
+      .then(() => {
+        state.voiceStarting = false
+        if (!state.settings?.voiceEnabled) return
+        if (state.machine.state !== states.AWAITING_RESULT && state.machine.state !== states.CONFIRMING_COUNTDOWN) return
+        if (isCaptureActive()) return
+
+        startCapture({
+          rangeMin,
+          rangeMax,
+          onPartialResult: ({ transcript }) => {
+            if (state.machine.state !== states.AWAITING_RESULT && state.machine.state !== states.CONFIRMING_COUNTDOWN) {
+              return
+            }
+            state.voiceState = VOICE_STATES.LISTENING
+            // Expose partial transcript for debugging / UI extensions.
+            if (typeof window !== 'undefined') {
+              window.__lastPartialTranscript = transcript
+            }
+          },
+          onResult: ({ value, transcript }) => {
+            if (isSpeaking) return
+            if (state.machine.state !== states.AWAITING_RESULT && state.machine.state !== states.CONFIRMING_COUNTDOWN) {
+              return
+            }
+            // A second/duplicate result during the countdown is a correction of the
+            // same view: patch the value and countdown line in place so the
+            // "Bestätigen"/"Korrigieren" buttons keep their nodes (a full render
+            // per recognized result made them flicker on iOS).
+            const wasConfirmingCountdown = state.machine.state === states.CONFIRMING_COUNTDOWN
+            state.voiceRecognized = true
+            // Stop a possibly running countdown immediately; the new one starts
+            // after the announcement finished (see startCountdownAfterAnnouncement).
+            clearConfirmCountdown()
+            state.machine = transition(state.machine, { type: 'inputValue', value: String(value) })
+            if (wasConfirmingCountdown) {
+              updateSessionViewInPlace()
+            } else {
+              render()
+            }
+            // The recorder must be stopped while the value is announced: iOS
+            // hands the audio session to speech output, which kills the active
+            // MediaRecorder and silences the utterance. Capture restarts after
+            // the announcement (see announceWhileMuted). The countdown starts
+            // only once the announcement is done, so long numbers leave enough
+            // time to correct (see startCountdownAfterAnnouncement).
+            startCountdownAfterAnnouncement(() => announceValue(value))
+            if (typeof window !== 'undefined') {
+              console.info(`[voice] recognized "${transcript}" → ${value}`)
+            }
+          },
+          onError: (error) => {
+            state.voiceState = VOICE_STATES.ERROR
+            setError(error.message)
+            render()
+          },
+        })
+      })
+      .catch((error) => {
+        state.voiceStarting = false
         state.voiceState = VOICE_STATES.ERROR
-        setError(error.message)
+        setError(error instanceof Error ? error.message : String(error))
         render()
-      },
-    })
+      })
   }
 
   function stopVoiceCaptureIfEnabled() {
     if (!state.settings?.voiceEnabled) return
-    stopContinuousVoiceCapture()
+    // A no-op until the speech stack is loaded (see voiceRuntime.js).
+    stopCapture()
     state.voiceState = VOICE_STATES.IDLE
   }
 
@@ -1249,8 +1286,8 @@ export async function initApp(container) {
    * before `speak()` and restarting it afterwards keeps both working.
    */
   async function announceWhileMuted(announce) {
-    const wasListening = isContinuousVoiceCaptureActive()
-    if (wasListening) stopContinuousVoiceCapture()
+    const wasListening = isCaptureActive()
+    if (wasListening) stopCapture()
     try {
       await announce()
     } finally {
@@ -1465,7 +1502,11 @@ export async function initApp(container) {
   // and pending records exist). Fire-and-forget: the app stays usable.
   void maybeAutoSync()
 
-  if (state.settings?.voiceEnabled && !window.__E2E_VOICE_MOCK__) {
-    loadVoiceModelInBackground()
+  if (state.settings?.voiceEnabled) {
+    // Warm the speech stack at startup so the first session start does not
+    // wait for the 13 MB import. With voice disabled nothing is imported at
+    // all. The model archive is only fetched for an explicitly enabled voice.
+    loadVoiceRuntime().catch(reportVoiceRuntimeError)
+    if (!window.__E2E_VOICE_MOCK__) loadVoiceModelInBackground()
   }
 }

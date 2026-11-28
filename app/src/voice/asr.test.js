@@ -1,10 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const createModelMock = vi.fn()
+const vosk = vi.hoisted(() => ({ loads: 0 }))
 
-vi.mock('vosk-browser', () => ({
-  createModel: (...args) => createModelMock(...args),
-}))
+vi.mock('vosk-browser', () => {
+  vosk.loads += 1
+  return {
+    createModel: (...args) => createModelMock(...args),
+  }
+})
 
 // Mock fetch for model file preloading.
 const fetchMock = vi.fn()
@@ -83,6 +87,19 @@ describe('asr (vosk)', () => {
     createModelMock.mockReset()
     fetchMock.mockReset()
     resetAsrForTests()
+  })
+
+  it('does not import the vosk bundle until a model is loaded', async () => {
+    // The module itself was imported at the top of this file.
+    expect(vosk.loads).toBe(0)
+
+    mockSuccessfulModelLoad(makeFakeRecognizer())
+    await loadAsrModel(DEFAULT_MODEL)
+    expect(vosk.loads).toBe(1)
+
+    // A second load reuses the memoised import.
+    await loadAsrModel(DEFAULT_MODEL)
+    expect(vosk.loads).toBe(1)
   })
 
   it('loads the default model and reports ready status', async () => {

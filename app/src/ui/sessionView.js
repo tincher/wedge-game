@@ -1,5 +1,5 @@
 import { states } from '../state/sessionMachine.js'
-import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
+import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceStates.js'
 import { escapeHtml } from './escapeHtml.js'
 
 /**

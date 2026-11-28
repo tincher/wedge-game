@@ -12,14 +12,33 @@
  *   before being passed to the recognizer.
  */
 
-import { createModel } from 'vosk-browser'
 import { buildNumberGrammar } from './numberWords.js'
+import { ASR_MODELS, DEFAULT_MODEL } from './voiceStates.js'
 
-export const ASR_MODELS = {
-  vosk: 'vosk-model-small-de-0.15',
+// Backwards-compatible re-exports: voiceInput.js and tests import the model
+// keys from here. The values themselves live in voiceStates.js so the always
+// loaded views never depend on this module.
+export { ASR_MODELS, DEFAULT_MODEL }
+
+// vosk-browser bundles the WASM recognizer (~13 MB unminified in dev). It is
+// imported on demand and memoised: merely importing this module (which the
+// app shell and the settings view do for `getAsrStatus`) must not trigger the
+// bundle. Only actually loading a model needs the code.
+let voskPromise = null
+
+function loadVosk() {
+  if (!voskPromise) {
+    // The local entry keeps the chunk name `vosk-browser-*.js` (see
+    // voice/vosk-browser.js); it is still only loaded on demand.
+    voskPromise = import('./vosk-browser.js').catch((error) => {
+      // Do not cache a failed load: the next attempt may succeed (e.g. after
+      // the service worker finished precaching the chunk).
+      voskPromise = null
+      throw error
+    })
+  }
+  return voskPromise
 }
-
-export const DEFAULT_MODEL = 'vosk'
 
 const MODEL_BASE_PATH = '/models/'
 // vosk-browser's worker expects a single archive URL: it downloads the URL
@@ -132,7 +151,8 @@ export async function loadAsrModel(modelKey = DEFAULT_MODEL, onProgress) {
     // then hand the archive URL to the Vosk worker, which extracts it.
     await preloadModelArchive(onProgress)
 
-    model = await createModel(MODEL_ARCHIVE)
+    const vosk = await loadVosk()
+    model = await vosk.createModel(MODEL_ARCHIVE)
 
     recognizer = createModelRecognizer()
 
