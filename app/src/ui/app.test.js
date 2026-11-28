@@ -169,6 +169,7 @@ vi.mock('../export/serverCsvExportService.js', () => ({
 const { initApp } = await import('./app.js')
 const settingsRepo = await import('../repos/settingsRepo.js')
 const clubsRepo = await import('../repos/clubsRepo.js')
+const sessionsRepo = await import('../repos/sessionsRepo.js')
 const syncService = await import('../sync/syncService.js')
 const configView = await import('./configView.js')
 const setupView = await import('./setupView.js')
@@ -300,6 +301,7 @@ describe('app', () => {
     mockShots.length = 0
     mockShotId = 0
     mockSessions.length = 0
+    sessionsRepo.closeStaleSessions.mockClear()
     settingsRepo.updateSettings.mockClear()
     settingsRepo.getSettings.mockReset()
     globalThis.sessionStorage?.clear()
@@ -376,6 +378,19 @@ describe('app', () => {
       if (capturedSessionViewProps === null) throw new Error('session view not rendered yet')
     })
   }
+
+  it('starts even when closing stale sessions fails', async () => {
+    sessionsRepo.closeStaleSessions.mockRejectedValueOnce(new Error('db unavailable'))
+
+    await initApp(container)
+
+    // The setup still renders; the failure is a banner like a load error.
+    expect(capturedSetupViewProps).not.toBeNull()
+    const banner = container.appendChild.mock.calls
+      .map(([node]) => node)
+      .find((node) => node.className === 'error-banner')
+    expect(banner?.textContent).toBe('db unavailable')
+  })
 
   it('starts continuous voice capture when a session starts', async () => {
     await initApp(container)
