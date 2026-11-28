@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createClub, getClub, getAllClubs, updateClub, deleteClub } from './clubsRepo.js'
 import { getSettings, updateSettings, defaultSettings } from './settingsRepo.js'
 import { createSession, getSession, endSession, deleteSession, updateSession, closeStaleSessions, markSessionsSynced } from './sessionsRepo.js'
-import { createShot, getShot, getShotsBySession, updateShot, deleteShot } from './shotsRepo.js'
+import { createShot, getShot, getShotsBySession, updateShot, deleteShot, restoreShot } from './shotsRepo.js'
 
 describe('clubsRepo', () => {
   it('creates, reads, updates and deletes clubs', async () => {
@@ -223,6 +223,56 @@ describe('shotsRepo', () => {
 
     await deleteShot(shot.id)
     expect(await getShot(shot.id)).toBeUndefined()
+  })
+})
+
+describe('restoreShot', () => {
+  it('writes the remembered record back with the same id and sync status', async () => {
+    const { markShotsSynced } = await import('./shotsRepo.js')
+    const session = await createSession({
+      clubId: 'club-1',
+      clubName: 'SW',
+      mode: 'carry',
+      rangeMin: 60,
+      rangeMax: 110,
+      unit: 'yd',
+      toleranceMode: 'absolute',
+      tolerance: 5,
+      toleranceUnit: 'm',
+    })
+    const first = await createShot({
+      sessionId: session.id,
+      clubId: 'club-1',
+      clubName: 'SW',
+      targetDistance: 75,
+      actualDistance: 73,
+      unit: 'yd',
+      mode: 'carry',
+    })
+    const second = await createShot({
+      sessionId: session.id,
+      clubId: 'club-1',
+      clubName: 'SW',
+      targetDistance: 90,
+      actualDistance: 84,
+      unit: 'yd',
+      mode: 'carry',
+    })
+    await markShotsSynced([first.id])
+
+    const remembered = await getShot(first.id)
+    const untouched = await getShot(second.id)
+    await deleteShot(first.id)
+    expect(await getShotsBySession(session.id)).toHaveLength(1)
+
+    await restoreShot(remembered)
+
+    const restored = await getShot(first.id)
+    expect(restored).toEqual(remembered)
+    // A synced shot stays synced: the undo is local and creates no upload.
+    expect(restored.syncStatus).toBe('synced')
+    expect(await getShot(second.id)).toEqual(untouched)
+    expect(await getShotsBySession(session.id)).toHaveLength(2)
   })
 })
 

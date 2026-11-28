@@ -60,6 +60,19 @@ export async function deleteShot(id) {
 }
 
 /**
+ * Writes a remembered shot record back unchanged (same id, same values, same
+ * `syncStatus`). Used by the summary's undo after a delete: a record that was
+ * already synced stays synced, so the restore never triggers a second upload.
+ * Other records are not touched.
+ */
+export async function restoreShot(shot) {
+  if (!shot?.id) throw new Error('restoreShot needs a shot with an id')
+  const db = await getDB()
+  await db.put('shots', shot)
+  return shot
+}
+
+/**
  * Marks exactly the given shots as synced after a server ACK. Never deletes;
  * unacknowledged shots stay pending.
  */

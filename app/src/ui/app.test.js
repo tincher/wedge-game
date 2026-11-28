@@ -46,7 +46,16 @@ vi.mock('../repos/shotsRepo.js', () => ({
     mockShots.push(shot)
     return Promise.resolve(shot)
   }),
-  deleteShot: vi.fn(),
+  deleteShot: vi.fn((id) => {
+    const index = mockShots.findIndex((shot) => shot.id === id)
+    if (index >= 0) mockShots.splice(index, 1)
+    return Promise.resolve()
+  }),
+  getShot: vi.fn((id) => Promise.resolve(mockShots.find((shot) => shot.id === id) ?? null)),
+  restoreShot: vi.fn((shot) => {
+    mockShots.push(shot)
+    return Promise.resolve(shot)
+  }),
   getShotsBySession: vi.fn(() => Promise.resolve([...mockShots])),
   getAllShots: vi.fn(() => Promise.resolve([...mockShots])),
   updateShot: vi.fn((id, updates) => Promise.resolve({ id, ...updates })),
@@ -970,6 +979,21 @@ describe('app', () => {
     expect(mockShots[0].actualDistance).toBe(88)
   })
 
+  /** Starts a session, records one shot (73) and ends it into the summary. */
+  async function endSessionWithOneShot() {
+    await initApp(container)
+    await startSession()
+
+    continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
+    await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
+    await vi.advanceTimersByTimeAsync(3100)
+    await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
+
+    await capturedSessionViewProps.onEndSession()
+    await vi.waitFor(() => capturedStatsViewProps !== null)
+  }
+
   it('updates a shot from the stats view and refreshes stats', async () => {
     const { updateShot } = await import('../repos/shotsRepo.js')
     await initApp(container)
@@ -1006,6 +1030,76 @@ describe('app', () => {
     capturedStatsViewProps.onDeleteShot('shot-1')
     await vi.waitFor(() => deleteShot.mock.calls.length > 0)
     expect(deleteShot).toHaveBeenCalledWith('shot-1')
+  })
+
+  it('keeps a deleted shot as an undo snapshot and focuses the undo action', async () => {
+    await endSessionWithOneShot()
+
+    // The real stats view renders the snackbar; the harness asserts that the
+    // app focuses exactly that action after the delete.
+    const undoButton = { focus: vi.fn() }
+    container.querySelector = vi.fn((selector) =>
+      selector === '#undo-delete-shot' ? undoButton : null
+    )
+
+    capturedStatsViewProps.onDeleteShot('shot-1')
+    await vi.waitFor(() => {
+      if (capturedStatsViewProps.undoShot === null) throw new Error('undo snapshot missing')
+    })
+
+    expect(capturedStatsViewProps.shots).toHaveLength(0)
+    expect(capturedStatsViewProps.undoShot.position).toBe(1)
+    expect(capturedStatsViewProps.undoShot.shot).toMatchObject({
+      id: 'shot-1',
+      targetDistance: 80,
+      actualDistance: 73,
+      unit: 'yd',
+    })
+    expect(undoButton.focus).toHaveBeenCalled()
+  })
+
+  it('restores the deleted shot with the same record and focuses its row action', async () => {
+    const { restoreShot } = await import('../repos/shotsRepo.js')
+    await endSessionWithOneShot()
+    const before = capturedStatsViewProps.shots[0]
+
+    capturedStatsViewProps.onDeleteShot('shot-1')
+    await vi.waitFor(() => {
+      if (capturedStatsViewProps.undoShot === null) throw new Error('undo snapshot missing')
+    })
+
+    const rowAction = { focus: vi.fn() }
+    container.querySelectorAll = vi.fn((selector) =>
+      selector === '.shot-row'
+        ? [{ dataset: { shotId: 'shot-1' }, querySelector: () => rowAction }]
+        : []
+    )
+
+    capturedStatsViewProps.onUndoDelete()
+    await vi.waitFor(() => {
+      if (capturedStatsViewProps.shots.length !== 1) throw new Error('shot not restored yet')
+    })
+
+    expect(restoreShot).toHaveBeenCalledWith(before)
+    expect(capturedStatsViewProps.shots[0]).toMatchObject(before)
+    expect(capturedStatsViewProps.undoShot).toBeNull()
+    expect(mockShots).toHaveLength(1)
+    expect(rowAction.focus).toHaveBeenCalled()
+  })
+
+  it('ends the undo window after about five seconds', async () => {
+    await endSessionWithOneShot()
+
+    capturedStatsViewProps.onDeleteShot('shot-1')
+    await vi.waitFor(() => {
+      if (capturedStatsViewProps.undoShot === null) throw new Error('undo snapshot missing')
+    })
+
+    await vi.advanceTimersByTimeAsync(5000)
+    await vi.waitFor(() => {
+      if (capturedStatsViewProps.undoShot !== null) throw new Error('undo window still open')
+    })
+    expect(mockShots).toHaveLength(0)
   })
 
   it('stores the club name on each shot so the stats view never shows undefined', async () => {

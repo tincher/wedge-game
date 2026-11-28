@@ -1,7 +1,7 @@
 import { getAllClubs, createClub, updateClub, deleteClub, restoreClub } from '../repos/clubsRepo.js'
 import { getSettings, updateSettings } from '../repos/settingsRepo.js'
 import { createSession, endSession, getAllSessions, getSession, closeStaleSessions } from '../repos/sessionsRepo.js'
-import { createShot, deleteShot, getShotsBySession, getAllShots, updateShot } from '../repos/shotsRepo.js'
+import { createShot, deleteShot, getShot, getShotsBySession, getAllShots, updateShot, restoreShot } from '../repos/shotsRepo.js'
 import { createMachine, transition, states } from '../state/sessionMachine.js'
 import { randomInteger } from '../logic/randomTarget.js'
 import { convert } from '../logic/units.js'
@@ -82,6 +82,9 @@ export async function initApp(container) {
     configBackTarget: 'setup', // 'setup' | 'stats' | 'sessions' – the settings origin
     bagUi: { form: 'closed', editingId: null, confirmDeleteId: null },
     undoClub: null,
+    // Deleted shot + its 1-based position while the summary offers "Rückgängig"
+    // (in-memory only; a reload drops it, same as the club undo).
+    undoShot: null,
     // Persistent draft store: survives renders and screen changes; cleared only
     // after a successful save. configDraft.js stays unchanged.
     configDraft: { fields: {}, focus: null },
@@ -118,6 +121,7 @@ export async function initApp(container) {
   let confirmTimer = null
   let countdownInterval = null
   let undoTimer = null
+  let shotUndoTimer = null
   let isSpeaking = false
   let speakWatchdog = null
   let speakHardCap = null
@@ -204,6 +208,8 @@ export async function initApp(container) {
       router.replace({ view: 'setup' })
       return false
     }
+    // Another session's deleted shot must not be restored from this one.
+    clearShotUndo()
     state.machine = createMachine(states.SESSION_ENDED, { session })
     state.sessionShots = await loadSessionShots(session)
     return true
@@ -271,6 +277,11 @@ export async function initApp(container) {
       // not visible. A later forward/deep link restarts both.
       clearConfirmCountdown()
       stopVoiceCaptureIfEnabled()
+    }
+    if (previousView === 'stats' && nextView !== 'stats') {
+      // The undo offer belongs to the summary: leaving it ends the window and
+      // the shot stays deleted.
+      clearShotUndo()
     }
 
     if (nextView === 'config') {
@@ -794,6 +805,8 @@ export async function initApp(container) {
           },
           onUpdateShot: handleUpdateShot,
           onDeleteShot: handleDeleteShotFromStats,
+          onUndoDelete: handleUndoDeleteShot,
+          undoShot: state.undoShot,
           onExportCsv: (sessionId) => run(exportSessionCsv(sessionId)),
         })
       )
@@ -1446,6 +1459,8 @@ export async function initApp(container) {
         await updateShot(id, updates)
         await refreshSessionShots()
         render()
+        // The save replaced the whole view; keep the keyboard user on the row.
+        focusShotRowAction(id)
       })()
     )
   }
@@ -1453,11 +1468,65 @@ export async function initApp(container) {
   async function handleDeleteShotFromStats(id) {
     await run(
       (async () => {
+        // Snapshot the stored record (same id, values and syncStatus) before
+        // it disappears; the undo writes exactly this record back.
+        const shot = await getShot(id)
+        const position =
+          state.sessionShots.findIndex((candidate) => candidate.id === id) + 1
         await deleteShot(id)
         await refreshSessionShots()
+
+        if (shot) {
+          clearShotUndo()
+          state.undoShot = { shot, position }
+          shotUndoTimer = setTimeout(() => {
+            state.undoShot = null
+            shotUndoTimer = null
+            if (state.view === 'stats') render()
+          }, UNDO_WINDOW_MS)
+        }
+
         render()
+        // The delete removed its own trigger; "Rückgängig" is the next
+        // sensible target and scrolls the snackbar into view.
+        container.querySelector?.('#undo-delete-shot')?.focus()
       })()
     )
+  }
+
+  async function handleUndoDeleteShot() {
+    await run(
+      (async () => {
+        if (!state.undoShot) return
+        const { shot } = state.undoShot
+        clearShotUndo()
+        await restoreShot(shot)
+        await refreshSessionShots()
+        render()
+        focusShotRowAction(shot.id)
+      })()
+    )
+  }
+
+  /** Ends the undo window without restoring (timeout, leaving, other data). */
+  function clearShotUndo() {
+    if (shotUndoTimer) {
+      clearTimeout(shotUndoTimer)
+      shotUndoTimer = null
+    }
+    state.undoShot = null
+  }
+
+  /** Focuses the row action of a restored/saved shot, if it is on screen. */
+  function focusShotRowAction(shotId) {
+    const rows = container.querySelectorAll?.('.shot-row') ?? []
+    for (const row of rows) {
+      if (row.dataset.shotId === shotId) {
+        row.querySelector('[data-action="edit"]')?.focus()
+        return true
+      }
+    }
+    return false
   }
 
   window.addEventListener('online', updateStatusBar)
