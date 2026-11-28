@@ -186,8 +186,9 @@ Kühles Nachtgrau als Bühne, Weiß als Schrift, ein einziges Grün als Handlung
 
 Eine einzige Spalte, `max-width: 480px`, horizontal zentriert, `min-height: 100svh`, als Flex-Spalte: Statusleiste oben (Vollbreite, 4px/16px Innenabstand), darunter die Ansicht mit `padding: 16px` und `gap: 16px`.
 
-- **Kopfbereich:** `view-header` ist eine Zeile mit 1px-Unterkante (`Rope Line`), 12px Abstand darunter, Titel zentriert zwischen den Aktionen (8px Abstand, Aktionen rechts). Auf Bildschirmen ohne linke Aktion hält ein leeres `<span>` den Titel zentriert.
-- **Primäre Handlung unten:** In Setup, Session und Statistik sitzt der eine große Button unter dem Inhalt, in der Session darunter noch eine Zeile sekundärer Aktionen (je `flex: 1`). Auf dem Statistik- und Sessions-Screen schiebt `margin-top: auto` die Aktionen an den unteren Rand.
+- **Kopfbereich:** `view-header` ist eine Zeile mit 1px-Unterkante (`Rope Line`), 12px Abstand darunter und 57px Höhe. Unterseiten (Sessions, Session-Zusammenfassung, Einstellungen) setzen den 44×44-px-Chevron absolut in die linke Seitenspalte und führen den Titel als einziges In-Flow-Element viewport-zentriert und einzeilig; das Setup ist die Wurzel und stellt Titel und die zwei Kopfaktionen „Sessions"/„Einstellungen" in den Fluss.
+- **Verlauf:** Über der Sessions-Liste steht die Kennzahlenzeile aus drei `stat-card` in der Statistik-Geometrie („Sessions", „Schläge", „Innerhalb Schwelle"); ohne abgeschlossene Session entfällt sie, Liste und Leerzustand bleiben unverändert. Der Fuß trägt „Neue Session" (primär) und „Einstellungen" (sekundär).
+- **Primäre Handlung unten:** In Setup und Statistik sitzt der eine große Button unter dem Inhalt; auf dem Statistik- und Sessions-Screen schiebt `margin-top: auto` die Aktionen an den unteren Rand. In der Session bleibt unten nur die Schlag-Schleife; „Beenden" sitzt als sekundäre Aktion im Kopf.
 - **Raster:** Keypad 3 Spalten à 1.4 Seitenverhältnis mit 10px Lücke; Schnellkorrekturen 4 Spalten mit 8px; Statistik-Karten 3 Spalten mit 12px.
 - **Responsive:** Es gibt keine Media Queries. Die 480px-Deckelung ist die einzige Anpassung; auf Desktop erscheint dieselbe Telefonspalte zentriert. Neue Ansichten erben diese Spalte und erfinden kein zweites Raster.
 
@@ -226,12 +227,17 @@ Weich, aber nicht verspielt: Bedienelemente tragen 10px (`control`), Karten, Key
 - **Error:** Feldübergreifend als `.error` in `Penalty Red` mit 0.875rem, per `.hidden` ausgeblendet; globale Fehler als Banner (`Penalty Red`, Weiß, 10px Radius, 12px/16px).
 
 ### Cards / Containers
-- **Stat-Card:** `Night Turf`, 12px, `16px 8px`, zentriert; Label 0.75rem Flag Shadow, Wert 1.25rem/700 Floodlight White. Genau drei nebeneinander als Session-Kennzahlen.
+- **Stat-Card:** `Night Turf`, 12px, `16px 8px`, zentriert; Label 0.75rem Flag Shadow, Wert 1.25rem/700 Floodlight White. Genau drei nebeneinander als Kennzahlen der Zusammenfassung und des Verlaufs.
 - **Panel (`club-form`, `settings-form`, Sessions-Karte):** `Night Turf`, 12px, 12px Innenabstand, als Formulargruppe ohne Rahmen.
 - **Listenzeile (`club-list li`):** `Night Turf`, 12px, 12px Polsterung, kein Rahmen; Aktionen rechts in einer 8px-Zeile.
 
 ### Navigation
-Kein Tab-Bar, kein Menü. Navigation besteht aus Kopf-Aktionen („Sessions", „Einstellungen"), einem kompakten Zurück-Chevron (`←`, 44×44 px, zugänglicher Name „Zurück") links in der absolut gesetzten Seitenspalte der Unterseiten und der Überschrift als einzigem In-Flow-Element: der Titel bleibt dadurch bei 390 px exakt zentriert und einzeilig, die Kopfzeile auf allen Screens 57 px hoch. Der Zustand ist die Ansicht selbst; es gibt keinen aktiven Navigationspunkt.
+Kein Tab-Bar, kein Menü. Navigation besteht aus Kopf-Aktionen, einem kompakten Zurück-Chevron (`←`, 44×44 px, zugänglicher Name „Zurück") links in der absolut gesetzten Seitenspalte der Unterseiten und der Überschrift als einzigem In-Flow-Element: der Titel bleibt dadurch bei 390 px exakt zentriert und einzeilig, die Kopfzeile auf allen Screens 57 px hoch. Der Zustand ist die Ansicht selbst; es gibt keinen aktiven Navigationspunkt.
+
+- **Sessions und Session-Zusammenfassung:** Chevron links, Titel zentriert. „Einstellungen" ist dort eine sekundäre Fußaktion, keine Kopfaktion. Der Chevron führt zum Ursprung (Sessions-Liste, nach Session-Ende und bei Deep-Links das Setup), ohne einen History-Eintrag anzulegen; die Zusammenfassung hat keinen Vorwärts-Weg in die Liste.
+- **Einstellungen:** Chevron links auf Index und Unterseiten; der Index kehrt zu seinem Ursprung (Setup, Sessions oder Zusammenfassung) zurück.
+- **Laufende Session:** kein Chevron und kein Navigationsziel; der Kopf trägt links die Metazeile, die Trefferzahl und rechts „Beenden" als sekundäre Aktion (min. 44 px), getrennt vom Daumenpfad unten.
+- **Setup:** Wurzel ohne Chevron; „Sessions" und „Einstellungen" stehen als Kopfaktionen rechts.
 
 ### Signature Components
 - **Status Bar:** die schmalste Fläche des Systems (`Night Turf`, 0.75rem, zentriert, 1px Unterkante) mit drei Zuständen: `ready` in Sight Green („Offline-fähig"), `offline` in Marshal Amber, `pending` in Chalk Dust. Sie ist `role="status"` mit `aria-live="polite"` und der einzige dauerhafte Systemhinweis.

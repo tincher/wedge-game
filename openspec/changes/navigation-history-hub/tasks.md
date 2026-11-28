@@ -47,8 +47,8 @@
 
 ## Gruppe 6 — Design, Validierung, Abschluss
 
-- [ ] 6.1 `DESIGN.md`: Navigation präzisieren (Chevron auf Sessions/Zusammenfassung, „Beenden“ im Session-Kopf, Einstellungen als Fußaktion im Verlauf), Layout um die Kennzahlenzeile ergänzen, Undo aus der Session-Beschreibung entfernen (falls dort erwähnt); kein neues Token, keine neue Fläche.
+- [x] 6.1 `DESIGN.md`: Navigation präzisieren (Chevron auf Sessions/Zusammenfassung, „Beenden“ im Session-Kopf, Einstellungen als Fußaktion im Verlauf), Layout um die Kennzahlenzeile ergänzen, Undo aus der Session-Beschreibung entfernen (falls dort erwähnt); kein neues Token, keine neue Fläche.
 - [ ] 6.2 Sichtprüfung bei 390×844 und 320×700: Kopfzeilen 57 px, Titel nicht vom Chevron überdeckt, Session-Kopf nicht umbrechend, Kennzahlenzeile lesbar, Leerzustand unverändert. Screenshots als Beleg.
-- [ ] 6.3 Scope-Guard prüfen: Die Einstellungen sind visuell unverändert (Header-Markup vor/nach dem Refactor vergleichen, bestehende `settings-index.spec.js`-Geometrie-Tests grün); keine Route, kein Screen und keine Abhängigkeit hinzugefügt.
-- [ ] 6.4 `openspec validate navigation-history-hub --strict` erfolgreich.
-- [ ] 6.5 Finales Gate: `cd app && npm run build && npm run test:e2e && npm test` — Build exit 0, E2E 0 failures, Vitest grün.
+- [x] 6.3 Scope-Guard prüfen: Die Einstellungen sind visuell unverändert (Header-Markup vor/nach dem Refactor vergleichen, bestehende `settings-index.spec.js`-Geometrie-Tests grün); keine Route, kein Screen und keine Abhängigkeit hinzugefügt.
+- [x] 6.4 `openspec validate navigation-history-hub --strict` erfolgreich.
+- [x] 6.5 Finales Gate: `cd app && npm run build && npm run test:e2e && npm test` — Build exit 0, E2E 0 failures, Vitest grün.
