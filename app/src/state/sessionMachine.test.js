@@ -46,7 +46,6 @@ describe('sessionMachine', () => {
       session: { id: 's1' },
       targetDistance: 75,
       inputValue: '73',
-      lastShot: null,
     })
     machine = transition(machine, {
       type: 'confirmShot',
@@ -55,7 +54,7 @@ describe('sessionMachine', () => {
     })
     expect(machine.state).toBe(states.ANNOUNCING)
     expect(machine.context.targetDistance).toBe(80)
-    expect(machine.context.lastShot.id).toBe('shot1')
+    expect(machine.context.inputValue).toBeNull()
   })
 
   it('transitions confirming-countdown -> awaiting-result on correctShot', () => {
@@ -98,8 +97,8 @@ describe('sessionMachine', () => {
     })
     expect(machine.state).toBe(states.ANNOUNCING)
     expect(machine.context.targetDistance).toBe(80)
-    expect(machine.context.lastShot.id).toBe('shot1')
     expect(machine.context.inputValue).toBeNull()
+    expect(machine.context).not.toHaveProperty('lastShot')
   })
 
   it('transitions confirming-countdown -> session-ended on endSession', () => {

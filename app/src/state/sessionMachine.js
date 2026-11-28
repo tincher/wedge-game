@@ -12,7 +12,6 @@
  *   session  – the active session object
  *   targetDistance – currently announced target (number)
  *   inputValue     – current user input (string)
- *   lastShot       – the shot created by the last confirm (for undo)
  */
 
 export const states = {
@@ -43,7 +42,6 @@ export function transition(machine, event) {
             session: event.session,
             targetDistance: event.targetDistance ?? null,
             inputValue: null,
-            lastShot: null,
           },
         }
       }
@@ -55,12 +53,6 @@ export function transition(machine, event) {
         return {
           state: states.AWAITING_RESULT,
           context: { ...context, inputValue: null },
-        }
-      }
-      if (event.type === 'undoShot') {
-        return {
-          state: states.ANNOUNCING,
-          context: { ...context, lastShot: null },
         }
       }
       if (event.type === 'endSession') {
@@ -102,7 +94,6 @@ export function transition(machine, event) {
             ...context,
             targetDistance: event.nextTargetDistance ?? context.targetDistance,
             inputValue: null,
-            lastShot: event.shot ?? null,
           },
         }
       }
@@ -129,7 +120,6 @@ export function transition(machine, event) {
             ...context,
             targetDistance: event.nextTargetDistance ?? context.targetDistance,
             inputValue: null,
-            lastShot: event.shot ?? null,
           },
         }
       }

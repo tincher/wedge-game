@@ -825,7 +825,6 @@ export async function initApp(container) {
           startVoiceCaptureIfEnabled()
           render()
         },
-        onUndoShot: handleUndoShot,
         onEndSession: handleEndSession,
       })
     )
@@ -1304,19 +1303,6 @@ export async function initApp(container) {
     // Manual confirmation short-circuits the countdown.
     clearConfirmCountdown()
     await handleConfirmTimeout()
-  }
-
-  async function handleUndoShot() {
-    await run(
-      (async () => {
-        const lastShot = state.sessionShots[state.sessionShots.length - 1]
-        if (!lastShot) return
-        await deleteShot(lastShot.id)
-        await refreshSessionShots()
-        state.machine = transition(state.machine, { type: 'undoShot' })
-        render()
-      })()
-    )
   }
 
   async function handleEndSession() {
