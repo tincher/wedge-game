@@ -155,3 +155,46 @@ Die App SHALL Benutzereingaben (Entwürfe) über Render und Seitenwechsel hinweg
 
 - **WHEN** der Nutzer eine Änderung tippt und zurück navigiert
 - **THEN** ist die Änderung beim erneuten Öffnen der Seite noch vorhanden oder gespeichert
+
+### Requirement: Sichtbarer Build-Stempel
+
+Die App SHALL im Footer des Einstellungs-Index (`#settings-footer`) den Build-Stempel der tatsächlich laufenden Shell als ruhige Zeile (`#build-stamp`) anzeigen: „Build: <kurzer Git-HEAD> <UTC-Build-Zeit>“. Der Stempel SHALL zur Build-Zeit erzeugt werden (`vite.config.js`, Define `__WEDGE_BUILD__`) und ohne Zutun sichtbar sein; ohne Define (Entwicklung, Vitest) zeigt er `dev`. Zusätzlich SHALL derselbe Stempel einmal beim Start in die Konsole geschrieben werden, damit ein Gerät mit veralteter precache-Shell in einem Blick erkennbar ist.
+
+#### Scenario: Footer zeigt den laufenden Build
+
+- **WHEN** der Nutzer die Einstellungen öffnet
+- **THEN** ist im Footer des Index eine sichtbare Build-Zeile mit kurzem Git-HEAD und UTC-Build-Zeit vorhanden
+
+#### Scenario: Stempel folgt dem ausgelieferten Build
+
+- **WHEN** ein neuer Build ausgeliefert und die App neu geladen wird
+- **THEN** nennt der Footer den HEAD des neuen Builds statt des alten
+
+### Requirement: Entwürfe überleben einen Reload, Secret nie persistiert
+
+Die App SHALL Settings-Entwürfe zusätzlich zum In-Memory-Schutz (`configDraft.js`) in `sessionStorage` spiegeln (`settingsDraftStorage.js`, Präfix `wedge.draft.`, ein id-keyed Eintrag pro Scope), damit ein Reload oder iOS-Tab-Restore sie wiederherstellt. Die Spiegelung SHALL die Felder von Einheit und Schwelle, Spracheingabe, Sync und Daten umfassen und über Seitenwechsel hinweg mergen. Das Sync-Secret (`#settings-sync-secret`) MUST nie persistiert werden – weder Wert noch Feld-ID noch Fokus. Der Spiegel SHALL nach einem erfolgreichen expliziten Speichern (Sync) bzw. Autosave (Einheit/Schwelle/Sprache) für die gespeicherten Felder geleert werden, beim Verlassen des Einstellungsbereichs vollständig; `pagehide` SHALL ausstehende Änderungen sichern, aber nie leeren.
+
+#### Scenario: Entwurf überlebt einen Reload
+
+- **WHEN** der Nutzer eine Server-URL und eine Schwelle eingibt und die Seite neu lädt
+- **THEN** zeigen Sync und Einheit und Schwelle die getippten Werte statt der gespeicherten
+
+#### Scenario: Secret wird nie gespeichert
+
+- **WHEN** der Nutzer ein Sync-Secret tippt
+- **THEN** enthält der sessionStorage-Eintrag weder den Wert noch die Feld-ID noch den Fokus des Secrets, und nach einem Reload zeigt das Feld den gespeicherten Wert
+
+#### Scenario: Speichern leert den Entwurf
+
+- **WHEN** der Nutzer die Sync-Einstellungen erfolgreich speichert
+- **THEN** ist der gespeicherte Entwurf dieser Felder entfernt und ein Reload zeigt die gespeicherten Werte
+
+#### Scenario: Verlassen leert den Entwurf
+
+- **WHEN** der Nutzer mit einer ungespeicherten Änderung den Einstellungsbereich verlässt
+- **THEN** ist der Entwurf verworfen und ein erneutes Öffnen zeigt die gespeicherten Werte
+
+#### Scenario: Autosave hinterlässt keinen veralteten Entwurf
+
+- **WHEN** eine Schwelle per Autosave gespeichert wurde
+- **THEN** überlebt kein älterer Schwellen-Entwurf einen Reload

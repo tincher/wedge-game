@@ -69,6 +69,25 @@ Die Playwright-Spec `app/e2e/settings-saves.spec.js` SHALL prüfen, dass kein st
 - **WHEN** der Test die Einheit ändert und IndexedDB liest
 - **THEN** ist nur `settings.unit` geändert; Sessions und Toleranzen bleiben unverändert
 
+### Requirement: E2E-Suite deckt Build-Stempel und Reload-Entwürfe ab
+
+Die Playwright-Specs `app/e2e/settings-build-stamp.spec.js` und `app/e2e/settings-reload-drafts.spec.js` SHALL den portierten Gerätefix prüfen: der Build-Stempel ist im Index-Footer sichtbar und wird einmal beim Start geloggt; ein Settings-Entwurf überlebt einen vollen Reload, das Sync-Secret wird nie persistiert, und der Spiegel wird nach Speichern sowie beim Verlassen des Einstellungsbereichs geleert. Beide Specs nutzen `app/e2e/helpers/settings.js` für die Navigation und setzen 390×844. Die Secret-, Clear-on-Save- und Clear-on-Leave-Assertions MUST erhalten bleiben.
+
+#### Scenario: Build-Stempel sichtbar
+
+- **WHEN** der Test die Einstellungen öffnet
+- **THEN** zeigt `#build-stamp` im `#settings-footer` „Build: <HEAD> <UTC-Zeit>“ und die Konsole enthält genau eine Build-Zeile
+
+#### Scenario: Entwurf überlebt Reload ohne Secret
+
+- **WHEN** der Test URL und Schwelle tippt, das Secret tippt und die Seite neu lädt
+- **THEN** sind URL und Schwelle wieder da, das Secret steht auf dem gespeicherten Wert und der sessionStorage-Eintrag enthält weder Secret-Wert noch Secret-Feld-ID
+
+#### Scenario: Speichern und Verlassen leeren den Spiegel
+
+- **WHEN** der Test speichert bzw. den Einstellungsbereich verlässt
+- **THEN** ist der sessionStorage-Eintrag leer und ein Reload zeigt die gespeicherten Werte
+
 ### Requirement: Settings-Helfer sind zentral gepflegt
 
 Die E2E-Suite SHALL die Settings-Helfer in `app/e2e/helpers/settings.js` bündeln: `openSettings(page)`, `openBag(page)`, `addClub(page, {name,min,max})`, `readClubRows(page)`. Die bestehenden Importe aus `app/e2e/helpers/voiceMocks.js` SHALL weiter funktionieren (Re-Export oder bewusste Aktualisierung aller Importeure); Voice-Mocks bleiben in `voiceMocks.js`.

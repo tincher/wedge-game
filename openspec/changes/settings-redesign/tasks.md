@@ -46,3 +46,11 @@
 - [x] 6.1 Alle Specs grün, keine von mir übersprungenen Tests; `git status` frei von Scratch-Dateien.
 - [x] 6.2 Gate (exakt): `export PATH="$HOME/.cache/varlock/bin:$PATH" XDG_CONFIG_HOME="$HOME/.cache/varlock/xdg" UV_NO_CONFIG=1; cd app && npm run build && npm run test:e2e && npm test` — Build exit 0; E2E 0 failures; Vitest grün. Spezifikationen: `app/e2e/settings-index.spec.js`, `app/e2e/bag-screen.spec.js`, `app/e2e/settings-saves.spec.js`, `app/e2e/settings.spec.js`, `app/e2e/clubs.spec.js`, `app/e2e/offline.spec.js`, `app/e2e/sync.spec.js`, `app/e2e/session-tolerance.spec.js`, `app/e2e/csv-export.spec.js`, `app/e2e/server-csv-export.spec.js`, `app/e2e/settings-model-download.spec.js`, `app/e2e/voice-settings.spec.js`, `app/e2e/voice-input.spec.js`, `app/e2e/voice-session.spec.js`, `app/e2e/session-flow.spec.js`, `app/e2e/session-input.spec.js`, `app/e2e/club-units.spec.js`.
 - [x] 6.3 `openspec validate settings-redesign --strict` erfolgreich.
+
+## Gruppe 7 — Port Gerätefix (Build-Stempel + Reload-Entwürfe)
+
+- [x] 7.1 Build-Stempel aus master übernehmen: `app/src/buildInfo.js` (`getBuildStamp()`), `__WEDGE_BUILD__`-Define in `app/vite.config.js`, `#build-stamp` im `#settings-footer` des Index („Build: <HEAD> <UTC>“), Konsolen-Log in `main.js`, Unit-Test.
+- [x] 7.2 `app/src/ui/settingsDraftStorage.js` mit API, `DRAFT_KEY_PREFIX` und SECURITY RULE übernehmen und an die neue IA verdrahten: Debounce-Spiegel über alle Unterseiten (id-keyed, gemerged), Reload-Seed in den In-Memory-Entwurf, gezieltes Leeren nach explizitem Speichern/Autosave, vollständiges Leeren beim Verlassen des Einstellungsbereichs; Secret nie persistiert; `configDraft.js` unverändert.
+- [x] 7.3 `app/e2e/settings-build-stamp.spec.js` und `app/e2e/settings-reload-drafts.spec.js` mit gleichen Titeln/Intents auf die neue Navigation portieren (`helpers/settings.js`, 390×844); Secret-, Clear-on-Save- und Clear-on-Leave-Assertions erhalten.
+- [x] 7.4 Delta-Specs ergänzt: `settings-screen` (Build-Stempel, Entwürfe über Reload, Secret nie persistiert) und `e2e-tests` (beide Spec-Dateien).
+- [x] 7.5 Gate: Build + E2E + Vitest grün; `openspec validate settings-redesign --strict` erfolgreich.
