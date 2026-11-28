@@ -59,7 +59,7 @@ Nachdem Change 1 gemergt ist, kann eine zweite Session **nur** die Voice-Entkopp
 | `app/src/ui/sessionView.js`, `sessionsView.js`, `statsView.js` | `escapeHtml` | `statsView`-Label „Toleranz“ | – | Change 2 rebased auf Change 1 |
 | `app/src/ui/configView.js` | Import statt lokaler Helfer | Label/Hinweis „Toleranz“ | – | Reihenfolge 1 → 2 |
 | `app/src/main.js` | `err.message` als Text | – | `__wedgeBooted`, Fehlerfläche | Change 3 baut auf Change 1 auf |
-| `app/index.html` | Meta-CSP | – | Boot-Shell + `boot.js` | Change 3 ergänzt, CSP bleibt |
+| `app/index.html` | Meta-CSP | `viewport-fit=cover` | Boot-Shell + `boot.js` | Change 3 ergänzt, CSP bleibt |
 | `app/src/style.css` | – | Karte, Segmente, Fuß, Reflow | Boot-/Fehlerfläche | Change 3 nur additiv; nach Change 2 |
 | `app/src/ui/app.js` | – | Setup-Zustand, Start-Guard, Fuß-Navigation | Status-Copy, Lazy-Voice | Change 3 nach Change 2 |
 | `app/src/voice/*` | – | – | dynamischer Vosk-Import, `voiceRuntime` | Parallel zu Change 2 möglich |
