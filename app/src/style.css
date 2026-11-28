@@ -1175,6 +1175,12 @@ body {
 }
 
 /* Stats view */
+.stats-unit {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #9ca3af;
+}
+
 .stats-cards {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

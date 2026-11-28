@@ -1,9 +1,18 @@
 import { computeStats } from '../logic/stats.js'
-import { displayValue } from '../logic/units.js'
+import { displayValue, formatDistance } from '../logic/units.js'
 import { renderViewHeader } from './viewHeader.js'
 import { escapeHtml } from './escapeHtml.js'
 
-export function renderStatsView({ session, shots, settings, onNewSession, onConfig, onBack, onUpdateShot, onDeleteShot, onExportCsv }) {
+/**
+ * A distance in the display unit, or "–" for a stored value that is not a
+ * finite number (a manipulated record must never print "NaN").
+ */
+function distanceText(value, fromUnit, unit) {
+  const number = Number(value)
+  return Number.isFinite(number) ? String(displayValue(number, fromUnit, unit)) : '–'
+}
+
+export function renderStatsView({ session, shots, settings, undoShot, onNewSession, onConfig, onBack, onUpdateShot, onDeleteShot, onUndoDelete, onExportCsv }) {
   const el = document.createElement('section')
   el.className = 'view stats-view'
 
@@ -11,7 +20,8 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
   // The session carries its own immutable failure threshold; the settings are
   // only the default for new sessions and must not be used here.
   const toleranceMode = session?.toleranceMode ?? 'absolute'
-  const tolerance = session?.tolerance
+  const tolerance = Number(session?.tolerance)
+  const hasTolerance = Number.isFinite(tolerance) && tolerance > 0
   const toleranceUnit = session?.toleranceUnit ?? session?.unit ?? unit
   const stats = computeStats(shots, {
     toleranceMode,
@@ -20,10 +30,23 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
     displayUnit: unit,
   })
 
-  const toleranceLabel =
-    toleranceMode === 'percent'
-      ? `${tolerance} %`
-      : `${displayValue(tolerance, toleranceUnit, unit)} ${unit}`
+  const unitName = unit === 'm' ? 'Metern' : 'Yards'
+
+  // The stored threshold stays visible with its own unit; the converted value
+  // is added only when the display unit differs. Percent keeps no unit.
+  let toleranceLabel
+  if (!hasTolerance) {
+    toleranceLabel = 'nicht gespeichert'
+  } else if (toleranceMode === 'percent') {
+    // Same-unit formatting: the percent value never converts.
+    toleranceLabel = `${formatDistance(tolerance, toleranceUnit, toleranceUnit)} % der Ziel-Distanz`
+  } else {
+    const stored = `${formatDistance(tolerance, toleranceUnit, toleranceUnit)} ${toleranceUnit}`
+    toleranceLabel =
+      toleranceUnit === unit
+        ? `±${stored}`
+        : `±${stored} · ${formatDistance(tolerance, toleranceUnit, unit)} ${unit}`
+  }
 
   const byClubRows = stats.byClub
     .map(
@@ -43,8 +66,8 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
       (shot, index) => `
         <tr class="shot-row" data-shot-id="${escapeHtml(shot.id)}">
           <td>${index + 1}</td>
-          <td class="shot-target">${escapeHtml(shot.targetDistance)} ${unit}</td>
-          <td class="shot-actual">${escapeHtml(shot.actualDistance)} ${unit}</td>
+          <td class="shot-target">${distanceText(shot.targetDistance, shot.unit, unit)} ${unit}</td>
+          <td class="shot-actual">${distanceText(shot.actualDistance, shot.unit, unit)} ${unit}</td>
           <td class="shot-actions">
             <button type="button" class="btn btn-secondary btn-small" data-action="edit">Bearbeiten</button>
             <button type="button" class="btn btn-danger btn-small" data-action="delete">Löschen</button>
@@ -57,6 +80,7 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
   el.innerHTML = `
     ${renderViewHeader({ title: 'Session-Zusammenfassung', backId: 'stats-back' })}
 
+    <p class="stats-unit">Entfernungen in ${unitName}</p>
     <p class="session-tolerance">Toleranz: ${toleranceLabel}</p>
 
     ${shots.length === 0

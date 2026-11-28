@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ydToM, mToYd, convert, displayValue } from './units.js'
+import { ydToM, mToYd, convert, displayValue, formatDistance } from './units.js'
 
 describe('units', () => {
   it('converts yards to meters', () => {
@@ -29,5 +29,25 @@ describe('units', () => {
   it('returns same value when units match', () => {
     expect(convert(75, 'yd', 'yd')).toBe(75)
     expect(displayValue(75, 'yd', 'yd')).toBe(75)
+  })
+})
+
+describe('formatDistance', () => {
+  it('formats a converted distance with a German comma and one decimal place', () => {
+    expect(formatDistance(5, 'm', 'yd')).toBe('5,5')
+    expect(formatDistance(100, 'yd', 'm')).toBe('91,4')
+  })
+
+  it('omits a trailing ",0"', () => {
+    expect(formatDistance(5, 'yd', 'yd')).toBe('5')
+    expect(formatDistance(10, 'm', 'm')).toBe('10')
+  })
+
+  it('keeps a small fraction visible instead of rounding to zero', () => {
+    expect(formatDistance(0.4, 'yd', 'yd')).toBe('0,4')
+  })
+
+  it('honours a caller-chosen maximum of fraction digits', () => {
+    expect(formatDistance(5, 'm', 'yd', { maxFractionDigits: 0 })).toBe('5')
   })
 })

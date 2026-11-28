@@ -87,7 +87,56 @@ describe('statsView', () => {
       },
     })
 
-    expect(el.querySelector('.session-tolerance').textContent).toContain('5 yd')
+    expect(el.querySelector('.session-tolerance').textContent).toContain('±5,5 yd')
+  })
+
+  it('renders a session stored in meters in the yards display unit', () => {
+    const el = render({
+      session: {
+        id: 'session-1',
+        clubName: 'SW',
+        unit: 'm',
+        toleranceMode: 'absolute',
+        tolerance: 5,
+        toleranceUnit: 'm',
+      },
+      settings: { unit: 'yd' },
+      shots: [makeShot({ targetDistance: 60, actualDistance: 70, unit: 'm' })],
+    })
+
+    expect(el.querySelector('.shot-target').textContent).toContain('66 yd')
+    expect(el.querySelector('.shot-actual').textContent).toContain('77 yd')
+    expect(el.querySelector('.shot-target').textContent).not.toContain('60 yd')
+    expect(el.querySelector('.shot-actual').textContent).not.toContain('70 yd')
+    expect(el.querySelector('.session-tolerance').textContent).toContain(
+      'Toleranz: ±5 m · 5,5 yd'
+    )
+    expect(el.querySelector('.stats-unit').textContent).toBe('Entfernungen in Yards')
+  })
+
+  it('names the display unit once below the header', () => {
+    const el = render({ settings: { unit: 'm' } })
+    expect(el.querySelector('.stats-unit').textContent).toBe('Entfernungen in Metern')
+    // The stored yards become meters in the row.
+    expect(el.querySelector('.shot-target').textContent).toContain('69 m')
+    expect(el.querySelector('.shot-actual').textContent).toContain('67 m')
+  })
+
+  it('names the tolerance in percent without a distance unit', () => {
+    const el = render({
+      session: {
+        id: 'session-1',
+        clubName: 'SW',
+        toleranceMode: 'percent',
+        tolerance: 10,
+        toleranceUnit: 'yd',
+        unit: 'yd',
+      },
+    })
+
+    expect(el.querySelector('.session-tolerance').textContent).toBe(
+      'Toleranz: 10 % der Ziel-Distanz'
+    )
   })
 
   it('falls back to a placeholder when the shot has no club name', () => {
@@ -203,7 +252,9 @@ describe('statsView untrusted data', () => {
     expect(row.dataset.shotId).toBe(idPayload)
     expect(row.querySelector('img')).toBeNull()
     expect(el.querySelectorAll('.shot-row')).toHaveLength(1)
-    expect(el.querySelector('.shot-actual').textContent).toContain(valuePayload)
+    // A non-numeric stored distance is neutralised instead of printed raw.
+    expect(el.querySelector('.shot-actual').textContent).toBe('– yd')
+    expect(el.querySelector('.shot-actual').innerHTML).not.toContain('<img')
 
     // Entering edit mode escapes the pre-filled value: exactly one input,
     // no injected sibling. The value attribute carries the literal; the

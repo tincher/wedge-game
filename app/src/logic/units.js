@@ -24,3 +24,26 @@ export function convert(distance, fromUnit, toUnit) {
 export function displayValue(distance, fromUnit, displayUnit) {
   return Math.round(convert(distance, fromUnit, displayUnit))
 }
+
+const decimalFormatters = new Map()
+
+function decimalFormatter(maxFractionDigits) {
+  let formatter = decimalFormatters.get(maxFractionDigits)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('de-DE', {
+      maximumFractionDigits: maxFractionDigits,
+      minimumFractionDigits: 0,
+    })
+    decimalFormatters.set(maxFractionDigits, formatter)
+  }
+  return formatter
+}
+
+/**
+ * Formats a distance for display with a German decimal comma and at most
+ * `maxFractionDigits` decimal places (no trailing ",0"). Only the shown value
+ * is converted; the stored record keeps its own unit and magnitude.
+ */
+export function formatDistance(value, fromUnit, toUnit, { maxFractionDigits = 1 } = {}) {
+  return decimalFormatter(maxFractionDigits).format(convert(value, fromUnit, toUnit))
+}
