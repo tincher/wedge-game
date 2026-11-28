@@ -21,6 +21,11 @@ Die Playwright-Spec `app/e2e/navigation.spec.js` SHALL das Routing am gebauten B
 - **WHEN** der Test nach dem Back `page.goForward()` ausführt
 - **THEN** ist wieder der zuvor verlassene Screen samt Fragment sichtbar
 
+#### Scenario: Browser Back während einer Session
+
+- **WHEN** der Test eine Session startet, `page.goBack()` und danach `page.goForward()` ausführt
+- **THEN** ist nach dem Back das Setup sichtbar, nach dem Forward wieder die Session mit Numpad unter derselben `#/session/<id>`-URL
+
 #### Scenario: Einstellungs-Unterseite liegt im Verlauf
 
 - **WHEN** der Test vom Index „Einheit und Schwelle“ öffnet und zweimal `page.goBack()` ausführt
@@ -45,6 +50,11 @@ Die Playwright-Spec `app/e2e/navigation.spec.js` SHALL das Routing am gebauten B
 
 - **WHEN** der Test auf „Einheit und Schwelle“ eine Schwelle tippt, zum Index und wieder zurück navigiert
 - **THEN** steht der getippte Wert weiterhin im Feld
+
+#### Scenario: Browser Back aus den Einstellungen verwirft den Entwurf
+
+- **WHEN** der Test auf der Sync-Unterseite eine URL tippt und dann zweimal `page.goBack()` ausführt
+- **THEN** bleibt der Entwurf beim ersten Back (Index) erhalten und ist nach dem zweiten Back (Setup) aus dem sessionStorage-Spiegel entfernt
 
 #### Scenario: Kein History-Eintrag aus In-Place-Renders
 
