@@ -18,7 +18,7 @@ Die Playwright-Spec `app/e2e/summary-payoff.spec.js` SHALL am gebauten Bundle pr
 
 #### Scenario: Urteil entscheidet exakt an der gerundeten Schwelle
 
-- **WHEN** eine Session mit absoluter Schwelle 5 m und zwei Schlägen mit Ziel 60 m sowie exakten Abweichungen von 5,4 yd und 5,6 yd bei Anzeige-Einheit Yards geöffnet wird
+- **WHEN** eine Session mit absoluter Schwelle 5 m und zwei in Yards gespeicherten Schlägen mit Ziel 59,7 yd sowie exakten Abweichungen von 5,4 yd und 5,6 yd bei Anzeige-Einheit Yards geöffnet wird
 - **THEN** trägt die erste Ergebnis-Zelle die Treffer-Marke `✓` und die zweite die Fehl-Marke `×`, obwohl beide Ist-Werte als „65 yd“ erscheinen
 
 #### Scenario: Ruhezeile ohne Löschen, Undo stellt wieder her

@@ -25,7 +25,7 @@ Die App SHALL alle angezeigten Metriken sofort aktualisieren, wenn ein Schlag in
 
 ### Requirement: Ehrliche Einheiten in der Zusammenfassung
 
-Die Zusammenfassung SHALL jede Distanz in der aktiven Anzeige-Einheit (`settings.unit`) anzeigen. In der Schlagliste MUST Ziel- und Ist-Distanz aus der gespeicherten Einheit des Schlags (`shot.unit`) in die Anzeige-Einheit umgerechnet werden (über `displayValue(shot.x, shot.unit, unit)`); eine gespeicherte Magnitude MUST NOT mit einer fremden Einheit beschriftet werden. Die absolute Toleranz SHALL ihren gespeicherten Wert mit höchstens einer Nachkommastelle und der gespeicherten Einheit nennen und, wenn diese von der Anzeige-Einheit abweicht, zusätzlich das umgerechnete Äquivalent: „Toleranz: ±5 m · 5,5 yd“. Stimmen gespeicherte und aktive Einheit überein, SHALL nur ein Wert erscheinen („Toleranz: ±5 yd“). Im Prozent-Modus SHALL die Zeile „Toleranz: 10 % der Ziel-Distanz“ lauten und keine Distanz-Einheit tragen. Zahlen SHALL mit deutschem Dezimalkomma und höchstens einer Nachkommastelle formatiert werden, ohne nachgestelltes „,0“. Die aktive Anzeige-Einheit SHALL genau einmal, unmittelbar unter dem Kopf, als Meta-Zeile „Entfernungen in Yards“ bzw. „Entfernungen in Metern“ genannt werden.
+Die Zusammenfassung SHALL jede Distanz in der aktiven Anzeige-Einheit (`settings.unit`) anzeigen. In der Schlagliste MUST Ziel- und Ist-Distanz aus der gespeicherten Einheit des Schlags (`shot.unit`) in die Anzeige-Einheit umgerechnet werden (über `displayValue(shot.x, shot.unit, unit)`); eine gespeicherte Magnitude MUST NOT mit einer fremden Einheit beschriftet werden. Die absolute Toleranz SHALL ihren gespeicherten Wert mit höchstens einer Nachkommastelle und der gespeicherten Einheit nennen und, wenn diese von der Anzeige-Einheit abweicht, zusätzlich das umgerechnete Äquivalent: „Toleranz: ±5 m · 5,5 yd“. Stimmen gespeicherte und aktive Einheit überein, SHALL nur ein Wert erscheinen („Toleranz: ±5 yd“). Im Prozent-Modus SHALL die Zeile „Toleranz: 10 % der Ziel-Distanz“ lauten und keine Distanz-Einheit tragen. Zahlen SHALL mit deutschem Dezimalkomma und höchstens einer Nachkommastelle formatiert werden, ohne nachgestelltes „,0“. Die aktive Anzeige-Einheit SHALL genau einmal, unmittelbar unter dem Kopf, als Meta-Zeile „Entfernungen in Yards“ bzw. „Entfernungen in Metern“ genannt werden. Fehlt der Session eine gespeicherte Schwelle (Altdaten), SHALL die Toleranzzeile „Toleranz: nicht gespeichert“ lauten und keine Zahl nennen.
 
 #### Scenario: In Metern gespeicherte Session in Yards
 
@@ -47,6 +47,11 @@ Die Zusammenfassung SHALL jede Distanz in der aktiven Anzeige-Einheit (`settings
 - **WHEN** eine Session mit prozentualer Schwelle 10 % geöffnet wird
 - **THEN** lautet die Toleranzzeile „Toleranz: 10 % der Ziel-Distanz“
 
+#### Scenario: Altdaten ohne Schwelle erfinden keine Toleranz
+
+- **WHEN** eine Session ohne gespeicherte Schwelle geöffnet wird
+- **THEN** lautet die Toleranzzeile „Toleranz: nicht gespeichert“ und nennt keine Zahl
+
 #### Scenario: Einheit bleibt an der Zahl
 
 - **WHEN** die Schlagliste bei 320 px gerendert wird
@@ -54,7 +59,7 @@ Die Zusammenfassung SHALL jede Distanz in der aktiven Anzeige-Einheit (`settings
 
 ### Requirement: Schlag-Verdikt pro Zeile
 
-Die Schlagliste SHALL pro Schlag ein Ergebnis anzeigen und dafür die Spalte `#` NICHT mehr rendern; die Spalten SHALL `Ziel`, `Ist`, `Ergebnis` und `Aktion` heißen. Das Ergebnis SHALL aus einer Marke (`✓` für innerhalb, `×` für außerhalb), dem Betrag der Abweichung und der Richtung („zu weit“ bei Ist > Ziel, „zu kurz“ bei Ist < Ziel) bestehen, z. B. „✓ 2 yd zu kurz“ oder „× 8 yd zu weit“; die Richtungsangabe trägt das Vorzeichen, die Zahl bleibt ohne „+“/„−“. Die Entscheidung innerhalb/außerhalb MUST exakt und ungerundet nach der session-eigenen Schwelle erfolgen (`isWithinTolerance`); die gerundete Anzeige MUST NOT über das Urteil entscheiden. Die Abweichung SHALL als ganze Zahl der Anzeige-Einheit aus der Differenz der angezeigten Ziel- und Ist-Werte gebildet werden; liegt die exakte Abweichung unter 1 Anzeige-Einheit, SHALL sie mit einer Nachkommastelle erscheinen, damit ein Fehlschlag nicht als „0“ erscheint. Bei Abweichung 0 SHALL „✓ 0 yd“ ohne Richtung erscheinen. Die Marke MUST das Urteil auch als Text tragen („Innerhalb der Schwelle“ bzw. „Außerhalb der Schwelle“ für Screenreader); Farbe MUST NOT alleiniger Träger sein: Treffer in Sight-Green-Schrift, Fehlschlag in Flag Shadow, ohne zusätzliche Fläche.
+Die Schlagliste SHALL pro Schlag ein Ergebnis anzeigen und dafür die Spalte `#` NICHT mehr rendern; die Spalten SHALL `Ziel`, `Ist`, `Ergebnis` und `Aktion` heißen. Das Ergebnis SHALL aus einer Marke (`✓` für innerhalb, `×` für außerhalb), dem Betrag der Abweichung und der Richtung („zu weit“ bei Ist > Ziel, „zu kurz“ bei Ist < Ziel) bestehen, z. B. „✓ 2 yd zu kurz“ oder „× 8 yd zu weit“; die Richtungsangabe trägt das Vorzeichen, die Zahl bleibt ohne „+“/„−“. Die Entscheidung innerhalb/außerhalb MUST exakt und ungerundet nach der session-eigenen Schwelle erfolgen (`isWithinTolerance`); die gerundete Anzeige MUST NOT über das Urteil entscheiden. Die Abweichung SHALL als ganze Zahl der Anzeige-Einheit aus der Differenz der angezeigten Ziel- und Ist-Werte gebildet werden; liegt die exakte Abweichung unter 1 Anzeige-Einheit, SHALL sie mit einer Nachkommastelle erscheinen, damit ein Fehlschlag nicht als „0“ erscheint. Bei Abweichung 0 SHALL „✓ 0 yd“ ohne Richtung erscheinen. Fehlt der Session eine gespeicherte Schwelle (Altdaten), SHALL die Ergebnis-Zelle „–“ mit dem Screenreader-Text „Keine Schwelle gespeichert“ zeigen, statt ein Urteil zu erfinden. Die Marke MUST das Urteil auch als Text tragen („Innerhalb der Schwelle“ bzw. „Außerhalb der Schwelle“ für Screenreader); Farbe MUST NOT alleiniger Träger sein: Treffer in Sight-Green-Schrift, Fehlschlag in Flag Shadow, ohne zusätzliche Fläche.
 
 #### Scenario: Treffer mit Richtung
 
@@ -69,7 +74,7 @@ Die Schlagliste SHALL pro Schlag ein Ergebnis anzeigen und dafür die Spalte `#`
 #### Scenario: Urteil folgt dem exakten Wert, nicht der Rundung
 
 - **WHEN** die absolute Schwelle 5 m beträgt (5,47 yd) und ein Schlag eine exakte Abweichung von 5,4 yd bzw. 5,6 yd hat
-- **THEN** gilt der erste Schlag als innerhalb und der zweite als außerhalb, obwohl beide als „5 yd“ gerundet angezeigt werden könnten
+- **THEN** gilt der erste Schlag als innerhalb und der zweite als außerhalb, obwohl die gerundete Schwelle „5 yd“ lautet
 
 #### Scenario: Knapper Fehlschlag erscheint nicht als Null
 
@@ -80,6 +85,11 @@ Die Schlagliste SHALL pro Schlag ein Ergebnis anzeigen und dafür die Spalte `#`
 
 - **WHEN** Ziel- und Ist-Distanz eines Schlags identisch sind
 - **THEN** zeigt die Ergebnis-Zelle „✓ 0 yd“ ohne Richtungsangabe
+
+#### Scenario: Altdaten ohne Schwelle tragen kein Urteil
+
+- **WHEN** eine Session ohne gespeicherte Schwelle geöffnet wird
+- **THEN** zeigt die Ergebnis-Zelle „–“ und der zugängliche Text nennt „Keine Schwelle gespeichert“
 
 ### Requirement: Schlagliste folgt dem Design-System und bleibt lesbar
 
