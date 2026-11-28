@@ -279,11 +279,13 @@ test('the KPI row follows a shot deleted in the summary', async ({ page }) => {
   await expect(page.locator('.history-stats .stat-card').nth(1).locator('.stat-value')).toHaveText('1')
   await expect(page.locator('.history-stats .stat-card').nth(2).locator('.stat-value')).toHaveText('100 %')
 
-  // Open the same session from the hub, delete its only shot, go back.
+  // Open the same session from the hub, delete its only shot through the
+  // editor, go back.
   await page.locator('.session-item').first().click()
   await expect(page.locator('.stats-view')).toBeVisible()
   await expect(page.locator('.shot-row')).toHaveCount(1)
-  await page.locator('.shot-row [data-action="delete"]').first().click()
+  await page.locator('.shot-row [data-action="edit"]').first().click()
+  await page.locator('.shot-edit-row [data-action="delete"]').click()
   await expect(page.locator('.shot-row')).toHaveCount(0)
 
   await page.click('#stats-back')

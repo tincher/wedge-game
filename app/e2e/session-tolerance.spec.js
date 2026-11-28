@@ -159,7 +159,7 @@ test('absolute threshold is stored exactly in the session unit', async ({ page }
   await enterShot(page, 75)
   await endSessionAndWaitForStats(page)
 
-  await expect(page.locator('.session-tolerance')).toContainText('5 yd')
+  await expect(page.locator('.session-tolerance')).toContainText('±5,5 yd')
   await expect(page.locator('.stat-card').nth(1)).toContainText('100 %')
 })
 
