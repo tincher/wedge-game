@@ -655,7 +655,11 @@ function renderSyncSettingsView({
     const dirty = syncValuesDiffer(storedSync, readFormValues())
     saveBar.classList.toggle('dirty', dirty)
     if (dirty) {
-      savedEl.textContent = 'Ungespeicherte Änderungen'
+      // Only touch the live region when the text actually changes: re-setting
+      // the same string on every keystroke can re-announce while typing.
+      if (savedEl.textContent !== 'Ungespeicherte Änderungen') {
+        savedEl.textContent = 'Ungespeicherte Änderungen'
+      }
     } else if (savedEl.textContent === 'Ungespeicherte Änderungen') {
       savedEl.textContent = ''
     }
