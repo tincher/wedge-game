@@ -433,10 +433,15 @@ test.describe('200 % Textgröße im Verlauf', () => {
       labels: Array.from(document.querySelectorAll('.history-stats .stat-label')).map(
         (label) => label.scrollWidth <= label.clientWidth + 1
       ),
+      cardTops: Array.from(document.querySelectorAll('.history-stats .stat-card')).map(
+        (card) => card.getBoundingClientRect().top
+      ),
     }))
 
     expect(narrow.scrollWidth).toBe(narrow.clientWidth)
     expect(narrow.labels.every(Boolean)).toBe(true)
+    // 320 px still shows the three cards in one row.
+    expect(Math.abs(narrow.cardTops[0] - narrow.cardTops[2])).toBeLessThanOrEqual(1)
 
     await page.setViewportSize({ width: 390, height: 844 })
     await page.evaluate(() => {
