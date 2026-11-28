@@ -40,8 +40,9 @@ class Env(TypedDict):
     """
     WEDGE_SYNC_SECRET: NotRequired[str]
     """Shared Secret für die Bearer-Prüfung des Sync-Endpunkts (server-sync).
-    Kein Default: der Wert kommt aus .env.local (Dev, verschlüsselt) bzw. aus
-    einer plain Umgebungsvariable im Container (Prod, eigener Wert).
+    Kein Default: im Host-Workflow aus der verschlüsselten .env.local
+    (`varlock encrypt`), im Container aus einer plain Umgebungsvariable oder
+    der read-only gemounteten plaintext .env.local (Prod, eigener Wert).
 
     🔐 Sensitive
     """
@@ -98,8 +99,9 @@ class EnvAttrs:
     @property
     def WEDGE_SYNC_SECRET(self) -> str | None:
         """Shared Secret für die Bearer-Prüfung des Sync-Endpunkts (server-sync).
-        Kein Default: der Wert kommt aus .env.local (Dev, verschlüsselt) bzw. aus
-        einer plain Umgebungsvariable im Container (Prod, eigener Wert).
+        Kein Default: im Host-Workflow aus der verschlüsselten .env.local
+        (`varlock encrypt`), im Container aus einer plain Umgebungsvariable oder
+        der read-only gemounteten plaintext .env.local (Prod, eigener Wert).
 
         🔐 Sensitive
         """
