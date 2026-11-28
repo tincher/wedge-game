@@ -100,12 +100,12 @@ function thresholdSummary(settings) {
  */
 export function thresholdHintText({ mode, thresholdUnit, unit }) {
   if (mode === 'percent') {
-    return 'Gilt als Default für neue Sessions. Prozentual als Anteil der Ziel-Distanz.'
+    return 'Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht. Gilt als Default für neue Sessions: prozentual als Anteil der Ziel-Distanz.'
   }
   if (thresholdUnit === unit) {
-    return `Gilt als Default für neue Sessions. Absolut in ${unitLabelDative(thresholdUnit)} – wie deine Anzeige-Einheit.`
+    return `Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht. Gilt als Default für neue Sessions: absolut in ${unitLabelDative(thresholdUnit)} – wie deine Anzeige-Einheit.`
   }
-  return `Gilt als Default für neue Sessions. Absolut in ${unitLabelDative(thresholdUnit)} gespeichert; Anzeige-Einheit ist ${unitLabel(unit)}.`
+  return `Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht. Gilt als Default für neue Sessions: absolut in ${unitLabelDative(thresholdUnit)} gespeichert; Anzeige-Einheit ist ${unitLabel(unit)}.`
 }
 
 /**
@@ -303,9 +303,9 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
         <option value="percent" ${isPercent ? 'selected' : ''}>Prozentual vom Ziel</option>
       </select>
 
-      <label for="settings-threshold" id="settings-threshold-label">Fehlschlag-Schwelle (${isPercent ? '%' : unitLabel(thresholdUnit)})</label>
+      <label for="settings-threshold" id="settings-threshold-label">Toleranz (${isPercent ? '%' : unitLabel(thresholdUnit)})</label>
       <input id="settings-threshold" type="number" inputmode="${isPercent ? 'decimal' : 'numeric'}" min="${isPercent ? '0.1' : '1'}" step="${isPercent ? 'any' : '1'}" value="${threshold}" aria-describedby="settings-threshold-error settings-threshold-hint">
-      <p class="error hidden" id="settings-threshold-error">Die absolute Schwelle muss eine ganze Zahl größer als 0 sein.</p>
+      <p class="error hidden" id="settings-threshold-error">Die absolute Toleranz muss eine ganze Zahl größer als 0 sein.</p>
       <p class="hint" id="settings-threshold-hint"></p>
       <p class="hint" id="settings-threshold-converted"></p>
       <p class="saved-feedback" id="unit-saved" role="status" aria-live="polite"></p>
@@ -326,7 +326,7 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
   function refreshThresholdCopy() {
     const percent = modeSelect.value === 'percent'
     const displayUnit = unitSelect.value || unit
-    thresholdLabel.textContent = `Fehlschlag-Schwelle (${percent ? '%' : unitLabel(thresholdUnit)})`
+    thresholdLabel.textContent = `Toleranz (${percent ? '%' : unitLabel(thresholdUnit)})`
     thresholdHint.textContent = thresholdHintText({
       mode: modeSelect.value,
       thresholdUnit,
@@ -347,10 +347,10 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
     const value = Number(raw)
     const percent = mode === 'percent'
     if (raw === '' || !Number.isFinite(value) || value <= 0) {
-      return { ok: false, error: 'Die Fehlschlag-Schwelle muss größer als 0 sein.' }
+      return { ok: false, error: 'Die Toleranz muss größer als 0 sein.' }
     }
     if (!percent && !Number.isInteger(value)) {
-      return { ok: false, error: 'Die absolute Schwelle muss eine ganze Zahl sein.' }
+      return { ok: false, error: 'Die absolute Toleranz muss eine ganze Zahl sein.' }
     }
     return { ok: true, mode, value }
   }

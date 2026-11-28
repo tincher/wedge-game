@@ -157,7 +157,7 @@ describe('unit threshold screen (autosave + validation gate)', () => {
     const el = renderUnit()
     expect(el.querySelector('#settings-threshold-mode').value).toBe('absolute')
     expect(el.querySelector('#settings-threshold').value).toBe('5')
-    expect(el.querySelector('#settings-threshold-label').textContent).toBe('Fehlschlag-Schwelle (Meter)')
+    expect(el.querySelector('#settings-threshold-label').textContent).toBe('Toleranz (Meter)')
     expect(el.querySelector('#settings-threshold-hint').textContent).toContain('Metern')
     expect(el.querySelector('#settings-threshold-hint').textContent).not.toContain('Absolut in m,')
     // Yards display vs metre setting: the equivalent is disclosed, not relabelled.
@@ -277,7 +277,7 @@ describe('unit threshold screen (autosave + validation gate)', () => {
 describe('threshold grammar', () => {
   it('names the stored unit and the display unit without changing the value', () => {
     expect(thresholdHintText({ mode: 'absolute', thresholdUnit: 'm', unit: 'yd' })).toContain(
-      'Absolut in Metern gespeichert'
+      'absolut in Metern gespeichert'
     )
     expect(thresholdHintText({ mode: 'absolute', thresholdUnit: 'm', unit: 'yd' })).toContain(
       'Anzeige-Einheit ist Yards'
@@ -285,9 +285,15 @@ describe('threshold grammar', () => {
     expect(thresholdHintText({ mode: 'absolute', thresholdUnit: 'yd', unit: 'yd' })).toContain(
       'wie deine Anzeige-Einheit'
     )
-    expect(thresholdHintText({ mode: 'percent', thresholdUnit: 'm', unit: 'yd' })).toBe(
-      'Gilt als Default für neue Sessions. Prozentual als Anteil der Ziel-Distanz.'
+    expect(thresholdHintText({ mode: 'percent', thresholdUnit: 'm', unit: 'yd' })).toContain(
+      'Anteil der Ziel-Distanz'
     )
+    // Every mode explains the hit term in one sentence.
+    for (const mode of ['absolute', 'percent']) {
+      expect(thresholdHintText({ mode, thresholdUnit: 'm', unit: 'yd' })).toContain(
+        'Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht.'
+      )
+    }
     expect(thresholdConvertedText({ mode: 'percent', threshold: 7.5, thresholdUnit: 'm', unit: 'yd' })).toBe('')
     expect(thresholdConvertedText({ mode: 'absolute', threshold: 7, thresholdUnit: 'm', unit: 'yd' })).toBe(
       'Entspricht etwa 7,7 yd.'

@@ -57,7 +57,7 @@ export function renderStatsView({ session, shots, settings, onNewSession, onConf
   el.innerHTML = `
     ${renderViewHeader({ title: 'Session-Zusammenfassung', backId: 'stats-back' })}
 
-    <p class="session-tolerance">Fehlschlag-Schwelle: ${toleranceLabel}</p>
+    <p class="session-tolerance">Toleranz: ${toleranceLabel}</p>
 
     ${shots.length === 0
       ? '<p class="empty-session">Keine Schläge aufgezeichnet.</p>'
