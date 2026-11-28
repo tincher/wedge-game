@@ -63,11 +63,14 @@ MAX_WHITE_EDGE_FRACTION = 0.01
 # Target sizes and size corridors (bytes).
 # Icons are stored as full-color RGB PNGs for maximum iOS compatibility;
 # palette PNGs have been observed to fall back to a letter tile on some iOS
-# Home Screen installations.
+# Home Screen installations. Meeting a tighter corridor would need visible
+# quality loss (posterizing/quantizing the clouds), so the corridors are
+# regression thresholds, not the offline budget: Workbox allows up to 48 MB
+# per precached file (maximumFileSizeToCacheInBytes).
 # 180 is the classic apple-touch-icon size iOS expects for the Home Screen;
 # 192/512 cover the web manifest.
 ICON_SIZES = (180, 192, 512)
-SIZE_CORRIDOR = {512: 150 * 1024, 192: 60 * 1024, 180: 80 * 1024}
+SIZE_CORRIDOR = {512: 400 * 1024, 192: 80 * 1024, 180: 80 * 1024}
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SOURCE = REPO_ROOT / "Polished Golf Wedge on Lush Fairway.png"

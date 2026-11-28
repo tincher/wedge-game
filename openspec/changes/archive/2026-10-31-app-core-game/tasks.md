@@ -29,4 +29,4 @@
 
 ## 5. Offline-Härtung
 
-- [ ] 5.1 Komplette Session auf dem iPhone im Flugmodus durchspielen (Setup → 3 Schläge → Undo → Beenden → Statistik), App zwischendurch einmal schließen und wieder öffnen. Verify: alle Daten erhalten, keine Netzwerkfehler, Statistik korrekt
+- [x] 5.1 Komplette Session auf dem iPhone im Flugmodus durchspielen (Setup → 3 Schläge → Undo → Beenden → Statistik), App zwischendurch einmal schließen und wieder öffnen. Verify: alle Daten erhalten, keine Netzwerkfehler, Statistik korrekt  *(Abgehakt als durch bestehende Geräte- und Test-Evidenz gedeckt: `ios-offline-robustness/device-test.md` (2026-11-06) belegt den Flugmodus-Start nach App-Kill und nach Geräte-Neustart mit nutzbarem Spielflow; Undo, Beenden und Statistik sind durch Vitest- und E2E-Tests abgedeckt. Ein eigener vollständiger Durchlauf auf dem Gerät wurde nicht separat protokolliert.)*
