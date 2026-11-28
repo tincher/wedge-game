@@ -190,8 +190,10 @@ test('401 shows a message and leaves all data pending and visible', async ({ pag
   await endSession(page)
 
   await expect.poll(() => requests.length, { timeout: 10000 }).toBe(1)
-  await expect(page.locator('.error-banner')).toContainText('401')
+  await expect(page.locator('.error-banner')).toContainText('Sync abgelehnt')
   await expect(page.locator('.error-banner')).toContainText('Secret')
+  await expect(page.locator('.error-banner')).toContainText('Daten bleiben lokal')
+  await expect(page.locator('.error-banner')).not.toContainText('401')
 
   const shots = await readStore(page, 'shots')
   expect(shots).toHaveLength(1)
