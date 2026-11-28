@@ -1,6 +1,6 @@
 import { getAllClubs, createClub, updateClub, deleteClub, restoreClub } from '../repos/clubsRepo.js'
 import { getSettings, updateSettings } from '../repos/settingsRepo.js'
-import { createSession, endSession, getAllSessions } from '../repos/sessionsRepo.js'
+import { createSession, endSession, getAllSessions, getSession } from '../repos/sessionsRepo.js'
 import { createShot, deleteShot, getShotsBySession, getAllShots, updateShot } from '../repos/shotsRepo.js'
 import { createMachine, transition, states } from '../state/sessionMachine.js'
 import { randomInteger } from '../logic/randomTarget.js'
@@ -27,6 +27,7 @@ import {
 } from './settingsDraftStorage.js'
 import { renderStatsView } from './statsView.js'
 import { renderSessionsView } from './sessionsView.js'
+import { createRouter } from './router.js'
 import { isPending, syncNow, testConnection } from '../sync/syncService.js'
 import { runRetentionCleanup } from '../sync/retention.js'
 import { exportSessionCsv, exportAllSessionsCsv } from '../export/csvExportService.js'
@@ -150,6 +151,144 @@ export async function initApp(container) {
     state.configDraft = { fields: {}, focus: null }
   }
 
+  // Routes are applied strictly in order: a fast back/forward must not be
+  // overwritten by a slower earlier data load.
+  let routeQueue = Promise.resolve()
+
+  function handleRouteError(error) {
+    setError(error instanceof Error ? error.message : String(error))
+    render()
+  }
+
+  const router = createRouter({
+    onRoute: (route, meta) => {
+      const applied = routeQueue.then(() => applyRoute(route, meta)).catch(handleRouteError)
+      routeQueue = applied
+      return applied
+    },
+  })
+
+  /** Shots of a session, enriched with the session's club (older shots lack it). */
+  async function loadSessionShots(session) {
+    const shots = await getShotsBySession(session.id)
+    return shots.map((shot) => ({
+      clubId: session.clubId,
+      clubName: session.clubName,
+      ...shot,
+    }))
+  }
+
+  /**
+   * Restores the summary screen from its URL. A deep link carries the session
+   * id; without one the in-memory session (just ended/reviewed) is used.
+   */
+  async function ensureStatsSession(sessionId) {
+    const current = state.machine.context.session
+    if (sessionId && current?.id === sessionId) return true
+    if (!sessionId) {
+      if (current) return true
+      router.replace({ view: 'setup' })
+      return false
+    }
+    const session = await getSession(sessionId)
+    if (!session) {
+      router.replace({ view: 'setup' })
+      return false
+    }
+    state.machine = createMachine(states.SESSION_ENDED, { session })
+    state.sessionShots = await loadSessionShots(session)
+    return true
+  }
+
+  /**
+   * Restores a running session from its URL after a reload or a shared deep
+   * link. An ended session redirects to its summary (no dead session screen).
+   */
+  async function ensureLiveSession(sessionId) {
+    const current = state.machine.context.session
+    if (
+      sessionId &&
+      current?.id === sessionId &&
+      state.machine.state !== states.SESSION_ENDED
+    ) {
+      return true
+    }
+    if (!sessionId) {
+      router.replace({ view: 'setup' })
+      return false
+    }
+    const session = await getSession(sessionId)
+    if (!session) {
+      router.replace({ view: 'setup' })
+      return false
+    }
+    if (session.endedAt) {
+      router.replace({ view: 'stats', sessionId: session.id })
+      return false
+    }
+    // Keep the session open and restore its shots. The last announced target
+    // is not persisted; a reload is no user gesture, so nothing is spoken and
+    // the user gets a fresh target from the session range.
+    state.sessionShots = await loadSessionShots(session)
+    const targetDistance = randomInteger(session.rangeMin, session.rangeMax)
+    state.machine = transition(
+      transition(createMachine(), {
+        type: 'startSession',
+        session,
+        targetDistance,
+      }),
+      { type: 'beginInput' }
+    )
+    startVoiceCaptureIfEnabled()
+    return true
+  }
+
+  /**
+   * The only place that derives the visible screen from the URL. Loads the
+   * data a screen needs, applies it, then renders. Unknown/ended targets
+   * redirect through the router (replace), so history stays truthful.
+   */
+  async function applyRoute(route, meta = {}) {
+    const previousView = state.view
+    const nextView = route.view ?? 'setup'
+
+    if (previousView === 'config' && nextView !== 'config') {
+      // Leaving the settings area dismisses an unsaved draft (not a save) –
+      // regardless of whether the move came from a button or browser Back.
+      dropConfigDraft()
+    }
+    if (previousView === 'session' && nextView !== 'session') {
+      // No microphone or confirm timer may run while the session screen is
+      // not visible. A later forward/deep link restarts both.
+      clearConfirmCountdown()
+      stopVoiceCaptureIfEnabled()
+    }
+
+    if (nextView === 'config') {
+      if (previousView !== 'config') {
+        // Fallback target for an in-app back on a deep-linked index.
+        state.configBackTarget = previousView === 'stats' ? 'stats' : 'setup'
+        state.pendingCount = await countPendingRecords()
+      }
+      state.view = 'config'
+      state.configScreen = route.configScreen ?? 'index'
+    } else if (nextView === 'sessions') {
+      await loadSessions()
+      state.view = 'sessions'
+    } else if (nextView === 'stats') {
+      if (!(await ensureStatsSession(route.sessionId))) return
+      state.view = 'stats'
+    } else if (nextView === 'session') {
+      if (!(await ensureLiveSession(route.sessionId))) return
+      state.view = 'session'
+    } else {
+      state.view = 'setup'
+    }
+
+    render()
+    if (!meta.initial) focusViewHeading(container)
+  }
+
   async function loadData() {
     const [clubs, settings] = await Promise.all([getAllClubs(), getSettings()])
     state.clubs = clubs
@@ -197,37 +336,21 @@ export async function initApp(container) {
     )
   }
 
-  async function openConfig(from = 'setup') {
-    await run(
-      (async () => {
-        state.pendingCount = await countPendingRecords()
-        state.configBackTarget = from === 'stats' ? 'stats' : 'setup'
-        state.configScreen = 'index'
-        state.view = 'config'
-        render()
-        // A screen change is a navigation: put the keyboard/VoiceOver cursor
-        // on the new heading instead of leaving it on <body>.
-        focusViewHeading(container)
-      })()
-    )
+  async function openConfig() {
+    await router.navigate({ view: 'config', configScreen: 'index' })
   }
 
   function navigateConfig(screen) {
-    state.configScreen = screen
-    render()
-    focusViewHeading(container)
+    return router.navigate({ view: 'config', configScreen: screen })
   }
 
   function backFromConfig() {
     if (state.configScreen === 'index') {
-      // Leaving the settings area dismisses an unsaved draft (not a save).
-      dropConfigDraft()
-      state.view = state.configBackTarget
-    } else {
-      state.configScreen = 'index'
+      // Returns to the screen the settings were opened from; the draft is
+      // dropped by applyRoute when the config area is left.
+      return router.back({ view: state.configBackTarget })
     }
-    render()
-    focusViewHeading(container)
+    return router.back({ view: 'config', configScreen: 'index' })
   }
 
   function clearDraftFields(ids) {
@@ -596,16 +719,13 @@ export async function initApp(container) {
           onNewSession: () => {
             state.machine = createMachine()
             state.sessionShots = []
-            state.view = 'setup'
-            render()
+            return router.navigate({ view: 'setup' })
           },
           onConfig: () => {
-            void openConfig('stats')
+            return openConfig()
           },
-          onOpenSessions: async () => {
-            await run(loadSessions())
-            state.view = 'sessions'
-            render()
+          onOpenSessions: () => {
+            return router.navigate({ view: 'sessions' })
           },
           onUpdateShot: handleUpdateShot,
           onDeleteShot: handleDeleteShotFromStats,
@@ -621,36 +741,32 @@ export async function initApp(container) {
           sessions: state.sessions,
           settings: state.settings,
           onOpenSession: (session) => {
-            openSessionReview(session)
+            return openSessionReview(session)
           },
           onNewSession: () => {
             state.machine = createMachine()
             state.sessionShots = []
-            state.view = 'setup'
-            render()
+            return router.navigate({ view: 'setup' })
           },
           onBack: () => {
-            state.view = 'setup'
-            render()
+            void router.back({ view: 'setup' })
           },
         })
       )
       return
     }
 
-    if (state.machine.state === states.SETUP) {
+    if (state.view === 'setup' || state.machine.state === states.SETUP) {
       container.appendChild(
         renderSetupView({
           clubs: state.clubs,
           settings: state.settings,
           onStartSession: handleStartSession,
           onOpenConfig: () => {
-            void openConfig('setup')
+            return openConfig()
           },
-          onOpenSessions: async () => {
-            await run(loadSessions())
-            state.view = 'sessions'
-            render()
+          onOpenSessions: () => {
+            return router.navigate({ view: 'sessions' })
           },
         })
       )
@@ -1159,10 +1275,9 @@ export async function initApp(container) {
         })
         // Hands-free: immediately switch to input mode and start listening.
         state.machine = transition(state.machine, { type: 'beginInput' })
-        state.view = 'session'
         state.sessionShots = []
         startVoiceCaptureIfEnabled()
-        render()
+        await router.navigate({ view: 'session', sessionId: session.id })
       })()
     )
   }
@@ -1194,8 +1309,9 @@ export async function initApp(container) {
         stopVoiceCaptureIfEnabled()
         await endSession(session.id)
         state.machine = transition(state.machine, { type: 'endSession' })
-        state.view = 'stats'
-        render()
+        // Replace the session entry: Back must not reopen an ended session,
+        // it returns to the screen before the session started.
+        await router.replace({ view: 'stats', sessionId: session.id })
         // Auto-sync after the session has been finalized; fire-and-forget so
         // the summary stays interactive. Errors stay local and visible.
         void maybeAutoSync()
@@ -1207,15 +1323,8 @@ export async function initApp(container) {
     await run(
       (async () => {
         state.machine = createMachine(states.SESSION_ENDED, { session })
-        state.sessionShots = await getShotsBySession(session.id)
-        // Older shots may lack clubName – fall back to the session's club.
-        state.sessionShots = state.sessionShots.map((shot) => ({
-          clubId: session.clubId,
-          clubName: session.clubName,
-          ...shot,
-        }))
-        state.view = 'stats'
-        render()
+        state.sessionShots = await loadSessionShots(session)
+        await router.navigate({ view: 'stats', sessionId: session.id })
       })()
     )
   }
@@ -1270,8 +1379,9 @@ export async function initApp(container) {
 
   await loadData()
   state.pendingCount = await countPendingRecords()
-  await run(loadSessions())
-  render()
+  // The URL decides the first screen (reload/deep link), not a hard-coded
+  // setup render. applyRoute loads whatever data that screen needs.
+  await router.start()
 
   // Auto-sync on app open (only when sync is enabled, the device is online
   // and pending records exist). Fire-and-forget: the app stays usable.

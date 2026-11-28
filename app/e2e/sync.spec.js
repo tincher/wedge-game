@@ -295,7 +295,8 @@ test('failed connection test keeps the typed URL and focus for a retry', async (
     .poll(async () => (await readStore(page, 'settings'))[0].serverUrl)
     .toBe(SERVER_URL)
   await page.reload()
-  await page.getByRole('button', { name: 'Einstellungen' }).click()
+  // Reload restores the screen from the URL (#/einstellungen/sync); openSync
+  // only navigates when the settings are not already on that screen.
   await openSync(page)
   await expect(page.locator('#settings-server')).toHaveValue(SERVER_URL)
 })
@@ -418,7 +419,7 @@ test.describe('auto-sync draft safety', () => {
     // App open = a fresh page load with pending data: this starts the auto sync.
     await page.reload()
     await syncStarted
-    await page.getByRole('button', { name: 'Einstellungen' }).click()
+    // Reload restores the sync sub-screen from the URL; the draft must be there.
     await openSync(page)
     await expect(page.locator('#settings-server')).toHaveValue(SERVER_URL)
 

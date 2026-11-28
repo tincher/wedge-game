@@ -30,6 +30,7 @@ vi.mock('../repos/sessionsRepo.js', () => ({
   }),
   endSession: vi.fn((id) => Promise.resolve({ id, endedAt: new Date().toISOString() })),
   getAllSessions: vi.fn(() => Promise.resolve([...mockSessions])),
+  getSession: vi.fn((id) => Promise.resolve(mockSessions.find((s) => s.id === id) ?? null)),
 }))
 
 vi.mock('../repos/shotsRepo.js', () => ({
@@ -166,12 +167,71 @@ const statsView = await import('./statsView.js')
 const csvExportService = await import('../export/csvExportService.js')
 const serverCsvExportService = await import('../export/serverCsvExportService.js')
 
+/**
+ * Minimal in-memory History/Location pair for jsdom-free tests. `back()`
+ * dispatches popstate synchronously, so an in-app back (which calls
+ * `history.back()`) is observable without timers.
+ */
+function createFakeNavigation(initialHash = '') {
+  const listeners = new Map()
+  const entries = [{ state: null, hash: initialHash }]
+  let position = 0
+  const location = { pathname: '/', search: '', hash: initialHash }
+
+  function setHash(url) {
+    return typeof url === 'string' && url.startsWith('#') ? url : ''
+  }
+
+  const history = {
+    get state() {
+      return entries[position].state
+    },
+    get length() {
+      return entries.length
+    },
+    pushState(state, _title, url) {
+      entries.splice(position + 1)
+      entries.push({ state, hash: setHash(url) })
+      position = entries.length - 1
+      location.hash = entries[position].hash
+    },
+    replaceState(state, _title, url) {
+      entries[position] = { state, hash: setHash(url) }
+      location.hash = entries[position].hash
+    },
+    back() {
+      if (position === 0) return
+      position -= 1
+      location.hash = entries[position].hash
+      for (const listener of listeners.get('popstate') ?? []) listener()
+    },
+  }
+
+  const win = {
+    addEventListener(type, listener) {
+      if (!listeners.has(type)) listeners.set(type, [])
+      listeners.get(type).push(listener)
+    },
+    removeEventListener(type, listener) {
+      const list = listeners.get(type)
+      if (list) listeners.set(type, list.filter((fn) => fn !== listener))
+    },
+    location,
+    history,
+  }
+
+  return { win, location, history }
+}
+
+
 describe('app', () => {
   let container
   let originalSpeechSynthesis
   let originalAudioContext
+  let navigation
 
   beforeEach(() => {
+    navigation = createFakeNavigation()
     const mockEl = () => ({
       innerHTML: '',
       className: '',
@@ -203,6 +263,8 @@ describe('app', () => {
       AudioContext: globalThis.AudioContext,
       SpeechSynthesisUtterance: globalThis.SpeechSynthesisUtterance,
       __E2E_VOICE_MOCK__: false,
+      location: navigation.location,
+      history: navigation.history,
     }
     Object.defineProperty(globalThis, 'navigator', {
       value: {
@@ -610,7 +672,7 @@ describe('app', () => {
 
     expect(continuousCaptureActive).toBe(true)
 
-    capturedSessionViewProps.onEndSession()
+    await capturedSessionViewProps.onEndSession()
 
     await vi.waitFor(() => capturedStatsViewProps !== null)
     expect(continuousCaptureActive).toBe(false)
@@ -656,7 +718,7 @@ describe('app', () => {
     await vi.advanceTimersByTimeAsync(3100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
 
-    capturedSessionViewProps.onEndSession()
+    await capturedSessionViewProps.onEndSession()
     await vi.waitFor(() => capturedStatsViewProps !== null)
 
     capturedStatsViewProps.onUpdateShot('shot-1', { actualDistance: 75 })
@@ -675,7 +737,7 @@ describe('app', () => {
     await vi.advanceTimersByTimeAsync(3100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
 
-    capturedSessionViewProps.onEndSession()
+    await capturedSessionViewProps.onEndSession()
     await vi.waitFor(() => capturedStatsViewProps !== null)
 
     capturedStatsViewProps.onDeleteShot('shot-1')
@@ -698,7 +760,7 @@ describe('app', () => {
     expect(mockShots[0].clubName).toBe('SW')
 
     // The stats view receives shots enriched with the session's club name.
-    capturedSessionViewProps.onEndSession()
+    await capturedSessionViewProps.onEndSession()
     await vi.waitFor(() => capturedStatsViewProps !== null)
     const shotForStats = capturedStatsViewProps.shots[0]
     expect(shotForStats.clubName).toBe('SW')
@@ -714,7 +776,7 @@ describe('app', () => {
     await vi.advanceTimersByTimeAsync(3100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
 
-    capturedSessionViewProps.onEndSession()
+    await capturedSessionViewProps.onEndSession()
     await vi.waitFor(() => capturedStatsViewProps !== null)
 
     // "Alle Sessions" from the stats view.
@@ -747,7 +809,7 @@ describe('app', () => {
     expect(capturedSessionsViewProps.sessions[0].id).toBe('session-past')
     expect(capturedSessionsViewProps.sessions[0].shotCount).toBe(1)
 
-    capturedSessionsViewProps.onOpenSession(pastSession)
+    await capturedSessionsViewProps.onOpenSession(pastSession)
     await vi.waitFor(() => capturedStatsViewProps !== null)
     expect(capturedStatsViewProps.session.id).toBe('session-past')
     // Old shot without clubName gets the name from the session (no undefined).
@@ -815,7 +877,7 @@ describe('app', () => {
     syncService.syncNow.mockClear()
 
     await startSession()
-    capturedSessionViewProps.onEndSession()
+    await capturedSessionViewProps.onEndSession()
 
     await vi.waitFor(() => expect(syncService.syncNow).toHaveBeenCalledTimes(1))
   })
@@ -830,7 +892,7 @@ describe('app', () => {
     await vi.advanceTimersByTimeAsync(3100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
 
-    capturedSessionViewProps.onEndSession()
+    await capturedSessionViewProps.onEndSession()
     await vi.waitFor(() => capturedStatsViewProps !== null)
 
     await capturedStatsViewProps.onExportCsv('session-1')
@@ -943,7 +1005,7 @@ describe('app', () => {
     expect(capturedConfigViewProps.settings).not.toBeNull()
 
     const setupRendersBefore = setupView.renderSetupView.mock.calls.length
-    capturedConfigViewProps.onBack()
+    await capturedConfigViewProps.onBack()
 
     // Index back returns to the origin (setup), not to another settings screen.
     expect(setupView.renderSetupView.mock.calls.length).toBe(setupRendersBefore + 1)
@@ -952,34 +1014,34 @@ describe('app', () => {
   it('navigates from the index into a sub-screen and back to the index', async () => {
     await openConfigFromSetup()
 
-    capturedConfigViewProps.onNavigate('unit')
+    await capturedConfigViewProps.onNavigate('unit')
     expect(capturedConfigViewProps.screen).toBe('unit')
 
     // A sub-screen back always lands on the index, never straight in setup.
     const setupRendersBefore = setupView.renderSetupView.mock.calls.length
-    capturedConfigViewProps.onBack()
+    await capturedConfigViewProps.onBack()
     expect(capturedConfigViewProps.screen).toBe('index')
     expect(setupView.renderSetupView.mock.calls.length).toBe(setupRendersBefore)
 
-    capturedConfigViewProps.onBack()
+    await capturedConfigViewProps.onBack()
     expect(setupView.renderSetupView.mock.calls.length).toBe(setupRendersBefore + 1)
   })
 
   it('remembers the stats view as the settings origin', async () => {
     await initApp(container)
     await startSession()
-    capturedSessionViewProps.onEndSession()
+    await capturedSessionViewProps.onEndSession()
     await vi.waitFor(() => {
       if (capturedStatsViewProps === null) throw new Error('stats view not rendered yet')
     })
 
-    capturedStatsViewProps.onConfig()
+    await capturedStatsViewProps.onConfig()
     await vi.waitFor(() => {
       if (capturedConfigViewProps?.screen !== 'index') throw new Error('config index not rendered yet')
     })
 
     const statsRendersBefore = statsView.renderStatsView.mock.calls.length
-    capturedConfigViewProps.onBack()
+    await capturedConfigViewProps.onBack()
     expect(statsView.renderStatsView.mock.calls.length).toBe(statsRendersBefore + 1)
   })
 
@@ -996,4 +1058,120 @@ describe('app', () => {
     )
     expect(capturedConfigViewProps.undoClub).toBeNull()
   })
+
+  it('starts on the deep-linked screen without adding a history entry', async () => {
+    navigation.location.hash = '#/einstellungen/sync'
+
+    await initApp(container)
+
+    expect(capturedConfigViewProps.screen).toBe('sync')
+    expect(navigation.history.length).toBe(1)
+    expect(navigation.location.hash).toBe('#/einstellungen/sync')
+  })
+
+  it('pushes exactly one history entry per screen change', async () => {
+    await initApp(container)
+    expect(navigation.history.length).toBe(1)
+
+    await capturedSetupViewProps.onOpenConfig()
+    expect(navigation.history.length).toBe(2)
+    expect(navigation.location.hash).toBe('#/einstellungen')
+
+    await capturedConfigViewProps.onNavigate('unit')
+    expect(navigation.history.length).toBe(3)
+    expect(navigation.location.hash).toBe('#/einstellungen/einheit')
+  })
+
+  it('replaces the session entry with the summary when the session ends', async () => {
+    await initApp(container)
+    await startSession()
+    expect(navigation.location.hash).toBe('#/session/session-1')
+    expect(navigation.history.length).toBe(2)
+
+    await capturedSessionViewProps.onEndSession()
+
+    // Replace, not push: Back must not reopen the ended session.
+    expect(navigation.history.length).toBe(2)
+    expect(navigation.location.hash).toBe('#/statistik/session-1')
+  })
+
+  it('restores the stats screen from a session deep link', async () => {
+    mockSessions.push({
+      id: 'session-past',
+      clubId: 'club-1',
+      clubName: 'SW',
+      mode: 'carry',
+      rangeMin: 60,
+      rangeMax: 110,
+      unit: 'yd',
+      startedAt: '2026-10-30T10:00:00.000Z',
+      endedAt: '2026-10-30T10:30:00.000Z',
+    })
+    mockShots.push({
+      id: 'shot-old',
+      sessionId: 'session-past',
+      clubId: 'club-1',
+      targetDistance: 80,
+      actualDistance: 78,
+      unit: 'yd',
+      mode: 'carry',
+    })
+    navigation.location.hash = '#/statistik/session-past'
+
+    await initApp(container)
+
+    expect(capturedStatsViewProps.session.id).toBe('session-past')
+    expect(capturedStatsViewProps.shots).toHaveLength(1)
+  })
+
+  it('resumes a running session from its deep link', async () => {
+    mockSessions.push({
+      id: 'session-open',
+      clubId: 'club-1',
+      clubName: 'SW',
+      mode: 'carry',
+      rangeMin: 60,
+      rangeMax: 110,
+      unit: 'yd',
+      startedAt: '2026-11-28T10:00:00.000Z',
+      endedAt: null,
+    })
+    navigation.location.hash = '#/session/session-open'
+
+    await initApp(container)
+
+    expect(capturedSessionViewProps.machine.state).toBe('awaiting-result')
+    expect(capturedSessionViewProps.machine.context.session.id).toBe('session-open')
+    // The session stays open – resuming is not a silent end.
+    expect(sessionRepoData('session-open')?.endedAt).toBeNull()
+  })
+
+  it('redirects an ended session deep link to its summary', async () => {
+    mockSessions.push({
+      id: 'session-done',
+      clubId: 'club-1',
+      clubName: 'SW',
+      mode: 'carry',
+      rangeMin: 60,
+      rangeMax: 110,
+      unit: 'yd',
+      startedAt: '2026-10-30T10:00:00.000Z',
+      endedAt: '2026-10-30T10:30:00.000Z',
+    })
+    navigation.location.hash = '#/session/session-done'
+
+    await initApp(container)
+
+    await vi.waitFor(() => {
+      if (capturedStatsViewProps === null) throw new Error('stats view not rendered yet')
+    })
+    expect(capturedStatsViewProps.session.id).toBe('session-done')
+    expect(navigation.location.hash).toBe('#/statistik/session-done')
+    // The redirect replaced the entry instead of stacking a second one.
+    expect(navigation.history.length).toBe(1)
+  })
+
+  function sessionRepoData(id) {
+    return mockSessions.find((session) => session.id === id) ?? null
+  }
 })
