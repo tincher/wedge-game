@@ -4,8 +4,9 @@
   --bg: #111827;
   --surface: #1f2937;
   --border: #374151;
-  --accent: #22c55e;
-  --accent-hover: #16a34a;
+  --accent: #16a34a;
+  --accent-hover: #15803d;
+  --accent-text: #4ade80;
   --danger: #ef4444;
   --danger-hover: #dc2626;
   --warning: #f59e0b;
@@ -48,7 +49,7 @@ body {
 }
 
 .status-bar.ready {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .status-bar.offline {
@@ -228,6 +229,10 @@ body {
   align-items: center;
   gap: 8px;
   margin: 0;
+}
+
+.mode-select input[type='radio'] {
+  accent-color: var(--accent);
 }
 
 .hint {
