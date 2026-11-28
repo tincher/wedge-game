@@ -57,6 +57,21 @@ Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) �
 
 ## Bedienung
 
+### Navigation und URLs
+
+Jeder Screen hat eine eigene URL. Geroutet wird über das Fragment, damit die App-Shell unter `/` precacht bleibt und Deep-Links auch offline ohne Server-Rewrite funktionieren.
+
+| Screen | URL |
+| --- | --- |
+| Setup | `/` |
+| Sessions-Liste | `#/sessions` |
+| Laufende Session | `#/session/<id>` |
+| Zusammenfassung | `#/statistik/<id>` |
+| Einstellungen | `#/einstellungen` |
+| Einstellungs-Unterseiten | `#/einstellungen/<slug>` (`schlaeger`, `einheit`, `sprache`, `daten`, `sync`) |
+
+Browser Back/Forward stellen den vorherigen Screen samt URL wieder her; Back auf `/` verlässt die App. Reload und Deep-Link öffnen direkt den Ziel-Screen – auch offline: Einstellungen aus dem Entwurf, Session und Statistik aus IndexedDB; eine beendete Session leitet auf ihre Zusammenfassung um, eine laufende wird fortgesetzt. In-App-Zurück (`#config-back`, `#back-to-setup`) geht einen vorhandenen Verlaufseintrag zurück und stapelt keinen neuen; auf einem Deep-Link ersetzt es den Eintrag durch das sinnvolle Ziel.
+
 ### Einstellungen
 
 Die Einstellungen sind über den Button im Session-Setup (und aus der Statistik) erreichbar und öffnen als Index fünf Gruppenzeilen mit Wert-Zusammenfassung: **Schläger**, **Einheit und Schwelle**, **Spracheingabe**, **Daten** und **Sync**. Jede Zeile führt zu ihrer Unterseite; Zurück geht zum Index, aus dem Index zum Ausgangspunkt. Der Index hat keinen Speichern-Button.
