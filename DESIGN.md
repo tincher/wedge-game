@@ -171,7 +171,7 @@ Kühles Nachtgrau als Bühne, Weiß als Schrift, ein einziges Grün als Handlung
 **Character:** Nüchtern und geräte-nativ: die Schrift des Telefons, nicht die der Marke. Der Charakter kommt aus Größe und Gewicht, nicht aus der Letterform – auf dem iPhone ist das SF, auf Android Roboto, und beides bleibt unangetastet, damit die App wie ein Systemwerkzeug wirkt und nicht wie eine Website.
 
 ### Hierarchy
-- **Display** (700, 5rem/80px, line-height 1): die Ziel- und Ist-Distanz im Session-Flow. Immer zusammen mit der Einheit in 1.5rem/500, Flag Shadow. Genau eine pro Ansicht, zentriert.
+- **Display** (700, 5rem/80px, line-height 1): die Ziel- und Ist-Distanz im Session-Flow. Immer zusammen mit der Einheit in 1.5rem/500, Flag Shadow. Genau eine pro Ansicht, zentriert. Auf der Setup-Wurzel trägt die Range dieselbe Rolle in gedeckelter Größe (`clamp(1.75rem, 9.5vw, 3rem)`, `tabular-nums`), weil dort zwei bis dreistellige Zahlen plus Einheit auch bei 320 px und 200 % Text in einer Zeile stehen müssen – die 5rem bleiben dem einzelnen Ziel im Session-Flow vorbehalten.
 - **Title** (700, 1.25rem/20px, line-height 1.4): Bildschirmtitel (`h1`) und die Beschriftung großer Buttons. In Headern zentriert, mit `flex: 1` zwischen den Aktionen.
 - **Body** (400, 1rem/16px, line-height 1.4): Fließtext, Formularwerte, Buttonbeschriftung; Eingabefelder erben 1rem, damit iOS nicht hineinzoomt.
 - **Label** (400, 0.875rem/14px): Formularlabels, Fehlermeldungen, Hinweise, Metazeilen in Kopfbereichen. `target-label`/`confirm-label` sind die Ausnahme in Versalien mit 0.05em Sperrung und 1rem.
@@ -186,9 +186,9 @@ Kühles Nachtgrau als Bühne, Weiß als Schrift, ein einziges Grün als Handlung
 
 Eine einzige Spalte, `max-width: 480px`, horizontal zentriert, `min-height: 100svh`, als Flex-Spalte: Statusleiste oben (Vollbreite, 4px/16px Innenabstand), darunter die Ansicht mit `padding: 16px` und `gap: 16px`.
 
-- **Kopfbereich:** `view-header` ist eine Zeile mit 1px-Unterkante (`Rope Line`), 12px Abstand darunter und 57px Höhe. Unterseiten (Sessions, Session-Zusammenfassung, Einstellungen) setzen den 44×44-px-Chevron absolut in die linke Seitenspalte und führen den Titel als einziges In-Flow-Element viewport-zentriert und einzeilig; das Setup ist die Wurzel und stellt Titel und die zwei Kopfaktionen „Sessions"/„Einstellungen" in den Fluss. Lange Titel behalten ab 390px die volle Breite; darunter reserviert der Titel je 52px pro Seite (44px Chevron + 8px) und endet mit der Ellipse, statt unter dem Chevron zu liegen.
+- **Kopfbereich:** `view-header` ist eine Zeile mit 1px-Unterkante (`Rope Line`), 12px Abstand darunter und 57px Höhe. Unterseiten (Sessions, Session-Zusammenfassung, Einstellungen) setzen den 44×44-px-Chevron absolut in die linke Seitenspalte und führen den Titel als einziges In-Flow-Element viewport-zentriert und einzeilig; das Setup ist die Wurzel und führt im Kopf **nur** den Titel – „Sessions"/„Einstellungen" liegen als Fußaktionen unter der primären Aktion. Bei 200 % Text wächst der Kopf auf Inhaltshöhe, der Titel bleibt einzeilig. Lange Unterseiten-Titel behalten ab 390px die volle Breite; darunter reserviert der Titel je 52px pro Seite (44px Chevron + 8px) und endet mit der Ellipse, statt unter dem Chevron zu liegen. Auf der Wurzel passt „Neue Session" bei jeder Breite ab 320px vollständig.
 - **Verlauf:** Über der Sessions-Liste steht die Kennzahlenzeile aus drei `stat-card` in der Statistik-Geometrie („Sessions", „Schläge", „Innerhalb Schwelle"); ohne abgeschlossene Session entfällt sie, Liste und Leerzustand bleiben unverändert. Der Fuß trägt „Neue Session" (primär) und „Einstellungen" (sekundär).
-- **Primäre Handlung unten:** In Setup und Statistik sitzt der eine große Button unter dem Inhalt; auf dem Statistik- und Sessions-Screen schiebt `margin-top: auto` die Aktionen an den unteren Rand. In der Session bleibt unten nur die Schlag-Schleife; „Beenden" sitzt als sekundäre Aktion im Kopf.
+- **Primäre Handlung unten:** In Setup und Statistik sitzt der eine große Button unter dem Inhalt; auf dem Statistik- und Sessions-Screen schiebt `margin-top: auto` die Aktionen an den unteren Rand. Im Setup bildet `.pre-shot-actions` (Start-Button + Fußzeile) den Abschluss der Karte, ebenfalls per `margin-top: auto` an den unteren Rand geschoben, mit `padding-bottom: calc(16px + env(safe-area-inset-bottom))` für die Home-Indicator-Zone. In der Session bleibt unten nur die Schlag-Schleife; „Beenden" sitzt als sekundäre Aktion im Kopf.
 - **Raster:** Keypad 3 Spalten à 1.4 Seitenverhältnis mit 10px Lücke; Schnellkorrekturen 4 Spalten mit 8px; Statistik-Karten 3 Spalten mit 12px.
 - **Responsive:** Es gibt genau eine Media Query: unter 390px reserviert der Unterseiten-Titel die Chevron-Spalten (siehe Kopfbereich). Sonst ist die 480px-Deckelung die einzige Anpassung; auf Desktop erscheint dieselbe Telefonspalte zentriert. Neue Ansichten erben diese Spalte und erfinden kein zweites Raster.
 
@@ -231,13 +231,32 @@ Weich, aber nicht verspielt: Bedienelemente tragen 10px (`control`), Karten, Key
 - **Panel (`club-form`, `settings-form`, Sessions-Karte):** `Night Turf`, 12px, 12px Innenabstand, als Formulargruppe ohne Rahmen.
 - **Listenzeile (`club-list li`):** `Night Turf`, 12px, 12px Polsterung, kein Rahmen; Aktionen rechts in einer 8px-Zeile.
 
+### Pre-Shot-Karte (Setup)
+Die Wurzel ist keine Formularseite, sondern eine Karte, die die startende Session bestätigt. Vier Zonen, von oben nach unten:
+
+1. **Herkunft** (`.setup-origin`): eine Zeile „Wie letzte Session" als `Rope Line`-Fläche mit 10px Radius, 0.75rem/600 in Versalien, Floodlight White. Nur sichtbar, wenn die Werte aus der letzten abgeschlossenen Session stammen – die einzige stille Vorbelegung ist damit benannt. Kein Grün.
+2. **Schläger + Range:** Schlägername (600, Floodlight White) mit sekundärer Aktion „Schläger ändern" (44 px, rechts); darunter die Range als Display-Zahl (siehe Typography) mit Einheit in 1.25rem Flag Shadow. Darunter die Faktenzeile „Carry · Toleranz ±5,5 yd" (0.9375rem, Floodlight White, `tabular-nums`).
+3. **Modus + Expertenwerte:** die Segmentauswahl, „Range anpassen" und die read-only Toleranzzeile mit „ändern" – die Toleranz ist eine Session-Fähigkeit, bleibt aber aus dem ersten Blick heraus.
+4. **Aktion:** der eine primäre Button (14px Radius) und darunter die Fußzeile mit „Sessions"/„Einstellungen".
+
+Abweichungen von der Vorbelegung erscheinen unter der Faktenzeile als „Range angepasst · zurücksetzen" bzw. „Toleranz angepasst · zurücksetzen" (0.875rem Flag Shadow, der Reset als unterstrichener Text-Button mit 44 px Trefferfläche). „zurücksetzen" stellt die gespeicherte Schläger-Range bzw. den Einstellungs-Default wieder her; die Markierung verschwindet dann. Ohne konfigurierten Schläger zeigt die Karte statt eines gesperrten Buttons „Ersten Schläger anlegen" (primär, führt zu `#/einstellungen/schlaeger`) und den Satz „Ohne Schläger kann keine Session starten."; Select, Range, Segmente und Toleranzzeile entfallen.
+
+### Segmentauswahl (Carry/Total)
+Eine benannte Radiogruppe („Modus") aus nativen `<input type="radio">`-Elementen, die visuell verborgen bleiben; jede Option ist eine Zeile mit `min-height: 44px`, `Night Turf` und `Rope Line`-Rahmen. Der gewählte Zustand ist **eine Tonstufe**, kein Grün: `Rope Line`-Fläche, Floodlight-White-Text, 600. Der Fokusring sitzt auf der Zeile (`:focus-visible`), nicht auf dem unsichtbaren Punkt. Die Auswahl ist damit die einzige Auswahlfläche des Systems ohne Akzentfarbe – Grün bleibt der Start-Aktion vorbehalten.
+
+### Disclosure-Zeile (Range, Toleranz)
+Ein Button über die volle Breite, 44 px hoch, 1px `Rope Line`, 10px Radius, ohne Grün, mit `aria-expanded`/`aria-controls`; er blendet ein `<fieldset class="setup-fields">` ein und setzt den Fokus ins erste Feld. Die Felder liegen in `.field-row`-Divs, nicht in einem `display:flex`-Fieldset; die Legende hat `padding-inline: 8px`, damit der Rahmen nicht durch den Text läuft.
+
+### Toleranzzeile
+Read-only: „Toleranz" (0.9375rem) und dahinter der exakte Wert (z. B. „5,5 yd", höchstens eine Nachkommastelle, `tabular-nums`) plus „ändern" als benannter 44-px-Button. Der angezeigte Wert ist der gespeicherte Wert; das Feld dahinter zeigt dieselbe Zahl und wird erst über „ändern" sichtbar. Ein Moduswechsel (absolut ↔ prozentual) leert das Feld, statt die Ziffer umzudeuten.
+
 ### Navigation
-Kein Tab-Bar, kein Menü. Navigation besteht aus Kopf-Aktionen, einem kompakten Zurück-Chevron (`←`, 44×44 px, zugänglicher Name „Zurück") links in der absolut gesetzten Seitenspalte der Unterseiten und der Überschrift als einzigem In-Flow-Element: der Titel bleibt dadurch bei 390 px exakt zentriert und einzeilig, die Kopfzeile auf allen Screens 57 px hoch. Der Zustand ist die Ansicht selbst; es gibt keinen aktiven Navigationspunkt.
+Kein Tab-Bar, kein Menü. Navigation besteht aus einem kompakten Zurück-Chevron (`←`, 44×44 px, zugänglicher Name „Zurück") links in der absolut gesetzten Seitenspalte der Unterseiten, der Überschrift als einzigem In-Flow-Element, sekundären Fußaktionen und – auf der Wurzel – der primären Start-Aktion. Der Zustand ist die Ansicht selbst; es gibt keinen aktiven Navigationspunkt.
 
 - **Sessions und Session-Zusammenfassung:** Chevron links, Titel zentriert. „Einstellungen" ist dort eine sekundäre Fußaktion, keine Kopfaktion. Der Chevron führt zum Ursprung (Sessions-Liste, nach Session-Ende und bei Deep-Links das Setup), ohne einen History-Eintrag anzulegen; die Zusammenfassung hat keinen Vorwärts-Weg in die Liste.
 - **Einstellungen:** Chevron links auf Index und Unterseiten; der Index kehrt zu seinem Ursprung (Setup, Sessions oder Zusammenfassung) zurück.
 - **Laufende Session:** kein Chevron und kein Navigationsziel; der Kopf trägt links die Metazeile, die Trefferzahl und rechts „Beenden" als sekundäre Aktion (min. 44 px), getrennt vom Daumenpfad unten.
-- **Setup:** Wurzel ohne Chevron; „Sessions" und „Einstellungen" stehen als Kopfaktionen rechts.
+- **Setup:** Wurzel ohne Chevron und ohne Kopfaktionen. `#open-sessions` und `#open-config` sind 44-px-Fußaktionen unter der primären Aktion; bei 200 % Text bricht „Einstellungen" in eine eigene Zeile statt über den Rand zu laufen.
 
 ### Signature Components
 - **Status Bar:** die schmalste Fläche des Systems (`Night Turf`, 0.75rem, zentriert, 1px Unterkante) mit drei Zuständen: `ready` in Sight Green („Offline-fähig"), `offline` in Marshal Amber, `pending` in Chalk Dust. Sie ist `role="status"` mit `aria-live="polite"` und der einzige dauerhafte Systemhinweis.
@@ -250,7 +269,7 @@ Kein Tab-Bar, kein Menü. Navigation besteht aus Kopf-Aktionen, einem kompakten 
 
 ### Do:
 - **Do** jede Ansicht mit genau einer primären Aktion in Flutlicht-Grün abschließen; sie liegt unten und ist voll breit.
-- **Do** Zahlen in 5rem/700 mit angehängter Einheit setzen und sie als einzigen Blickfang der Ansicht behandeln.
+- **Do** Zahlen als einzigen Blickfang der Ansicht setzen und sie mit angehängter Einheit zeigen: im Session-Flow in 5rem/700, auf der Setup-Wurzel in derselben Rolle als `clamp(1.75rem, 9.5vw, 3rem)`.
 - **Do** Tiefe ausschließlich mit `Peat Night` → `Night Turf` und 1px `Rope Line` bauen.
 - **Do** Trefferflächen ≥44px halten, Formularfelder in 1rem schreiben (iOS-Zoom) und `tabular-nums` für laufende Zahlen nutzen.
 - **Do** Zustände über Tonstufe, Rahmen oder Deckkraft ändern und `:active` als `scale(0.98)`-Druck beantworten.
