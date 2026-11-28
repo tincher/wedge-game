@@ -25,7 +25,6 @@ export function renderSessionView({
   onInputValue,
   onConfirmShot,
   onCorrectShot,
-  onUndoShot,
   onEndSession,
 }) {
   const el = document.createElement('section')
@@ -41,12 +40,9 @@ export function renderSessionView({
     <header class="view-header session-header">
       <span class="session-meta">${session.clubName} · ${session.mode === 'carry' ? 'Carry' : 'Total'}</span>
       <span class="session-meta">${sessionShots.length} Schläge</span>
+      <button type="button" class="btn btn-secondary" id="end-session">Beenden</button>
     </header>
   `
-
-  function renderEndSessionButton() {
-    return `<button type="button" class="btn btn-secondary" id="end-session">Beenden</button>`
-  }
 
   if (machine.state === states.ANNOUNCING) {
     el.innerHTML = `
@@ -57,15 +53,10 @@ export function renderSessionView({
       </div>
       <div class="session-actions">
         <button type="button" class="btn btn-primary btn-large" id="begin-input">Eingeben</button>
-        <div class="secondary-actions">
-          <button type="button" class="btn btn-secondary" id="undo-shot" ${sessionShots.length === 0 ? 'disabled' : ''}>↩ Rückgängig</button>
-          ${renderEndSessionButton()}
-        </div>
       </div>
       ${voiceEnabled && voiceState && voiceState !== VOICE_STATES.IDLE ? `<p class="voice-status">${getVoiceStateLabel(voiceState)}</p>` : ''}
     `
     el.querySelector('#begin-input')?.addEventListener('click', onBeginInput)
-    el.querySelector('#undo-shot')?.addEventListener('click', onUndoShot)
     el.querySelector('#end-session')?.addEventListener('click', onEndSession)
     return el
   }
@@ -92,9 +83,6 @@ export function renderSessionView({
         <button type="button" class="btn btn-secondary" data-delta="+5">+5</button>
       </div>
       <button type="button" class="btn btn-primary btn-large" id="submit-input">Weiter</button>
-      <div class="secondary-actions">
-        ${renderEndSessionButton()}
-      </div>
       ${voiceEnabled && voiceState && voiceState !== VOICE_STATES.IDLE ? `<p class="voice-status">${getVoiceStateLabel(voiceState)}</p>` : ''}
     `
 
@@ -166,9 +154,6 @@ export function renderSessionView({
         <button type="button" class="btn btn-primary btn-large" id="confirm-shot">Bestätigen</button>
         <button type="button" class="btn btn-secondary btn-large" id="correct-shot">Korrigieren</button>
       </div>
-      <div class="secondary-actions">
-        ${renderEndSessionButton()}
-      </div>
       ${voiceEnabled && voiceState && voiceState !== VOICE_STATES.IDLE ? `<p class="voice-status">${getVoiceStateLabel(voiceState)}</p>` : ''}
     `
     el.querySelector('#confirm-shot')?.addEventListener('click', onConfirmShot)
@@ -188,9 +173,6 @@ export function renderSessionView({
         <button type="button" class="btn btn-primary btn-large" id="confirm-shot">Bestätigen</button>
         <button type="button" class="btn btn-secondary btn-large" id="correct-shot">Korrigieren</button>
       </div>
-      <div class="secondary-actions">
-        ${renderEndSessionButton()}
-      </div>
     `
     el.querySelector('#confirm-shot')?.addEventListener('click', onConfirmShot)
     el.querySelector('#correct-shot')?.addEventListener('click', onCorrectShot)
@@ -202,9 +184,6 @@ export function renderSessionView({
     el.innerHTML = `
       ${header}
       <p class="session-ended">Session beendet.</p>
-      <div class="secondary-actions">
-        ${renderEndSessionButton()}
-      </div>
     `
     el.querySelector('#end-session')?.addEventListener('click', onEndSession)
     return el

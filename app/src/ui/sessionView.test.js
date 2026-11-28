@@ -18,10 +18,24 @@ function render(props) {
     onInputValue: vi.fn(),
     onConfirmShot: vi.fn(),
     onCorrectShot: vi.fn(),
-    onUndoShot: vi.fn(),
     onEndSession: vi.fn(),
     ...props,
   })
+}
+
+const ALL_STATES = [
+  states.ANNOUNCING,
+  states.AWAITING_RESULT,
+  states.CONFIRMING_COUNTDOWN,
+  states.CONFIRMING,
+  states.SESSION_ENDED,
+]
+
+function stateMachine(state) {
+  return {
+    state,
+    context: { session: { clubName: 'SW', mode: 'carry' }, targetDistance: 75, inputValue: '73' },
+  }
 }
 
 describe('sessionView', () => {
@@ -35,6 +49,31 @@ describe('sessionView', () => {
       machine: { state: states.ANNOUNCING, context: { session: { clubName: 'SW', mode: 'carry' }, targetDistance: 75, inputValue: null } },
     })
     expect(el.querySelector('#end-session')).not.toBeNull()
+  })
+
+  it('keeps "Beenden" in the session header in every state', () => {
+    for (const state of ALL_STATES) {
+      const el = render({ machine: stateMachine(state) })
+      const button = el.querySelector('#end-session')
+      expect(button, state).not.toBeNull()
+      expect(button.parentElement.classList.contains('session-header'), state).toBe(true)
+      expect(el.querySelector('.secondary-actions'), state).toBeNull()
+      expect(button.closest('.confirm-actions, .session-actions, .numpad'), state).toBeNull()
+    }
+  })
+
+  it('keeps the hit count as the second session-meta in the header', () => {
+    const el = render({ sessionShots: [{ id: 'a' }, { id: 'b' }] })
+    const metas = el.querySelectorAll('.session-meta')
+    expect(metas).toHaveLength(2)
+    expect(metas[0].textContent).toBe('SW · Carry')
+    expect(metas[1].textContent).toBe('2 Schläge')
+  })
+
+  it('renders announcing without the unreachable undo action', () => {
+    const el = render({ machine: stateMachine(states.ANNOUNCING) })
+    expect(el.querySelector('#undo-shot')).toBeNull()
+    expect(el.textContent).not.toContain('Rückgängig')
   })
 
   it('shows countdown and recognized value in confirming-countdown', () => {

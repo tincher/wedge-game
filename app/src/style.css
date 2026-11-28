@@ -676,7 +676,33 @@ body {
 
 /* Session view */
 .session-header {
-  justify-content: space-between;
+  /* Three elements in one 57 px row: club · mode (flexible), hit count and
+     "Beenden" as a compact header action. The hit count stays the second
+     `.session-meta` (app.js patches it in place). */
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.session-header .session-meta:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-header .session-meta:nth-child(2) {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Compact header action: separated from the primary thumb path below and at
+   least 44 px tall in every session state. */
+.session-header #end-session {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 0.875rem;
 }
 
 .session-meta {
@@ -722,15 +748,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.secondary-actions {
-  display: flex;
-  gap: 12px;
-}
-
-.secondary-actions button {
-  flex: 1;
 }
 
 .numpad {
