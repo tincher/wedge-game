@@ -6,8 +6,9 @@ Standardbibliothek genügt; es gibt bewusst keinen ORM.
 
 Das Schema kommt aus ``design.md`` (Change ``server-sync``) und wird per
 ``CREATE TABLE IF NOT EXISTS`` beim Start angelegt. Client-generierte IDs sind
-Primärschlüssel; Sessions und Schläge werden idempotent per ``INSERT OR IGNORE``
-gespeichert, Clubs per Upsert aktualisiert.
+Primärschlüssel; Schläge werden idempotent per ``INSERT OR IGNORE`` gespeichert,
+Sessions per Upsert (ein nachgereichtes ``ended_at`` überschreibt ``null``,
+löscht aber nie ein gespeichertes Ende), Clubs per Upsert aktualisiert.
 """
 
 from __future__ import annotations
@@ -94,7 +95,9 @@ class Storage:
         Returns the ACK lists with the IDs of every record in the batch.
         Sessions and shots are idempotent (client IDs are primary keys); clubs
         are upserts so renamed clubs refresh their master data without touching
-        historical sessions or shots.
+        historical sessions or shots. A session may already be stored while it
+        was still open: a later batch fills in its ``ended_at`` without
+        overwriting any other stored field or erasing an existing end.
         """
 
         clubs = list(clubs)
@@ -128,11 +131,13 @@ class Storage:
             for session in sessions:
                 connection.execute(
                     """
-                    INSERT OR IGNORE INTO sessions (
+                    INSERT INTO sessions (
                         id, club_id, club_name, mode, range_min, range_max, unit,
                         tolerance_mode, tolerance, tolerance_unit, started_at,
                         ended_at, received_at
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        ended_at = COALESCE(excluded.ended_at, sessions.ended_at)
                     """,
                     (
                         session["id"],
