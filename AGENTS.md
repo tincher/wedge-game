@@ -2,7 +2,7 @@
 
 ## Projektübersicht
 
-Wedge Game ist eine offline-first Progressive Web App (PWA) für Golf-Distanztraining auf dem iPhone. Ein Heimserver (macOS/Linux) unter `http://wedge.internal` dient als Sync- und Trainings-Backend. ML-gestützte Ziel-Ansagen sind für spätere Phasen vorgesehen.
+Wedge Game ist eine offline-first Progressive Web App (PWA) für Golf-Distanztraining auf dem iPhone. Die App arbeitet vollständig lokal; optional synchronisiert sie auf einen eigenen Server (Default-URL `https://tincher.de`, Sync standardmäßig aus). Der FastAPI-Server unter `server/` nimmt die Sync-Daten an, die ML-Trainings-Pipeline ist noch ein Platzhalter. ML-gestützte Ziel-Ansagen sind für spätere Phasen vorgesehen.
 
 ## Repo-Layout
 
