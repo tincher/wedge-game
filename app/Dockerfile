@@ -20,10 +20,18 @@ COPY app/ ./
 
 # Build-Stempel: der Build-Kontext enthält kein .git (.dockerignore), deshalb
 # kann vite.config.js den HEAD nicht selbst lesen. scripts/docker-build.sh
-# reicht "<HEAD> <UTC>" als Build-Arg herein; leer lässt den bisherigen
-# git-Fallback (lokal) bzw. "unknown" (Container) unverändert.
+# reicht "<HEAD> <UTC>" als Build-Arg herein. Ohne Stempel bricht der Build ab
+# (Footer "Build: unknown" wäre nicht mehr vom aktuellen Build zu
+# unterscheiden); WEDGE_ALLOW_UNSTAMPED=1 erlaubt ihn bewusst.
 ARG WEDGE_BUILD_STAMP=""
+ARG WEDGE_ALLOW_UNSTAMPED="0"
 ENV WEDGE_BUILD_STAMP=${WEDGE_BUILD_STAMP}
+ENV WEDGE_ALLOW_UNSTAMPED=${WEDGE_ALLOW_UNSTAMPED}
+
+# Guard-Logik und Meldung liegen in scripts/check-build-stamp.sh (eine Quelle,
+# direkt testbar); das Skript bricht den Build bei fehlendem Stempel ab.
+COPY scripts/check-build-stamp.sh /usr/local/bin/check-build-stamp.sh
+RUN sh /usr/local/bin/check-build-stamp.sh
 
 RUN npm run build
 
