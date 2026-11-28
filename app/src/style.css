@@ -72,6 +72,59 @@ body {
   color: var(--text);
 }
 
+/* Static boot shell (index.html). It deliberately mirrors the status bar's
+   metrics so the first render replaces it without a layout jump. No new
+   colour: the same surface, border and text tones as the status bar. */
+.boot {
+  padding: 4px 16px;
+  font-size: 0.75rem;
+  text-align: center;
+  color: var(--text);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.boot-text {
+  margin: 0;
+}
+
+.boot-retry {
+  width: 100%;
+  min-height: 44px;
+  margin: 8px 0 4px;
+  border-radius: 12px;
+}
+
+/* Start error surface (main.js). Same danger text tone as inline errors; the
+   retry is at least 44 px and keeps the 12 px panel radius. */
+.boot-error {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 16px;
+}
+
+.boot-error-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.boot-error-message {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--danger-text);
+  overflow-wrap: anywhere;
+}
+
+.boot-error-retry {
+  min-height: 44px;
+  margin-top: auto;
+  border-radius: 12px;
+}
+
 .view {
   flex: 1;
   display: flex;

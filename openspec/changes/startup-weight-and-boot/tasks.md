@@ -2,10 +2,10 @@
 
 ## 1. Boot-Shell und Wachhund
 
-- [ ] 1.1 `app/index.html`: statische Boot-Shell (`#boot`, `#boot-text`, `#boot-retry` mit `hidden`) und `<script src="/boot.js" defer>` ergänzen; Statuszeile nicht statisch duplizieren, sondern die Ladezeile im App-Container belassen; Verifikation: `npm run dev` zeigt vor dem ersten Render „Wird geladen …“, ohne Layoutsprung danach.
-- [ ] 1.2 `app/public/boot.js` anlegen: 10-s-Timer, `window.__wedgeBooted`-Prüfung, Fehlertext + Retry, Aufräumen bei `wedge:booted`; Verifikation: Vitest (jsdom, Timer-Mock) für Abbruch bei Flag und Ersatztext bei Ablauf.
-- [ ] 1.3 `app/src/main.js`: `__wedgeBooted = true` + `wedge:booted` nach erfolgreichem `initApp`, Fehlerfläche mit Überschrift, Fehlertext (Textknoten) und „Erneut laden“ im Catch; Verifikation: Vitest mit abgelehntem `initApp` findet Fehlerfläche und Retry, kein rohes Markup.
-- [ ] 1.4 `app/src/style.css`: Boot-Zeile und Fehlerfläche im bestehenden System (keine neue Farbe, 12 px Radius, 44-px-Retry); Verifikation: Screenshot bei 390×844, Kontrast ≥4.5:1.
+- [x] 1.1 `app/index.html`: statische Boot-Shell (`#boot`, `#boot-text`, `#boot-retry` mit `hidden`) und `<script src="/boot.js" defer>` ergänzen; Statuszeile nicht statisch duplizieren, sondern die Ladezeile im App-Container belassen; Verifikation: `npm run dev` zeigt vor dem ersten Render „Wird geladen …“, ohne Layoutsprung danach.
+- [x] 1.2 `app/public/boot.js` anlegen: 10-s-Timer, `window.__wedgeBooted`-Prüfung, Fehlertext + Retry, Aufräumen bei `wedge:booted`; Verifikation: Vitest (jsdom, Timer-Mock) für Abbruch bei Flag und Ersatztext bei Ablauf.
+- [x] 1.3 `app/src/main.js`: `__wedgeBooted = true` + `wedge:booted` nach erfolgreichem `initApp`, Fehlerfläche mit Überschrift, Fehlertext (Textknoten) und „Erneut laden“ im Catch; Verifikation: Vitest mit abgelehntem `initApp` findet Fehlerfläche und Retry, kein rohes Markup.
+- [x] 1.4 `app/src/style.css`: Boot-Zeile und Fehlerfläche im bestehenden System (keine neue Farbe, 12 px Radius, 44-px-Retry); Verifikation: Screenshot bei 390×844, Kontrast ≥4.5:1.
 
 ## 2. Statuszeile
 
