@@ -1,6 +1,6 @@
 # Wedge Game
 
-Offline-first Golf-Distanztraining für das iPhone, mit Spracheingabe, Synchronisation auf einen Heimserver und später ML-gestützten Ziel-Ansagen.
+Offline-first Golf-Distanztraining für das iPhone, mit Spracheingabe, optionaler Synchronisation auf einen eigenen Server und später ML-gestützten Ziel-Ansagen.
 
 Das Projekt ist als Monorepo aufgebaut:
 
@@ -45,6 +45,71 @@ Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) �
   Fehlt varlock oder verweigert die Umgebung (z. B. nono-Sandbox) die Ausführung, probiert der Hook automatisch eine erlaubte Kopie unter `~/.cache/varlock/bin` inklusive `XDG_CONFIG_HOME` und blockiert andernfalls mit Remediation. Bewusster Einzelfall: `WEDGE_SKIP_LEAK_SCAN=1 git commit …` überspringt den Scan mit lauter Warnung.
 
 - **Agent-Skill:** Der Varlock-Skill für OpenCode liegt unter [`.opencode/skills/varlock/SKILL.md`](.opencode/skills/varlock/SKILL.md) und bringt Schema-Checkliste, CLI-Nutzung und `--agent`-Flags mit.
+
+## Funktionen
+
+- **Training:** Session mit Schläger, Distanz-Range, Modus Carry/Total und Fehlschlag-Schwelle; zufällige Ziel-Distanz per Sprachansage, Erfassung per Sprache oder Numpad, 3-Sekunden-Korrekturfenster, Undo und Session-Zusammenfassung mit Trefferquote und Ø-Abweichung (gesamt und pro Schläger).
+- **Spracheingabe:** Deutsches Vosk-Modell läuft on-device über WebAssembly; das Modell wird einmal geladen, vom Service Worker vorgehalten und funktioniert danach offline. Audio verlässt das Gerät nicht.
+- **Einstellungen:** Schlägerverwaltung, Anzeige-Einheit (Yards/Meter), Fehlschlag-Schwelle (absolut oder prozentual), Spracheingabe, Server-Sync und CSV-Export.
+- **Sync (optional, standardmäßig aus):** Auto-Sync beim App-Öffnen und am Session-Ende, manueller Sync, Verbindungstest, Keep-and-Mark und zwei Speichermodi mit Aufbewahrungsfrist. Die App bleibt ohne Sync vollständig lokal.
+- **CSV-Export:** Einzelne Session in der Zusammenfassung oder alle lokal gespeicherten Sessions in den Einstellungen – vollständig offline, ein einheitliches 16-Spalten-Schema. Zusätzlich kann die App den Server-Bestand exportieren.
+- **Offline-first PWA:** App-Shell und Sprachmodell werden precached; alle Trainingsfunktionen laufen nach dem ersten Laden auch im Flugmodus.
+
+## Bedienung
+
+### Einstellungen
+
+Die Einstellungen sind über den Button im Session-Setup erreichbar und gliedern sich in Schläger, App-Einstellungen (inklusive Sync), Datenexport und Spracheingabe. Änderungen werden erst mit **Einstellungen speichern** übernommen; ein nicht gespeicherter Entwurf bleibt bei Neu-Renders, Reloads und iOS-Tab-Restores erhalten. Unten steht der Build-Stempel.
+
+**Anzeige-Einheit.** Yards oder Meter. Gespeicherte Werte bleiben in ihrer Eingabeeinheit erhalten; umgerechnet wird nur für die Anzeige (1 Yard = 0,9144 m, gerundet auf ganze Zahlen).
+
+**Fehlschlag-Schwelle.** Default für neue Sessions, bestehend aus Modus und Wert:
+
+- `Absolut (Distanz)` erwartet eine ganze Zahl größer als 0 (Default 5 m; die Schwelle hat eine eigene Einheit und wird beim Session-Start exakt in die Session-Einheit umgerechnet).
+- `Prozentual vom Ziel` erlaubt Dezimalwerte größer als 0, z. B. `7.5` für 7,5 % der Ziel-Distanz.
+
+Ungültige Werte zeigen eine Fehlermeldung und blockieren das Speichern. Das Session-Setup befüllt Modus und Wert vor und erlaubt pro Session eine Abweichung; die Session speichert ihre Schwelle dauerhaft, spätere Änderungen der Einstellungen wirken nur auf neue Sessions.
+
+**Spracheingabe.** Der Schalter **Sprachmodell laden** lädt das Modell `Vosk de (1–250)` einmalig über `/models/`; danach liegt es im Service-Worker-Cache und die Erkennung funktioniert offline. Die Statuszeile zeigt `Wird geladen … n %`, `Bereit`, `Nicht geladen`, `Deaktiviert` oder einen Fehler. Der Download läuft im Hintergrund und aktualisiert nur diese Zeile – die übrigen Einstellungen bleiben bedienbar. Fehlt das Modell und ist der Server nicht erreichbar, nennt die App den Ausweg: die App einmal im Heimnetz öffnen, damit das Modell geladen wird.
+
+**Build-Stempel.** Unten in den Einstellungen steht `Build: <kurzer Git-HEAD> <UTC-Build-Zeit>` (`#build-stamp`), dieselbe Angabe erscheint beim Start in der Konsole (`[wedge] build …`). Damit lässt sich prüfen, ob das Gerät wirklich den zuletzt deployten Stand ausführt.
+
+### Session-Ablauf
+
+Im Setup Schläger, Distanz-Range (aus dem Schläger vorbefüllt), Modus Carry/Total und Fehlschlag-Schwelle wählen und **Session starten**. Die erste Ziel-Distanz wird per TTS angesagt; danach hört die App bei aktivierter Spracheingabe kontinuierlich zu, während das Numpad als manuelle Alternative sichtbar bleibt.
+
+Nach einem erkannten oder eingegebenen Wert läuft ein 3-Sekunden-Fenster: **Bestätigen** speichert sofort, **Korrigieren** verwirft den Entwurf und startet die Eingabe neu, Stille speichert automatisch. Anschließend wird die nächste Ziel-Distanz angesagt. **Rückgängig** löscht den letzten Schlag, **Beenden** schließt die Session ab und öffnet die Zusammenfassung. Dort lassen sich Schläge nachträglich bearbeiten oder löschen, die CSV der Session exportieren und über **Alle Sessions** die lokale Historie öffnen.
+
+### Sync
+
+Sync ist standardmäßig **aus**; ohne aktivierten Sync unternimmt die App keine Netzwerkzugriffe für den Sync und arbeitet vollständig lokal. Zum Aktivieren **Sync aktivieren**, Server-URL und **Shared Secret** eintragen und speichern.
+
+- **Server-URL:** vorbelegt mit `https://tincher.de`; Self-Hoster tragen ihre eigene URL ein. Eine leere URL bedeutet „nicht konfiguriert“. Es gibt keinen same-origin-Fallback auf `/api`; verwendet werden nur explizite `http(s)`-URLs.
+- **Secret:** der Wert von `WEDGE_SYNC_SECRET` auf dem Server (deklariert in `.env.schema`). Der Health-Endpunkt ist offen, Sync und Export sind Bearer-geschützt.
+- **Verbindung testen:** ruft `GET /api/health` auf und zeigt das Ergebnis nur in der Statuszeile. Der Test selbst speichert keine Einstellungen; ein fehlgeschlagener Test lässt alle lokalen Daten unverändert. Schlägt er fehl, bleiben URL und Secret im Formular erhalten (auch nach einem Reload); bei einem Neu-Render werden Fokus und Cursorposition nach Möglichkeit wiederhergestellt. Geprüft wird die Erreichbarkeit, nicht das Secret – ein falsches Secret fällt erst beim Sync oder Export als 401 auf. Ein erfolgreicher Test gilt als Server-Kontakt; im Modus „Minimal lokal“ kann danach die Aufbewahrung laufen.
+- **Automatisch:** beim App-Öffnen und am Session-Ende, jeweils nur wenn Sync aktiviert, das Gerät online und mindestens ein Datensatz ausstehend ist. **Jetzt synchronisieren** kontaktiert den Server auch ohne ausstehende Daten (das ist der erfolgreiche Kontakt, den die Aufbewahrung braucht). Während eines Laufs ist kein zweiter Sync möglich.
+- **Keep-and-Mark:** Der Server antwortet mit ACK-Listen; die App markiert exakt die bestätigten IDs lokal als `synced` und löscht im Sync nie Daten. Die Statuszeile zeigt ausstehende Datensätze, letzten Sync (Zeitpunkt und Anzahl) und das letzte Ergebnis. Fehler (offline, Timeout, 401, Serverfehler, ungültige Antwort) lassen alle lokalen Daten unverändert `pending`.
+- **Speichermodus:** `Lokal zuerst` (Default) behält alles dauerhaft lokal. `Minimal lokal` entfernt synced Sessions, die älter als die Aufbewahrungsfrist sind (Default 30 Tage, ganzzahlig ab 0), samt ihren Schlägen – ausschließlich nach erfolgreichem Server-Kontakt und nur bei aktiviertem Sync. Unsynced Daten werden nie automatisch entfernt; ohne Server-Kontakt passiert nichts.
+
+Serverseitig nimmt `POST /api/sync` Clubs, Sessions (inklusive Toleranzfeldern) und Schläge transaktional an. Die client-generierten IDs machen Wiederholungen idempotent; ohne konfiguriertes Secret wird jeder Sync abgelehnt (fail closed).
+
+### CSV-Export
+
+- **Einzelne Session:** Button **CSV exportieren** in der Session-Zusammenfassung; die Datei enthält genau die Schläge dieser Session (eine Session ohne Schläge ergibt eine reine Header-Datei). Dateiname: `wedge-session-<datum>.csv`, datiert nach dem Session-Start.
+- **Alle lokal gespeicherten Sessions:** Button **Alle exportieren** in den Einstellungen; eine kombinierte Datei, neueste Session zuerst. Ohne Sessions erscheint nur ein Hinweis und es wird keine Datei erzeugt. Dateiname: `wedge-all-sessions-<datum>.csv`.
+- **Offline:** Beide Exporte lesen ausschließlich aus IndexedDB und laden über Blob/Anchor herunter – kein Server beteiligt.
+
+Beide Exporte nutzen dasselbe Schema: eine Zeile pro Schlag, Session-Metadaten pro Zeile wiederholt, 16 Spalten in dieser Reihenfolge:
+
+```
+session_started, session_ended, club, mode, range_min, range_max,
+tolerance_mode, session_tolerance, tolerance_unit, shot_nr, target,
+actual, deviation, unit, within_threshold, synced
+```
+
+`target`, `actual`, `deviation` und `unit` sind exakt die gespeicherten Rohwerte in der Einheit des Schlags – ohne Umrechnung und ohne Rundung; `deviation` ist `|actual − target|`. `tolerance_mode`, `session_tolerance` und `tolerance_unit` beschreiben die session-eigene Schwelle, `within_threshold` (`yes`/`no`) wird daraus exakt berechnet und ist unabhängig von den aktuellen Einstellungen. Format: Komma-getrennt, Punkt als Dezimalzeichen, ISO-8601-Zeitstempel, UTF-8 mit Header und RFC-4180-Quoting.
+
+Der Server bietet denselben Export unter `GET /api/export` (gesamter Bestand, Sessions neueste zuerst) und `GET /api/export?session=<id>` (nur diese Session; unbekannte ID → 404). Beide verlangen `Authorization: Bearer <WEDGE_SYNC_SECRET>`; fehlendes oder falsches Secret sowie ein Server ohne konfiguriertes Secret ergeben 401 (fail closed). Die Dateien heißen `wedge-server-all-sessions-<datum>.csv` bzw. `wedge-server-session-<datum>.csv`. Bei konfiguriertem Sync (aktiviert, gültige URL, Secret) zeigt die App zusätzlich **Vom Server exportieren**; der Einzel-Export bleibt API-only.
 
 ## Entwicklung
 
@@ -136,7 +201,7 @@ curl http://localhost:8080/api/health   # {"status":"ok"}
   print(sqlite3.connect("/data/wedge.db").execute("SELECT * FROM probe").fetchall())'
   ```
 
-- **Nach Codeänderungen:** `docker compose build && docker compose up -d`; `--force-recreate` ersetzt Container, ohne das Volume zu verlieren.
+- **Nach Codeänderungen:** `docker compose up -d --build` (oder `docker compose build && docker compose up -d`). Ein `docker compose restart` startet nur die vorhandenen Container neu und **baut nichts neu** – Änderungen an App oder Server bleiben dann unsichtbar. `--force-recreate` ersetzt Container, ohne das Volume zu verlieren.
 
 **Optionaler varlock-Modus** (Schema-Validierung beim Start + Redaktion sensibler Werte in den Logs):
 
@@ -151,6 +216,19 @@ Das Override tauscht ausschließlich den Server-Entrypoint (`varlock run -- /usr
 - **Grenze des Secrets:** Das Sync-Secret liegt zur Laufzeit im Prozessspeicher (unvermeidbar für ein inbound Secret); varlock schützt es in Logs und in der Agent-Oberfläche. Dev und Prod nutzen unterschiedliche Secret-Werte.
 
 **Cloudflare-ready:** Der Stack braucht genau einen HTTP-Port. Ein späterer Cloudflare Tunnel zeigt auf `http://localhost:8080`; TLS, DNS und Access-Policies bleiben außerhalb dieses Repos.
+
+### Troubleshooting: Der Browser zeigt noch den alten Build
+
+`docker compose restart` baut nichts neu; nach Codeänderungen immer `docker compose up -d --build` verwenden (siehe oben). Ob der Browser oder die installierte PWA wirklich den neuen Stand ausführt, zeigt der Build-Stempel unten in den Einstellungen. Ohne Blick in die App prüft dieser One-Liner das ausgelieferte Index-Asset:
+
+```bash
+curl -s https://dein-server.example/ \
+  | grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' | head -n 1 \
+  | xargs -I{} curl -s "https://dein-server.example{}" \
+  | grep -oE '[0-9a-f]{7} [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z|preventScroll' | sort -u
+```
+
+Erwartet wird der aktuelle `git rev-parse --short HEAD` mit UTC-Build-Zeit; `preventScroll` bestätigt den Settings-Draft-Fix im Bundle. Fehlt beides, liefert der Edge oder Browser noch ein altes `index.html`: bei Cloudflare den Cache für `/` bzw. `index.html` purgen, die installierte PWA einmal vollständig schließen und neu öffnen (der Service Worker lädt `sw.js` mit `updateViaCache: 'none'`) und die Seite neu laden.
 
 ## Projektstruktur
 
