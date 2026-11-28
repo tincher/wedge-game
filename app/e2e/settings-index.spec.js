@@ -1,0 +1,161 @@
+import { test, expect } from '@playwright/test'
+import { installVoiceMocks, startSession } from './helpers/voiceMocks.js'
+import { openSettings, openUnit, addClub, readSettings } from './helpers/settings.js'
+
+// The settings index is the phone entry point: assert it at iPhone width.
+test.use({ viewport: { width: 390, height: 844 } })
+
+test('index shows the five groups with summary and chevron, no save button', async ({ page }) => {
+  await openSettings(page)
+
+  const rows = [
+    ['#settings-row-clubs', 'Schläger'],
+    ['#settings-row-unit', 'Einheit und Schwelle'],
+    ['#settings-row-voice', 'Spracheingabe'],
+    ['#settings-row-data', 'Daten'],
+    ['#settings-row-sync', 'Sync'],
+  ]
+
+  await expect(page.locator('.settings-row')).toHaveCount(rows.length)
+  for (const [id, label] of rows) {
+    const row = page.locator(id)
+    await expect(row).toBeVisible()
+    await expect(row.locator('.settings-row-label')).toHaveText(label)
+    // Every group answers "where am I / what is set?" without opening it.
+    await expect(row.locator('.settings-row-summary')).not.toBeEmpty()
+    await expect(row.locator('.settings-row-chevron')).toBeVisible()
+  }
+
+  // The index is a navigation screen: there is no save button.
+  await expect(page.locator('.settings-index-view button', { hasText: 'Speichern' })).toHaveCount(0)
+  // Reserved slot for build stamp / future footer content.
+  await expect(page.locator('#settings-footer')).toBeAttached()
+})
+
+test('each group row opens its own sub-screen and back returns to the index', async ({ page }) => {
+  await openSettings(page)
+
+  const screens = [
+    ['#settings-row-clubs', '.bag-view', 'Schläger'],
+    ['#settings-row-unit', '.unit-view', 'Einheit und Schwelle'],
+    ['#settings-row-voice', '.voice-view', 'Spracheingabe'],
+    ['#settings-row-data', '.data-view', 'Daten'],
+    ['#settings-row-sync', '.sync-view', 'Sync'],
+  ]
+
+  for (const [rowId, viewClass, heading] of screens) {
+    await page.click(rowId)
+    await expect(page.locator(viewClass)).toBeVisible()
+    await expect(page.locator('.settings-header h1')).toHaveText(heading)
+    // A sub-screen always returns to the index, never straight to the setup.
+    await page.click('#config-back')
+    await expect(page.locator('.settings-index-view')).toBeVisible()
+  }
+})
+
+test('the bag summary updates after adding a club', async ({ page }) => {
+  await openSettings(page)
+  await expect(page.locator('#settings-row-clubs .settings-row-summary')).toHaveText('Noch keine')
+
+  await addClub(page, { name: 'SW', min: '60', max: '110' })
+  await expect(page.locator('#settings-row-clubs')).not.toBeVisible()
+  await page.click('#config-back')
+
+  const summary = page.locator('#settings-row-clubs .settings-row-summary')
+  await expect(summary).toContainText('1')
+  await expect(summary).toContainText('60–110 yd')
+})
+
+test('back from the index returns to the setup view it was opened from', async ({ page }) => {
+  await openSettings(page)
+  await page.click('#config-back')
+
+  await expect(page.locator('.setup-view')).toBeVisible()
+  await expect(page.locator('h1')).toHaveText('Neue Session')
+})
+
+test('back from the index returns to the stats view it was opened from', async ({ page }) => {
+  await installVoiceMocks(page)
+  await openSettings(page)
+  await addClub(page, { name: 'SW', min: '60', max: '110' })
+  await startSession(page)
+  await page.click('text=Beenden')
+  await expect(page.locator('.stats-view')).toBeVisible()
+
+  await page.click('#open-config')
+  await expect(page.locator('.settings-index-view')).toBeVisible()
+  await page.click('#config-back')
+
+  await expect(page.locator('.stats-view')).toBeVisible()
+  await expect(page.locator('h1')).toHaveText('Session-Zusammenfassung')
+})
+
+test('unit and threshold autosave and report Gespeichert in a polite live region', async ({ page }) => {
+  await openSettings(page)
+  await openUnit(page)
+
+  const saved = page.locator('#unit-saved')
+  await expect(saved).toHaveAttribute('aria-live', 'polite')
+  await expect(saved).toHaveText('')
+
+  await page.selectOption('#settings-unit', 'm')
+  await expect(saved).toHaveText('Gespeichert', { timeout: 5000 })
+  await expect.poll(() => readSettings(page).then((s) => s.unit)).toBe('m')
+
+  await page.fill('#settings-threshold', '7')
+  await expect(saved).toHaveText('Gespeichert', { timeout: 5000 })
+  await expect.poll(() => readSettings(page).then((s) => s.threshold)).toBe(7)
+
+  // The index shows the saved change after navigating back.
+  await page.click('#config-back')
+  const unitSummary = page.locator('#settings-row-unit .settings-row-summary')
+  await expect(unitSummary).toContainText('Meter')
+  await expect(unitSummary).toContainText('7 m')
+})
+
+test('an invalid threshold keeps the input, shows a German error and never persists', async ({ page }) => {
+  await openSettings(page)
+  await openUnit(page)
+  const input = page.locator('#settings-threshold')
+  const error = page.locator('#settings-threshold-error')
+
+  // Empty value: the error appears after the debounce, the input keeps "".
+  await input.fill('')
+  await expect(error).toBeVisible({ timeout: 5000 })
+  await expect(error).toContainText('größer als 0')
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await expect(input).toHaveValue('')
+  await expect(input).toBeFocused()
+
+  // Zero is not a threshold either.
+  await input.fill('0')
+  await expect(error).toBeVisible()
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await expect(input).toHaveValue('0')
+  await expect(input).toBeFocused()
+
+  // Absolute thresholds are whole distances.
+  await input.fill('7.5')
+  await expect(error).toContainText('ganze Zahl')
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await expect(input).toHaveValue('7.5')
+
+  // Nothing invalid reached the store.
+  const settings = await readSettings(page)
+  expect(settings.threshold).toBe(5)
+  expect(settings.thresholdMode).toBe('absolute')
+})
+
+test('a decimal threshold is valid in percent mode and clears the error', async ({ page }) => {
+  await openSettings(page)
+  await openUnit(page)
+
+  await page.selectOption('#settings-threshold-mode', 'percent')
+  await page.fill('#settings-threshold', '7.5')
+
+  await expect(page.locator('#settings-threshold-error')).toBeHidden()
+  await expect(page.locator('#settings-threshold')).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(page.locator('#unit-saved')).toHaveText('Gespeichert', { timeout: 5000 })
+  await expect.poll(() => readSettings(page).then((s) => s.threshold)).toBe(7.5)
+  await expect.poll(() => readSettings(page).then((s) => s.thresholdMode)).toBe('percent')
+})
