@@ -34,7 +34,7 @@ Die App SHALL das Anlegen eines Schlägers mit Name und Distanz-Range (Mindest- 
 
 Die App SHALL das Bearbeiten von Name und Range eines Schlägers sowie das Löschen eines Schlägers ermöglichen. Bereits aufgezeichnete Sessions und Schläge eines gelöschten Schlägers MUST erhalten bleiben.
 
-Bearbeiten SHALL ein sichtbarer Modus sein: ein Tippen auf die Zeile öffnet ein Panel mit dem Titel „Schläger bearbeiten – <Name>“, hervorgehobener Zeile, Scroll zur Zeile, Fokus im Namensfeld und den Aktionen „Abbrechen“ und „Änderungen speichern“. Löschen SHALL eine ruhige Zeilenaktion sein (kein roter Pillen-Button); die In-App-Bestätigung nennt den Schläger und bietet Löschen/Abbrechen. Danach SHALL eine Rückgängig-Snackbar (etwa 5 s, nur im Speicher) den Schläger mit seiner ursprünglichen ID wiederherstellen, sodass Historie und Session-Bezüge erhalten bleiben.
+Bearbeiten SHALL ein sichtbarer Modus sein: ein Tippen auf die Zeile öffnet ein Panel mit dem Titel „Schläger bearbeiten – <Name>“, hervorgehobener Zeile, Scroll zur Zeile, Fokus im Namensfeld und den Aktionen „Abbrechen“ und „Änderungen speichern“. Die Aktionen SHALL je mindestens 44 px hoch und einzeilig sein (gestapelt, primäre Aktion unten und volle Breite), damit die Beschriftung bei 390 px nicht umbricht. Löschen SHALL eine ruhige Zeilenaktion sein (kein roter Pillen-Button); die In-App-Bestätigung nennt den Schläger und bietet Löschen/Abbrechen. Löschbestätigung und Bearbeitungsformular SHALL sich gegenseitig ausschließen (Öffnen der einen Aktion schließt die andere). Die Bestätigung SHALL mit Escape schließen, ohne zu löschen, und den Fokus auf den Löschen-Button der betroffenen Zeile zurückgeben. Nach dem Löschen SHALL eine Rückgängig-Snackbar (etwa 5 s, nur im Speicher) den Schläger mit seiner ursprünglichen ID wiederherstellen, sodass Historie und Session-Bezüge erhalten bleiben; nach dem Speichern eines Schlägers SHALL der Fokus auf der gespeicherten Zeile liegen.
 
 **Bearbeiten erhält die gespeicherte Einheit.** Beim Speichern eines bearbeiteten Schlägers SHALL die Distanz in der Einheit gespeichert werden, in der sie eingegeben wurde; die gespeicherten Werte eines unveränderten Schlägers MUST unverändert bleiben.
 
@@ -67,6 +67,26 @@ Bearbeiten SHALL ein sichtbarer Modus sein: ein Tippen auf die Zeile öffnet ein
 
 - **WHEN** der Nutzer eine Schlägerzeile antippt
 - **THEN** erscheint ein Panel mit Titel „Schläger bearbeiten – <Name>“, hervorgehobener Zeile, Fokus im Namensfeld und den Aktionen „Abbrechen“ und „Änderungen speichern“
+
+#### Scenario: Bearbeiten-Aktionen bleiben einzeilig
+
+- **WHEN** die Bearbeitung bei 390 px geöffnet ist
+- **THEN** sind „Abbrechen“ und „Änderungen speichern“ je mindestens 44 px hoch, ohne umbrechende Beschriftung
+
+#### Scenario: Löschen und Bearbeiten schließen sich aus
+
+- **WHEN** eine Bearbeitung offen ist und der Nutzer für einen anderen Schläger Löschen antippt
+- **THEN** schließt das Bearbeitungsformular, und nur die Bestätigung für den angetippten Schläger ist sichtbar
+
+#### Scenario: Escape bricht das Löschen ab
+
+- **WHEN** die Löschbestätigung offen ist und der Nutzer Escape drückt
+- **THEN** ist die Bestätigung geschlossen, nichts wurde gelöscht, und der Fokus liegt auf dem Löschen-Button der Zeile
+
+#### Scenario: Gespeicherter Schläger erhält den Fokus
+
+- **WHEN** der Nutzer einen Schläger anlegt oder bearbeitet und speichert
+- **THEN** liegt der Fokus auf dem Zeilen-Button des gespeicherten Schlägers
 
 #### Scenario: Rückgängig nach Löschen
 
