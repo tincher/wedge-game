@@ -60,6 +60,11 @@ const SPEAK_WATCHDOG_MS = 3500
 const SPEAK_HARD_CAP_MS = 15000
 // Undo window for a deleted club (in-memory only; a reload drops it).
 const UNDO_WINDOW_MS = 5000
+// "Wird vorbereitet …" may not last forever: without an active, installing or
+// waiting service worker after this deadline the status line reports that the
+// offline setup failed (see checkStatusDeadline). It is longer than the boot
+// wait and still terminal on screen.
+const STATUS_PENDING_TIMEOUT_MS = 15000
 // Maps a settings key to the field id whose draft is cleared after a successful
 // save. Drafts are never cleared on render or screen change – only on save.
 const SETTING_FIELD_IDS = {
@@ -107,6 +112,10 @@ export async function initApp(container) {
     historyStats: null,
     error: null,
     syncError: null,
+    // Every new error occurrence gets its own sequence number, so a dismissed
+    // banner stays dismissed for that message but a new one appears again.
+    errorSeq: 0,
+    dismissedError: null,
     pendingCount: 0,
     syncTestResult: null,
     syncResult: null,
@@ -121,6 +130,10 @@ export async function initApp(container) {
     // === null even while the worker is active and serving requests; the
     // registration itself is the reliable signal there.
     swReady: false,
+    // Set when the service-worker registration rejects or never reaches an
+    // active/installing/waiting state: the status line stops claiming that
+    // offline use is being prepared.
+    swFailed: false,
   }
 
   let confirmTimer = null
@@ -130,6 +143,12 @@ export async function initApp(container) {
   let isSpeaking = false
   let speakWatchdog = null
   let speakHardCap = null
+  // The status bar is created once and re-attached on every render, so a
+  // screen change never rebuilds (and re-announces) the live region.
+  let statusRefs = null
+  let statusDeadline = null
+  // The currently mounted error banner and the message occurrence it shows.
+  let bannerRefs = null
   // Generation counter so only the latest announcement starts the confirm
   // countdown (a newer input while an announcement is still playing wins).
   let announceGeneration = 0
@@ -505,14 +524,22 @@ export async function initApp(container) {
     state.syncing = true
     state.syncResult = null
     state.syncError = null
+    // A fresh attempt is a fresh occurrence: an earlier dismissal must not
+    // swallow its result.
+    state.dismissedError = null
     if (state.view === 'config') render()
 
     try {
       const result = await syncNow()
       state.syncResult = result
-      state.syncError = result.status === 'error' ? result.message : null
+      if (result.status === 'error') {
+        setSyncError(result.message)
+      } else {
+        state.syncError = null
+        state.dismissedError = null
+      }
     } catch (error) {
-      state.syncError = error instanceof Error ? error.message : String(error)
+      setSyncError(error instanceof Error ? error.message : String(error))
     } finally {
       state.syncing = false
       state.settings = await getSettings()
@@ -557,7 +584,13 @@ export async function initApp(container) {
 
   function setError(message) {
     state.error = message
+    state.errorSeq += 1
     console.error(message)
+  }
+
+  function setSyncError(message) {
+    state.syncError = message
+    state.errorSeq += 1
   }
 
   function clearError() {
@@ -575,6 +608,11 @@ export async function initApp(container) {
     }
   }
 
+  /**
+   * The visible status is a statement about the app, never about its
+   * initialization. The failed state only exists online – offline already has
+   * its own honest sentence.
+   */
   function getStatusInfo() {
     const online = navigator.onLine
     const swActive = state.swReady || Boolean(navigator.serviceWorker?.controller)
@@ -584,33 +622,257 @@ export async function initApp(container) {
     if (swActive) {
       return { className: 'status-bar ready', text: 'Offline-fähig' }
     }
+    if (state.swFailed) {
+      return {
+        className: 'status-bar failed',
+        text: 'Offline-Modus konnte nicht eingerichtet werden.',
+        hint: 'Die App funktioniert weiter, ist aber nicht offline verfügbar.',
+        retry: 'Erneut versuchen',
+      }
+    }
     return { className: 'status-bar pending', text: 'Wird vorbereitet …' }
   }
 
-  function renderStatus() {
+  /** Writes text only when it actually changes (no needless live-region churn). */
+  function setNodeText(node, value) {
+    if (node.textContent !== value) node.textContent = value
+  }
+
+  /**
+   * Builds the status node exactly once. The text, the hint and the retry
+   * action are held by reference: patching in place is what keeps the live
+   * region stable across renders and screen changes.
+   */
+  function createStatusBar() {
+    const root = document.createElement('div')
+    root.setAttribute('role', 'status')
+    root.setAttribute('aria-live', 'polite')
+
+    const text = document.createElement('p')
+    text.className = 'status-bar-text'
+
+    const hint = document.createElement('p')
+    hint.className = 'status-bar-hint'
+    hint.hidden = true
+
+    const retry = document.createElement('button')
+    retry.type = 'button'
+    retry.className = 'btn btn-secondary status-bar-retry'
+    retry.hidden = true
+    retry.addEventListener('click', retryOfflineSetup)
+
+    root.appendChild(text)
+    root.appendChild(hint)
+    root.appendChild(retry)
+
+    return { root, text, hint, retry }
+  }
+
+  function applyStatus() {
+    if (!statusRefs) return
     const info = getStatusInfo()
-    const status = document.createElement('div')
-    status.className = info.className
-    status.setAttribute('role', 'status')
-    status.setAttribute('aria-live', 'polite')
-    status.textContent = info.text
-    return status
+    if (statusRefs.root.className !== info.className) {
+      statusRefs.root.className = info.className
+    }
+    setNodeText(statusRefs.text, info.text)
+
+    const hint = info.hint ?? ''
+    setNodeText(statusRefs.hint, hint)
+    if (statusRefs.hint.hidden !== !hint) statusRefs.hint.hidden = !hint
+
+    setNodeText(statusRefs.retry, info.retry ?? 'Erneut versuchen')
+    if (statusRefs.retry.hidden !== !info.retry) statusRefs.retry.hidden = !info.retry
+  }
+
+  function ensureStatusBar() {
+    if (!statusRefs) statusRefs = createStatusBar()
+    applyStatus()
+    return statusRefs.root
   }
 
   /**
    * Updates the status bar in place. Connectivity/service-worker changes must
    * not re-render the whole app: a full render while the user is typing on the
-   * numpad would discard the transient input draft.
+   * numpad would discard the transient input draft. Before the first render
+   * there is nothing to patch – the render that follows reads the current
+   * state anyway.
    */
   function updateStatusBar() {
-    const existing = container.querySelector?.('.status-bar')
-    if (!existing) {
-      render()
+    applyStatus()
+  }
+
+  function clearStatusDeadline() {
+    if (statusDeadline !== null) {
+      clearTimeout(statusDeadline)
+      statusDeadline = null
+    }
+  }
+
+  function armStatusDeadline() {
+    if (statusDeadline !== null) return
+    statusDeadline = setTimeout(checkStatusDeadline, STATUS_PENDING_TIMEOUT_MS)
+  }
+
+  /**
+   * After 15 s "Wird vorbereitet …" must either be true or end. An installing
+   * or waiting registration keeps the promise alive and re-arms the check; no
+   * registration at all ends in the honest failure state.
+   */
+  async function checkStatusDeadline() {
+    statusDeadline = null
+    if (state.swReady || state.swFailed) return
+    if (!navigator.onLine) return
+    if (!('serviceWorker' in navigator)) {
+      markSwFailed()
       return
     }
-    const info = getStatusInfo()
-    existing.className = info.className
-    existing.textContent = info.text
+    let registration = null
+    try {
+      registration = await navigator.serviceWorker.getRegistration?.()
+    } catch {
+      registration = null
+    }
+    if (registration?.active) {
+      markSwReady()
+      return
+    }
+    if (registration?.installing || registration?.waiting) {
+      armStatusDeadline()
+      return
+    }
+    markSwFailed()
+  }
+
+  function markSwReady() {
+    state.swFailed = false
+    clearStatusDeadline()
+    if (state.swReady) {
+      updateStatusBar()
+      return
+    }
+    state.swReady = true
+    updateStatusBar()
+  }
+
+  function markSwFailed() {
+    clearStatusDeadline()
+    if (state.swReady) {
+      updateStatusBar()
+      return
+    }
+    state.swFailed = true
+    updateStatusBar()
+  }
+
+  /**
+   * The retry of the failed offline setup: back to the preparation state, a
+   * fresh deadline and a fresh registration attempt.
+   */
+  function retryOfflineSetup() {
+    state.swFailed = false
+    applyStatus()
+    armStatusDeadline()
+    registerServiceWorker()
+  }
+
+  /**
+   * Registers the worker and observes the whole promise: a rejected
+   * registration or a rejecting `ready` is the state the status line reports.
+   * updateViaCache: 'none' makes iOS fetch sw.js (and its imports) bypassing
+   * the HTTP cache on every update check.
+   */
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+      .then(() => navigator.serviceWorker.ready)
+      .then(() => markSwReady())
+      .catch((error) => {
+        console.error('[sw] registration failed:', error)
+        markSwFailed()
+      })
+  }
+
+  /**
+   * Banners are patched in place: a render with the same message keeps the
+   * existing node (no second `role="alert"`), a new occurrence inserts one.
+   * Severity follows the kind: a pure sync failure keeps the data locally and
+   * is a calm hint (neutral surface, amber accent); data/load errors keep the
+   * danger surface.
+   */
+  function renderErrorBanner() {
+    const message = state.error ?? state.syncError
+    if (!message) {
+      bannerRefs = null
+      return null
+    }
+    const kind = state.error ? 'danger' : 'sync'
+    const seq = state.errorSeq
+    if (state.dismissedError === seq) return null
+    if (bannerRefs && bannerRefs.seq === seq) return bannerRefs.root
+
+    const root = document.createElement('div')
+    root.className = kind === 'sync' ? 'error-banner error-banner-sync' : 'error-banner'
+    root.setAttribute('role', 'alert')
+
+    if (kind !== 'sync') {
+      root.textContent = message
+      bannerRefs = { root, seq, kind }
+      return root
+    }
+
+    const text = document.createElement('p')
+    text.className = 'error-banner-message'
+    text.textContent = message
+
+    const actions = document.createElement('div')
+    actions.className = 'error-banner-actions'
+
+    if (state.settings?.syncEnabled) {
+      const retry = document.createElement('button')
+      retry.type = 'button'
+      retry.id = 'error-banner-retry'
+      retry.className = 'btn btn-secondary error-banner-action'
+      retry.textContent = 'Erneut synchronisieren'
+      retry.addEventListener('click', handleRetrySync)
+      actions.appendChild(retry)
+    }
+
+    const dismiss = document.createElement('button')
+    dismiss.type = 'button'
+    dismiss.id = 'error-banner-dismiss'
+    dismiss.className = 'btn btn-secondary error-banner-action'
+    dismiss.textContent = 'Schließen'
+    dismiss.setAttribute('aria-label', 'Hinweis schließen')
+    dismiss.addEventListener('click', () => handleDismissError(seq))
+    actions.appendChild(dismiss)
+
+    root.appendChild(text)
+    root.appendChild(actions)
+    bannerRefs = { root, seq, kind }
+    return root
+  }
+
+  /**
+   * Dismiss hides exactly the occurrence that is on screen. The error state
+   * itself stays (a sync status still reads it); a later occurrence has a new
+   * sequence number and appears again.
+   */
+  function handleDismissError(seq) {
+    if (!bannerRefs || bannerRefs.seq !== seq) return
+    state.dismissedError = seq
+    const root = bannerRefs.root
+    bannerRefs = null
+    if (typeof root.remove === 'function') {
+      root.remove()
+    } else if (root.parentNode?.removeChild) {
+      root.parentNode.removeChild(root)
+    }
+  }
+
+  function handleRetrySync() {
+    state.dismissedError = null
+    void maybeAutoSync({ force: true })
   }
 
   /**
@@ -738,14 +1000,10 @@ export async function initApp(container) {
     // primary action stays above the fold while only the numpad region
     // scrolls (see .app-session in style.css).
     container.classList?.toggle?.('app-session', state.view === 'session')
-    container.appendChild(renderStatus())
+    container.appendChild(ensureStatusBar())
 
-    if (state.error || state.syncError) {
-      const banner = document.createElement('div')
-      banner.className = 'error-banner'
-      banner.textContent = state.error ?? state.syncError
-      container.appendChild(banner)
-    }
+    const banner = renderErrorBanner()
+    if (banner) container.appendChild(banner)
 
     if (state.view === 'config') {
       container.appendChild(
@@ -1633,7 +1891,10 @@ export async function initApp(container) {
     return false
   }
 
-  window.addEventListener('online', updateStatusBar)
+  window.addEventListener('online', () => {
+    updateStatusBar()
+    if (!state.swReady && !state.swFailed) armStatusDeadline()
+  })
   window.addEventListener('offline', updateStatusBar)
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('controllerchange', updateStatusBar)
@@ -1647,19 +1908,20 @@ export async function initApp(container) {
         window.location.reload()
       }
     })
-    // Mark the app as offline-ready as soon as a worker is active – via the
-    // registration, not just via .controller (which iOS often leaves null).
-    const markSwReady = () => {
-      if (!state.swReady) {
-        state.swReady = true
-        updateStatusBar()
-      }
-    }
+    // A reload can meet an existing registration: active means offline-ready,
+    // installing/waiting means preparation is genuinely still running.
     navigator.serviceWorker.getRegistration?.().then((reg) => {
-      if (reg?.active || reg?.installing || reg?.waiting) markSwReady()
+      if (reg?.active) markSwReady()
+      else if (reg?.installing || reg?.waiting) armStatusDeadline()
     }).catch(() => {})
-    navigator.serviceWorker.ready?.then(markSwReady).catch(() => {})
+    // Registering here (not in main.js) is what lets the status line see a
+    // rejected registration immediately: it owns the failed state and the
+    // retry action.
+    registerServiceWorker()
   }
+  // Without an active worker the preparation claim is time-boxed (see
+  // checkStatusDeadline) – also when the browser has no service worker at all.
+  armStatusDeadline()
 
   await loadData()
   // Auto-close orphaned sessions before the first route is applied, so a

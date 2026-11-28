@@ -128,7 +128,9 @@ export async function testConnection({ serverUrl, syncSecret } = {}) {
 
 function describeError(error, responseStatus) {
   if (responseStatus === 401 || responseStatus === 403) {
-    return 'Sync abgelehnt (401): Server-URL und Secret prüfen. Daten bleiben lokal.'
+    // No HTTP code in the lead: the action is the message (app-startup,
+    // "Sync-Fehler ist ein ruhiger, schließbarer Hinweis").
+    return 'Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.'
   }
   if (responseStatus) {
     return `Serverfehler (HTTP ${responseStatus}). Daten bleiben lokal.`
