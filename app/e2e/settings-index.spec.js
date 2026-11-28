@@ -160,6 +160,19 @@ test('a decimal threshold is valid in percent mode and clears the error', async 
   await expect.poll(() => readSettings(page).then((s) => s.thresholdMode)).toBe('percent')
 })
 
+test('the threshold names its stored unit and shows the equivalent in the display unit', async ({ page }) => {
+  await openSettings(page)
+  await openUnit(page)
+
+  await expect(page.locator('#settings-threshold-label')).toHaveText('Fehlschlag-Schwelle (Meter)')
+  await expect(page.locator('#settings-threshold-hint')).toContainText('Metern')
+  await expect(page.locator('#settings-threshold-converted')).toHaveText('Entspricht etwa 5,5 yd.')
+
+  await page.selectOption('#settings-threshold-mode', 'percent')
+  await expect(page.locator('#settings-threshold-label')).toHaveText('Fehlschlag-Schwelle (%)')
+  await expect(page.locator('#settings-threshold-converted')).toBeHidden()
+})
+
 test('the header keeps one height and a centred title on every settings screen', async ({ page }) => {
   await openSettings(page)
 

@@ -1,4 +1,4 @@
-import { displayValue } from '../logic/units.js'
+import { convert, displayValue } from '../logic/units.js'
 import { normalizeServerUrl } from '../sync/syncService.js'
 import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceInput.js'
 import { getBuildStamp } from '../buildInfo.js'
@@ -66,17 +66,56 @@ export function getSyncStatusText({ pendingCount = 0, settings, syncResult } = {
 }
 
 const UNIT_LABELS = { yd: 'Yards', m: 'Meter' }
+// Dative form for hint sentences ("in Metern gespeichert").
+const UNIT_LABELS_DATIVE = { yd: 'Yards', m: 'Metern' }
 const AUTOSAVE_DEBOUNCE_MS = 400
 
 function unitLabel(unit) {
   return UNIT_LABELS[unit] ?? unit
 }
 
+function unitLabelDative(unit) {
+  return UNIT_LABELS_DATIVE[unit] ?? unitLabel(unit)
+}
+
+function formatDistance(value) {
+  return new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(value)
+}
+
 function thresholdSummary(settings) {
   const mode = settings?.thresholdMode ?? 'absolute'
   const threshold = settings?.threshold ?? 5
   const thresholdUnit = settings?.thresholdUnit ?? 'm'
-  return mode === 'percent' ? `${threshold} %` : `${threshold} ${thresholdUnit}`
+  // The index names the display unit and the tolerance separately, so
+  // "Yards · 5 m" no longer reads as a contradiction.
+  return mode === 'percent' ? `Toleranz ${threshold} %` : `Toleranz ${threshold} ${thresholdUnit}`
+}
+
+/**
+ * Hint under the threshold field. The absolute value is stored in
+ * `thresholdUnit` (session-tolerance semantics, never changed here); the hint
+ * says so explicitly instead of labelling a metre value under a yards screen.
+ */
+export function thresholdHintText({ mode, thresholdUnit, unit }) {
+  if (mode === 'percent') {
+    return 'Gilt als Default für neue Sessions. Prozentual als Anteil der Ziel-Distanz.'
+  }
+  if (thresholdUnit === unit) {
+    return `Gilt als Default für neue Sessions. Absolut in ${unitLabelDative(thresholdUnit)} – wie deine Anzeige-Einheit.`
+  }
+  return `Gilt als Default für neue Sessions. Absolut in ${unitLabelDative(thresholdUnit)} gespeichert; Anzeige-Einheit ist ${unitLabel(unit)}.`
+}
+
+/**
+ * Rounded equivalent of the absolute threshold in the active display unit.
+ * Display-only: nothing is converted or written back, sessions still convert
+ * the exact stored value themselves.
+ */
+export function thresholdConvertedText({ mode, threshold, thresholdUnit, unit }) {
+  if (mode === 'percent' || thresholdUnit === unit) return ''
+  const value = Number(threshold)
+  if (!Number.isFinite(value) || value <= 0) return ''
+  return `Entspricht etwa ${formatDistance(convert(value, thresholdUnit, unit))} ${unit}.`
 }
 
 /* ------------------------------------------------------------------ */
@@ -279,10 +318,11 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
         <option value="percent" ${isPercent ? 'selected' : ''}>Prozentual vom Ziel</option>
       </select>
 
-      <label for="settings-threshold" id="settings-threshold-label">Fehlschlag-Schwelle (${isPercent ? '%' : thresholdUnit})</label>
-      <input id="settings-threshold" type="number" inputmode="${isPercent ? 'decimal' : 'numeric'}" min="${isPercent ? '0.1' : '1'}" step="${isPercent ? 'any' : '1'}" value="${threshold}" aria-describedby="settings-threshold-error">
+      <label for="settings-threshold" id="settings-threshold-label">Fehlschlag-Schwelle (${isPercent ? '%' : unitLabel(thresholdUnit)})</label>
+      <input id="settings-threshold" type="number" inputmode="${isPercent ? 'decimal' : 'numeric'}" min="${isPercent ? '0.1' : '1'}" step="${isPercent ? 'any' : '1'}" value="${threshold}" aria-describedby="settings-threshold-error settings-threshold-hint">
       <p class="error hidden" id="settings-threshold-error">Die absolute Schwelle muss eine ganze Zahl größer als 0 sein.</p>
-      <p class="hint">Gilt als Default für neue Sessions. Absolut in ${thresholdUnit}, prozentual als Anteil vom Ziel.</p>
+      <p class="hint" id="settings-threshold-hint"></p>
+      <p class="hint" id="settings-threshold-converted"></p>
       <p class="saved-feedback" id="unit-saved" role="status" aria-live="polite"></p>
     </form>
   `
@@ -291,10 +331,30 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
   const modeSelect = el.querySelector('#settings-threshold-mode')
   const thresholdInput = el.querySelector('#settings-threshold')
   const thresholdLabel = el.querySelector('#settings-threshold-label')
+  const thresholdHint = el.querySelector('#settings-threshold-hint')
+  const thresholdConverted = el.querySelector('#settings-threshold-converted')
   const thresholdError = el.querySelector('#settings-threshold-error')
   const savedEl = el.querySelector('#unit-saved')
 
   const setSaved = (text) => { savedEl.textContent = text }
+
+  function refreshThresholdCopy() {
+    const percent = modeSelect.value === 'percent'
+    const displayUnit = unitSelect.value || unit
+    thresholdLabel.textContent = `Fehlschlag-Schwelle (${percent ? '%' : unitLabel(thresholdUnit)})`
+    thresholdHint.textContent = thresholdHintText({
+      mode: modeSelect.value,
+      thresholdUnit,
+      unit: displayUnit,
+    })
+    thresholdConverted.textContent = thresholdConvertedText({
+      mode: modeSelect.value,
+      threshold: thresholdInput.value,
+      thresholdUnit,
+      unit: displayUnit,
+    })
+    thresholdConverted.classList.toggle('hidden', thresholdConverted.textContent === '')
+  }
 
   function validateThreshold() {
     const mode = modeSelect.value
@@ -348,6 +408,8 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
 
   let unitTimer = null
   unitSelect.addEventListener('change', () => {
+    // The hint names the active display unit and its converted equivalent.
+    refreshThresholdCopy()
     setSaved('')
     clearTimeout(unitTimer)
     unitTimer = setTimeout(() => {
@@ -361,14 +423,17 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
 
   modeSelect.addEventListener('change', () => {
     const percent = modeSelect.value === 'percent'
-    thresholdLabel.textContent = `Fehlschlag-Schwelle (${percent ? '%' : thresholdUnit})`
     thresholdInput.inputMode = percent ? 'decimal' : 'numeric'
     thresholdInput.min = percent ? '0.1' : '1'
     thresholdInput.step = percent ? 'any' : '1'
+    refreshThresholdCopy()
     scheduleThresholdSave()
   })
 
-  thresholdInput.addEventListener('input', scheduleThresholdSave)
+  thresholdInput.addEventListener('input', () => {
+    refreshThresholdCopy()
+    scheduleThresholdSave()
+  })
 
   // app.js calls this after restoring a draft so an invalid restored value
   // shows its error again without scheduling a save.
@@ -377,6 +442,9 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
     if (!result.ok) showThresholdError(result.error)
     else clearThresholdError()
   }
+
+  // Initial copy (label, stored-unit hint, converted equivalent).
+  refreshThresholdCopy()
 
   wireBack(el, onBack)
   return el

@@ -6,6 +6,8 @@ import {
   syncValuesDiffer,
   hasSyncDraft,
   refreshSwitchStates,
+  thresholdHintText,
+  thresholdConvertedText,
 } from './configView.js'
 
 const baseSettings = {
@@ -124,11 +126,23 @@ describe('unit threshold screen (autosave + validation gate)', () => {
     return render({ screen: 'unit', ...overrides })
   }
 
-  it('pre-fills mode and value and shows the unit in absolute mode', () => {
+  it('pre-fills mode and value and spells the stored unit out', () => {
     const el = renderUnit()
     expect(el.querySelector('#settings-threshold-mode').value).toBe('absolute')
     expect(el.querySelector('#settings-threshold').value).toBe('5')
-    expect(el.querySelector('#settings-threshold-label').textContent).toContain('(m)')
+    expect(el.querySelector('#settings-threshold-label').textContent).toBe('Fehlschlag-Schwelle (Meter)')
+    expect(el.querySelector('#settings-threshold-hint').textContent).toContain('Metern')
+    expect(el.querySelector('#settings-threshold-hint').textContent).not.toContain('Absolut in m,')
+    // Yards display vs metre setting: the equivalent is disclosed, not relabelled.
+    expect(el.querySelector('#settings-threshold-converted').textContent).toBe('Entspricht etwa 5,5 yd.')
+    expect(el.querySelector('#settings-threshold-converted').classList.contains('hidden')).toBe(false)
+  })
+
+  it('explains metre = display unit without a converted line', () => {
+    const el = renderUnit({ settings: { ...baseSettings, unit: 'm' } })
+    expect(el.querySelector('#settings-threshold-hint').textContent).toContain('wie deine Anzeige-Einheit')
+    expect(el.querySelector('#settings-threshold-converted').textContent).toBe('')
+    expect(el.querySelector('#settings-threshold-converted').classList.contains('hidden')).toBe(true)
   })
 
   it('shows percent and allows decimals in percent mode', () => {
@@ -230,6 +244,34 @@ describe('unit threshold screen (autosave + validation gate)', () => {
     vi.advanceTimersByTime(400)
 
     expect(onAutosaveSettings).toHaveBeenCalledWith({ unit: 'm' })
+  })
+})
+
+describe('threshold grammar', () => {
+  it('names the stored unit and the display unit without changing the value', () => {
+    expect(thresholdHintText({ mode: 'absolute', thresholdUnit: 'm', unit: 'yd' })).toContain(
+      'Absolut in Metern gespeichert'
+    )
+    expect(thresholdHintText({ mode: 'absolute', thresholdUnit: 'm', unit: 'yd' })).toContain(
+      'Anzeige-Einheit ist Yards'
+    )
+    expect(thresholdHintText({ mode: 'absolute', thresholdUnit: 'yd', unit: 'yd' })).toContain(
+      'wie deine Anzeige-Einheit'
+    )
+    expect(thresholdHintText({ mode: 'percent', thresholdUnit: 'm', unit: 'yd' })).toBe(
+      'Gilt als Default für neue Sessions. Prozentual als Anteil der Ziel-Distanz.'
+    )
+    expect(thresholdConvertedText({ mode: 'percent', threshold: 7.5, thresholdUnit: 'm', unit: 'yd' })).toBe('')
+    expect(thresholdConvertedText({ mode: 'absolute', threshold: 7, thresholdUnit: 'm', unit: 'yd' })).toBe(
+      'Entspricht etwa 7,7 yd.'
+    )
+  })
+
+  it('separates display unit and tolerance in the index summary', () => {
+    const el = render()
+    expect(el.querySelector('#settings-row-unit .settings-row-summary').textContent).toBe(
+      'Yards · Toleranz 5 m'
+    )
   })
 })
 
