@@ -2,6 +2,24 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
+import { execSync } from 'child_process'
+
+// Build stamp: short git HEAD + UTC build time, baked into the bundle. The
+// settings footer shows it, so a device that still runs an old precached shell
+// can be recognised in one glance (see src/buildInfo.js).
+function readGitHead() {
+  try {
+    return execSync('git rev-parse --short HEAD', {
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .toString()
+      .trim()
+  } catch {
+    return 'unknown'
+  }
+}
+
+const buildStamp = `${readGitHead()} ${new Date().toISOString()}`
 
 const useHttps = process.env.HTTPS === 'true'
 function loadCert(file) {
@@ -23,6 +41,9 @@ function loadCert(file) {
 process.env.BROWSERSLIST = process.env.BROWSERSLIST || '>= 0.5%, last 2 versions, not dead'
 
 export default defineConfig({
+  define: {
+    __WEDGE_BUILD__: JSON.stringify(buildStamp),
+  },
   server: useHttps
     ? {
         https: {

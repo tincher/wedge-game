@@ -1,5 +1,10 @@
 import './style.css'
 import { initApp } from './ui/app.js'
+import { getBuildStamp } from './buildInfo.js'
+
+// One line on init so a remote/tethered console immediately shows which build
+// is running (see src/buildInfo.js and the stamp in the settings footer).
+console.log(`[wedge] build ${getBuildStamp()}`)
 
 // Register the service worker ourselves instead of relying on the generated
 // registerSW.js: updateViaCache: 'none' makes iOS fetch sw.js (and its
