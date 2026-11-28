@@ -1,0 +1,303 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T00:20:00Z",
+  "title": "Design System: Wedge Game",
+  "extensions": {
+    "colorMeta": {
+      "peat-night": {
+        "role": "neutral",
+        "displayName": "Peat Night",
+        "canonical": "#111827",
+        "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#4b5563", "#6b7280", "#9ca3af", "#f3f4f6"]
+      },
+      "night-turf": {
+        "role": "neutral",
+        "displayName": "Night Turf",
+        "canonical": "#1f2937",
+        "tonalRamp": ["#111827", "#1f2937", "#374151", "#4b5563", "#6b7280", "#9ca3af", "#d1d5db", "#f9fafb"]
+      },
+      "rope-line": {
+        "role": "neutral",
+        "displayName": "Rope Line",
+        "canonical": "#374151",
+        "tonalRamp": ["#111827", "#1f2937", "#374151", "#4b5563", "#6b7280", "#9ca3af", "#d1d5db", "#e5e7eb"]
+      },
+      "chalk-dust": {
+        "role": "neutral",
+        "displayName": "Chalk Dust",
+        "canonical": "#e5e7eb",
+        "tonalRamp": ["#1f2937", "#374151", "#6b7280", "#9ca3af", "#d1d5db", "#e5e7eb", "#f3f4f6", "#f9fafb"]
+      },
+      "floodlight-white": {
+        "role": "neutral",
+        "displayName": "Floodlight White",
+        "canonical": "#f3f4f6",
+        "tonalRamp": ["#374151", "#4b5563", "#6b7280", "#9ca3af", "#d1d5db", "#e5e7eb", "#f3f4f6", "#ffffff"]
+      },
+      "flag-shadow": {
+        "role": "neutral",
+        "displayName": "Flag Shadow",
+        "canonical": "#9ca3af",
+        "tonalRamp": ["#111827", "#374151", "#6b7280", "#9ca3af", "#d1d5db", "#e5e7eb", "#f3f4f6", "#ffffff"]
+      },
+      "distant-pin": {
+        "role": "neutral",
+        "displayName": "Distant Pin",
+        "canonical": "#6b7280",
+        "tonalRamp": ["#030712", "#1f2937", "#4b5563", "#6b7280", "#9ca3af", "#d1d5db", "#e5e7eb", "#f9fafb"]
+      },
+      "floodlit-green": {
+        "role": "primary",
+        "displayName": "Floodlit Green",
+        "canonical": "#16a34a",
+        "tonalRamp": ["#052e16", "#14532d", "#15803d", "#16a34a", "#22c55e", "#4ade80", "#86efac", "#dcfce7"]
+      },
+      "floodlit-green-deep": {
+        "role": "primary",
+        "displayName": "Floodlit Green Deep",
+        "canonical": "#15803d",
+        "tonalRamp": ["#052e16", "#14532d", "#15803d", "#16a34a", "#22c55e", "#4ade80", "#bbf7d0", "#f0fdf4"]
+      },
+      "sight-green": {
+        "role": "primary",
+        "displayName": "Sight Green",
+        "canonical": "#4ade80",
+        "tonalRamp": ["#052e16", "#166534", "#15803d", "#22c55e", "#4ade80", "#86efac", "#bbf7d0", "#f0fdf4"]
+      },
+      "penalty-red": {
+        "role": "tertiary",
+        "displayName": "Penalty Red",
+        "canonical": "#ef4444",
+        "tonalRamp": ["#450a0a", "#7f1d1d", "#b91c1c", "#dc2626", "#ef4444", "#f87171", "#fca5a5", "#fee2e2"]
+      },
+      "penalty-red-deep": {
+        "role": "tertiary",
+        "displayName": "Penalty Red Deep",
+        "canonical": "#dc2626",
+        "tonalRamp": ["#450a0a", "#7f1d1d", "#b91c1c", "#dc2626", "#ef4444", "#f87171", "#fecaca", "#fef2f2"]
+      },
+      "marshal-amber": {
+        "role": "tertiary",
+        "displayName": "Marshal Amber",
+        "canonical": "#f59e0b",
+        "tonalRamp": ["#451a03", "#78350f", "#b45309", "#d97706", "#f59e0b", "#fbbf24", "#fcd34d", "#fef3c7"]
+      },
+      "dusk-chrome": {
+        "role": "neutral",
+        "displayName": "Dusk Chrome",
+        "canonical": "#1a1a1a",
+        "tonalRamp": ["#0a0a0a", "#1a1a1a", "#262626", "#404040", "#525252", "#737373", "#a3a3a3", "#e5e5e5"]
+      },
+      "on-accent": {
+        "role": "neutral",
+        "displayName": "On Accent",
+        "canonical": "#ffffff",
+        "tonalRamp": ["#1f2937", "#374151", "#6b7280", "#9ca3af", "#d1d5db", "#e5e7eb", "#f3f4f6", "#ffffff"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Distance Display",
+        "purpose": "Ziel- und Ist-Distanz im Session-Flow; 5rem/700, immer mit Einheit in 1.5rem."
+      },
+      "title": {
+        "displayName": "Screen Title",
+        "purpose": "Bildschirmtitel und Beschriftung großer Aktionsbuttons."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Fließtext, Formularwerte und Buttonbeschriftung; 1rem verhindert iOS-Zoom."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Formularlabels, Hinweise, Fehlermeldungen, Metazeilen."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Statusleiste, Kartenlabels, Tabellenköpfe; tabular-nums für laufende Zahlen."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "state-transition",
+        "value": "background-color 0.15s, transform 0.05s",
+        "purpose": "Einziger Übergang im System: Farbe weich, Druck hart."
+      },
+      {
+        "name": "press",
+        "value": "transform: scale(0.98)",
+        "purpose": "Druck-Feedback auf jedem Button; ersetzt Hover-Animationen."
+      },
+      {
+        "name": "listening-pulse",
+        "value": "pulse 1.2s ease-in-out infinite; opacity 1 → 0.7 → 1",
+        "purpose": "Einzige Endlos-Animation; markiert die laufende Sprachaufnahme."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "app-column-max",
+        "value": "480px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Die eine Handlung der Ansicht; Flutlicht-Grün auf Weiß.",
+      "html": "<button class=\"ds-btn-primary\">Speichern</button>",
+      "css": ".ds-btn-primary { appearance: none; border: none; border-radius: 10px; padding: 12px 16px; font: 500 1rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--accent, #16a34a); color: #fff; cursor: pointer; transition: background-color 0.15s, transform 0.05s; width: 100%; } .ds-btn-primary:hover { background: var(--accent-hover, #15803d); } .ds-btn-primary:active { transform: scale(0.98); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent-text, #4ade80); outline-offset: 2px; } .ds-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Large Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary-large",
+      "description": "Vollbreiter Abschluss einer Ansicht: „Session starten“, „Weiter“, „Bestätigen“.",
+      "html": "<button class=\"ds-btn-large\">Session starten</button>",
+      "css": ".ds-btn-large { appearance: none; border: none; border-radius: 14px; padding: 18px 24px; font: 500 1.25rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--accent, #16a34a); color: #fff; cursor: pointer; transition: background-color 0.15s, transform 0.05s; width: 100%; } .ds-btn-large:hover { background: var(--accent-hover, #15803d); } .ds-btn-large:active { transform: scale(0.98); } .ds-btn-large:focus-visible { outline: 2px solid var(--accent-text, #4ade80); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Alternative zur Primärhandlung: Zurück, Korrigieren, Rückgängig, Sessions, Einstellungen.",
+      "html": "<button class=\"ds-btn-secondary\">← Zurück</button>",
+      "css": ".ds-btn-secondary { appearance: none; border: 1px solid var(--border, #374151); border-radius: 10px; padding: 12px 16px; font: 500 1rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--surface, #1f2937); color: var(--text, #e5e7eb); cursor: pointer; transition: background-color 0.15s, transform 0.05s; } .ds-btn-secondary:hover { background: var(--border, #374151); } .ds-btn-secondary:active { transform: scale(0.98); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--accent-text, #4ade80); outline-offset: 2px; } .ds-btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Small Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Löschen in Listen und Tabellen; Penalty Rot nur für Zerstörendes.",
+      "html": "<button class=\"ds-btn-danger\">Löschen</button>",
+      "css": ".ds-btn-danger { appearance: none; border: none; border-radius: 10px; padding: 8px 12px; font: 500 0.875rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--danger, #ef4444); color: #fff; cursor: pointer; transition: background-color 0.15s, transform 0.05s; } .ds-btn-danger:hover { background: var(--danger-hover, #dc2626); } .ds-btn-danger:active { transform: scale(0.98); } .ds-btn-danger:focus-visible { outline: 2px solid var(--accent-text, #4ade80); outline-offset: 2px; }"
+    },
+    {
+      "name": "Keypad Key",
+      "kind": "custom",
+      "refersTo": "keypad-key",
+      "description": "Zifferntasten der manuellen Eingabe; 3 Spalten, Seitenverhältnis 1.4.",
+      "html": "<div style=\"display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:320px\"><button class=\"ds-key\">1</button><button class=\"ds-key\">2</button><button class=\"ds-key\">3</button></div>",
+      "css": ".ds-key { aspect-ratio: 1.4; border: 1px solid var(--border, #374151); border-radius: 12px; background: var(--surface, #1f2937); color: var(--text, #e5e7eb); font: 600 1.5rem/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; cursor: pointer; transition: background-color 0.15s; } .ds-key:hover { background: var(--border, #374151); } .ds-key:active { background: var(--border, #374151); } .ds-key:focus-visible { outline: 2px solid var(--accent-text, #4ade80); outline-offset: 2px; }"
+    },
+    {
+      "name": "Stat Card",
+      "kind": "card",
+      "refersTo": "stat-card",
+      "description": "Drei Session-Kennzahlen nebeneinander: Schläge, innerhalb der Schwelle, Ø Abweichung.",
+      "html": "<div class=\"ds-stat\"><div class=\"ds-stat-label\">Innerhalb Schwelle</div><div class=\"ds-stat-value\">72 %</div></div>",
+      "css": ".ds-stat { background: var(--surface, #1f2937); border-radius: 12px; padding: 16px 8px; text-align: center; } .ds-stat-label { font: 400 0.75rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--muted, #9ca3af); margin-bottom: 8px; } .ds-stat-value { font: 700 1.25rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--text-h, #f3f4f6); }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Einheitliches Feld für Name, Min/Max, Schwelle, URL; 1rem Text gegen iOS-Zoom.",
+      "html": "<label style=\"display:block;font:400 0.875rem/1.4 system-ui, sans-serif;color:#f3f4f6;margin-bottom:6px\">Name</label><input class=\"ds-input\" placeholder=\"z. B. SW\" />",
+      "css": ".ds-input { width: 100%; padding: 12px; font: 400 1rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; border-radius: 10px; border: 1px solid var(--border, #374151); background: var(--surface, #1f2937); color: var(--text, #e5e7eb); } .ds-input::placeholder { color: var(--muted, #9ca3af); } .ds-input:hover { border-color: #4b5563; } .ds-input:focus-visible { outline: 2px solid var(--accent-text, #4ade80); outline-offset: 1px; }"
+    },
+    {
+      "name": "Session Item",
+      "kind": "custom",
+      "refersTo": "session-item",
+      "description": "Zeile der Sessions-Übersicht: Schläger, Datum/Modus/Range, Schlagzahl rechts.",
+      "html": "<button class=\"ds-session\"><span class=\"ds-session-main\"><span class=\"ds-session-title\">SW</span><span class=\"ds-session-meta\">28.11.2026, 18:42 · Carry · 55–95 yd</span></span><span class=\"ds-session-count\">37 Schläge</span></button>",
+      "css": ".ds-session { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--border, #374151); border-radius: 12px; background: var(--surface, #1f2937); color: var(--text, #e5e7eb); font: 400 1rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-align: left; cursor: pointer; transition: background-color 0.15s; } .ds-session:hover { background: #263447; } .ds-session:focus-visible { outline: 2px solid var(--accent-text, #4ade80); outline-offset: 2px; } .ds-session-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .ds-session-title { font-weight: 600; color: var(--text-h, #f3f4f6); } .ds-session-meta { font-size: 0.8125rem; color: var(--muted, #9ca3af); } .ds-session-count { font-size: 0.875rem; white-space: nowrap; }"
+    },
+    {
+      "name": "Status Bar",
+      "kind": "custom",
+      "refersTo": "status-bar-ready",
+      "description": "Schmalste Fläche des Systems mit drei Zuständen: bereit (Sight Green), offline (Amber), initialisierend (Chalk Dust).",
+      "html": "<div class=\"ds-status\">Offline-fähig</div>",
+      "css": ".ds-status { padding: 4px 16px; font: 400 0.75rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-align: center; color: var(--accent-text, #4ade80); background: var(--surface, #1f2937); border-bottom: 1px solid var(--border, #374151); }"
+    },
+    {
+      "name": "Voice Button (listening)",
+      "kind": "button",
+      "description": "Sekundärbutton, der im Aufnahmezustand rot pulsiert – die einzige Endlos-Animation.",
+      "html": "<button class=\"ds-voice\"><span style=\"font-size:1.5rem\">●</span> Zuhören</button>",
+      "css": ".ds-voice { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid var(--danger, #ef4444); border-radius: 10px; padding: 12px 16px; font: 500 1rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--danger, #ef4444); color: #fff; cursor: pointer; animation: ds-pulse 1.2s infinite; } @keyframes ds-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } } @media (prefers-reduced-motion: reduce) { .ds-voice { animation: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Floodlit Range",
+    "overview": "Die Oberfläche ist eine Range nach Sonnenuntergang: das Grün der Zielscheibe leuchtet aus einer dunklen, ruhigen Fläche, alles andere tritt in den Schatten zurück. Es gibt keine dekorative Bewegung, keine Tiefe, keine zweite Stimme – nur Zahlen, die groß genug sind, um sie mit einem Blick aus einem Meter Entfernung und bei Außenlicht zu lesen, und Flächen, die groß genug sind, um sie mit dem Handschuh zu treffen. Das System ist Operate, nicht Persuade: Jeder Bildschirm hat genau eine primäre Handlung, ruht auf einer 480px-Spalte und verzichtet auf Navigation, die über Zurück, Einstellungen und Sessions hinausgeht. Dichte ist niedrig und wird bewusst mit Leerraum bezahlt; der Blick soll auf der 80px-Zahl landen, nicht auf dem Rahmen drumherum. Die Grundlage sind die Tailwind-Graustufen (900/800/700/400 mit system-ui), aber zu einer eigenen Welt verdichtet: eine einzige Akzentfarbe, zwei Tonstufen für Fläche und ein 10–14px-Radius, der die Flächen wie Range-Markierungen greifbar macht. Alles ist auf 390×844 (iPhone portrait) gezeichnet und funktioniert ohne Breakpoint, weil die Spalte gedeckelt ist.",
+    "keyCharacteristics": [
+      "Eine Spalte, max. 480px, ohne Breakpoints; 16px Rand, 16px Rhythmus.",
+      "Flach und tonal geschichtet: kein einziger Schatten im System.",
+      "Eine Akzentfarbe (Flutlicht-Grün) für Handlung und Erfolg, sonst nichts.",
+      "Zahlen sind die einzigen Display-Elemente (5rem, 700) und immer mit Einheit.",
+      "Trefferflächen ≥44px, Druck-Feedback über scale(0.98) statt Hover-Animation."
+    ],
+    "rules": [
+      {
+        "name": "The One Voice Rule",
+        "body": "Flutlicht-Grün bedeckt höchstens ~10 % eines Bildschirms: genau eine primäre Handlung pro Ansicht. Zwei grüne Flächen nebeneinander sind ein Fehler, nicht eine Hierarchie.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Gray Text on Green Rule",
+        "body": "Auf grüner Fläche steht Weiß (#ffffff). Sekundärtext auf farbiger Fläche wird aus derselben Familie getönt, nie grau.",
+        "section": "colors"
+      },
+      {
+        "name": "The Chrome Is Not The Canvas Rule",
+        "body": "#1a1a1a gehört dem PWA-Chrome (Manifest, Icon, Splash). Innerhalb der App ist #111827 der Grund; die beiden nie vertauschen.",
+        "section": "colors"
+      },
+      {
+        "name": "The Number Speaks Rule",
+        "body": "Nur Distanzen dürfen Display-Größe tragen. Kein anderer Text im System wird größer als 1.5rem (die Einheit) – Zahlen sind der Grund, warum die App existiert.",
+        "section": "typography"
+      },
+      {
+        "name": "The Unit Stays Attached Rule",
+        "body": "Jede Zahl außerhalb einer Tabelle steht mit ihrer Einheit in derselben Zeile, Einheit eine Stufe kleiner und in Flag Shadow. Keine nackten Zahlen.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Column Rule",
+        "body": "Keine Sidebar, kein Tab-Bar, kein Grid über 480px. Tiefe der App entsteht durch Ansichten (Setup → Session → Statistik → Sessions), nie durch Breite.",
+        "section": "layout"
+      },
+      {
+        "name": "The Thumb Reaches It Rule",
+        "body": "Die primäre Aktion liegt am unteren Ende der Spalte und ist voll breit; jede Trefferfläche ist mindestens 44px hoch, Keypad-Tasten deutlich mehr.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Turf Rule",
+        "body": "Kein Schatten, kein Blur, kein Verlauf, keine Glasfläche – auch nicht als Hover. Zustandswechsel laufen über Tonstufe, Rahmenfarbe oder Deckkraft.",
+        "section": "elevation"
+      },
+      {
+        "name": "The One Radius Per Surface Rule",
+        "body": "Eine Fläche hat einen Radius. Nicht verschachteln, nicht kombinieren, keine doppelte Eckenrundung an Icons oder Badges.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do jede Ansicht mit genau einer primären Aktion in Flutlicht-Grün abschließen; sie liegt unten und ist voll breit.",
+      "Do Zahlen in 5rem/700 mit angehängter Einheit setzen und sie als einzigen Blickfang der Ansicht behandeln.",
+      "Do Tiefe ausschließlich mit Peat Night → Night Turf und 1px Rope Line bauen.",
+      "Do Trefferflächen ≥44px halten, Formularfelder in 1rem schreiben (iOS-Zoom) und tabular-nums für laufende Zahlen nutzen.",
+      "Do Zustände über Tonstufe, Rahmen oder Deckkraft ändern und :active als scale(0.98)-Druck beantworten.",
+      "Do Tabellen mit stats-table auszeichnen (0.9375rem, Zellen 10px 8px, Unterkante pro Zeile) – unbearbeitete Tabellen sind im System nicht vorgesehen.",
+      "Do deutsche, knappe Aktionsverben verwenden („Speichern“, „Weiter“, „Bestätigen“, „Korrigieren“) – die Beschriftung nennt die Handlung."
+    ],
+    "donts": [
+      "Don't einen zweiten Grünbereich auf denselben Bildschirm legen – Erfolg und Handlung teilen sich eine Farbe, aber nie zwei Flächen.",
+      "Don't Schatten, Blur, Verläufe oder eine zweite erhöhte Tonstufe einführen, auch nicht für Dialoge oder Hover.",
+      "Don't die Akzentfarbe als Textfarbe auf dunkler Fläche nutzen; dafür existiert Sight Green.",
+      "Don't #1a1a1a im App-Inneren verwenden – es gehört Manifest, Icon und Splash.",
+      "Don't Grau auf farbige Flächen legen; auf Grün und Rot steht Weiß.",
+      "Don't einen Breakpoint oder ein zweites Raster erfinden; die 480px-Spalte ist die Anpassung.",
+      "Don't Rahmen und Radius verschachteln oder zusätzliche Eckenrundungen an Icons, Badges und Bildern anbringen.",
+      "Don't Zahlen ohne Einheit oder in einer anderen Schrift als system-ui setzen."
+    ]
+  }
+}
