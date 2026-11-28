@@ -10,6 +10,12 @@ import { renderSetupView } from './setupView.js'
 import { renderSessionView, formatCountdownText } from './sessionView.js'
 import { renderConfigView, getVoiceStatusText, getSyncTestResultText, getSyncStatusText } from './configView.js'
 import { captureConfigDraft, restoreConfigDraft } from './configDraft.js'
+import {
+  persistDraftOnInput,
+  readDraft,
+  clearDraft,
+  clearDraftFields as clearPersistedDraftFields,
+} from './settingsDraftStorage.js'
 import { renderStatsView } from './statsView.js'
 import { renderSessionsView } from './sessionsView.js'
 import { isPending, syncNow, testConnection } from '../sync/syncService.js'
@@ -28,6 +34,8 @@ import {
 import { getAsrStatus } from '../voice/asr.js'
 
 const CONFIRM_DELAY_MS = 3000
+// sessionStorage scope of the settings draft (see settingsDraftStorage.js).
+const SETTINGS_DRAFT_SCOPE = 'settings'
 // iOS sometimes never fires utterance onend/onerror (e.g. when the audio
 // session is taken over by the microphone). Without a fallback, isSpeaking
 // would stay true forever and all further voice results would be dropped.
@@ -102,6 +110,37 @@ export async function initApp(container) {
   // created outside a user gesture start suspended, i.e. silent.
   let feedbackAudioContext = null
 
+  // A full reload is a navigation: render() never runs, so the in-memory draft
+  // cannot survive it. The sessionStorage mirror (settingsDraftStorage.js) is
+  // written debounced on every settings edit. Seed its payload into the
+  // persistent in-memory store so every sub-screen restores its own fields -
+  // after a reload the index is built first and holds none of them.
+  const reloadDraft = readDraft(SETTINGS_DRAFT_SCOPE)
+  if (reloadDraft) {
+    for (const [id, value] of Object.entries(reloadDraft)) {
+      state.configDraft.fields[id] =
+        typeof value === 'boolean' ? { id, checked: value } : { id, value }
+    }
+  }
+
+  // Mirror settings edits into sessionStorage (debounced, plus a pagehide
+  // flush) so a navigation does not lose the draft. One listener on the
+  // container covers every render of every settings sub-screen.
+  const configDraftPersistence = persistDraftOnInput(SETTINGS_DRAFT_SCOPE, container, {
+    isActive: () => state.view === 'config',
+  })
+
+  /**
+   * Leaving the settings area dismisses the draft (it is not a save): the
+   * mirror and the in-memory store are dropped, so a later visit shows the
+   * stored settings again. Back from a sub-screen to the index keeps it.
+   */
+  function dropConfigDraft() {
+    configDraftPersistence.cancel()
+    clearDraft(SETTINGS_DRAFT_SCOPE)
+    state.configDraft = { fields: {}, focus: null }
+  }
+
   async function loadData() {
     const [clubs, settings] = await Promise.all([getAllClubs(), getSettings()])
     state.clubs = clubs
@@ -168,6 +207,8 @@ export async function initApp(container) {
 
   function backFromConfig() {
     if (state.configScreen === 'index') {
+      // Leaving the settings area dismisses an unsaved draft (not a save).
+      dropConfigDraft()
       state.view = state.configBackTarget
     } else {
       state.configScreen = 'index'
@@ -179,8 +220,22 @@ export async function initApp(container) {
     for (const id of ids) delete state.configDraft.fields[id]
   }
 
+  /**
+   * A successful save (autosave or explicit) drops exactly the fields it
+   * persisted - the in-memory store and the sessionStorage mirror, so a reload
+   * cannot resurrect an older value. Drafts of other groups survive.
+   */
+  function clearSettingsDraft(ids) {
+    clearDraftFields(ids)
+    // Cancel the debounce first: a pending write would re-add the saved value.
+    configDraftPersistence.cancel()
+    clearPersistedDraftFields(SETTINGS_DRAFT_SCOPE, ids)
+  }
+
   function clearDraftFieldsForSettings(updates) {
-    clearDraftFields(Object.keys(updates).map((key) => SETTING_FIELD_IDS[key]).filter(Boolean))
+    clearSettingsDraft(
+      Object.keys(updates).map((key) => SETTING_FIELD_IDS[key]).filter(Boolean)
+    )
   }
 
   function handleBagUiChange(partial) {
@@ -440,6 +495,15 @@ export async function initApp(container) {
     // every render path is harmless to what the user has typed. The store also
     // survives screen changes; it is cleared only after a successful save.
     if (state.view === 'config' && !skipDraftCapture) {
+      // A screen change removes the current fields right after this, and its
+      // debounced mirror write may still be pending. Flush now so the values of
+      // the screen being left survive a navigation or reload. Screens without
+      // fields (index, Daten) have nothing to preserve and must not write an
+      // empty payload.
+      const mountedConfig = container.querySelector?.('.config-view')
+      if (mountedConfig?.querySelector?.('input, select, textarea')) {
+        configDraftPersistence.flush()
+      }
       const live = captureConfigDraft(container)
       if (live) {
         for (const field of live.fields) state.configDraft.fields[field.id] = field
@@ -620,7 +684,7 @@ export async function initApp(container) {
         }
         await loadData()
         state.bagUi = { form: 'closed', editingId: null, confirmDeleteId: null }
-        clearDraftFields(CLUB_DRAFT_IDS)
+        clearSettingsDraft(CLUB_DRAFT_IDS)
         render({ skipDraftCapture: true })
       })()
     )
@@ -692,7 +756,7 @@ export async function initApp(container) {
     await run(
       (async () => {
         state.settings = await updateSettings({ voiceEnabled: enabled })
-        clearDraftFields(['settings-voice-enabled'])
+        clearSettingsDraft(['settings-voice-enabled'])
         if (enabled && !window.__E2E_VOICE_MOCK__) {
           loadVoiceModelInBackground()
         } else {
