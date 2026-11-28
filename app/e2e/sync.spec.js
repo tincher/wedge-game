@@ -469,6 +469,10 @@ test('"minimal local" removes a synced session after a successful sync', async (
     .poll(async () => (await readStore(page, 'shots')).length, { timeout: 10000 })
     .toBe(0)
 
+  // The retention cleanup removed the session while its summary was on
+  // screen; the chevron returns to the setup, the hub is one step further.
+  await page.click('#stats-back')
+  await expect(page.locator('.setup-view')).toBeVisible()
   await page.click('#open-sessions')
   await expect(page.locator('.empty-session')).toContainText('Noch keine Sessions')
 })

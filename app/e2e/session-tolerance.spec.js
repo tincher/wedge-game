@@ -170,6 +170,9 @@ test('session threshold survives a reload', async ({ page }) => {
   await expect(page.locator('.stat-card').nth(1)).toContainText('50 %')
 
   await page.reload()
+  // The reload restores the summary; the list is reached via its chevron.
+  await page.click('#stats-back')
+  await expect(page.locator('.setup-view')).toBeVisible()
   await page.click('#open-sessions')
   await expect(page.locator('.session-item')).toHaveCount(1)
   await page.click('.session-item')
