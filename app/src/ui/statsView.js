@@ -121,34 +121,38 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
     ${shots.length === 0
       ? '<p class="empty-session">Keine Schläge aufgezeichnet.</p>'
       : `
-        <div class="stats-cards">
-          <div class="stat-card">
-            <div class="stat-label">Schläge gesamt</div>
-            <div class="stat-value">${stats.total.count}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Innerhalb Schwelle</div>
-            <div class="stat-value">${stats.total.withinThresholdPercent} %</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Ø Abweichung</div>
-            <div class="stat-value">${stats.total.averageDeviation} ${unit}</div>
+        <div class="stats-cards-wrap">
+          <div class="stats-cards">
+            <div class="stat-card">
+              <div class="stat-label">Schläge gesamt</div>
+              <div class="stat-value">${stats.total.count}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Innerhalb Schwelle</div>
+              <div class="stat-value">${stats.total.withinThresholdPercent} %</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Ø Abweichung</div>
+              <div class="stat-value">${stats.total.averageDeviation} ${unit}</div>
+            </div>
           </div>
         </div>
 
-        <table class="stats-table">
-          <thead>
-            <tr>
-              <th>Schläger</th>
-              <th>Schläge</th>
-              <th>Innerhalb</th>
-              <th>Ø Abweichung</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${byClubRows}
-          </tbody>
-        </table>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Schläger</th>
+                <th>Schläge</th>
+                <th>Innerhalb</th>
+                <th>Ø Abweichung</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${byClubRows}
+            </tbody>
+          </table>
+        </div>
 
         <h2 class="shots-heading">Schläge</h2>
         <div class="shots-table-wrap">

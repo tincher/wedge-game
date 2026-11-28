@@ -1181,10 +1181,22 @@ body {
   color: #9ca3af;
 }
 
+.stats-cards-wrap {
+  container-type: inline-size;
+}
+
 .stats-cards {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
+}
+
+/* At 200 % text the three KPI cards can no longer share one row without
+   widening the page; stack them instead of letting the browser zoom out. */
+@container (max-width: 15em) {
+  .stats-cards-wrap .stats-cards {
+    grid-template-columns: 1fr;
+  }
 }
 
 .stat-card {
@@ -1210,6 +1222,12 @@ body {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.9375rem;
+}
+
+/* The by-club table keeps its four columns; when they no longer fit (320 px,
+   200 % text) it scrolls inside its own box instead of widening the page. */
+.stats-table-wrap {
+  overflow-x: auto;
 }
 
 .stats-table th,
@@ -1359,13 +1377,19 @@ body {
 
   .shots-table tr.shot-row {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
     grid-template-areas:
       'target actual'
       'verdict actions';
     column-gap: 12px;
     padding: 8px 0;
     border-bottom: 1px solid var(--border);
+  }
+
+  .shots-table tr.shot-row .shot-verdict {
+    /* The verdict shares the second line with the action; allow it to wrap
+       instead of pushing the row wider than the page. */
+    white-space: normal;
   }
 
   .shots-table tr.shot-row td {
