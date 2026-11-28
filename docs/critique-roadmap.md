@@ -1,8 +1,8 @@
 # Roadmap: Kritik-Sweep 2026-11-28 → vier OpenSpec-Changes
 
-Stand: 2026-11-28. Dieses Dokument ist der Einstieg für eine frische Session ohne Vorwissen. Es beschreibt, was am 2026-11-28 passiert ist, welche vier Changes daraus entstanden sind, in welcher Reihenfolge sie umgesetzt werden, wo sie kollidieren, welche Entscheidungen bewusst offen bleiben und mit welchen Kommandos der Abschluss belegt wird.
+Stand: 2026-11-29. Dieses Dokument ist der Einstieg für eine frische Session ohne Vorwissen. Es beschreibt, was am 2026-11-28 passiert ist, welche vier Changes daraus entstanden sind, in welcher Reihenfolge sie umgesetzt wurden, wo sie kollidierten, welche Entscheidungen bewusst offen bleiben und mit welchen Kommandos der Abschluss belegt wird. Alle vier Changes sind implementiert, getestet und am 2026-11-29 archiviert.
 
-Branch: `merry-mongoose` (Worktree `/home/joel/.local/share/opencode/worktree/f750b495e65fd30b4c09d651dd9d306ad7fbe684/merry-mongoose`). Fünf inhaltliche Commits liegen lokal, **nichts ist gepusht** (kein Upstream); dieser Roadmap-Commit kommt hinzu. Es wurde **kein Produktcode** geändert: nur Kritikberichte und OpenSpec-Artefakte.
+Branch: `merry-mongoose` (Worktree `/home/joel/.local/share/opencode/worktree/f750b495e65fd30b4c09d651dd9d306ad7fbe684/merry-mongoose`). Die Implementierungs- und Archiv-Commits liegen lokal, **nichts ist gepusht** (kein Upstream). Die Archiv-Runde änderte nur OpenSpec-Specs, die Change-Ordner und diese Roadmap.
 
 ## 1. Ziel und Stand
 
@@ -13,7 +13,7 @@ Vier Screens, die bis dahin **noch nie** kritisiert worden waren, wurden mit Imp
 | Kritik erfasst | `de5c50f` | vier Berichte + [`docs/critiques/README.md`](critiques/README.md) |
 | Changes vorgeschlagen | `7ecda3c`, `de0d8a6`, `7667e33`, `947b407` | `startup-failure-recovery`, `session-target-context`, `summary-payoff`, `history-hub-resume` |
 
-Alle vier Changes sind **proposed**, alle Tasks offen (0/99), `openspec validate --all --strict` ist grün. Der nächste Schritt ist Implementierung, nicht Planung.
+Alle vier Changes sind **implementiert, getestet und am 2026-11-29 archiviert** (99/99 Tasks): `summary-payoff` `4c7a389`…`2f08e12`, `history-hub-resume` `4cd6a91`…`3799107`, `session-target-context` `cf3b514`…`eee932a`, `startup-failure-recovery` `2865726`…`d673e84`. `openspec validate --all --strict` ist grün. Der nächste Schritt ist keine Implementierung mehr; offen sind nur die Produktentscheidungen aus Abschnitt 7.
 
 ## 2. Scope-Entscheidung
 
@@ -28,12 +28,12 @@ Der Nutzer hat den Sweep **strikt auf nie kritisierte Screens** begrenzt:
 
 | Screen | Score /40 | Bericht | Change | Capabilities | P0 / P1 | Tasks | Validierung |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| App-Shell & Startup | 20/40 | [app-shell-startup](critiques/2026-11-28-app-shell-startup.md) | [`startup-failure-recovery`](../openspec/changes/startup-failure-recovery/proposal.md) | `app-startup`, `e2e-tests` | 0 / 3 (+2 P2) | 29 | `--strict` grün, 0/29 |
-| Laufende Session | 22/40 | [session](critiques/2026-11-28-session.md) | [`session-target-context`](../openspec/changes/session-target-context/proposal.md) | `practice-session`, `e2e-tests` | 0 / 4 (+1 P2) | 23 | `--strict` grün, 0/23 |
-| Session-Zusammenfassung | 19/40 | [stats](critiques/2026-11-28-stats.md) | [`summary-payoff`](../openspec/changes/summary-payoff/proposal.md) | `session-stats`, `e2e-tests` | 2 / 3 | 21 | `--strict` grün, 0/21 |
-| Sessions (Verlauf-Hub) | 25/40 | [sessions](critiques/2026-11-28-sessions.md) | [`history-hub-resume`](../openspec/changes/history-hub-resume/proposal.md) | `session-history`, `screen-routing`, `e2e-tests` | 1 / 3 (+1 P2) | 26 | `--strict` grün, 0/26 |
+| App-Shell & Startup | 20/40 | [app-shell-startup](critiques/2026-11-28-app-shell-startup.md) | [`startup-failure-recovery`](../openspec/changes/archive/2026-11-29-startup-failure-recovery/proposal.md) | `app-startup`, `e2e-tests` | 0 / 3 (+2 P2) | 29 | `--strict` grün, 29/29, archiviert 2026-11-29 |
+| Laufende Session | 22/40 | [session](critiques/2026-11-28-session.md) | [`session-target-context`](../openspec/changes/archive/2026-11-29-session-target-context/proposal.md) | `practice-session`, `e2e-tests` | 0 / 4 (+1 P2) | 23 | `--strict` grün, 23/23, archiviert 2026-11-29 |
+| Session-Zusammenfassung | 19/40 | [stats](critiques/2026-11-28-stats.md) | [`summary-payoff`](../openspec/changes/archive/2026-11-29-summary-payoff/proposal.md) | `session-stats`, `e2e-tests` | 2 / 3 | 21 | `--strict` grün, 21/21, archiviert 2026-11-29 |
+| Sessions (Verlauf-Hub) | 25/40 | [sessions](critiques/2026-11-28-sessions.md) | [`history-hub-resume`](../openspec/changes/archive/2026-11-29-history-hub-resume/proposal.md) | `session-history`, `screen-routing`, `e2e-tests` | 1 / 3 (+1 P2) | 26 | `--strict` grün, 26/26, archiviert 2026-11-29 |
 
-Summe: **99 Tasks**, davon 3 P0-Befunde in zwei Changes. „Validierung“ heißt nur Artefakt-Validierung; kein Gate-Lauf, weil noch kein Code existiert.
+Summe: **99/99 Tasks**, davon 3 P0-Befunde in zwei Changes. Alle vier Changes sind am 2026-11-29 archiviert; die Commit-Bereiche stehen in Abschnitt 1. Der letzte verifizierte Gate-Stand auf dem letzten Implementierungs-Commit: `npm test` 523/523, `npm run test:e2e` 182 passed/3 skipped; `openspec validate --all --strict` war vor der Archivierung 24/24 grün.
 
 ## 4. Die vier Changes
 
