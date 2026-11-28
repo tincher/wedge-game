@@ -62,6 +62,8 @@ Stand: 2026-11-28. Übersicht der OpenSpec-Changes, ihrer Abhängigkeiten und de
 
 `training-pipeline` (0/11 Tasks) und `model-inference-app` (0/8 Tasks, Stand 2026-11-06) sind die einzigen verbliebenen aktiven Changes und wurden nicht revidiert – sie liegen außerhalb des Scopes dieser Roadmap. Prüfen, sobald die Public-/Multi-User-Richtung konkret wird: Trainings-Pipeline und Modell-Inferenz betreffen dann ggf. Per-User-Daten und Auth.
 
+Die aus der Setup-Kritik abgeleiteten Changes (`escape-untrusted-strings`, `setup-pre-shot-card`, `startup-weight-and-boot`) werden separat koordiniert: siehe [`docs/setup-critique-roadmap.md`](setup-critique-roadmap.md).
+
 ## Nützliche Kommandos
 
 ```bash
