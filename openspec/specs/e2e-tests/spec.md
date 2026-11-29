@@ -107,8 +107,8 @@ Die Playwright-E2E-Suite (`app/e2e/session-tolerance.spec.js`) SHALL sicherstell
 - **THEN** zeigt die Session-Zusammenfassung die Trefferquote exakt nach der prozentualen Regel (74 bei Ziel 80 zählt als Treffer, 70 nicht), ohne Rundung
 
 #### Scenario: Absolute Schwelle folgt der Session-Einheit
-- **WHEN** die Anzeige-Einheit Yards ist, die absolute Schwelle 5 m beträgt und eine Session gestartet wird
-- **THEN** speichert die Session die Schwelle exakt umgerechnet in Yards (5 m = 5/0,9144 yd, gerundet erst bei der Anzeige); die Zusammenfassung wertet mit diesem Wert aus
+- **WHEN** die Anzeige-Einheit Yards ist, die absolute Schwelle 5 in der Anzeige-Einheit beträgt und eine Session gestartet wird
+- **THEN** speichert die Session die Schwelle als 5 yd (keine Umrechnung nötig); die Zusammenfassung wertet mit diesem Wert aus
 
 #### Scenario: Session-Schwelle überlebt Reload
 - **WHEN** eine Session mit überschriebener Schwelle beendet und die App neu geladen wird
@@ -265,7 +265,7 @@ Die Playwright-Spec `app/e2e/club-units.spec.js` SHALL die Anzeige und Speicheru
 
 ### Requirement: E2E-Suite deckt den Einstellungs-Index ab
 
-Die Playwright-Spec `app/e2e/settings-index.spec.js` SHALL den Index prüfen: Gruppenzeilen mit Wert-Zusammenfassung und Chevron, kein Speichern-Button, Navigation zu den Unterseiten, das Zurück-Ziel (Statistik bzw. Setup), die Autosave-Rückmeldung und dass eine ungültige Schwelle die Eingabe behält. Die Tests setzen den Viewport pro Test auf 390×844 und nutzen `app/e2e/helpers/settings.js`.
+Die Playwright-Spec `app/e2e/settings-index.spec.js` SHALL den Index prüfen: Gruppenzeilen mit Wert-Zusammenfassung und Chevron, kein Speichern-Button, Navigation zu den Unterseiten, das Zurück-Ziel (Statistik bzw. Setup), die Autosave-Rückmeldung und dass eine ungültige Schwelle die Eingabe behält. Die Tests setzen den Viewport pro Test auf 390×844 und nutzen `app/e2e/helpers/settings.js`. Zudem prüft die Spec die absolute Schwelle in der Anzeige-Einheit, den unveränderten Wert beim Einheitwechsel und die einmalige Migration einer alten Meterschwelle ohne Umrechnung; dafür seedet `writeSettings` aus `app/e2e/helpers/settings.js` einen bestehenden Eintrag vor dem App-Start.
 
 #### Scenario: Index zeigt Gruppen und Zusammenfassungen
 
@@ -281,6 +281,21 @@ Die Playwright-Spec `app/e2e/settings-index.spec.js` SHALL den Index prüfen: Gr
 
 - **WHEN** der Test eine leere oder 0 Schwelle eingibt
 - **THEN** bleibt die Eingabe im Feld, ein deutscher Inline-Fehler erscheint und aria-invalid ist gesetzt
+
+#### Scenario: Schwelle wird in der Anzeige-Einheit beschriftet und gespeichert
+
+- **WHEN** der Test die Einheit-und-Schwelle-Seite bei Anzeige-Einheit Yards öffnet, 7 eingibt und IndexedDB liest
+- **THEN** lautet das Label `Toleranz (Yards)`, der Hinweis nennt Yards, ein umgerechnetes Äquivalent fehlt, und gespeichert sind `threshold: 7` mit `thresholdUnit: 'yd'`
+
+#### Scenario: Einheitwechsel behält den Schwellenwert
+
+- **WHEN** der Test nach dem Speichern von 7 die Anzeige-Einheit auf Meter umschaltet
+- **THEN** bleibt das Feld bei 7, gespeichert sind `threshold: 7` und `thresholdUnit: 'm'`, und das Label lautet `Toleranz (Meter)`
+
+#### Scenario: Alte Meterschwelle wandert ohne Umrechnung in die Anzeige-Einheit
+
+- **WHEN** der Test vor dem App-Start eine bestehende Einstellung mit Anzeige-Einheit Yards und absoluter Schwelle 5 m seedet und die Seite öffnet
+- **THEN** zeigt das Feld `Toleranz (Yards)` mit 5, und IndexedDB enthält `threshold: 5` mit `thresholdUnit: 'yd'`
 
 ### Requirement: E2E-Suite deckt die Schläger-Seite ab
 
@@ -313,7 +328,7 @@ Die Playwright-Spec `app/e2e/bag-screen.spec.js` SHALL die Schläger-Seite prüf
 
 ### Requirement: E2E-Suite deckt die Speicherpfade ab
 
-Die Playwright-Spec `app/e2e/settings-saves.spec.js` SHALL prüfen, dass kein stiller Entwurfsverlust auftritt: ein Schläger-Speichern verwirft keinen Schwellen-Entwurf, ein Einheitwechsel löscht keinen neuen Schläger-Entwurf, und Zurück lässt keine Änderung fallen. Zudem SHALL ein Einheitwechsel nur `settings.unit` schreiben und gespeicherte Sessions/Toleranzen unverändert lassen.
+Die Playwright-Spec `app/e2e/settings-saves.spec.js` SHALL prüfen, dass kein stiller Entwurfsverlust auftritt: ein Schläger-Speichern verwirft keinen Schwellen-Entwurf, ein Einheitwechsel löscht keinen neuen Schläger-Entwurf, und Zurück lässt keine Änderung fallen. Zudem SHALL ein Einheitwechsel `settings.unit` und `settings.thresholdUnit` schreiben, den Schwellenwert unverändert lassen und gespeicherte Sessions/Toleranzen unverändert lassen.
 
 #### Scenario: Schläger-Speichern behält Schwellen-Entwurf
 
@@ -325,10 +340,10 @@ Die Playwright-Spec `app/e2e/settings-saves.spec.js` SHALL prüfen, dass kein st
 - **WHEN** der Test einen neuen Schläger tippt und die Einheit ändert
 - **THEN** bleibt der Schläger-Entwurf erhalten
 
-#### Scenario: Einheitwechsel schreibt nur die Einheit
+#### Scenario: Einheitwechsel verschiebt die Schwelle mit der Einheit
 
 - **WHEN** der Test die Einheit ändert und IndexedDB liest
-- **THEN** ist nur `settings.unit` geändert; Sessions und Toleranzen bleiben unverändert
+- **THEN** sind `settings.unit` und `settings.thresholdUnit` auf die neue Einheit gesetzt, der Schwellenwert ist unverändert, und Sessions und Toleranzen bleiben unverändert
 
 ### Requirement: E2E-Suite deckt Build-Stempel und Reload-Entwürfe ab
 

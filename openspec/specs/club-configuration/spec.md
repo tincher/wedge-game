@@ -104,12 +104,27 @@ Die App SHALL eine umschaltbare Anzeige-Einheit (Yards oder Meter, Default Yards
 
 ### Requirement: Fehlschlag-Schwelle konfigurieren
 
-Die App SHALL die Fehlschlag-Schwelle als Default für neue Sessions konfigurierbar machen – bestehend aus Modus und Wert. Modus `absolut`: eine Distanz in der aktiven Anzeige-Einheit (Default 5 m), ganzzahlig. Modus `prozentual`: ein Anteil der Ziel-Distanz in Prozent, Dezimalwerte erlaubt (z. B. 7.5 %). Die Schwelle dient der Statistik-Auswertung und später der Fehlschlag-Definition im Training. Jede Session erhält beim Start eine eigene, unveränderliche Kopie der Schwelle (Capability `practice-session`).
+Die App SHALL die Fehlschlag-Schwelle als Default für neue Sessions konfigurierbar machen – bestehend aus Modus und Wert. Modus `absolut`: eine Distanz in der aktiven Anzeige-Einheit (Default 5 in der Anzeige-Einheit, bei Default Yards also 5 yd), ganzzahlig. Modus `prozentual`: ein Anteil der Ziel-Distanz in Prozent, Dezimalwerte erlaubt (z. B. 7.5 %). Die absolute Schwelle wird in der Anzeige-Einheit eingegeben und gespeichert; `thresholdUnit` folgt der Anzeige-Einheit. Ein Wechsel der Anzeige-Einheit übernimmt den Wert unverändert und rechnet ihn nicht um. Die Schwelle dient der Statistik-Auswertung und später der Fehlschlag-Definition im Training. Jede Session erhält beim Start eine eigene, unveränderliche Kopie der Schwelle (Capability `practice-session`).
 
 #### Scenario: Schwelle ändern
 
 - **WHEN** der Nutzer den Default-Wert oder -Modus der Fehlschlag-Schwelle in den Einstellungen ändert
 - **THEN** verwendet jede neu gestartete Session die neue Schwelle als Vorbelegung; bereits laufende oder beendete Sessions behalten ihre gespeicherte Schwelle
+
+#### Scenario: Absolute Schwelle erscheint in der Anzeige-Einheit
+
+- **WHEN** die Anzeige-Einheit Yards ist und der Nutzer die Einstellungen für Einheit und Schwelle öffnet
+- **THEN** ist das Feld als `Toleranz (Yards)` beschriftet, zeigt den gespeicherten Wert 5 und nennt im Hinweis Yards als Anzeige-Einheit; ein zusätzliches umgerechnetes Äquivalent erscheint nicht
+
+#### Scenario: Einheitwechsel lässt den Schwellenwert unverändert
+
+- **WHEN** die absolute Schwelle 5 in Yards gespeichert ist und der Nutzer die Anzeige-Einheit auf Meter umschaltet
+- **THEN** bleibt das Feld bei 5, `thresholdUnit` wechselt zu Meter und der gespeicherte Wert bleibt 5; es findet keine Umrechnung statt
+
+#### Scenario: Alte Meterschwelle wandert ohne Umrechnung in die Anzeige-Einheit
+
+- **WHEN** eine bestehende Installation die Anzeige-Einheit Yards und eine absolute Schwelle von 5 m speichert und die App startet
+- **THEN** wird `thresholdUnit` auf Yards gesetzt, während der Wert 5 unverändert bleibt; die Anzeige zeigt `Toleranz (Yards)` mit 5
 
 #### Scenario: Prozentuale Schwelle konfigurieren
 

@@ -14,7 +14,7 @@ Die Karte SHALL mit den Werten der zuletzt abgeschlossenen Session vorbelegt sei
 
 Schläger, Range, Modus und Toleranz SHALL über benannte Änderungswege erreichbar sein („Schläger ändern“, „Range anpassen“, Segmentauswahl, „Toleranz ändern“). Die Range-Felder SHALL erst nach dem Öffnen von „Range anpassen“ sichtbar sein und mit der Range des gewählten Schlägers vorbelegt werden; eine geänderte Range SHALL als „angepasst“ markiert, mit „zurücksetzen“ auf die gespeicherte Schläger-Range rückführbar und ausdrücklich als nur für diese Session gültig gekennzeichnet sein. Die Toleranz SHALL als read-only Zeile mit Wert und Einheit erscheinen; ihre Felder (Modus und Wert) werden erst über „ändern“ eingeblendet.
 
-Die Toleranz wird aus den Einstellungen vorbefüllt; ein absoluter Wert wird für die Session exakt in die Anzeige-Einheit umgerechnet und mit höchstens einer Nachkommastelle angezeigt, sodass die angezeigte Zahl dem gespeicherten Session-Wert entspricht. Ein Wechsel des Toleranz-Modus SHALL den Wert ausdrücklich umrechnen oder das Feld leeren; er MUST die Ziffer nicht stillschweigend mit neuer Bedeutung versehen. Die Session SHALL Toleranz-Modus, -Wert und -Einheit dauerhaft bei sich speichern; nach dem Start sind sie unveränderlich. Eine nachträgliche Anpassung der Toleranz in der Session-Zusammenfassung ist nicht vorgesehen.
+Die Toleranz wird aus den Einstellungen vorbefüllt; ein absoluter Wert wird für die Session exakt in die Anzeige-Einheit übernommen (bei einer gespeicherten Session mit abweichender Einheit umgerechnet) und mit höchstens einer Nachkommastelle angezeigt, sodass die angezeigte Zahl dem gespeicherten Session-Wert entspricht. Ein Wechsel des Toleranz-Modus SHALL den Wert ausdrücklich umrechnen oder das Feld leeren; er MUST die Ziffer nicht stillschweigend mit neuer Bedeutung versehen. Die Session SHALL Toleranz-Modus, -Wert und -Einheit dauerhaft bei sich speichern; nach dem Start sind sie unveränderlich. Eine nachträgliche Anpassung der Toleranz in der Session-Zusammenfassung ist nicht vorgesehen.
 
 Beim Start SHALL die primäre Aktion in einen sichtbaren Startzustand wechseln (deaktiviert, `aria-busy`, Beschriftung „Startet …“), bis die Session angelegt und die erste Ziel-Distanz angesagt ist. Ein zweiter Tipp währenddessen MUST keine zweite Session anlegen.
 
@@ -55,8 +55,8 @@ Beim Start SHALL die primäre Aktion in einen sichtbaren Startzustand wechseln (
 
 #### Scenario: Angezeigter Toleranz-Default entspricht dem gespeicherten Wert
 
-- **WHEN** die Einstellungen 5 m speichern und die Anzeige-Einheit Yards ist
-- **THEN** zeigt die Toleranzzeile den exakt umgerechneten Wert mit höchstens einer Nachkommastelle (5,5 yd), und die gestartete Session speichert genau diesen Wert – nicht die gerundete Anzeige 5 yd
+- **WHEN** die Einstellungen eine absolute Schwelle von 5 in der Anzeige-Einheit Yards speichern und die Anzeige-Einheit Yards ist
+- **THEN** zeigt die Toleranzzeile `5 yd`, und die gestartete Session speichert genau diesen Wert; eine Umrechnung findet nicht statt
 
 #### Scenario: Moduswechsel deutet den Wert nicht um
 
@@ -70,8 +70,8 @@ Beim Start SHALL die primäre Aktion in einen sichtbaren Startzustand wechseln (
 
 #### Scenario: Absolute Schwelle folgt der Session-Einheit
 
-- **WHEN** der Default 5 m beträgt und eine Session in der Einheit Yards gestartet wird
-- **THEN** wird die absolute Toleranz für diese Session in Yards gespeichert (exakte Umrechnung, keine Rundung des gespeicherten Werts)
+- **WHEN** der Default 5 in der Anzeige-Einheit Yards beträgt und eine Session in der Einheit Yards gestartet wird
+- **THEN** wird die absolute Toleranz als 5 yd gespeichert (keine Umrechnung); trägt eine gespeicherte Session eine andere Einheit, wird ihr Wert weiterhin exakt in die Session-Einheit umgerechnet
 
 #### Scenario: Start ist gegen Doppeltipp geschützt
 
