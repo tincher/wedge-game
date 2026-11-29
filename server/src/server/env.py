@@ -34,9 +34,20 @@ class Env(TypedDict):
     Valid values: \"development\" | \"production\"
     """
     WEDGE_HTTP_PORT: int
-    """Öffentlicher HTTP-Port des Static-Containers (Caddy) im Docker-Deployment.
-    TLS terminiert extern (z. B. Cloudflare Tunnel); der Port wird nur auf dem
-    Host veröffentlicht, der Server-Container bleibt intern.
+    """HTTP-Port des Static-Containers (Caddy) im Docker-Deployment. Der Port wird
+    ausschließlich an 127.0.0.1 gebunden (lokale Prüfungen, E2E); die öffentliche
+    Erreichbarkeit kommt über den Tunnel-Container. Der Server-Container bleibt
+    intern, TLS terminiert extern (Cloudflare Tunnel).
+    """
+    WEDGE_TUNNEL_TOKEN: NotRequired[str]
+    """Token des remotely-managed Cloudflare-Tunnels (Compose-Profil `tunnel`).
+    Kein Default: ohne Wert startet der Tunnel-Container nicht, der Stack selbst
+    (web + server) läuft unverändert weiter. Der Wert wird ausschließlich zur
+    Laufzeit als Umgebungsvariable in den Container gegeben und steht im
+    Host-Workflow in der verschlüsselten .env.local; im Container-Deployment in
+    der gitignorierten .env neben dem Compose-File.
+
+    🔐 Sensitive
     """
     WEDGE_SYNC_SECRET: NotRequired[str]
     """Shared Secret für die Bearer-Prüfung des Sync-Endpunkts (server-sync).
@@ -90,11 +101,25 @@ class EnvAttrs:
 
     @property
     def WEDGE_HTTP_PORT(self) -> int:
-        """Öffentlicher HTTP-Port des Static-Containers (Caddy) im Docker-Deployment.
-        TLS terminiert extern (z. B. Cloudflare Tunnel); der Port wird nur auf dem
-        Host veröffentlicht, der Server-Container bleibt intern.
+        """HTTP-Port des Static-Containers (Caddy) im Docker-Deployment. Der Port wird
+        ausschließlich an 127.0.0.1 gebunden (lokale Prüfungen, E2E); die öffentliche
+        Erreichbarkeit kommt über den Tunnel-Container. Der Server-Container bleibt
+        intern, TLS terminiert extern (Cloudflare Tunnel).
         """
         return self._values["WEDGE_HTTP_PORT"]
+
+    @property
+    def WEDGE_TUNNEL_TOKEN(self) -> str | None:
+        """Token des remotely-managed Cloudflare-Tunnels (Compose-Profil `tunnel`).
+        Kein Default: ohne Wert startet der Tunnel-Container nicht, der Stack selbst
+        (web + server) läuft unverändert weiter. Der Wert wird ausschließlich zur
+        Laufzeit als Umgebungsvariable in den Container gegeben und steht im
+        Host-Workflow in der verschlüsselten .env.local; im Container-Deployment in
+        der gitignorierten .env neben dem Compose-File.
+
+        🔐 Sensitive
+        """
+        return self._values.get("WEDGE_TUNNEL_TOKEN")
 
     @property
     def WEDGE_SYNC_SECRET(self) -> str | None:
@@ -109,7 +134,7 @@ class EnvAttrs:
 
 
 # Keys whose values are sensitive — use this to build your own redaction / leak-scanning.
-SENSITIVE_KEYS: frozenset[str] = frozenset({"WEDGE_SYNC_SECRET"})
+SENSITIVE_KEYS: frozenset[str] = frozenset({"WEDGE_TUNNEL_TOKEN", "WEDGE_SYNC_SECRET"})
 
 
 def load_env() -> Env:

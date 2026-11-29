@@ -1,9 +1,12 @@
-# Wedge Game – Zwei-Container-Deployment.
+# Wedge Game – Drei-Container-Deployment (zwei im Default, der Tunnel per Profil).
 #
 # Default: plain Umgebungsvariablen, kein varlock nötig. Werte kommen aus der
 # Shell oder aus einer gitignorierten .env-Datei neben diesem Compose-File.
 # Secrets stehen nie in dieser Datei: sie kommen per env_file aus .env
 # (Plain-Modus) bzw. aus dem gemounteten .env.local (varlock-Override).
+#
+# Öffentlicher Betrieb (Cloudflare-Tunnel als dritter Container):
+#   docker compose --profile tunnel up -d
 #
 # Optionaler varlock-Modus (Schema-Validierung + Log-Redaktion):
 #   docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d
@@ -23,8 +26,10 @@ services:
         WEDGE_ALLOW_UNSTAMPED: "${WEDGE_ALLOW_UNSTAMPED:-0}"
     image: wedge-game-web:local
     ports:
-      # Genau ein öffentlicher HTTP-Port; TLS terminiert extern.
-      - "${WEDGE_HTTP_PORT:-8080}:80"
+      # Nur Loopback: lokale Prüfungen und die E2E-Suite erreichen den Port,
+      # das Gastnetz nicht. Öffentlich erreichbar ist der Stack ausschließlich
+      # über den cloudflared-Container (Compose-Profil `tunnel`).
+      - "127.0.0.1:${WEDGE_HTTP_PORT:-8080}:80"
     depends_on:
       server:
         condition: service_healthy
@@ -64,6 +69,36 @@ services:
       timeout: 3s
       retries: 12
       start_period: 5s
+    restart: unless-stopped
+
+  cloudflared:
+    # Token-basierter, remotely-managed Tunnel: Ingress-Regeln liegen im
+    # Cloudflare-Dashboard (Soll-Zustand: Public Hostname -> http://web:80),
+    # im Repo steht nur das Token. Der Service startet ausschließlich über das
+    # Profil `tunnel`, damit `docker compose up -d`, die E2E-Suite und lokale
+    # Starts ohne Token unverändert funktionieren.
+    profiles:
+      - tunnel
+    image: cloudflare/cloudflared:2026.11.2
+    # Distroless-Image ohne Shell: keine Guard-Skripte möglich. Das Token wird
+    # deshalb locker interpoliert; fehlt es, bricht cloudflared sofort mit
+    # einem Token-/Tunnel-Fehler ab, statt still ohne Tunnel weiterzulaufen.
+    # `${WEDGE_TUNNEL_TOKEN:?}` ist bewusst nicht verwendet: Compose wertet
+    # Variablen für alle Services aus, auch für inaktive Profile – der
+    # Default-Start ohne Token würde dann scheitern.
+    environment:
+      TUNNEL_TOKEN: "${WEDGE_TUNNEL_TOKEN:-}"
+    command: tunnel --no-autoupdate run
+    # Soll-Zustand der Dashboard-Ingress-Regel, für Menschen und den
+    # Deployment-Smoke (app/e2e/deployment.spec.js) sichtbar. cloudflared
+    # liest dieses Label nicht.
+    labels:
+      wedge.tunnel.ingress: "http://web:80"
+    depends_on:
+      web:
+        condition: service_started
+    # Kein Port: der Tunnel spricht den Static-Container über das
+    # Compose-Netz an, nicht über den Loopback-Port des Hosts.
     restart: unless-stopped
 
 volumes:
