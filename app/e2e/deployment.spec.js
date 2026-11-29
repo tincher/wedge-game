@@ -36,6 +36,14 @@ function runInServer(script, extraArgs = []) {
   return compose(['exec', '-T', ...extraArgs, 'server', 'python', '-c', script])
 }
 
+// Das aufgelöste Compose-Modell mit Tunnel-Profil. Ohne Cloudflare-Zugang
+// deterministisch; belegt Loopback-Bindung, Profil, gepinnten Tag und den
+// Soll-Zustand der Ingress-Regel aus dem Repo statt einer Live-Verbindung.
+async function tunnelComposeConfig() {
+  const stdout = await compose(['--profile', 'tunnel', 'config', '--format', 'json'])
+  return JSON.parse(stdout)
+}
+
 const writeProbeScript = `
 import os, sqlite3
 from pathlib import Path
@@ -134,4 +142,68 @@ test('SQLite-Daten überleben eine Container-Neuerstellung', async ({ request })
   const stdout = await runInServer(readProbeScript)
 
   expect(stdout.trim()).toBe(marker)
+})
+
+test('bindet den Web-Port ausschließlich an Loopback', async () => {
+  const config = await tunnelComposeConfig()
+  const ports = config.services.web.ports ?? []
+
+  expect(ports).toHaveLength(1)
+  expect(ports[0]).toMatchObject({ host_ip: '127.0.0.1', target: 80 })
+  expect(ports[0].published).toMatch(/^\d+$/)
+  if (process.env.WEDGE_HTTP_PORT) {
+    expect(ports[0].published).toBe(process.env.WEDGE_HTTP_PORT)
+  }
+  expect(ports.every((port) => port.host_ip === '127.0.0.1')).toBe(true)
+})
+
+test('startet cloudflared nur im Profil tunnel und ohne veröffentlichte Ports', async () => {
+  const config = await tunnelComposeConfig()
+  const tunnel = config.services.cloudflared
+
+  expect(tunnel).toBeDefined()
+  expect(tunnel.profiles).toContain('tunnel')
+  expect(tunnel.restart).toBe('unless-stopped')
+  expect(tunnel.ports ?? []).toHaveLength(0)
+
+  // Gepinnter Tag statt `latest`: das Image wird bewusst per Bump aktualisiert.
+  expect(tunnel.image).toMatch(/^cloudflare\/cloudflared:[^:]+$/)
+  expect(tunnel.image).not.toMatch(/:latest$/)
+
+  // Ohne Profil bleibt der Tunnel aus dem Default-Start heraus.
+  const defaultServices = (await compose(['config', '--services']))
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  expect(defaultServices).toEqual(expect.arrayContaining(['web', 'server']))
+  expect(defaultServices).not.toContain('cloudflared')
+})
+
+test('lässt den Tunnel-Ingress auf den internen Service zeigen', async () => {
+  const config = await tunnelComposeConfig()
+  const ingress = config.services.cloudflared.labels?.['wedge.tunnel.ingress']
+
+  expect(ingress).toBe('http://web:80')
+  expect(ingress).not.toMatch(/localhost|127\.0\.0\.1|:\d{2,5}\/\d{0,3}$/)
+})
+
+test('hält den Tunnel-Container ohne veröffentlichte Ports am Laufen', async () => {
+  const config = await tunnelComposeConfig()
+  test.skip(
+    !config.services.cloudflared.environment?.TUNNEL_TOKEN,
+    'Set WEDGE_TUNNEL_TOKEN (environment or .env) to check the running tunnel container.',
+  )
+
+  const stdout = await compose(['--profile', 'tunnel', 'ps', '--format', 'json'])
+  // Compose gibt pro Container eine JSON-Zeile aus (kein Array).
+  const containers = stdout
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+  const tunnel = containers.find((entry) => entry.Service === 'cloudflared')
+
+  expect(tunnel).toBeDefined()
+  expect(tunnel.State).toBe('running')
+  expect(tunnel.Publishers ?? []).toHaveLength(0)
 })
