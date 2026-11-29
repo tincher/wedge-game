@@ -7,7 +7,6 @@ import {
   hasSyncDraft,
   refreshSwitchStates,
   thresholdHintText,
-  thresholdConvertedText,
   focusViewHeading,
   focusClubRow,
 } from './configView.js'
@@ -16,7 +15,7 @@ const baseSettings = {
   unit: 'yd',
   thresholdMode: 'absolute',
   threshold: 5,
-  thresholdUnit: 'm',
+  thresholdUnit: 'yd',
   serverUrl: 'http://wedge.internal',
   voiceEnabled: false,
 }
@@ -73,7 +72,7 @@ describe('settings index', () => {
     expect(el.querySelector('#settings-row-clubs').textContent).toContain('60–240 yd')
     // Unit + threshold summary.
     expect(el.querySelector('#settings-row-unit').textContent).toContain('Yards')
-    expect(el.querySelector('#settings-row-unit').textContent).toContain('5 m')
+    expect(el.querySelector('#settings-row-unit').textContent).toContain('5 yd')
     // Voice off.
     expect(el.querySelector('#settings-row-voice').textContent).toContain('Aus')
   })
@@ -153,23 +152,23 @@ describe('unit threshold screen (autosave + validation gate)', () => {
     return render({ screen: 'unit', ...overrides })
   }
 
-  it('pre-fills mode and value and spells the stored unit out', () => {
+  it('pre-fills mode and value in the active display unit', () => {
     const el = renderUnit()
     expect(el.querySelector('#settings-threshold-mode').value).toBe('absolute')
     expect(el.querySelector('#settings-threshold').value).toBe('5')
-    expect(el.querySelector('#settings-threshold-label').textContent).toBe('Toleranz (Meter)')
-    expect(el.querySelector('#settings-threshold-hint').textContent).toContain('Metern')
-    expect(el.querySelector('#settings-threshold-hint').textContent).not.toContain('Absolut in m,')
-    // Yards display vs metre setting: the equivalent is disclosed, not relabelled.
-    expect(el.querySelector('#settings-threshold-converted').textContent).toBe('Entspricht etwa 5,5 yd.')
-    expect(el.querySelector('#settings-threshold-converted').classList.contains('hidden')).toBe(false)
+    expect(el.querySelector('#settings-threshold-label').textContent).toBe('Toleranz (Yards)')
+    expect(el.querySelector('#settings-threshold-hint').textContent).toContain('Yards')
+    expect(el.querySelector('#settings-threshold-hint').textContent).toContain('wie deine Anzeige-Einheit')
+    // No separate stored unit and no converted equivalent to disclose.
+    expect(el.querySelector('#settings-threshold-converted')).toBeNull()
   })
 
-  it('explains metre = display unit without a converted line', () => {
-    const el = renderUnit({ settings: { ...baseSettings, unit: 'm' } })
+  it('names metres when metres are the display unit', () => {
+    const el = renderUnit({ settings: { ...baseSettings, unit: 'm', thresholdUnit: 'm' } })
+    expect(el.querySelector('#settings-threshold-label').textContent).toBe('Toleranz (Meter)')
+    expect(el.querySelector('#settings-threshold-hint').textContent).toContain('Metern')
     expect(el.querySelector('#settings-threshold-hint').textContent).toContain('wie deine Anzeige-Einheit')
-    expect(el.querySelector('#settings-threshold-converted').textContent).toBe('')
-    expect(el.querySelector('#settings-threshold-converted').classList.contains('hidden')).toBe(true)
+    expect(el.querySelector('#settings-threshold-converted')).toBeNull()
   })
 
   it('shows percent and allows decimals in percent mode', () => {
@@ -241,7 +240,7 @@ describe('unit threshold screen (autosave + validation gate)', () => {
     vi.advanceTimersByTime(400)
 
     expect(onAutosaveSettings).toHaveBeenCalledWith(
-      expect.objectContaining({ thresholdMode: 'absolute', threshold: 3 })
+      expect.objectContaining({ thresholdMode: 'absolute', threshold: 3, thresholdUnit: 'yd' })
     )
   })
 
@@ -261,7 +260,7 @@ describe('unit threshold screen (autosave + validation gate)', () => {
     expect(onAutosaveSettings).toHaveBeenCalledWith(expect.objectContaining({ threshold: 123 }))
   })
 
-  it('a unit change writes only the unit', () => {
+  it('a unit change keeps the value and moves the threshold unit with it', () => {
     const onAutosaveSettings = vi.fn(() => Promise.resolve())
     const el = renderUnit({ onAutosaveSettings })
 
@@ -270,40 +269,39 @@ describe('unit threshold screen (autosave + validation gate)', () => {
     unit.dispatchEvent(new Event('change'))
     vi.advanceTimersByTime(400)
 
-    expect(onAutosaveSettings).toHaveBeenCalledWith({ unit: 'm' })
+    expect(onAutosaveSettings).toHaveBeenCalledWith({ unit: 'm', thresholdUnit: 'm' })
+    // The typed number is not converted; only its unit label changes.
+    expect(el.querySelector('#settings-threshold').value).toBe('5')
+    expect(el.querySelector('#settings-threshold-label').textContent).toBe('Toleranz (Meter)')
   })
 })
 
 describe('threshold grammar', () => {
-  it('names the stored unit and the display unit without changing the value', () => {
-    expect(thresholdHintText({ mode: 'absolute', thresholdUnit: 'm', unit: 'yd' })).toContain(
-      'absolut in Metern gespeichert'
+  it('names the active display unit for an absolute threshold', () => {
+    expect(thresholdHintText({ mode: 'absolute', unit: 'yd' })).toContain(
+      'absolut in Yards'
     )
-    expect(thresholdHintText({ mode: 'absolute', thresholdUnit: 'm', unit: 'yd' })).toContain(
-      'Anzeige-Einheit ist Yards'
-    )
-    expect(thresholdHintText({ mode: 'absolute', thresholdUnit: 'yd', unit: 'yd' })).toContain(
+    expect(thresholdHintText({ mode: 'absolute', unit: 'yd' })).toContain(
       'wie deine Anzeige-Einheit'
     )
-    expect(thresholdHintText({ mode: 'percent', thresholdUnit: 'm', unit: 'yd' })).toContain(
+    expect(thresholdHintText({ mode: 'absolute', unit: 'm' })).toContain(
+      'absolut in Metern'
+    )
+    expect(thresholdHintText({ mode: 'percent', unit: 'yd' })).toContain(
       'Anteil der Ziel-Distanz'
     )
     // Every mode explains the hit term in one sentence.
     for (const mode of ['absolute', 'percent']) {
-      expect(thresholdHintText({ mode, thresholdUnit: 'm', unit: 'yd' })).toContain(
+      expect(thresholdHintText({ mode, unit: 'yd' })).toContain(
         'Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht.'
       )
     }
-    expect(thresholdConvertedText({ mode: 'percent', threshold: 7.5, thresholdUnit: 'm', unit: 'yd' })).toBe('')
-    expect(thresholdConvertedText({ mode: 'absolute', threshold: 7, thresholdUnit: 'm', unit: 'yd' })).toBe(
-      'Entspricht etwa 7,7 yd.'
-    )
   })
 
-  it('separates display unit and tolerance in the index summary', () => {
+  it('names the display unit in the index summary', () => {
     const el = render()
     expect(el.querySelector('#settings-row-unit .settings-row-summary').textContent).toBe(
-      'Yards · Toleranz 5 m'
+      'Yards · Toleranz 5 yd'
     )
   })
 })

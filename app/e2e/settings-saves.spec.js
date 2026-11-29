@@ -62,7 +62,7 @@ test('going back keeps a change typed just before it', async ({ page }) => {
   await expect(page.locator('#settings-threshold')).toHaveValue('8')
 })
 
-test('a unit change writes only the unit; sessions, shots, clubs and thresholds stay', async ({ page }) => {
+test('a unit change keeps the threshold value and moves its unit; sessions, shots and clubs stay', async ({ page }) => {
   await installVoiceMocks(page)
   await openSettings(page)
   await addClub(page, { name: 'SW', min: '60', max: '110' })
@@ -91,7 +91,8 @@ test('a unit change writes only the unit; sessions, shots, clubs and thresholds 
 
   const settings = await readSettings(page)
   expect(settings.unit).toBe('m')
-  // Only the display unit moved; the threshold and voice settings are untouched.
+  // The display unit moved; the threshold number stayed and now counts in
+  // metres. Mode and voice settings are untouched.
   expect(settings.thresholdMode).toBe('absolute')
   expect(settings.threshold).toBe(5)
   expect(settings.thresholdUnit).toBe('m')

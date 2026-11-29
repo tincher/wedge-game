@@ -2,16 +2,30 @@ import { getDB } from '../db/database.js'
 
 const SETTINGS_ID = 'global'
 
+/**
+ * An absolute threshold is a setting in the active display unit, not a second
+ * unit choice next to it. The number is kept exactly as entered; only the
+ * stored unit follows the display unit (a unit switch never converts the
+ * value). Percent thresholds are unit-independent.
+ */
+function alignThresholdUnit(settings) {
+  const unit = settings.unit ?? 'yd'
+  if (settings.thresholdUnit === unit) return settings
+  return { ...settings, thresholdUnit: unit }
+}
+
 export function defaultSettings() {
   return {
     id: SETTINGS_ID,
     unit: 'yd',
     // Default failure threshold for new sessions. `thresholdMode` selects how
     // `threshold` is interpreted: 'absolute' = distance in `thresholdUnit`,
-    // 'percent' = share of the target distance (decimals allowed).
+    // 'percent' = share of the target distance (decimals allowed). An absolute
+    // threshold is always entered in the active display unit, so
+    // `thresholdUnit` follows `unit`.
     thresholdMode: 'absolute',
     threshold: 5,
-    thresholdUnit: 'm',
+    thresholdUnit: 'yd',
     ttsLang: 'de-DE',
     // Sync is always configured with an explicit URL (never empty, no
     // same-origin fallback). The default points at the public deployment;
@@ -42,7 +56,14 @@ export async function getSettings() {
   if (settings) {
     // Settings records written before newer fields existed are completed with
     // the current defaults (e.g. sync fields after the server-sync change).
-    return { ...defaultSettings(), ...settings, id: SETTINGS_ID }
+    const merged = alignThresholdUnit({ ...defaultSettings(), ...settings, id: SETTINGS_ID })
+    // Older records kept the threshold in a fixed unit (metres) next to the
+    // display unit. Persist the one-time alignment, but never convert the
+    // number: the user's "5" stays "5" and now means 5 of the displayed unit.
+    if (merged.thresholdUnit !== settings.thresholdUnit) {
+      await db.put('settings', merged)
+    }
+    return merged
   }
   const created = defaultSettings()
   await db.put('settings', created)
@@ -52,7 +73,7 @@ export async function getSettings() {
 export async function updateSettings(updates) {
   const db = await getDB()
   const existing = await db.get('settings', SETTINGS_ID) ?? defaultSettings()
-  const settings = { ...defaultSettings(), ...existing, ...updates, id: SETTINGS_ID, syncStatus: 'pending' }
+  const settings = alignThresholdUnit({ ...defaultSettings(), ...existing, ...updates, id: SETTINGS_ID, syncStatus: 'pending' })
   await db.put('settings', settings)
   return settings
 }

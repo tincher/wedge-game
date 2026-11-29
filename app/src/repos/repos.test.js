@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createClub, getClub, getAllClubs, updateClub, deleteClub } from './clubsRepo.js'
 import { getSettings, updateSettings, defaultSettings } from './settingsRepo.js'
+import { getDB } from '../db/database.js'
 import { createSession, getSession, endSession, deleteSession, updateSession, closeStaleSessions, markSessionsSynced } from './sessionsRepo.js'
 import { createShot, getShot, getShotsBySession, updateShot, deleteShot, restoreShot } from './shotsRepo.js'
 
@@ -37,6 +38,7 @@ describe('settingsRepo', () => {
     const updated = await updateSettings({ unit: 'm', threshold: 3 })
     expect(updated.unit).toBe('m')
     expect(updated.threshold).toBe(3)
+    expect(updated.thresholdUnit).toBe('m')
     expect(updated.thresholdMode).toBe('absolute')
     expect(updated.serverUrl).toBe(defaultSettings().serverUrl)
     expect(updated.syncEnabled).toBe(false)
@@ -79,6 +81,7 @@ describe('settingsRepo', () => {
     const settings = await getSettings()
     expect(settings.thresholdMode).toBe('absolute')
     expect(settings.threshold).toBe(5)
+    expect(settings.thresholdUnit).toBe(settings.unit)
 
     const updated = await updateSettings({ thresholdMode: 'percent', threshold: 7.5 })
     expect(updated.thresholdMode).toBe('percent')
@@ -87,6 +90,34 @@ describe('settingsRepo', () => {
     const fetched = await getSettings()
     expect(fetched.thresholdMode).toBe('percent')
     expect(fetched.threshold).toBe(7.5)
+  })
+
+  it('moves an absolute threshold to the display unit without converting its value', async () => {
+    const updated = await updateSettings({ unit: 'm' })
+    expect(updated.threshold).toBe(5)
+    expect(updated.thresholdUnit).toBe('m')
+
+    const fetched = await getSettings()
+    expect(fetched.unit).toBe('m')
+    expect(fetched.threshold).toBe(5)
+    expect(fetched.thresholdUnit).toBe('m')
+  })
+
+  it('aligns a legacy metre threshold to the yards display on read, keeping the number', async () => {
+    const db = await getDB()
+    await db.put('settings', {
+      ...defaultSettings(),
+      unit: 'yd',
+      threshold: 5,
+      thresholdUnit: 'm',
+    })
+
+    const settings = await getSettings()
+    expect(settings.threshold).toBe(5)
+    expect(settings.thresholdUnit).toBe('yd')
+
+    // The alignment is persisted, not recomputed on every read.
+    expect((await db.get('settings', 'global')).thresholdUnit).toBe('yd')
   })
 })
 

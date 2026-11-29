@@ -1,4 +1,4 @@
-import { convert, displayValue } from '../logic/units.js'
+import { displayValue } from '../logic/units.js'
 import { normalizeServerUrl } from '../sync/syncService.js'
 import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceStates.js'
 import { getBuildStamp } from '../buildInfo.js'
@@ -80,44 +80,25 @@ function unitLabelDative(unit) {
   return UNIT_LABELS_DATIVE[unit] ?? unitLabel(unit)
 }
 
-function formatDistance(value) {
-  return new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(value)
-}
-
 function thresholdSummary(settings) {
   const mode = settings?.thresholdMode ?? 'absolute'
   const threshold = settings?.threshold ?? 5
-  const thresholdUnit = settings?.thresholdUnit ?? 'm'
-  // The index names the display unit and the tolerance separately, so
-  // "Yards · 5 m" no longer reads as a contradiction.
-  return mode === 'percent' ? `Toleranz ${threshold} %` : `Toleranz ${threshold} ${thresholdUnit}`
+  // An absolute threshold is entered in the display unit; `thresholdUnit`
+  // follows it (see settingsRepo), so the summary always names that unit.
+  const unit = settings?.unit ?? 'yd'
+  return mode === 'percent' ? `Toleranz ${threshold} %` : `Toleranz ${threshold} ${unit}`
 }
 
 /**
- * Hint under the threshold field. The absolute value is stored in
- * `thresholdUnit` (session-tolerance semantics, never changed here); the hint
- * says so explicitly instead of labelling a metre value under a yards screen.
+ * Hint under the threshold field. An absolute value is entered and stored in
+ * the active display unit; switching the unit keeps the number and only moves
+ * the unit (no conversion on the settings screen).
  */
-export function thresholdHintText({ mode, thresholdUnit, unit }) {
+export function thresholdHintText({ mode, unit }) {
   if (mode === 'percent') {
     return 'Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht. Gilt als Default für neue Sessions: prozentual als Anteil der Ziel-Distanz.'
   }
-  if (thresholdUnit === unit) {
-    return `Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht. Gilt als Default für neue Sessions: absolut in ${unitLabelDative(thresholdUnit)} – wie deine Anzeige-Einheit.`
-  }
-  return `Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht. Gilt als Default für neue Sessions: absolut in ${unitLabelDative(thresholdUnit)} gespeichert; Anzeige-Einheit ist ${unitLabel(unit)}.`
-}
-
-/**
- * Rounded equivalent of the absolute threshold in the active display unit.
- * Display-only: nothing is converted or written back, sessions still convert
- * the exact stored value themselves.
- */
-export function thresholdConvertedText({ mode, threshold, thresholdUnit, unit }) {
-  if (mode === 'percent' || thresholdUnit === unit) return ''
-  const value = Number(threshold)
-  if (!Number.isFinite(value) || value <= 0) return ''
-  return `Entspricht etwa ${formatDistance(convert(value, thresholdUnit, unit))} ${unit}.`
+  return `Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht. Gilt als Default für neue Sessions: absolut in ${unitLabelDative(unit)} – wie deine Anzeige-Einheit.`
 }
 
 /* ------------------------------------------------------------------ */
@@ -285,7 +266,6 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
   const unit = settings?.unit ?? 'yd'
   const thresholdMode = settings?.thresholdMode ?? 'absolute'
   const threshold = settings?.threshold ?? 5
-  const thresholdUnit = settings?.thresholdUnit ?? 'm'
   const isPercent = thresholdMode === 'percent'
 
   el.innerHTML = `
@@ -303,11 +283,10 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
         <option value="percent" ${isPercent ? 'selected' : ''}>Prozentual vom Ziel</option>
       </select>
 
-      <label for="settings-threshold" id="settings-threshold-label">Toleranz (${isPercent ? '%' : unitLabel(thresholdUnit)})</label>
+      <label for="settings-threshold" id="settings-threshold-label">Toleranz (${isPercent ? '%' : unitLabel(unit)})</label>
       <input id="settings-threshold" type="number" inputmode="${isPercent ? 'decimal' : 'numeric'}" min="${isPercent ? '0.1' : '1'}" step="${isPercent ? 'any' : '1'}" value="${threshold}" aria-describedby="settings-threshold-error settings-threshold-hint">
       <p class="error hidden" id="settings-threshold-error">Die absolute Toleranz muss eine ganze Zahl größer als 0 sein.</p>
       <p class="hint" id="settings-threshold-hint"></p>
-      <p class="hint" id="settings-threshold-converted"></p>
       <p class="saved-feedback" id="unit-saved" role="status" aria-live="polite"></p>
     </form>
   `
@@ -317,28 +296,20 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
   const thresholdInput = el.querySelector('#settings-threshold')
   const thresholdLabel = el.querySelector('#settings-threshold-label')
   const thresholdHint = el.querySelector('#settings-threshold-hint')
-  const thresholdConverted = el.querySelector('#settings-threshold-converted')
   const thresholdError = el.querySelector('#settings-threshold-error')
   const savedEl = el.querySelector('#unit-saved')
 
   const setSaved = (text) => { savedEl.textContent = text }
 
+  const displayUnit = () => unitSelect.value || unit
+
   function refreshThresholdCopy() {
     const percent = modeSelect.value === 'percent'
-    const displayUnit = unitSelect.value || unit
-    thresholdLabel.textContent = `Toleranz (${percent ? '%' : unitLabel(thresholdUnit)})`
+    thresholdLabel.textContent = `Toleranz (${percent ? '%' : unitLabel(displayUnit())})`
     thresholdHint.textContent = thresholdHintText({
       mode: modeSelect.value,
-      thresholdUnit,
-      unit: displayUnit,
+      unit: displayUnit(),
     })
-    thresholdConverted.textContent = thresholdConvertedText({
-      mode: modeSelect.value,
-      threshold: thresholdInput.value,
-      thresholdUnit,
-      unit: displayUnit,
-    })
-    thresholdConverted.classList.toggle('hidden', thresholdConverted.textContent === '')
   }
 
   function validateThreshold() {
@@ -381,7 +352,13 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
       return
     }
     clearThresholdError()
-    Promise.resolve(onAutosaveSettings?.({ thresholdMode: result.mode, threshold: result.value }))
+    // The absolute threshold is stored in the active display unit; keep the
+    // stored unit in sync even when the mode/value save is the only event.
+    Promise.resolve(onAutosaveSettings?.({
+      thresholdMode: result.mode,
+      threshold: result.value,
+      thresholdUnit: displayUnit(),
+    }))
       .then(() => { if (el.isConnected) setSaved('Gespeichert') })
       .catch(() => {})
   }
@@ -393,14 +370,16 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
 
   let unitTimer = null
   unitSelect.addEventListener('change', () => {
-    // The hint names the active display unit and its converted equivalent.
+    // The threshold is always entered in the display unit: relabel the field
+    // and move the stored threshold unit along, but keep the typed number
+    // exactly as it is (a unit switch never converts it). Sessions are never
+    // re-converted. Fires even after navigating away (state-level save).
     refreshThresholdCopy()
     setSaved('')
     clearTimeout(unitTimer)
     unitTimer = setTimeout(() => {
-      // A unit change writes only the display unit; sessions are never
-      // re-converted. Fires even after navigating away (state-level save).
-      Promise.resolve(onAutosaveSettings?.({ unit: unitSelect.value }))
+      const nextUnit = unitSelect.value
+      Promise.resolve(onAutosaveSettings?.({ unit: nextUnit, thresholdUnit: nextUnit }))
         .then(() => { if (el.isConnected) setSaved('Gespeichert') })
         .catch(() => {})
     }, AUTOSAVE_DEBOUNCE_MS)
@@ -428,7 +407,7 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
     else clearThresholdError()
   }
 
-  // Initial copy (label, stored-unit hint, converted equivalent).
+  // Initial copy (label and display-unit hint).
   refreshThresholdCopy()
 
   wireBack(el, onBack)

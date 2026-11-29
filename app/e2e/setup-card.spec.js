@@ -8,8 +8,6 @@ import { addClub, openSettings, readStore } from './helpers/settings.js'
 // in a real browser – widths 390/320, 200 % text, disclosure, inline validation
 // and the first-start path.
 
-const EXACT_5M_IN_YD = 5 / 0.9144
-
 /** Leaves the settings (sub-screen -> index -> setup) for the setup screen. */
 async function backToSetup(page) {
   while (await page.locator('#config-back').isVisible()) {
@@ -64,7 +62,7 @@ test('one tap repeats the last session', async ({ page }) => {
   await expect(page.locator('#setup-origin')).toHaveText('Wie letzte Session')
   await expect(page.locator('#setup-club-name')).toHaveText('Eisen 7')
   await expect(page.locator('#setup-range-value')).toHaveText('130–145')
-  await expect(page.locator('#setup-facts')).toHaveText('Carry · Toleranz ±5,5 yd')
+  await expect(page.locator('#setup-facts')).toHaveText('Carry · Toleranz ±5 yd')
 
   // One tap starts exactly that session.
   await page.click('#start-session')
@@ -76,7 +74,7 @@ test('one tap repeats the last session', async ({ page }) => {
   expect(session.rangeMax).toBe(145)
   expect(session.mode).toBe('carry')
   expect(session.toleranceMode).toBe('absolute')
-  expect(session.tolerance).toBeCloseTo(EXACT_5M_IN_YD, 10)
+  expect(session.tolerance).toBe(5)
 })
 
 test('without history the card pre-fills the club and starts from it', async ({ page }) => {
@@ -139,21 +137,20 @@ test('tolerance stays a session capability behind a disclosure, with the exact v
   await addClub(page, { name: 'Eisen 7', min: '130', max: '145' })
   await backToSetup(page)
 
-  // Read-only row first: the stored default, converted exactly (5 m = 5,47 yd).
+  // Read-only row first: the stored default in the display unit (5 yd).
   await expect(page.locator('#tolerance-fields')).toBeHidden()
   await expect(page.locator('#tolerance-readonly')).toContainText('Toleranz')
-  await expect(page.locator('#tolerance-display')).toHaveText('5,5 yd')
+  await expect(page.locator('#tolerance-display')).toHaveText('5 yd')
 
   await openTolerance(page)
   await expect(page.locator('#tolerance-mode')).toHaveValue('absolute')
-  await expect(page.locator('#tolerance-value')).toHaveValue('5,5')
+  await expect(page.locator('#tolerance-value')).toHaveValue('5')
   await expect(page.locator('#tolerance-unit')).toHaveText('yd')
 
   await page.click('#start-session')
   await expect(page.locator('.numpad')).toBeVisible({ timeout: 5000 })
   const session = await newestSession(page)
-  // Stored exactly – not the rounded display 5,5.
-  expect(session.tolerance).toBeCloseTo(EXACT_5M_IN_YD, 10)
+  expect(session.tolerance).toBe(5)
 })
 
 test('a tolerance mode switch clears the value instead of reinterpreting it', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { installVoiceMocks, startSession } from './helpers/voiceMocks.js'
-import { openSettings, openUnit, openSync, openVoice, addClub, readSettings } from './helpers/settings.js'
+import { openSettings, openUnit, openSync, openVoice, addClub, readSettings, writeSettings } from './helpers/settings.js'
 
 // The settings index is the phone entry point: assert it at iPhone width.
 test.use({ viewport: { width: 390, height: 844 } })
@@ -160,22 +160,58 @@ test('a decimal threshold is valid in percent mode and clears the error', async 
   await expect.poll(() => readSettings(page).then((s) => s.thresholdMode)).toBe('percent')
 })
 
-test('the threshold names its stored unit and shows the equivalent in the display unit', async ({ page }) => {
+test('the threshold is entered in the display unit and keeps its value when the unit changes', async ({ page }) => {
   await openSettings(page)
   await openUnit(page)
 
-  await expect(page.locator('#settings-threshold-label')).toHaveText('Toleranz (Meter)')
-  await expect(page.locator('#settings-threshold-hint')).toContainText('Metern')
+  const input = page.locator('#settings-threshold')
+  await expect(page.locator('#settings-threshold-label')).toHaveText('Toleranz (Yards)')
+  await expect(page.locator('#settings-threshold-hint')).toContainText('Yards')
   // The hint explains the hit term in one sentence (a session capability,
   // shown where the default is configured).
   await expect(page.locator('#settings-threshold-hint')).toContainText(
     'Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht.'
   )
-  await expect(page.locator('#settings-threshold-converted')).toHaveText('Entspricht etwa 5,5 yd.')
+  // No second stored unit next to the display unit.
+  await expect(page.locator('#settings-threshold-converted')).toHaveCount(0)
+
+  await input.fill('7')
+  await expect(page.locator('#unit-saved')).toHaveText('Gespeichert', { timeout: 5000 })
+  await expect.poll(() => readSettings(page).then((s) => s.threshold)).toBe(7)
+  await expect.poll(() => readSettings(page).then((s) => s.thresholdUnit)).toBe('yd')
+
+  // Switching the display unit keeps the number and only moves the unit.
+  await page.selectOption('#settings-unit', 'm')
+  await expect.poll(() => readSettings(page).then((s) => s.unit)).toBe('m')
+  await expect.poll(() => readSettings(page).then((s) => s.thresholdUnit)).toBe('m')
+  await expect(input).toHaveValue('7')
+  await expect(page.locator('#settings-threshold-label')).toHaveText('Toleranz (Meter)')
+  const settings = await readSettings(page)
+  expect(settings.threshold).toBe(7)
 
   await page.selectOption('#settings-threshold-mode', 'percent')
   await expect(page.locator('#settings-threshold-label')).toHaveText('Toleranz (%)')
-  await expect(page.locator('#settings-threshold-converted')).toBeHidden()
+})
+
+test('a legacy metre threshold moves to the display unit without converting the value', async ({ page }) => {
+  // An existing install still stores the threshold in metres while the display
+  // unit is yards. The next boot has to align the unit, not rewrite the number.
+  await page.goto('/')
+  await writeSettings(page, {
+    unit: 'yd',
+    thresholdMode: 'absolute',
+    threshold: 5,
+    thresholdUnit: 'm',
+  })
+
+  await openSettings(page)
+  await openUnit(page)
+  await expect(page.locator('#settings-threshold-label')).toHaveText('Toleranz (Yards)')
+  await expect(page.locator('#settings-threshold')).toHaveValue('5')
+  await expect.poll(() => readSettings(page).then((s) => s.thresholdUnit)).toBe('yd')
+
+  const settings = await readSettings(page)
+  expect(settings.threshold).toBe(5)
 })
 
 test('navigation puts the focus on the new heading', async ({ page }) => {

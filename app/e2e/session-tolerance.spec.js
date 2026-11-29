@@ -145,21 +145,21 @@ test('absolute threshold is stored exactly in the session unit', async ({ page }
   await openSettings(page)
   await addClub(page)
 
-  // Defaults: display unit yd, threshold 5 m.
+  // Defaults: display unit yd, threshold 5 yd.
   await startSession(page)
 
   const sessions = await readSessions(page)
   expect(sessions).toHaveLength(1)
   expect(sessions[0].toleranceMode).toBe('absolute')
   expect(sessions[0].toleranceUnit).toBe('yd')
-  // 5 m = 5 / 0.9144 yd – exact, not the rounded 5 yd.
-  expect(sessions[0].tolerance).toBeCloseTo(5 / 0.9144, 10)
+  // The default is entered in the display unit, so it is stored as 5 yd.
+  expect(sessions[0].tolerance).toBe(5)
 
-  // Deviation 5 yd is inside the exact 5.47 yd threshold.
+  // Deviation 5 yd is exactly at the 5 yd threshold and still inside.
   await enterShot(page, 75)
   await endSessionAndWaitForStats(page)
 
-  await expect(page.locator('.session-tolerance')).toContainText('±5,5 yd')
+  await expect(page.locator('.session-tolerance')).toContainText('±5 yd')
   await expect(page.locator('.stat-card').nth(1)).toContainText('100 %')
 })
 

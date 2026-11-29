@@ -102,6 +102,29 @@ export async function readSettings(page) {
   )
 }
 
+/**
+ * Writes a settings record directly, for upgrading an existing installation
+ * before the next app boot (e.g. a legacy stored unit).
+ */
+export async function writeSettings(page, settings) {
+  return page.evaluate(
+    (record) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('wedge-game')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const tx = db.transaction('settings', 'readwrite')
+          tx.objectStore('settings').put(record)
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+          tx.onabort = () => reject(tx.error)
+        }
+      }),
+    { id: 'global', ...settings }
+  )
+}
+
 /** Reads every record of one IndexedDB object store (e.g. 'sessions', 'shots'). */
 export async function readStore(page, storeName) {
   return page.evaluate(
