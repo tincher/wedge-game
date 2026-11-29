@@ -2,6 +2,14 @@ import { computeStats, shotVerdict } from '../logic/stats.js'
 import { convert, displayValue, formatDistance } from '../logic/units.js'
 import { renderViewHeader } from './viewHeader.js'
 import { escapeHtml } from './escapeHtml.js'
+import {
+  rememberHitrateExplanation,
+  wasHitrateExplanationShown,
+} from './firstRunHints.js'
+
+/** The one sentence that explains the hit rate to a beginner. */
+export const HITRATE_EXPLANATION =
+  'Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.'
 
 /**
  * A distance in the display unit, or "–" for a stored value that is not a
@@ -17,7 +25,7 @@ function distanceCell(value, fromUnit, unit) {
   return `<span class="distance"><span class="value">${distanceText(value, fromUnit, unit)}</span> <span class="unit">${unit}</span></span>`
 }
 
-export function renderStatsView({ session, shots, settings, undoShot, onNewSession, onConfig, onBack, onUpdateShot, onDeleteShot, onUndoDelete, onExportCsv }) {
+export function renderStatsView({ session, shots, settings, undoShot, onNewSession, onConfig, onBack, onUpdateShot, onDeleteShot, onUndoDelete, onExportCsv, hintStorage }) {
   const el = document.createElement('section')
   el.className = 'view stats-view'
 
@@ -52,6 +60,23 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
         ? `±${stored}`
         : `±${stored} · ${formatDistance(tolerance, toleranceUnit, unit)} ${unit}`
   }
+
+  // The card names the same threshold the shots were scored against, in the
+  // active display unit. Legacy sessions without one say so instead of pretending
+  // a 0 % hit rate.
+  let hitrateThreshold
+  if (!hasTolerance) {
+    hitrateThreshold = 'ohne Schwelle'
+  } else if (toleranceMode === 'percent') {
+    hitrateThreshold = `innerhalb ${formatDistance(tolerance, toleranceUnit, toleranceUnit)} % der Ziel-Distanz`
+  } else {
+    hitrateThreshold = `innerhalb ${formatDistance(tolerance, toleranceUnit, unit)} ${unit}`
+  }
+
+  // Explain the number once per device. The marker is local-only; without a
+  // threshold there is no number to explain and no marker is written.
+  const showExplanation = hasTolerance && !wasHitrateExplanationShown(hintStorage)
+  if (showExplanation) rememberHitrateExplanation(hintStorage)
 
   const byClubRows = stats.byClub
     .map(
@@ -127,9 +152,13 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
               <div class="stat-label">Schläge gesamt</div>
               <div class="stat-value">${stats.total.count}</div>
             </div>
-            <div class="stat-card">
-              <div class="stat-label">Innerhalb Schwelle</div>
-              <div class="stat-value">${stats.total.withinThresholdPercent} %</div>
+            <div class="stat-card stat-card-hitrate" role="group" aria-labelledby="hitrate-label"${hasTolerance ? ' aria-describedby="hitrate-explanation"' : ''}>
+              <div class="stat-label" id="hitrate-label">Trefferquote</div>
+              <div class="stat-value">${hasTolerance ? `${stats.total.withinThresholdPercent} %` : '–'}</div>
+              <div class="stat-threshold">${escapeHtml(hitrateThreshold)}</div>
+              ${hasTolerance
+                ? `<p class="stat-explanation${showExplanation ? '' : ' sr-only'}" id="hitrate-explanation">${HITRATE_EXPLANATION}</p>`
+                : ''}
             </div>
             <div class="stat-card">
               <div class="stat-label">Ø Abweichung</div>

@@ -1513,12 +1513,33 @@ body {
   font-size: 0.75rem;
   color: #9ca3af;
   margin-bottom: 8px;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .stat-value {
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--text-h);
+}
+
+/* Threshold and one-time explanation under the hit-rate value: quiet text,
+   wrapped inside the card so 320 px and 200 % text never widen the page. */
+.stat-threshold,
+.stat-explanation {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.stat-threshold {
+  color: var(--text);
+}
+
+.stat-explanation {
+  color: #9ca3af;
 }
 
 .stats-table {

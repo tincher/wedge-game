@@ -1,5 +1,15 @@
 import { describe, it, expect, vi } from 'vitest'
-import { renderStatsView } from './statsView.js'
+import { HITRATE_EXPLANATION, renderStatsView } from './statsView.js'
+import { HITRATE_EXPLANATION_KEY } from './firstRunHints.js'
+
+function memoryStorage(initial = {}) {
+  const values = new Map(Object.entries(initial))
+  return {
+    getItem: (key) => (values.has(key) ? values.get(key) : null),
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: (key) => values.delete(key),
+  }
+}
 
 function makeShot(overrides = {}) {
   return {
@@ -120,6 +130,107 @@ describe('statsView', () => {
     // The stored yards become meters in the row.
     expect(el.querySelector('.shot-target').textContent).toContain('69 m')
     expect(el.querySelector('.shot-actual').textContent).toContain('67 m')
+  })
+
+  it('names the hit rate and its converted threshold in yards', () => {
+    const el = render({
+      session: {
+        id: 'session-1',
+        clubName: 'SW',
+        unit: 'm',
+        toleranceMode: 'absolute',
+        tolerance: 5,
+        toleranceUnit: 'm',
+      },
+      settings: { unit: 'yd' },
+      shots: [makeShot({ targetDistance: 60, actualDistance: 65, unit: 'm' })],
+      hintStorage: memoryStorage(),
+    })
+
+    const card = el.querySelectorAll('.stat-card')[1]
+    expect(card.querySelector('.stat-label').textContent).toBe('Trefferquote')
+    expect(card.querySelector('.stat-value').textContent).toBe('100 %')
+    expect(card.querySelector('.stat-threshold').textContent).toBe('innerhalb 5,5 yd')
+  })
+
+  it('shows the threshold once when stored and displayed units match', () => {
+    const el = render({ hintStorage: memoryStorage() })
+    const card = el.querySelectorAll('.stat-card')[1]
+
+    expect(card.querySelector('.stat-threshold').textContent).toBe('innerhalb 5 yd')
+  })
+
+  it('names a percent threshold without a distance unit', () => {
+    const el = render({
+      session: {
+        id: 'session-1',
+        clubName: 'SW',
+        toleranceMode: 'percent',
+        tolerance: 10,
+        toleranceUnit: 'yd',
+        unit: 'yd',
+      },
+      hintStorage: memoryStorage(),
+    })
+
+    expect(el.querySelectorAll('.stat-card')[1].querySelector('.stat-threshold').textContent).toBe(
+      'innerhalb 10 % der Ziel-Distanz'
+    )
+  })
+
+  it('explains the hit rate on the first visit and marks it locally', () => {
+    const storage = memoryStorage()
+    const el = render({ hintStorage: storage })
+    const card = el.querySelectorAll('.stat-card')[1]
+    const explanation = card.querySelector('.stat-explanation')
+
+    expect(card.getAttribute('role')).toBe('group')
+    expect(card.getAttribute('aria-labelledby')).toBe('hitrate-label')
+    expect(card.getAttribute('aria-describedby')).toBe('hitrate-explanation')
+    expect(explanation.textContent).toBe(HITRATE_EXPLANATION)
+    expect(explanation.classList.contains('sr-only')).toBe(false)
+    expect(storage.getItem(HITRATE_EXPLANATION_KEY)).toBe('1')
+  })
+
+  it('keeps the explanation for screenreaders after the first visit', () => {
+    const storage = memoryStorage({ [HITRATE_EXPLANATION_KEY]: '1' })
+    const el = render({ hintStorage: storage })
+    const card = el.querySelectorAll('.stat-card')[1]
+    const explanation = card.querySelector('.stat-explanation')
+
+    expect(card.getAttribute('aria-describedby')).toBe('hitrate-explanation')
+    expect(explanation.textContent).toBe(HITRATE_EXPLANATION)
+    expect(explanation.classList.contains('sr-only')).toBe(true)
+  })
+
+  it('shows the explanation again after the local marker is cleared', () => {
+    const storage = memoryStorage({ [HITRATE_EXPLANATION_KEY]: '1' })
+    storage.removeItem(HITRATE_EXPLANATION_KEY)
+
+    const el = render({ hintStorage: storage })
+
+    expect(
+      el.querySelectorAll('.stat-card')[1].querySelector('.stat-explanation').classList.contains(
+        'sr-only'
+      )
+    ).toBe(false)
+  })
+
+  it('names no invented hit rate for a session without a stored threshold', () => {
+    const storage = memoryStorage()
+    const el = render({
+      session: { id: 'session-1', clubName: 'SW', unit: 'yd' },
+      hintStorage: storage,
+    })
+    const card = el.querySelectorAll('.stat-card')[1]
+
+    expect(card.querySelector('.stat-label').textContent).toBe('Trefferquote')
+    expect(card.querySelector('.stat-value').textContent).toBe('–')
+    expect(card.querySelector('.stat-threshold').textContent).toBe('ohne Schwelle')
+    expect(card.querySelector('.stat-explanation')).toBeNull()
+    expect(card.getAttribute('aria-describedby')).toBeNull()
+    // Without a threshold there is nothing to explain, so it stays unseen.
+    expect(storage.getItem(HITRATE_EXPLANATION_KEY)).toBeNull()
   })
 
   it('names the tolerance in percent without a distance unit', () => {
