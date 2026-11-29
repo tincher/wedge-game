@@ -196,19 +196,24 @@ varlock run -- uv run --project server pytest
 
 ### Deployment (Docker Compose)
 
-Der Stack besteht aus zwei Containern: **Caddy** liefert den Produktions-Build der PWA aus und proxyt `/api/*` same-origin an **FastAPI**. Die SQLite-Datei liegt im benannten Volume `wedge-data` (`WEDGE_DB_PATH=/data/wedge.db`). Voraussetzung ist Docker mit Compose v2.
+Der Stack besteht aus drei Containern: **Caddy** liefert den Produktions-Build der PWA aus und proxyt `/api/*` same-origin an **FastAPI**; im Default-Start laufen nur diese beiden. Der dritte Container, **cloudflared**, verbindet den Stack per Cloudflare Tunnel mit dem Internet und startet ausschließlich über das Compose-Profil `tunnel`. Die SQLite-Datei liegt im benannten Volume `wedge-data` (`WEDGE_DB_PATH=/data/wedge.db`). Voraussetzung ist Docker mit Compose v2.
 
 ```bash
-# aus dem Repo-Root
+# aus dem Repo-Root – lokaler/dev Betrieb ohne Tunnel
 sh scripts/docker-build.sh
 docker compose up -d
 curl http://localhost:8080/api/health   # {"status":"ok"}
+
+# Produktion mit öffentlichem Tunnel (WEDGE_TUNNEL_TOKEN in der .env)
+sh scripts/docker-build.sh
+docker compose --profile tunnel up -d
+docker compose ps                       # web, server und cloudflared
 ```
 
 - **Build-Stempel:** `sh scripts/docker-build.sh` stempelt den Web-Build mit „`<kurzer HEAD> <UTC>`“ aus dem aktuellen Checkout (funktioniert auch im detached HEAD). Nur so nennt der Footer der Einstellungen den Commit, der wirklich im Image läuft: der Build-Kontext enthält kein `.git` (`.dockerignore`), deshalb kann der Container den HEAD nicht selbst lesen. Ein direktes `docker compose build` **bricht jetzt bewusst ab** (Guard in `app/Dockerfile` via `scripts/check-build-stamp.sh`): ohne Stempel zeigt der Footer „Build: unknown“, und eine veraltete precache-Shell wäre nicht mehr vom aktuellen Build zu unterscheiden. Für ein absichtlich ungestempeltes Entwicklungs-Image: `WEDGE_ALLOW_UNSTAMPED=1 docker compose build` (bzw. `WEDGE_ALLOW_UNSTAMPED=1 sh scripts/docker-build.sh`, wenn kein git vorhanden ist). Ohne git warnt das Skript und bricht ab, außer `WEDGE_ALLOW_UNSTAMPED=1` macht den ungestempelten Build zur bewussten Entscheidung. Eine veraltete precache-Shell auf dem iPhone erkennt man, indem man den Footer-Stempel mit dem deployten Commit vergleicht. Nach einem `docker compose restart` (ohne Rebuild) läuft weiterhin das alte Image – neu bauen und `up -d` ausführen.
-- **Öffentlicher Port:** nur `WEDGE_HTTP_PORT` (Default `8080`, deklariert in `.env.schema`) wird auf dem Host veröffentlicht; der Server-Container bleibt intern. TLS terminiert extern (z. B. Cloudflare Tunnel), Caddy lauscht bewusst nur auf `:80` und erzwingt keine HTTPS-Weiterleitung – so entsteht hinter dem Terminierer kein Redirect-Loop.
+- **Nur Loopback-Port:** `WEDGE_HTTP_PORT` (Default `8080`, deklariert in `.env.schema`) wird ausschließlich an `127.0.0.1` gebunden – lokale Prüfungen und die E2E-Suite erreichen ihn, das Gastnetz nicht. Der Server-Container bleibt intern. Öffentliche Erreichbarkeit kommt allein über den Tunnel-Container; Caddy lauscht bewusst nur auf `:80` und erzwingt keine HTTPS-Weiterleitung – so entsteht hinter dem Terminierer kein Redirect-Loop. Für Direktzugriff von einem anderen Gerät dient ein SSH-Port-Forward über Tailscale statt einer LAN-Bindung.
 - **Konfiguration:** `WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_DB_PATH`, `WEDGE_ENV` als plain Umgebungsvariablen (Shell oder gitignorierte `.env` neben dem Compose-File). Ohne Overrides gelten container-taugliche Defaults: `0.0.0.0`, `8000`, `/data/wedge.db`, `production`.
-- **Secrets:** `WEDGE_SYNC_SECRET` in die gitignorierte `.env` schreiben (Compose reicht sie per `env_file` in den Server-Container) oder als Shell-Variable setzen. Weder Compose-Dateien noch Images enthalten einen Secret-Wert.
+- **Secrets:** `WEDGE_SYNC_SECRET` und `WEDGE_TUNNEL_TOKEN` in die gitignorierte `.env` schreiben (Compose reicht sie per `env_file` bzw. als Umgebungsvariable in den jeweiligen Container) oder als Shell-Variable setzen. Weder Compose-Dateien noch Images enthalten einen Secret-Wert.
 - **Volume:** `docker compose down` behält das Volume, `docker compose down -v` löscht es. Persistenz prüfen:
 
   ```bash
@@ -239,7 +244,25 @@ Das Override tauscht ausschließlich den Server-Entrypoint (`varlock run -- /usr
 - **Werte im Container sind plaintext:** Der varlock-Modus bringt Schema-Validierung beim Start und Log-Redaktion – **keine Verschlüsselung at rest**. Container haben kein Verschlüsselungs-Backend; varlock weicht dort auf einen flüchtigen Datei-Key aus. Host-verschlüsselte Werte (`varlock("local:…")`) scheitern deshalb mit `Decryption failed`, und der Container startet in einer Crash-Schleife. Die Docker-gemountete `.env.local` (oder die plain `.env`) enthält die Werte daher unverschlüsselt; sie ist gitignored, read-only gemountet und verlässt den Host nicht.
 - **Grenze des Secrets:** Das Sync-Secret liegt zur Laufzeit im Prozessspeicher (unvermeidbar für ein inbound Secret); varlock schützt es in Logs und in der Agent-Oberfläche. Dev und Prod nutzen unterschiedliche Secret-Werte.
 
-**Cloudflare-ready:** Der Stack braucht genau einen HTTP-Port. Ein späterer Cloudflare Tunnel zeigt auf `http://localhost:8080`; TLS, DNS und Access-Policies bleiben außerhalb dieses Repos.
+**Cloudflare-Tunnel (öffentlicher Betrieb):** Der Tunnel ist der dritte Compose-Service `cloudflared` (Profil `tunnel`, Image `cloudflare/cloudflared:2026.11.2`, kein veröffentlichter Port). Er ist token-basiert und remotely-managed: Ingress-Regeln liegen im Cloudflare-Dashboard, im Repo steht nur das Token.
+
+1. **Tunnel anlegen:** Im Zero Trust Dashboard unter *Networks → Tunnels* einen Tunnel erzeugen und das Token kopieren.
+2. **Token hinterlegen:** `WEDGE_TUNNEL_TOKEN=<token>` in die gitignorierte `.env` neben dem Compose-File schreiben (nie committen; `.env.schema` deklariert die Variable nur).
+3. **Ingress-Regel:** Public Hostname → Service `HTTP` → `web:80`. Der Soll-Zustand `http://web:80` steht zusätzlich als Label `wedge.tunnel.ingress` am Service; der Deployment-Smoke prüft ihn, cloudflared selbst liest nur das Token.
+4. **Starten und prüfen:**
+
+   ```bash
+   sh scripts/docker-build.sh
+   docker compose --profile tunnel up -d
+   docker compose ps          # web, server und cloudflared; cloudflared ohne Ports
+   ```
+
+   Im Dashboard muss genau ein Connector des Tunnels gesund sein; der öffentliche Hostname liefert die App.
+5. **Alten host-weiten Dienst deaktivieren:** Läuft `cloudflared` noch als systemd- oder ad-hoc-Prozess, `systemctl disable --now cloudflared` (bzw. den Dienst stoppen) – sonst bedienen zwei Connectoren denselben Tunnel.
+
+- **Fehlender Token:** Der Tunnel-Container startet nicht bzw. bricht sofort ab; `docker compose --profile tunnel up -d` ohne `WEDGE_TUNNEL_TOKEN` zeigt in den Logs des Containers den cloudflared-Fehler, statt still ohne Tunnel weiterzulaufen. `docker compose up -d` ohne Profil ist davon unberührt und startet weiterhin nur `web` und `server`.
+- **Rollback:** `docker compose --profile tunnel down` stoppt den Tunnel; `web` und `server` laufen weiter, `curl http://localhost:8080/api/health` bleibt grün, der öffentliche Hostname antwortet nicht mehr.
+- **Grenze:** DNS, Public Hostname, Edge-Einstellungen (WAF, Access) und die Ingress-Regeln bleiben im Dashboard; ein späterer Wechsel auf eine lokale `config.yml` wäre ein eigener Change. Der Token ist für jeden mit Docker-/Root-Zugriff auf der VM lesbar – unvermeidbar für ein Runtime-Secret.
 
 ### Troubleshooting: Der Browser zeigt noch den alten Build
 
