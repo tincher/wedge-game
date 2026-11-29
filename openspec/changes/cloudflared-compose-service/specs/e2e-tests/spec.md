@@ -22,7 +22,7 @@ Da dieser Change nur Deployment-Konfiguration ändert und kein neues browser-sic
 #### Scenario: Tunnel-Ingress zielt auf den internen Service
 
 - **WHEN** die Spec die Compose-Konfiguration des Tunnel-Service prüft
-- **THEN** verweist die Ziel-URL auf den internen Servicenamen des Static-Containers (`http://web:80`) und nicht auf einen Host-Port wie `localhost:8080`
+- **THEN** nennt das Label `wedge.tunnel.ingress` den internen Servicenamen des Static-Containers (`http://web:80`) und keinen Host-Port wie `localhost:8080`
 
 #### Scenario: Laufender Tunnel-Container ohne veröffentlichte Ports
 

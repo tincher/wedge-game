@@ -33,7 +33,7 @@ Der Stack SHALL einen dritten Container für den Cloudflare-Tunnel bereitstellen
 #### Scenario: Fehlender Token verhindert den Tunnel-Start
 
 - **WHEN** `docker compose --profile tunnel up -d` ohne `WEDGE_TUNNEL_TOKEN` ausgeführt wird
-- **THEN** startet der Tunnel-Container nicht, und die Ausgabe nennt den fehlenden Token statt still ohne Tunnel weiterzulaufen
+- **THEN** erreicht der Tunnel-Container keinen laufenden Zustand – cloudflared bricht sofort mit seinem Usage-Fehler ab (Exit ≠ 0), `docker compose ps` zeigt `Restarting`, und die Logs nennen den Abbruchgrund –, während `web` und `server` unverändert weiterlaufen
 
 #### Scenario: Tunnel-Container veröffentlicht keinen Port
 
@@ -42,7 +42,7 @@ Der Stack SHALL einen dritten Container für den Cloudflare-Tunnel bereitstellen
 
 ### Requirement: Tunnel-Token aus der Umgebung
 
-Der Tunnel-Token SHALL als `@sensitive`-Variable `WEDGE_TUNNEL_TOKEN` in der `.env.schema` deklariert sein und dem Tunnel-Container ausschließlich zur Laufzeit aus der Umgebung zugeführt werden. Im Repository und in den Images MUST kein Token-Wert enthalten sein; fehlt der Wert, MUST der Tunnel-Container mit einer benannten Meldung scheitern.
+Der Tunnel-Token SHALL als `@sensitive`-Variable `WEDGE_TUNNEL_TOKEN` in der `.env.schema` deklariert sein und dem Tunnel-Container ausschließlich zur Laufzeit aus der Umgebung zugeführt werden. Im Repository und in den Images MUST kein Token-Wert enthalten sein; fehlt der Wert, MUST der Tunnel-Container sofort scheitern (Exit ≠ 0 mit sichtbarer cloudflared-Fehlermeldung) statt still ohne Tunnel weiterzulaufen.
 
 #### Scenario: Token kommt aus der Umgebung
 

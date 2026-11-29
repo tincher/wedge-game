@@ -7,7 +7,7 @@ Der Cloudflare-Tunnel läuft heute außerhalb des Repos: `docker ps` veröffentl
 - **`cloudflared` als dritter Compose-Service**: token-basierter (remotely-managed) Tunnel mit gepinntem Image, `depends_on: web` und `restart: unless-stopped`; der Service hat keinen veröffentlichten Port und wird über das Compose-Profil `tunnel` aktiviert, damit lokaler Dev-Betrieb und E2E ohne Token unverändert laufen.
 - **Ingress über das Compose-Netz statt über den Host-Port**: Der Tunnel zeigt auf `http://web:80`. Es gibt keinen Umweg mehr über `localhost:8080`.
 - **`web` bindet nur noch an Loopback**: `127.0.0.1:${WEDGE_HTTP_PORT}:80` statt `0.0.0.0:${WEDGE_HTTP_PORT}:80`. Direkter Zugriff für lokale Prüfungen und die bestehende `deployment.spec.js` bleibt möglich, aus dem Gastnetz ist der Port aber nicht mehr erreichbar.
-- **Neue Variable `WEDGE_TUNNEL_TOKEN`** in der `.env.schema` (`@sensitive`, kein Default); fehlt sie, startet der Tunnel-Service nicht und meldet den fehlenden Wert, statt still ohne Tunnel weiterzulaufen.
+- **Neue Variable `WEDGE_TUNNEL_TOKEN`** in der `.env.schema` (`@sensitive`, kein Default); fehlt sie, scheitert der Tunnel-Container sofort mit sichtbarer cloudflared-Fehlermeldung (`docker compose ps`: `Restarting`), statt still ohne Tunnel weiterzulaufen.
 - **Dokumentation**: README und AGENTS.md beschreiben den dreiteiligen Stack, den Token-Workflow und den Produktions-Startbefehl mit Profil.
 
 Kein **BREAKING**-Wechsel für den Dev-Workflow: `docker compose up -d` startet weiterhin nur `web` und `server`. Die öffentliche Erreichbarkeit kommt mit `docker compose --profile tunnel up -d` hinzu.

@@ -35,6 +35,8 @@ Der Compose-Stack läuft im Proxmox-Gastnetz und besteht heute aus `web` (Caddy,
 
 8. **E2E prüft das Compose-Modell, nicht die Tunnel-Verbindung.** `deployment.spec.js` liest `docker compose --profile tunnel config --format json`; das ist ohne Cloudflare-Zugangsdaten deterministisch und belegt die eigentliche Zusicherung (Loopback-Bindung, Profil, kein Port, interner Ingress). Eine Live-Verbindung bliebe von externen Faktoren abhängig und wäre als Test wertlos.
 
+9. **Locker interpolierter Token statt Pflicht-Interpolation (`:?`).** `cloudflare/cloudflared` basiert auf distroless (keine Shell, also kein Guard-Skript), und Compose wertet `${WEDGE_TUNNEL_TOKEN:?…}` beim Laden für **alle** Services aus, auch für inaktive Profile – der Start ohne Profil und die E2E-Suite würden daran scheitern. Der Token wird deshalb als `${WEDGE_TUNNEL_TOKEN:-}` übergeben; fehlt er, bricht cloudflared sofort mit Exit 255 und dem Usage-Fehler ab, `docker compose ps` zeigt `Restarting`. Das ist sichtbar, nennt aber – anders als eine Compose-Pflichtvariable – nicht den Variablennamen; README und dieses Design nennen die Grenze. Der spätere Wechsel auf ein lokales `config.yml` würde hier nichts verbessern.
+
 ## Risks / Trade-offs
 
 - [Ingress-Regeln sind nicht im Repo versioniert] → README nennt den Soll-Zustand (`hostname → http://web:80`); ein späterer Wechsel auf eine lokale `config.yml` ist ein eigener, kleiner Change.
@@ -54,4 +56,4 @@ Der Compose-Stack läuft im Proxmox-Gastnetz und besteht heute aus `web` (Caddy,
 ## Open Questions
 
 - Konkreter Public-Hostname und Pfad-Regeln im Dashboard – ändern die Specs nicht.
-- Exakter `cloudflared`-Tag zum Zeitpunkt der Umsetzung – wird im Task festgehalten.
+- Gepinnter `cloudflared`-Tag bei der Umsetzung: `2026.11.2` (aktueller stabiler Tag am 2026-11-29). Update ist ein Ein-Zeilen-Bump plus `docker compose --profile tunnel up -d`.
