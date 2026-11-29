@@ -11,6 +11,101 @@ import {
 export const HITRATE_EXPLANATION =
   'Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.'
 
+const IDENTITY_DATE = new Intl.DateTimeFormat('de-DE', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+})
+const IDENTITY_DATE_LABEL = new Intl.DateTimeFormat('de-DE', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+})
+
+// The separator is decorative; the non-breaking space keeps the dot on the
+// previous line when the identity line wraps.
+const IDENTITY_SEPARATOR =
+  '<span class="summary-identity-sep" aria-hidden="true">\u00A0·</span> '
+
+/**
+ * Local, compact date for the summary's identity line: "Sa, 28. Nov".
+ *
+ * `formatToParts` strips the trailing periods de-DE puts on abbreviated
+ * weekdays and months. The full-word form is the accessible label of the same
+ * date, so screenreaders never hear the abbreviations twice.
+ */
+function identityDate(isoString) {
+  if (!isoString) return null
+  const date = new Date(isoString)
+  if (Number.isNaN(date.getTime())) return null
+
+  const parts = IDENTITY_DATE.formatToParts(date)
+  const value = (type) => parts.find((part) => part.type === type)?.value ?? ''
+  const weekday = value('weekday').replace(/\.$/, '')
+  const day = value('day')
+  const month = value('month').replace(/\.$/, '')
+  if (!weekday || !day || !month) return null
+
+  return {
+    visible: `${weekday}, ${day}. ${month}`,
+    label: IDENTITY_DATE_LABEL.format(date),
+  }
+}
+
+/**
+ * Duration in whole minutes, or `null` when the stored timestamps cannot
+ * honestly provide one. A session without an end is not a zero-minute session.
+ */
+function identityDuration(session) {
+  const startedAt = session?.startedAt
+  const endedAt = session?.endedAt
+  if (!startedAt || !endedAt) return null
+
+  const started = new Date(startedAt).getTime()
+  const ended = new Date(endedAt).getTime()
+  if (!Number.isFinite(started) || !Number.isFinite(ended) || ended < started) return null
+
+  const elapsed = ended - started
+  if (elapsed < 60000) return { visible: 'unter 1 min', label: 'unter 1 Minute' }
+  const minutes = Math.round(elapsed / 60000)
+  return { visible: `${minutes} min`, label: `${minutes} Minuten` }
+}
+
+/**
+ * The line that names the session: club · date · duration.
+ *
+ * `html` is the visible line; `label` is its full-word version for the group's
+ * `aria-label`. Every part is derived from the stored session – nothing is
+ * estimated, and missing data simply removes its segment.
+ */
+export function sessionIdentity(session) {
+  const clubName = String(session?.clubName ?? '').trim() || 'Unbekannter Schläger'
+  const date = identityDate(session?.startedAt)
+  const duration = identityDuration(session)
+
+  const segments = [`<span class="summary-identity-club">${escapeHtml(clubName)}</span>`]
+  const labelParts = [clubName]
+
+  if (date) {
+    segments.push(
+      `<time class="summary-identity-date" datetime="${escapeHtml(session.startedAt)}">${escapeHtml(date.visible)}</time>`
+    )
+    labelParts.push(date.label)
+  }
+
+  if (duration) {
+    segments.push(
+      `<span class="summary-identity-duration">${escapeHtml(duration.visible)}</span>`
+    )
+    labelParts.push(duration.label)
+  }
+
+  return {
+    html: `<span aria-hidden="true">${segments.join(IDENTITY_SEPARATOR)}</span>`,
+    label: labelParts.join(', '),
+  }
+}
+
 /**
  * A distance in the display unit, or "–" for a stored value that is not a
  * finite number (a manipulated record must never print "NaN").
@@ -130,9 +225,12 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
     )
     .join('')
 
+  const identity = sessionIdentity(session)
+
   el.innerHTML = `
     ${renderViewHeader({ title: 'Session-Zusammenfassung', backId: 'stats-back' })}
 
+    <p class="summary-identity" id="summary-identity" role="group" aria-label="${escapeHtml(identity.label)}">${identity.html}</p>
     <p class="stats-unit">Entfernungen in ${unitName}</p>
     <p class="session-tolerance">Toleranz: ${toleranceLabel}</p>
 
@@ -210,6 +308,9 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
   `
 
   el.querySelector('#stats-back')?.addEventListener('click', onBack)
+  // The shared header stays untouched; the summary only adds its own
+  // description, so the focused heading names the session it belongs to.
+  el.querySelector('.view-header h1')?.setAttribute('aria-describedby', 'summary-identity')
   el.querySelector('#new-session')?.addEventListener('click', onNewSession)
   el.querySelector('#export-session-csv')?.addEventListener('click', () => {
     if (session?.id) onExportCsv?.(session.id)

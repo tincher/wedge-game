@@ -1478,6 +1478,26 @@ body {
 }
 
 /* Stats view */
+.summary-identity {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: #9ca3af;
+  /* Long club names wrap instead of widening the page; an ellipsis would hide
+     exactly the part that identifies the session. */
+  overflow-wrap: anywhere;
+}
+
+.summary-identity-club {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.summary-identity-date,
+.summary-identity-duration {
+  white-space: nowrap;
+}
+
 .stats-unit {
   margin: 0;
   font-size: 0.8125rem;

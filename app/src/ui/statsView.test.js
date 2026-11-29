@@ -26,6 +26,21 @@ function makeShot(overrides = {}) {
   }
 }
 
+function makeSession(overrides = {}) {
+  return {
+    id: 'session-1',
+    clubName: '7er Eisen',
+    unit: 'yd',
+    toleranceMode: 'absolute',
+    tolerance: 5,
+    toleranceUnit: 'yd',
+    // Local Saturday, 28 November 2026, 09:00; the summary formats locally.
+    startedAt: new Date(2026, 10, 28, 9, 0, 0).toISOString(),
+    endedAt: new Date(2026, 10, 28, 9, 12, 20).toISOString(),
+    ...overrides,
+  }
+}
+
 function render(props) {
   return renderStatsView({
     session: {
@@ -464,6 +479,94 @@ describe('statsView', () => {
 
     expect(el.querySelector('.shot-edit-input')).toBeNull()
     expect(el.textContent).toContain('73 yd')
+  })
+})
+
+describe('statsView session identity', () => {
+  function identityText(el) {
+    return el.querySelector('.summary-identity').textContent.replace(/\s+/g, ' ').trim()
+  }
+
+  it('names the session with club, local date and rounded duration', () => {
+    const el = render({ session: makeSession() })
+
+    expect(identityText(el)).toBe('7er Eisen · Sa, 28. Nov · 12 min')
+    // Directly under the title, before the unit and the hit rate.
+    const meta = el.querySelector('.summary-identity')
+    expect(meta.previousElementSibling.classList.contains('view-header')).toBe(true)
+    expect(meta.nextElementSibling.classList.contains('stats-unit')).toBe(true)
+  })
+
+  it('uses the local time zone and a full-word label', () => {
+    const el = render({ session: makeSession() })
+
+    const meta = el.querySelector('.summary-identity')
+    expect(meta.querySelector('.summary-identity-date').textContent).toBe('Sa, 28. Nov')
+    expect(meta.getAttribute('aria-label')).toBe(
+      '7er Eisen, Samstag, 28. November, 12 Minuten'
+    )
+  })
+
+  it('rounds to whole minutes and never shows 0 min', () => {
+    const short = render({
+      session: makeSession({
+        endedAt: new Date(2026, 10, 28, 9, 0, 40).toISOString(),
+      }),
+    })
+    expect(identityText(short)).toBe('7er Eisen · Sa, 28. Nov · unter 1 min')
+
+    const longer = render({
+      session: makeSession({
+        endedAt: new Date(2026, 10, 28, 9, 12, 40).toISOString(),
+      }),
+    })
+    expect(identityText(longer)).toBe('7er Eisen · Sa, 28. Nov · 13 min')
+  })
+
+  it('omits the duration for a session without an end', () => {
+    const el = render({ session: makeSession({ endedAt: null }) })
+
+    expect(identityText(el)).toBe('7er Eisen · Sa, 28. Nov')
+    expect(el.textContent).not.toContain('0 min')
+    expect(el.querySelector('.summary-identity-duration')).toBeNull()
+  })
+
+  it('omits date and duration for invalid legacy timestamps', () => {
+    const el = render({ session: makeSession({ startedAt: 'not-a-date', endedAt: 'not-a-date' }) })
+
+    expect(identityText(el)).toBe('7er Eisen')
+    expect(el.textContent).not.toContain('Ungült')
+    expect(el.textContent).not.toContain('0 min')
+  })
+
+  it('omits the duration when the end lies before the start', () => {
+    const el = render({
+      session: makeSession({
+        startedAt: new Date(2026, 10, 28, 9, 12, 0).toISOString(),
+        endedAt: new Date(2026, 10, 28, 9, 0, 0).toISOString(),
+      }),
+    })
+
+    expect(el.querySelector('.summary-identity-duration')).toBeNull()
+  })
+
+  it('falls back to a placeholder for a missing club name', () => {
+    const el = render({ session: makeSession({ clubName: '   ' }) })
+
+    expect(identityText(el)).toBe('Unbekannter Schläger · Sa, 28. Nov · 12 min')
+    expect(el.textContent).not.toContain('undefined')
+  })
+
+  it('describes the heading without a second announcement', () => {
+    const el = render({ session: makeSession() })
+
+    const meta = el.querySelector('.summary-identity')
+    const heading = el.querySelector('.view-header h1')
+    expect(meta.getAttribute('role')).toBe('group')
+    expect(meta.getAttribute('aria-label')).toContain('Samstag')
+    expect(heading.getAttribute('aria-describedby')).toBe('summary-identity')
+    expect(heading.textContent).toBe('Session-Zusammenfassung')
+    expect(el.querySelector('[aria-live]')).toBeNull()
   })
 })
 
