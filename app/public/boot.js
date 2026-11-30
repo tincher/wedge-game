@@ -7,6 +7,12 @@
  * becomes a full failure surface with a heading, a cause, details and a retry
  * action instead of an endless spinner.
  *
+ * The boot copy is bilingual without loading the app catalog: the script
+ * carries the same strings as `src/i18n/locales/*.json` under `boot.*`. It is
+ * duplicated because a classic script cannot import a module; a unit test
+ * guards the duplicate against drift. The browser language decides before the
+ * app module runs (`de*` → German, everything else English).
+ *
  * src/main.js sets `window.__wedgeBooted` and dispatches `wedge:booted` after
  * the first successful render; the timer is cleared and the attempt counter
  * dropped then. The flag is checked again inside the timeout, so a late timer
@@ -21,13 +27,58 @@
 ;(function bootWatchdog() {
   'use strict'
 
+  var COPY = {
+    de: {
+      loading: 'Wird geladen …',
+      details: 'Details',
+      retry: 'Erneut laden',
+      title: 'Die App konnte nicht geladen werden.',
+      baseCause:
+        'Die App wurde nicht rechtzeitig geladen. Prüfe deine Verbindung und lade neu.',
+      escalatedCause:
+        'Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.',
+      detailsLine: 'Verbindung: {state} · Versuch: {attempt}',
+      online: 'online',
+      offline: 'offline',
+    },
+    en: {
+      loading: 'Loading …',
+      details: 'Details',
+      retry: 'Reload',
+      title: 'The app could not be loaded.',
+      baseCause:
+        'The app did not load in time. Check your connection and reload.',
+      escalatedCause:
+        'The app still did not load after reloading. Open it with an internet connection so it can cache itself, then reload.',
+      detailsLine: 'Connection: {state} · attempt: {attempt}',
+      online: 'online',
+      offline: 'offline',
+    },
+  }
+
   var BOOT_TIMEOUT_MS = 10000
   var RELOAD_COUNT_KEY = 'wedge.bootReloads'
-  var BASE_CAUSE =
-    'Die App wurde nicht rechtzeitig geladen. Prüfe deine Verbindung und lade neu.'
-  var ESCALATED_CAUSE =
-    'Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.'
+  var language =
+    String(window.navigator.language || '').toLowerCase().indexOf('de') === 0 ? 'de' : 'en'
+  var text = COPY[language]
   var timer = null
+
+  // The served HTML defaults to lang="de"; the watchdog corrects it before the
+  // app module renders (spec: app-startup, boot language by browser language).
+  document.documentElement.lang = language
+
+  function setText(id, value) {
+    var node = document.getElementById(id)
+    if (node) node.textContent = value
+  }
+
+  /** Replaces the static German shell copy with the browser language's copy. */
+  function fillStaticShell() {
+    setText('boot-text', text.loading)
+    setText('boot-retry', text.retry)
+    var summary = document.querySelector('#boot-details summary')
+    if (summary) summary.textContent = text.details
+  }
 
   function isBooted() {
     return window.__wedgeBooted === true
@@ -82,23 +133,21 @@
 
     var title = document.getElementById('boot-title')
     if (title) {
-      title.textContent = 'Die App konnte nicht geladen werden.'
+      title.textContent = text.title
       title.hidden = false
     }
 
-    var text = document.getElementById('boot-text')
-    if (text) text.textContent = attempt > 1 ? ESCALATED_CAUSE : BASE_CAUSE
+    var body = document.getElementById('boot-text')
+    if (body) body.textContent = attempt > 1 ? text.escalatedCause : text.baseCause
 
     var details = document.getElementById('boot-details')
     if (details) details.hidden = false
 
     var detailsText = document.getElementById('boot-details-text')
     if (detailsText) {
-      detailsText.textContent =
-        'Verbindung: ' +
-        (navigator.onLine === false ? 'offline' : 'online') +
-        ' · Versuch: ' +
-        attempt
+      detailsText.textContent = text.detailsLine
+        .replace('{state}', window.navigator.onLine === false ? text.offline : text.online)
+        .replace('{attempt}', String(attempt))
     }
 
     var retry = document.getElementById('boot-retry')
@@ -117,5 +166,6 @@
   })
 
   if (isBooted()) return
+  fillStaticShell()
   timer = setTimeout(showFailure, BOOT_TIMEOUT_MS)
 })()

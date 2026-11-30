@@ -82,6 +82,8 @@ describe('settingsRepo', () => {
     expect(settings.thresholdMode).toBe('absolute')
     expect(settings.threshold).toBe(5)
     expect(settings.thresholdUnit).toBe(settings.unit)
+    // A fresh record carries the field as "never chosen" (undefined).
+    expect(settings.language).toBeUndefined()
 
     const updated = await updateSettings({ thresholdMode: 'percent', threshold: 7.5 })
     expect(updated.thresholdMode).toBe('percent')
@@ -90,6 +92,26 @@ describe('settingsRepo', () => {
     const fetched = await getSettings()
     expect(fetched.thresholdMode).toBe('percent')
     expect(fetched.threshold).toBe(7.5)
+  })
+
+  it('stores and reloads the display language as a string field', async () => {
+    await updateSettings({ language: 'en' })
+    expect((await getSettings()).language).toBe('en')
+
+    await updateSettings({ language: 'de' })
+    expect((await getSettings()).language).toBe('de')
+  })
+
+  it('leaves pre-existing settings without a language field untouched', async () => {
+    const db = await getDB()
+    const legacy = { ...defaultSettings(), unit: 'yd', thresholdMode: 'absolute', threshold: 5 }
+    delete legacy.language
+    await db.put('settings', legacy)
+
+    const settings = await getSettings()
+    expect(settings.language).toBeUndefined()
+    expect(settings.unit).toBe('yd')
+    expect(settings.threshold).toBe(5)
   })
 
   it('moves an absolute threshold to the display unit without converting its value', async () => {

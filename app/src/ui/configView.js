@@ -4,6 +4,8 @@ import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceStates.js'
 import { getBuildStamp } from '../buildInfo.js'
 import { renderViewHeader } from './viewHeader.js'
 import { escapeHtml } from './escapeHtml.js'
+import { formatDate, compareLocale } from '../i18n/format.js'
+import { i18n, t } from '../i18n/index.js'
 
 /**
  * Text of the voice model status line. Shared with the in-place updater in
@@ -17,20 +19,22 @@ import { escapeHtml } from './escapeHtml.js'
  */
 export function getVoiceStatusText(status, settings) {
   if (!settings?.voiceEnabled) {
-    return 'Deaktiviert'
+    return t('config.voice.statusDisabled')
   }
   if (!status || status.state === VOICE_STATES.IDLE || status.state === 'uninitialized') {
-    return 'Nicht geladen'
+    return t('config.voice.statusNotLoaded')
   }
   if (status.state === VOICE_STATES.LOADING) {
     const pct = Math.round((status.progress ?? 0) * 100)
-    return `Wird geladen … ${pct}%`
+    return t('config.voice.statusLoading', { percent: pct })
   }
   if (status.state === VOICE_STATES.ERROR) {
-    return `Fehler: ${status.error ?? 'Laden fehlgeschlagen'}`
+    return t('config.voice.statusError', {
+      error: status.error ?? t('config.voice.statusLoadFailed'),
+    })
   }
   if (status.state === 'ready') {
-    return 'Bereit'
+    return t('config.voice.statusReady')
   }
   return getVoiceStateLabel(status.state)
 }
@@ -48,9 +52,7 @@ export function getSyncTestResultText(syncTestResult) {
 
 function formatSyncDate(isoString) {
   if (!isoString) return null
-  const date = new Date(isoString)
-  if (Number.isNaN(date.getTime())) return null
-  return date.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+  return formatDate(isoString) || null
 }
 
 /**
@@ -60,24 +62,29 @@ function formatSyncDate(isoString) {
 export function getSyncStatusText({ pendingCount = 0, settings, syncResult } = {}) {
   const lastSyncDate = formatSyncDate(settings?.lastSyncAt)
   const lastSyncText = lastSyncDate
-    ? `Letzter Sync: ${lastSyncDate} (${settings?.lastSyncCount ?? 0} Datensätze)`
-    : 'Letzter Sync: noch keiner'
-  const pendingText = `Ausstehend: ${pendingCount} ${pendingCount === 1 ? 'Datensatz' : 'Datensätze'}`
+    ? t('config.sync.statusLastSync', {
+        date: lastSyncDate,
+        count: settings?.lastSyncCount ?? 0,
+      })
+    : t('config.sync.statusNoSync')
+  const pendingText = t('config.sync.statusPending', { count: pendingCount })
   const syncResultText = syncResult?.message ?? ''
   return `${pendingText} · ${lastSyncText}${syncResultText ? ` · ${syncResultText}` : ''}`
 }
 
-const UNIT_LABELS = { yd: 'Yards', m: 'Meter' }
-// Dative form for hint sentences ("in Metern gespeichert").
-const UNIT_LABELS_DATIVE = { yd: 'Yards', m: 'Metern' }
 const AUTOSAVE_DEBOUNCE_MS = 400
 
 function unitLabel(unit) {
-  return UNIT_LABELS[unit] ?? unit
+  return t(unit === 'm' ? 'common.units.m' : 'common.units.yd')
 }
 
 function unitLabelDative(unit) {
-  return UNIT_LABELS_DATIVE[unit] ?? unitLabel(unit)
+  return t(unit === 'm' ? 'common.units.mDative' : 'common.units.ydDative')
+}
+
+/** The active language's endonym ("Deutsch" / "English"). */
+export function languageName(language = i18n.language) {
+  return t(`languages.${language === 'de' ? 'de' : 'en'}`)
 }
 
 function thresholdSummary(settings) {
@@ -86,7 +93,9 @@ function thresholdSummary(settings) {
   // An absolute threshold is entered in the display unit; `thresholdUnit`
   // follows it (see settingsRepo), so the summary always names that unit.
   const unit = settings?.unit ?? 'yd'
-  return mode === 'percent' ? `Toleranz ${threshold} %` : `Toleranz ${threshold} ${unit}`
+  return mode === 'percent'
+    ? t('config.unit.thresholdSummaryPercent', { threshold })
+    : t('config.unit.thresholdSummary', { threshold, unit })
 }
 
 /**
@@ -96,9 +105,9 @@ function thresholdSummary(settings) {
  */
 export function thresholdHintText({ mode, unit }) {
   if (mode === 'percent') {
-    return 'Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht. Gilt als Default für neue Sessions: prozentual als Anteil der Ziel-Distanz.'
+    return t('config.unit.hintPercent')
   }
-  return `Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht. Gilt als Default für neue Sessions: absolut in ${unitLabelDative(unit)} – wie deine Anzeige-Einheit.`
+  return t('config.unit.hintAbsolute', { unit: unitLabelDative(unit) })
 }
 
 /* ------------------------------------------------------------------ */
@@ -187,7 +196,7 @@ export function sortClubs(clubs, unit) {
     const aMax = displayValue(a.maxDistance, a.unit, unit)
     const bMax = displayValue(b.maxDistance, b.unit, unit)
     if (aMax !== bMax) return aMax - bMax
-    return String(a.name).localeCompare(String(b.name), 'de')
+    return compareLocale(a.name, b.name)
   })
 }
 
@@ -212,36 +221,36 @@ function renderIndexView({ clubs, settings, unsavedDrafts = {}, onNavigate, onBa
 
   const sorted = sortClubs(clubs, unit)
   const bagSummary = sorted.length === 0
-    ? 'Noch keine'
+    ? t('config.index.noClubsYet')
     : `${sorted.length} · ${displayValue(sorted[0].minDistance, sorted[0].unit, unit)}–${displayValue(sorted[sorted.length - 1].maxDistance, sorted[sorted.length - 1].unit, unit)} ${unit}`
-  const unitSummary = `${unitLabel(unit)} · ${thresholdSummary(settings)}`
-  const voiceSummary = settings?.voiceEnabled ? 'An' : 'Aus'
+  const unitSummary = `${unitLabel(unit)} · ${thresholdSummary(settings)} · ${languageName()}`
+  const voiceSummary = settings?.voiceEnabled ? t('config.index.on') : t('config.index.off')
   // The summary keeps reporting the *stored* state; the draft only adds a
   // marker, so the index never looks saved while IndexedDB still says "Aus".
-  const syncSummary = settings?.syncEnabled ? 'An' : 'Aus'
+  const syncSummary = settings?.syncEnabled ? t('config.index.on') : t('config.index.off')
 
   const rows = [
-    { id: 'settings-row-clubs', screen: 'clubs', label: 'Schläger', summary: bagSummary },
-    { id: 'settings-row-unit', screen: 'unit', label: 'Einheit und Schwelle', summary: unitSummary },
-    { id: 'settings-row-voice', screen: 'voice', label: 'Spracheingabe', summary: voiceSummary },
-    { id: 'settings-row-data', screen: 'data', label: 'Daten', summary: 'CSV-Export' },
+    { id: 'settings-row-clubs', screen: 'clubs', label: t('config.index.clubs'), summary: bagSummary },
+    { id: 'settings-row-unit', screen: 'unit', label: t('config.index.unit'), summary: unitSummary },
+    { id: 'settings-row-voice', screen: 'voice', label: t('config.index.voice'), summary: voiceSummary },
+    { id: 'settings-row-data', screen: 'data', label: t('config.index.data'), summary: t('config.index.dataSummary') },
     {
       id: 'settings-row-sync',
       screen: 'sync',
-      label: 'Sync',
+      label: t('config.index.sync'),
       summary: syncSummary,
       unsaved: Boolean(unsavedDrafts.sync),
     },
   ]
 
   el.innerHTML = `
-    ${settingsHeader('Einstellungen')}
-    <nav class="settings-index" aria-label="Einstellungen">
+    ${settingsHeader(t('config.index.title'))}
+    <nav class="settings-index" aria-label="${t('config.index.navAria')}">
       ${rows.map((row) => `
         <button type="button" class="settings-row btn" id="${row.id}" data-screen="${row.screen}">
           <span class="settings-row-label">${row.label}</span>
           <span class="settings-row-summary">${escapeHtml(row.summary)}</span>
-          ${row.unsaved ? '<span class="settings-row-unsaved">Ungespeicherte Änderung</span>' : ''}
+          ${row.unsaved ? `<span class="settings-row-unsaved">${t('config.index.unsavedRow')}</span>` : ''}
           <span class="settings-row-chevron" aria-hidden="true">›</span>
         </button>
       `).join('')}
@@ -260,38 +269,47 @@ function renderIndexView({ clubs, settings, unsavedDrafts = {}, onNavigate, onBa
 /* Einheit und Schwelle (autosave + validation gate)                  */
 /* ------------------------------------------------------------------ */
 
-function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
+function renderUnitThresholdView({ settings, onAutosaveSettings, onChangeLanguage, onBack }) {
   const el = document.createElement('section')
   el.className = 'view config-view unit-view'
   const unit = settings?.unit ?? 'yd'
   const thresholdMode = settings?.thresholdMode ?? 'absolute'
   const threshold = settings?.threshold ?? 5
   const isPercent = thresholdMode === 'percent'
+  const language = settings?.language ?? i18n.language
 
   el.innerHTML = `
-    ${settingsHeader('Einheit und Schwelle')}
+    ${settingsHeader(t('config.unit.title'))}
     <form class="settings-form" id="unit-threshold-form" novalidate>
-      <label for="settings-unit">Anzeige-Einheit</label>
+      <label for="settings-unit">${t('config.unit.displayUnit')}</label>
       <select id="settings-unit">
-        <option value="yd" ${unit === 'yd' ? 'selected' : ''}>Yards</option>
-        <option value="m" ${unit === 'm' ? 'selected' : ''}>Meter</option>
+        <option value="yd" ${unit === 'yd' ? 'selected' : ''}>${unitLabel('yd')}</option>
+        <option value="m" ${unit === 'm' ? 'selected' : ''}>${unitLabel('m')}</option>
       </select>
 
-      <label for="settings-threshold-mode">Schwellen-Modus</label>
+      <label for="settings-language">${t('config.unit.language')}</label>
+      <select id="settings-language">
+        <option value="de" ${language === 'de' ? 'selected' : ''}>${t('languages.de')}</option>
+        <option value="en" ${language === 'en' ? 'selected' : ''}>${t('languages.en')}</option>
+      </select>
+      <p class="hint">${t('config.unit.languageHint')}</p>
+
+      <label for="settings-threshold-mode">${t('config.unit.thresholdMode')}</label>
       <select id="settings-threshold-mode">
-        <option value="absolute" ${thresholdMode === 'absolute' ? 'selected' : ''}>Absolut (Distanz)</option>
-        <option value="percent" ${isPercent ? 'selected' : ''}>Prozentual vom Ziel</option>
+        <option value="absolute" ${thresholdMode === 'absolute' ? 'selected' : ''}>${t('config.unit.absoluteDistance')}</option>
+        <option value="percent" ${isPercent ? 'selected' : ''}>${t('config.unit.percentOfTarget')}</option>
       </select>
 
-      <label for="settings-threshold" id="settings-threshold-label">Toleranz (${isPercent ? '%' : unitLabel(unit)})</label>
+      <label for="settings-threshold" id="settings-threshold-label">${t('config.unit.thresholdLabel', { unit: isPercent ? '%' : unitLabel(unit) })}</label>
       <input id="settings-threshold" type="number" inputmode="${isPercent ? 'decimal' : 'numeric'}" min="${isPercent ? '0.1' : '1'}" step="${isPercent ? 'any' : '1'}" value="${threshold}" aria-describedby="settings-threshold-error settings-threshold-hint">
-      <p class="error hidden" id="settings-threshold-error">Die absolute Toleranz muss eine ganze Zahl größer als 0 sein.</p>
+      <p class="error hidden" id="settings-threshold-error">${t('config.unit.thresholdError')}</p>
       <p class="hint" id="settings-threshold-hint"></p>
       <p class="saved-feedback" id="unit-saved" role="status" aria-live="polite"></p>
     </form>
   `
 
   const unitSelect = el.querySelector('#settings-unit')
+  const languageSelect = el.querySelector('#settings-language')
   const modeSelect = el.querySelector('#settings-threshold-mode')
   const thresholdInput = el.querySelector('#settings-threshold')
   const thresholdLabel = el.querySelector('#settings-threshold-label')
@@ -305,7 +323,9 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
 
   function refreshThresholdCopy() {
     const percent = modeSelect.value === 'percent'
-    thresholdLabel.textContent = `Toleranz (${percent ? '%' : unitLabel(displayUnit())})`
+    thresholdLabel.textContent = t('config.unit.thresholdLabel', {
+      unit: percent ? '%' : unitLabel(displayUnit()),
+    })
     thresholdHint.textContent = thresholdHintText({
       mode: modeSelect.value,
       unit: displayUnit(),
@@ -318,10 +338,10 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
     const value = Number(raw)
     const percent = mode === 'percent'
     if (raw === '' || !Number.isFinite(value) || value <= 0) {
-      return { ok: false, error: 'Die Toleranz muss größer als 0 sein.' }
+      return { ok: false, error: t('config.unit.thresholdPositiveError') }
     }
     if (!percent && !Number.isInteger(value)) {
-      return { ok: false, error: 'Die absolute Toleranz muss eine ganze Zahl sein.' }
+      return { ok: false, error: t('config.unit.thresholdIntegerError') }
     }
     return { ok: true, mode, value }
   }
@@ -359,7 +379,7 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
       threshold: result.value,
       thresholdUnit: displayUnit(),
     }))
-      .then(() => { if (el.isConnected) setSaved('Gespeichert') })
+      .then(() => { if (el.isConnected) setSaved(t('common.saved')) })
       .catch(() => {})
   }
   function scheduleThresholdSave() {
@@ -380,8 +400,20 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
     unitTimer = setTimeout(() => {
       const nextUnit = unitSelect.value
       Promise.resolve(onAutosaveSettings?.({ unit: nextUnit, thresholdUnit: nextUnit }))
-        .then(() => { if (el.isConnected) setSaved('Gespeichert') })
+        .then(() => { if (el.isConnected) setSaved(t('common.saved')) })
         .catch(() => {})
+    }, AUTOSAVE_DEBOUNCE_MS)
+  })
+
+  let languageTimer = null
+  languageSelect.addEventListener('change', () => {
+    // The switch is visible immediately; the persist runs through the same
+    // debounce as unit and threshold (no save button on this screen).
+    setSaved('')
+    clearTimeout(languageTimer)
+    languageTimer = setTimeout(() => {
+      const nextLanguage = languageSelect.value
+      Promise.resolve(onChangeLanguage?.(nextLanguage)).catch(() => {})
     }, AUTOSAVE_DEBOUNCE_MS)
   })
 
@@ -423,14 +455,14 @@ function renderVoiceSettingsView({ settings, voiceStatus, onToggleVoiceEnabled, 
   el.className = 'view config-view voice-view'
 
   el.innerHTML = `
-    ${settingsHeader('Spracheingabe')}
+    ${settingsHeader(t('config.voice.title'))}
     <div class="settings-form" id="voice-form">
       <label class="toggle-row" for="settings-voice-enabled">
-        <span>Spracheingabe</span>
+        <span>${t('config.voice.enabled')}</span>
         <input id="settings-voice-enabled" type="checkbox" role="switch" aria-checked="${settings?.voiceEnabled ? 'true' : 'false'}" ${settings?.voiceEnabled ? 'checked' : ''}>
       </label>
-      <p class="voice-model-label">Modell: <strong>Vosk de (1–250)</strong></p>
-      <p class="hint">Das Modell wird einmal heruntergeladen und dann offline genutzt. Audio verlässt das Gerät nicht.</p>
+      <p class="voice-model-label">${t('config.voice.model')}</p>
+      <p class="hint">${t('config.voice.hint')}</p>
       <p id="voice-status" class="voice-status ${voiceStatus?.state === VOICE_STATES.ERROR ? 'error' : ''}">${getVoiceStatusText(voiceStatus, settings)}</p>
       <p class="saved-feedback" id="voice-saved" role="status" aria-live="polite"></p>
     </div>
@@ -446,7 +478,7 @@ function renderVoiceSettingsView({ settings, voiceStatus, onToggleVoiceEnabled, 
     toggle.setAttribute('aria-checked', String(toggle.checked))
     savedEl.textContent = ''
     Promise.resolve(onToggleVoiceEnabled?.(toggle.checked))
-      .then(() => { if (el.isConnected) savedEl.textContent = 'Gespeichert' })
+      .then(() => { if (el.isConnected) savedEl.textContent = t('common.saved') })
       .catch(() => {})
   })
 
@@ -466,13 +498,13 @@ function renderDataExportView({ settings, onExportAll, onExportServer, onBack })
     Boolean(settings?.syncEnabled) && Boolean(normalizeServerUrl(serverUrl)) && (settings?.syncSecret ?? '').trim() !== ''
 
   el.innerHTML = `
-    ${settingsHeader('Daten')}
+    ${settingsHeader(t('config.data.title'))}
     <div class="settings-form">
-      <button type="button" class="btn btn-secondary" id="export-all-csv">Alle exportieren</button>
-      <p class="hint">Exportiert alle lokal gespeicherten Sessions als eine CSV-Datei – auch offline.</p>
+      <button type="button" class="btn btn-secondary" id="export-all-csv">${t('config.data.exportAll')}</button>
+      <p class="hint">${t('config.data.exportAllHint')}</p>
       ${syncConfigured ? `
-        <button type="button" class="btn btn-secondary" id="export-server-csv">Vom Server exportieren</button>
-        <p class="hint">Lädt den gesamten Server-Bestand als CSV – der Server muss erreichbar sein.</p>
+        <button type="button" class="btn btn-secondary" id="export-server-csv">${t('config.data.exportServer')}</button>
+        <p class="hint">${t('config.data.exportServerHint')}</p>
       ` : ''}
       <p id="export-all-notice" class="hint export-notice hidden" role="status" aria-live="polite"></p>
       ${syncConfigured ? '<p id="export-server-notice" class="hint export-notice hidden" role="status" aria-live="polite"></p>' : ''}
@@ -485,14 +517,18 @@ function renderDataExportView({ settings, onExportAll, onExportServer, onBack })
       const result = await onExportAll?.()
       if (!result) return
       if (result.ok) {
-        const rows = result.rowCount === 1 ? '1 Zeile' : `${result.rowCount} Zeilen`
-        exportNotice.textContent = `${rows} exportiert (${result.fileName}).`
+        exportNotice.textContent = t('config.data.exported', {
+          count: result.rowCount,
+          file: result.fileName,
+        })
       } else {
-        exportNotice.textContent = 'Keine Sessions vorhanden – es wurde keine Datei erzeugt.'
+        exportNotice.textContent = t('config.data.noSessions')
       }
       exportNotice.classList.remove('hidden')
     } catch (error) {
-      exportNotice.textContent = `Export fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`
+      exportNotice.textContent = t('config.data.exportFailed', {
+        message: error instanceof Error ? error.message : String(error),
+      })
       exportNotice.classList.remove('hidden')
     }
   })
@@ -501,15 +537,17 @@ function renderDataExportView({ settings, onExportAll, onExportServer, onBack })
   const serverExportNotice = el.querySelector('#export-server-notice')
   serverExportButton?.addEventListener('click', async () => {
     serverExportButton.disabled = true
-    serverExportNotice.textContent = 'Lade Server-Export …'
+    serverExportNotice.textContent = t('config.data.serverLoading')
     serverExportNotice.classList.remove('hidden', 'error')
     try {
       const result = await onExportServer?.()
       serverExportNotice.textContent = result?.ok
-        ? `CSV vom Server exportiert (${result.fileName}).`
-        : 'Es wurde keine Datei erzeugt.'
+        ? t('config.data.serverExported', { file: result.fileName })
+        : t('config.data.serverNoFile')
     } catch (error) {
-      serverExportNotice.textContent = `Export fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`
+      serverExportNotice.textContent = t('config.data.exportFailed', {
+        message: error instanceof Error ? error.message : String(error),
+      })
       serverExportNotice.classList.add('error')
     } finally {
       serverExportButton.disabled = false
@@ -542,34 +580,34 @@ function renderSyncSettingsView({
   const testText = getSyncTestResultText(syncTestResult)
 
   el.innerHTML = `
-    ${settingsHeader('Sync')}
+    ${settingsHeader(t('config.sync.title'))}
     <form class="settings-form sync-form" id="settings-form" novalidate>
       <label class="toggle-row" for="settings-sync-enabled">
-        <span>Sync aktivieren</span>
+        <span>${t('config.sync.enable')}</span>
         <input id="settings-sync-enabled" type="checkbox" role="switch" aria-checked="${syncEnabled ? 'true' : 'false'}" ${syncEnabled ? 'checked' : ''}>
       </label>
-      <p class="hint">Aus (Default): Alle Daten bleiben ausschließlich lokal. Eine leere Server-URL gilt als nicht konfiguriert.</p>
+      <p class="hint">${t('config.sync.hint')}</p>
 
-      <label for="settings-server">Server-URL</label>
-      <input id="settings-server" type="url" value="${escapeHtml(serverUrl)}" placeholder="https://dein-server.example">
+      <label for="settings-server">${t('config.sync.serverUrl')}</label>
+      <input id="settings-server" type="url" value="${escapeHtml(serverUrl)}" placeholder="${t('config.sync.serverUrlPlaceholder')}">
 
-      <label for="settings-sync-secret">Shared Secret</label>
-      <input id="settings-sync-secret" type="password" value="${escapeHtml(syncSecret)}" autocomplete="off" placeholder="Bearer-Secret des Servers">
+      <label for="settings-sync-secret">${t('config.sync.sharedSecret')}</label>
+      <input id="settings-sync-secret" type="password" value="${escapeHtml(syncSecret)}" autocomplete="off" placeholder="${t('config.sync.secretPlaceholder')}">
 
-      <label for="settings-storage-mode">Speichermodus</label>
+      <label for="settings-storage-mode">${t('config.sync.storageMode')}</label>
       <select id="settings-storage-mode">
-        <option value="local-first" ${storageMode === 'local-first' ? 'selected' : ''}>Lokal zuerst (alles behalten)</option>
-        <option value="minimal-local" ${storageMode === 'minimal-local' ? 'selected' : ''}>Minimal lokal (alte synced Sessions entfernen)</option>
+        <option value="local-first" ${storageMode === 'local-first' ? 'selected' : ''}>${t('config.sync.localFirst')}</option>
+        <option value="minimal-local" ${storageMode === 'minimal-local' ? 'selected' : ''}>${t('config.sync.minimalLocal')}</option>
       </select>
 
-      <label for="settings-retention-days">Aufbewahrungsfrist (Tage)</label>
+      <label for="settings-retention-days">${t('config.sync.retention')}</label>
       <input id="settings-retention-days" type="number" inputmode="numeric" min="0" step="1" value="${retentionDays}">
-      <p class="error hidden" id="settings-retention-error">Die Aufbewahrungsfrist muss eine ganze Zahl ab 0 sein.</p>
+      <p class="error hidden" id="settings-retention-error">${t('config.sync.retentionError')}</p>
 
       <div class="sync-actions">
-        <button type="button" class="btn btn-secondary" id="test-connection">Verbindung testen</button>
+        <button type="button" class="btn btn-secondary" id="test-connection">${t('config.sync.testConnection')}</button>
         <button type="button" class="btn btn-secondary" id="sync-now" ${syncing || !syncEnabled ? 'disabled' : ''}>
-          ${syncing ? 'Synchronisiere …' : 'Jetzt synchronisieren'}
+          ${syncing ? t('config.sync.syncing') : t('config.sync.syncNow')}
         </button>
       </div>
       <!--
@@ -582,14 +620,14 @@ function renderSyncSettingsView({
       <p id="sync-test-result" class="sync-status ${syncTestResult?.ok === false ? 'error' : syncTestResult?.ok ? 'success' : ''}" role="status" aria-live="polite">${testText}</p>
       <p id="sync-status" class="sync-status ${syncResult?.status === 'error' ? 'error' : ''}">${syncStatusText}</p>
 
-      <p class="ios-warning">Hinweis: iOS kann lokale Daten bei längerem Nicht-Gebrauch der App löschen. Synchronisiere regelmäßig, um Daten zu sichern.</p>
+      <p class="ios-warning">${t('config.sync.iosWarning')}</p>
 
       <!-- Sync is the one explicit-save group. The bar sticks to the bottom of
            the viewport so the action is reachable without scrolling; the live
            line marks an unsaved draft and confirms a successful save. -->
       <div class="sync-save-bar" id="sync-save-bar">
         <p class="saved-feedback" id="sync-saved" role="status" aria-live="polite" tabindex="-1"></p>
-        <button type="submit" class="btn btn-primary" id="save-sync">Speichern</button>
+        <button type="submit" class="btn btn-primary" id="save-sync">${t('common.save')}</button>
       </div>
     </form>
   `
@@ -618,13 +656,14 @@ function renderSyncSettingsView({
     syncToggle.setAttribute('aria-checked', String(syncToggle.checked))
     const dirty = syncValuesDiffer(storedSync, readFormValues())
     saveBar.classList.toggle('dirty', dirty)
+    const unsavedText = t('config.sync.unsaved')
     if (dirty) {
       // Only touch the live region when the text actually changes: re-setting
       // the same string on every keystroke can re-announce while typing.
-      if (savedEl.textContent !== 'Ungespeicherte Änderungen') {
-        savedEl.textContent = 'Ungespeicherte Änderungen'
+      if (savedEl.textContent !== unsavedText) {
+        savedEl.textContent = unsavedText
       }
-    } else if (savedEl.textContent === 'Ungespeicherte Änderungen') {
+    } else if (savedEl.textContent === unsavedText) {
       savedEl.textContent = ''
     }
   }
@@ -640,7 +679,7 @@ function renderSyncSettingsView({
   el.markSyncSaved = (nextSettings) => {
     storedSync = getStoredSyncValues(nextSettings)
     saveBar.classList.remove('dirty')
-    savedEl.textContent = 'Gespeichert'
+    savedEl.textContent = t('common.saved')
     const syncNowButton = el.querySelector('#sync-now')
     if (syncNowButton) syncNowButton.disabled = syncing || !storedSync.syncEnabled
     try {
@@ -712,9 +751,9 @@ function renderBagView({
   const listHtml = sorted.length === 0
     ? `
       <div class="bag-empty">
-        <p class="bag-empty-title">Noch keine Schläger.</p>
-        <p class="hint">Lege deinen ersten Schläger mit Name und Distanz-Range an, um eine Session zu starten.</p>
-        <button type="button" class="btn btn-primary" id="empty-add-club">+ Hinzufügen</button>
+        <p class="bag-empty-title">${t('config.bag.emptyTitle')}</p>
+        <p class="hint">${t('config.bag.emptyHint')}</p>
+        <button type="button" class="btn btn-primary" id="empty-add-club">${t('config.bag.add')}</button>
       </div>
     `
     : `
@@ -726,56 +765,58 @@ function renderBagView({
               <span class="club-row-range">${displayValue(c.minDistance, c.unit, unit)}–${displayValue(c.maxDistance, c.unit, unit)} ${unit}</span>
               <span class="club-row-chevron" aria-hidden="true">›</span>
             </button>
-            <button type="button" class="club-row-delete btn btn-secondary" data-id="${c.id}" aria-label="${escapeHtml(c.name)} löschen">Löschen</button>
+            <button type="button" class="club-row-delete btn btn-secondary" data-id="${c.id}" aria-label="${escapeHtml(t('config.bag.deleteAria', { name: c.name }))}">${t('common.delete')}</button>
           </li>
         `).join('')}
       </ul>
     `
 
-  const formTitle = isEdit && editingClub ? `Schläger bearbeiten – ${escapeHtml(editingClub.name)}` : 'Schläger hinzufügen'
-  const saveLabel = isEdit ? 'Änderungen speichern' : 'Hinzufügen'
+  const formTitle = isEdit && editingClub
+    ? t('config.bag.formEdit', { name: editingClub.name })
+    : t('config.bag.formAdd')
+  const saveLabel = isEdit ? t('config.bag.saveEdit') : t('config.bag.saveAdd')
 
   el.innerHTML = `
-    ${settingsHeader('Schläger', '<button type="button" class="btn btn-secondary" id="add-club">+ Hinzufügen</button>')}
+    ${settingsHeader(t('config.bag.title'), `<button type="button" class="btn btn-secondary" id="add-club">${t('config.bag.add')}</button>`)}
     ${listHtml}
     <form class="club-form ${formOpen ? '' : 'hidden'}" id="club-form" novalidate>
       <h2 class="club-form-title" id="club-form-title">${formTitle}</h2>
       <input type="hidden" id="club-id" value="${isEdit && editingClub ? editingClub.id : ''}">
-      <label for="club-name">Name</label>
-      <input id="club-name" type="text" required placeholder="z. B. SW" autocomplete="off" maxlength="40" enterkeyhint="done" aria-describedby="club-error">
+      <label for="club-name">${t('config.bag.name')}</label>
+      <input id="club-name" type="text" required placeholder="${t('config.bag.namePlaceholder')}" autocomplete="off" maxlength="40" enterkeyhint="done" aria-describedby="club-error">
 
       <div class="range-row">
         <div>
-          <label for="club-min">Min-Distanz</label>
+          <label for="club-min">${t('config.bag.minDistance')}</label>
           <input id="club-min" type="number" inputmode="numeric" min="1" required>
         </div>
         <div>
-          <label for="club-max">Max-Distanz</label>
+          <label for="club-max">${t('config.bag.maxDistance')}</label>
           <input id="club-max" type="number" inputmode="numeric" min="1" required>
         </div>
         <span class="unit-label">${unit}</span>
       </div>
 
-      <p class="error hidden" id="club-error">Min muss kleiner als Max sein und beide größer als 0.</p>
+      <p class="error hidden" id="club-error">${t('config.bag.error')}</p>
       <div class="club-form-actions stacked">
-        <button type="button" class="btn btn-secondary" id="cancel-club">Abbrechen</button>
+        <button type="button" class="btn btn-secondary" id="cancel-club">${t('common.cancel')}</button>
         <button type="submit" class="btn btn-primary" id="save-club">${saveLabel}</button>
       </div>
     </form>
 
     <div class="delete-confirm ${confirmClub ? '' : 'hidden'}" id="delete-confirm" role="alertdialog" aria-labelledby="delete-confirm-title" aria-describedby="delete-confirm-text">
-      <h2 id="delete-confirm-title">Schläger löschen?</h2>
-      <p id="delete-confirm-text">„${confirmClub ? escapeHtml(confirmClub.name) : ''}“ wirklich löschen? Aufgezeichnete Schläge bleiben erhalten.</p>
+      <h2 id="delete-confirm-title">${t('config.bag.confirmTitle')}</h2>
+      <p id="delete-confirm-text">${confirmClub ? escapeHtml(t('config.bag.confirmText', { name: confirmClub.name })) : ''}</p>
       <div class="club-form-actions">
-        <button type="button" class="btn btn-secondary" id="cancel-delete">Abbrechen</button>
-        <button type="button" class="btn btn-danger" id="confirm-delete">Löschen</button>
+        <button type="button" class="btn btn-secondary" id="cancel-delete">${t('common.cancel')}</button>
+        <button type="button" class="btn btn-danger" id="confirm-delete">${t('common.delete')}</button>
       </div>
     </div>
 
     ${undoClub ? `
       <div class="undo-snackbar" role="status" aria-live="polite">
-        <span>„${escapeHtml(undoClub.name)}“ gelöscht.</span>
-        <button type="button" class="btn btn-secondary" id="undo-delete">Rückgängig</button>
+        <span>${escapeHtml(t('config.bag.deleted', { name: undoClub.name }))}</span>
+        <button type="button" class="btn btn-secondary" id="undo-delete">${t('common.undo')}</button>
       </div>
     ` : ''}
   `
@@ -827,8 +868,8 @@ function renderBagView({
     // confirmation must have exactly one subject.
     deleteConfirm.classList.add('hidden')
     clubForm.classList.remove('hidden')
-    clubFormTitle.textContent = 'Schläger hinzufügen'
-    clubSaveButton.textContent = 'Hinzufügen'
+    clubFormTitle.textContent = t('config.bag.formAdd')
+    clubSaveButton.textContent = t('config.bag.saveAdd')
     clubIdInput.value = ''
     clubNameInput.value = ''
     clubMinInput.value = ''
@@ -847,8 +888,8 @@ function renderBagView({
     onBagUiChange?.(bagUi)
     deleteConfirm.classList.add('hidden')
     clubForm.classList.remove('hidden')
-    clubFormTitle.textContent = `Schläger bearbeiten – ${club.name}`
-    clubSaveButton.textContent = 'Änderungen speichern'
+    clubFormTitle.textContent = t('config.bag.formEdit', { name: club.name })
+    clubSaveButton.textContent = t('config.bag.saveEdit')
     clubIdInput.value = club.id
     clubNameInput.value = club.name
     clubMinInput.value = displayValue(club.minDistance, club.unit, unit)
@@ -880,7 +921,7 @@ function renderBagView({
     clubForm.classList.add('hidden')
     highlightRow(null)
     clearClubError()
-    deleteConfirmText.textContent = `„${club.name}“ wirklich löschen? Aufgezeichnete Schläge bleiben erhalten.`
+    deleteConfirmText.textContent = t('config.bag.confirmText', { name: club.name })
     deleteConfirm.classList.remove('hidden')
     deleteConfirm.scrollIntoView?.({ block: 'nearest' })
     el.querySelector('#cancel-delete')?.focus({ preventScroll: true })
@@ -934,11 +975,11 @@ function renderBagView({
     const max = Number(clubMaxInput.value)
 
     if (!name) {
-      showClubError('Bitte einen Namen eingeben.', clubNameInput)
+      showClubError(t('config.bag.nameRequired'), clubNameInput)
       return
     }
     if (min <= 0 || max <= 0 || min >= max) {
-      showClubError('Min muss kleiner als Max sein und beide größer als 0.', clubMinInput)
+      showClubError(t('config.bag.error'), clubMinInput)
       return
     }
     clearClubError()

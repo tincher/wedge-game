@@ -1,3 +1,4 @@
+import { changeLanguage, i18n } from '../i18n/index.js'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 let capturedSessionViewProps = null
@@ -303,6 +304,7 @@ describe('app', () => {
     }
     Object.defineProperty(globalThis, 'navigator', {
       value: {
+        language: 'de-DE',
         onLine: true,
         serviceWorker: {
           addEventListener: vi.fn(),
@@ -474,7 +476,7 @@ describe('app', () => {
   it('names the preparation status as preparation, not as initialization', async () => {
     // No service worker support and online: the app is preparing offline use.
     Object.defineProperty(globalThis, 'navigator', {
-      value: { onLine: true, mediaDevices: { getUserMedia: vi.fn() } },
+      value: { language: 'de-DE', onLine: true, mediaDevices: { getUserMedia: vi.fn() } },
       configurable: true,
       writable: true,
     })
@@ -938,8 +940,11 @@ describe('app', () => {
     expect(mockSessions[0].toleranceMode).toBe('percent')
     expect(mockSessions[0].tolerance).toBe(12)
     expect(mockSessions[0].toleranceUnit).toBe('yd')
-    // Settings are untouched by the session override.
-    expect(settingsRepo.updateSettings).not.toHaveBeenCalled()
+    // Settings are untouched by the session override; only the one-time
+    // language detection may have been persisted at start.
+    expect(
+      settingsRepo.updateSettings.mock.calls.filter(([updates]) => !('language' in updates))
+    ).toHaveLength(0)
   })
 
   it('transitions to confirming-countdown on voice result and starts countdown after the announcement', async () => {
@@ -2064,6 +2069,43 @@ describe('app', () => {
     await capturedConfigViewProps.onBack()
     expect(setupView.renderSetupView).toHaveBeenCalled()
     expect(globalThis.sessionStorage?.getItem(DRAFT_KEY)).toBeNull()
+  })
+
+  it('persists the browser-detected language exactly once on a fresh install', async () => {
+    await initApp(container)
+
+    expect(settingsRepo.updateSettings).toHaveBeenCalledWith({ language: 'de' })
+    expect(i18n.language).toBe('de')
+  })
+
+  it('keeps a stored language and never re-detects it', async () => {
+    settingsRepo.getSettings.mockResolvedValue({
+      unit: 'yd',
+      thresholdMode: 'absolute',
+      threshold: 5,
+      thresholdUnit: 'm',
+      voiceEnabled: false,
+      language: 'en',
+    })
+
+    await initApp(container)
+
+    expect(
+      settingsRepo.updateSettings.mock.calls.filter(([updates]) => 'language' in updates)
+    ).toHaveLength(0)
+    expect(i18n.language).toBe('en')
+  })
+
+  it('re-renders exactly the mounted screen on a language switch', async () => {
+    await initApp(container)
+    await openConfigFromSetup()
+    const before = configView.renderConfigView.mock.calls.length
+
+    await capturedConfigViewProps.onChangeLanguage('en')
+
+    expect(configView.renderConfigView.mock.calls.length).toBe(before + 1)
+    expect(i18n.language).toBe('en')
+    expect(settingsRepo.updateSettings).toHaveBeenCalledWith({ language: 'en' })
   })
 
   function sessionRepoData(id) {

@@ -3,6 +3,7 @@ import { getAllClubs, markClubsSynced } from '../repos/clubsRepo.js'
 import { getAllSessions, markSessionsSynced } from '../repos/sessionsRepo.js'
 import { getAllShots, markShotsSynced } from '../repos/shotsRepo.js'
 import { runRetentionCleanup } from './retention.js'
+import { t } from '../i18n/index.js'
 
 const SYNC_TIMEOUT_MS = 15000
 const HEALTH_TIMEOUT_MS = 15000
@@ -35,13 +36,19 @@ export function isPending(record) {
  * snapshot and stay pending.
  */
 export async function buildSnapshot() {
-  const [clubs, sessions, shots] = await Promise.all([
+  const [clubs, sessions, shots, settings] = await Promise.all([
     getAllClubs(),
     getAllSessions(),
     getAllShots(),
+    getSettings(),
   ])
 
   return {
+    // Settings are push-only: the language is sent so a server can mirror the
+    // device's choice, but nothing here is ever read back over it.
+    settings: {
+      language: settings.language ?? null,
+    },
     clubs: clubs.filter(isPending).map((club) => ({
       id: club.id,
       name: club.name,
@@ -98,7 +105,7 @@ function authHeaders(secret) {
 export async function testConnection({ serverUrl, syncSecret } = {}) {
   const baseUrl = normalizeServerUrl(serverUrl)
   if (!baseUrl) {
-    throw new Error('Keine Server-URL konfiguriert.')
+    throw new Error(t('sync.noServerUrl'))
   }
 
   let response
@@ -110,18 +117,18 @@ export async function testConnection({ serverUrl, syncSecret } = {}) {
     )
   } catch (error) {
     if (error?.name === 'AbortError') {
-      throw new Error('Zeitüberschreitung – Server nicht erreichbar.')
+      throw new Error(t('sync.timeout'))
     }
-    throw new Error('Server nicht erreichbar.')
+    throw new Error(t('sync.unreachable'))
   }
 
   if (!response.ok) {
-    throw new Error(`Server antwortet mit HTTP ${response.status}.`)
+    throw new Error(t('sync.httpStatus', { status: response.status }))
   }
 
   const data = await response.json().catch(() => null)
   if (data?.status !== 'ok') {
-    throw new Error('Unerwartete Antwort vom Server.')
+    throw new Error(t('sync.unexpectedResponse'))
   }
   return true
 }
@@ -130,21 +137,21 @@ function describeError(error, responseStatus) {
   if (responseStatus === 401 || responseStatus === 403) {
     // No HTTP code in the lead: the action is the message (app-startup,
     // "Sync-Fehler ist ein ruhiger, schließbarer Hinweis").
-    return 'Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.'
+    return t('sync.rejected')
   }
   if (responseStatus) {
-    return `Serverfehler (HTTP ${responseStatus}). Daten bleiben lokal.`
+    return t('sync.serverError', { status: responseStatus })
   }
   if (error?.name === 'AbortError') {
-    return 'Zeitüberschreitung beim Sync. Daten bleiben lokal.'
+    return t('sync.syncTimeout')
   }
   if (error instanceof TypeError) {
-    return 'Server nicht erreichbar. Daten bleiben lokal.'
+    return t('sync.syncUnreachable')
   }
   if (error instanceof Error && error.message) {
-    return `${error.message} Daten bleiben lokal.`
+    return t('sync.withDetail', { message: error.message })
   }
-  return 'Sync fehlgeschlagen. Daten bleiben lokal.'
+  return t('sync.failed')
 }
 
 function assertAckShape(ack) {
@@ -181,15 +188,15 @@ async function runSync() {
   const settings = await getSettings()
 
   if (!settings.syncEnabled) {
-    return { status: 'disabled', message: 'Sync ist deaktiviert.' }
+    return { status: 'disabled', message: t('sync.disabled') }
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return { status: 'offline', message: 'Offline – Daten bleiben lokal.' }
+    return { status: 'offline', message: t('sync.offline') }
   }
 
   const baseUrl = normalizeServerUrl(settings.serverUrl)
   if (!baseUrl) {
-    return { status: 'unconfigured', message: 'Keine Server-URL konfiguriert.' }
+    return { status: 'unconfigured', message: t('sync.noServerUrl') }
   }
 
   const batch = await buildSnapshot()
@@ -228,7 +235,7 @@ async function runSync() {
   if (!assertAckShape(ack)) {
     return {
       status: 'error',
-      message: 'Ungültige Server-Antwort. Daten bleiben lokal.',
+      message: t('sync.invalidResponse'),
     }
   }
 
@@ -268,7 +275,7 @@ async function runSync() {
     cleanup,
     message:
       count === 0
-        ? 'Keine ausstehenden Daten – Server-Kontakt erfolgreich.'
-        : `${count} Datensätze synchronisiert.`,
+        ? t('sync.noPending')
+        : t('sync.synced', { count }),
   }
 }

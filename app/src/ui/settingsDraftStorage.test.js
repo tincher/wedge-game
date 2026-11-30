@@ -160,7 +160,7 @@ describe('settingsDraftStorage', () => {
     expect(remaining).not.toHaveProperty('settings-server')
 
     // The last unit field empties the payload, so a reload sees no draft.
-    clearDraftFields(SCOPE, ['settings-unit', 'settings-threshold-mode', 'settings-threshold'])
+    clearDraftFields(SCOPE, ['settings-unit', 'settings-threshold-mode', 'settings-threshold', 'settings-language'])
     expect(sessionStorage.getItem(VALUES_KEY)).toBeNull()
   })
 

@@ -102,6 +102,31 @@ describe('syncService', () => {
     expect(batch.shots[0]).not.toHaveProperty('syncStatus')
   })
 
+  it('sends the device language in the push-only settings payload', async () => {
+    await seed({ shots: 1 })
+    await updateSettings({ language: 'en' })
+
+    const batch = await buildSnapshot()
+    expect(batch.settings).toEqual({ language: 'en' })
+  })
+
+  it('never lets an incoming settings payload overwrite the device language', async () => {
+    await seed({ shots: 1 })
+    await enableSync()
+    await updateSettings({ language: 'en' })
+
+    fetch.mockImplementation(async (url, options) => ({
+      ...jsonResponse({
+        ...ACK_ALL(JSON.parse(options.body)),
+        settings: { language: 'de' },
+      }),
+    }))
+
+    const result = await syncNow()
+    expect(result.status).toBe('success')
+    expect((await getSettings()).language).toBe('en')
+  })
+
   it('posts the batch with bearer secret and marks exactly the acked IDs as synced', async () => {
     const { session } = await seed({ shots: 2 })
     await enableSync()
@@ -145,6 +170,7 @@ describe('syncService', () => {
     const second = await syncNow()
     expect(second.count).toBe(0)
     expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({
+      settings: { language: null },
       clubs: [],
       sessions: [],
       shots: [],

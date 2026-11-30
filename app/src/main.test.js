@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { changeLanguage } from './i18n/index.js'
 
 // Stable mock reference: `vi.resetModules()` in beforeEach re-imports main.js,
 // which must resolve to exactly this function.
@@ -70,6 +71,19 @@ describe('main startup', () => {
       expect(classified.kind).toBe('unknown')
       expect(classified.message).toBe(UNKNOWN_CAUSE)
       expect(classified.hint).toContain('Lade die App neu.')
+    })
+
+    it('renders the start error copy in English after a language switch', async () => {
+      const { classifyStartError } = await import('./main.js')
+      try {
+        await changeLanguage('en')
+        const classified = classifyStartError(new DOMException('blocked', 'QuotaExceededError'))
+        expect(classified.kind).toBe('quota')
+        expect(classified.message).toBe('The device storage is full.')
+        expect(classified.hint).toBe('Free up storage and reload the app.')
+      } finally {
+        await changeLanguage('de')
+      }
     })
   })
 

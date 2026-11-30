@@ -1,6 +1,7 @@
 import './style.css'
 import { initApp } from './ui/app.js'
 import { getBuildStamp } from './buildInfo.js'
+import { t } from './i18n/index.js'
 
 // One line on init so a remote/tethered console immediately shows which build
 // is running (see src/buildInfo.js and the stamp in the settings footer).
@@ -20,21 +21,6 @@ console.log(`[wedge] build ${getBuildStamp()}`)
  * "unexpected", which is honest – the raw engine text stays behind the details
  * disclosure and never becomes the primary line.
  */
-const START_ERROR_COPY = {
-  storage: {
-    message: 'Der Speicher der App ist nicht verfügbar.',
-    hint: 'Schließe den Privatmodus oder gib Speicher frei und lade die App neu.',
-  },
-  quota: {
-    message: 'Der Gerätespeicher ist voll.',
-    hint: 'Gib Speicher frei und lade die App neu.',
-  },
-  unknown: {
-    message: 'Ein unerwarteter Fehler ist aufgetreten.',
-    hint: 'Lade die App neu. Bleibt der Fehler, öffne Wedge Game außerhalb des Privatmodus.',
-  },
-}
-
 // Names the browser/IndexedDB layer uses when the database is blocked.
 const STORAGE_ERROR_NAMES = new Set(['InvalidStateError', 'UnknownError', 'NotAllowedError'])
 
@@ -45,6 +31,15 @@ function errorText(error) {
   return String(error)
 }
 
+/** Localized cause and next step, resolved at call time (language can change). */
+function startErrorCopy(kind) {
+  return {
+    kind,
+    message: t(`errors.start.${kind}.message`),
+    hint: t(`errors.start.${kind}.hint`),
+  }
+}
+
 export function classifyStartError(error) {
   const name = typeof error?.name === 'string' ? error.name : ''
   const message = errorText(error)
@@ -52,16 +47,16 @@ export function classifyStartError(error) {
   // Quota first: it is the one exact name and can also be raised while the
   // database structure mentions IndexedDB in its message.
   if (name === 'QuotaExceededError' || /quotaexceeded/i.test(message)) {
-    return { kind: 'quota', ...START_ERROR_COPY.quota }
+    return startErrorCopy('quota')
   }
 
   const idbUnavailable = typeof indexedDB === 'undefined' || indexedDB === null
   const mentionsIdb = /indexeddb|\bidb\b/i.test(message)
   if (idbUnavailable || STORAGE_ERROR_NAMES.has(name) || mentionsIdb) {
-    return { kind: 'storage', ...START_ERROR_COPY.storage }
+    return startErrorCopy('storage')
   }
 
-  return { kind: 'unknown', ...START_ERROR_COPY.unknown }
+  return startErrorCopy('unknown')
 }
 
 /**
@@ -89,7 +84,7 @@ function renderStartError(container, error) {
 
   const heading = document.createElement('h1')
   heading.className = 'boot-error-title'
-  heading.textContent = 'Die App konnte nicht gestartet werden.'
+  heading.textContent = t('errors.startTitle')
 
   const message = document.createElement('p')
   message.className = 'boot-error-message'
@@ -102,7 +97,7 @@ function renderStartError(container, error) {
   const details = document.createElement('details')
   details.className = 'boot-error-details'
   const summary = document.createElement('summary')
-  summary.textContent = 'Technische Details'
+  summary.textContent = t('errors.technicalDetails')
   const rawText = document.createElement('p')
   rawText.className = 'boot-error-details-text'
   rawText.textContent = raw
@@ -112,7 +107,7 @@ function renderStartError(container, error) {
   const retry = document.createElement('button')
   retry.type = 'button'
   retry.className = 'btn btn-primary boot-error-retry'
-  retry.textContent = 'Erneut laden'
+  retry.textContent = t('errors.reload')
   retry.addEventListener('click', () => {
     window.location.reload()
   })

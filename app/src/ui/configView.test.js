@@ -10,6 +10,7 @@ import {
   focusViewHeading,
   focusClubRow,
 } from './configView.js'
+import { changeLanguage } from '../i18n/index.js'
 
 const baseSettings = {
   unit: 'yd',
@@ -171,6 +172,48 @@ describe('unit threshold screen (autosave + validation gate)', () => {
     expect(el.querySelector('#settings-threshold-converted')).toBeNull()
   })
 
+  it('offers the display language with native option names and autosaves it', () => {
+    const onChangeLanguage = vi.fn(() => Promise.resolve())
+    const el = renderUnit({
+      onChangeLanguage,
+      settings: { ...baseSettings, language: 'de' },
+    })
+
+    const select = el.querySelector('#settings-language')
+    expect(select).not.toBeNull()
+    expect(select.value).toBe('de')
+    expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
+      'Deutsch',
+      'English',
+    ])
+
+    select.value = 'en'
+    select.dispatchEvent(new Event('change'))
+    // No save button and no immediate save: the debounce runs first.
+    expect(onChangeLanguage).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(400)
+    expect(onChangeLanguage).toHaveBeenCalledWith('en')
+  })
+
+  it('keeps the endonyms in English and shows the active language in the index', async () => {
+    await changeLanguage('en')
+    const el = renderUnit({ settings: { ...baseSettings, language: 'en' } })
+
+    expect(el.querySelector('#settings-language').value).toBe('en')
+    expect(Array.from(el.querySelectorAll('#settings-language option')).map((o) => o.textContent)).toEqual(
+      ['Deutsch', 'English']
+    )
+    expect(el.querySelector('#unit-threshold-form label[for="settings-unit"]').textContent).toBe(
+      'Display unit'
+    )
+
+    const index = render({ settings: { ...baseSettings, language: 'en' } })
+    expect(index.querySelector('#settings-row-unit .settings-row-summary').textContent).toContain(
+      'English'
+    )
+    expect(index.querySelector('h1').textContent).toBe('Settings')
+  })
+
   it('shows percent and allows decimals in percent mode', () => {
     const onAutosaveSettings = vi.fn(() => Promise.resolve())
     const el = renderUnit({ onAutosaveSettings })
@@ -301,7 +344,7 @@ describe('threshold grammar', () => {
   it('names the display unit in the index summary', () => {
     const el = render()
     expect(el.querySelector('#settings-row-unit .settings-row-summary').textContent).toBe(
-      'Yards · Toleranz 5 yd'
+      'Yards · Toleranz 5 yd · Deutsch'
     )
   })
 })

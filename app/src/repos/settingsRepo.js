@@ -1,4 +1,5 @@
 import { getDB } from '../db/database.js'
+import { DEFAULT_SPEECH_TAG } from '../i18n/speech.js'
 
 const SETTINGS_ID = 'global'
 
@@ -26,7 +27,7 @@ export function defaultSettings() {
     thresholdMode: 'absolute',
     threshold: 5,
     thresholdUnit: 'yd',
-    ttsLang: 'de-DE',
+    ttsLang: DEFAULT_SPEECH_TAG,
     // Sync is always configured with an explicit URL (never empty, no
     // same-origin fallback). The default points at the public deployment;
     // self-hosters replace it with their own URL. An empty URL means "not
@@ -47,6 +48,11 @@ export function defaultSettings() {
     syncStatus: 'pending',
     voiceEnabled: false,
     voiceModel: 'vosk',
+    // Explicit UI language choice. `undefined` means "never chosen": the app
+    // applies browser detection once and then persists the resolved value
+    // (see src/i18n/index.js and initApp). Settings sync is push-only, so a
+    // server can never overwrite this device choice.
+    language: undefined,
   }
 }
 

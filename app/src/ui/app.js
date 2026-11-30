@@ -41,6 +41,8 @@ import {
   isCaptureActive,
 } from '../voice/voiceRuntime.js'
 import { getAsrStatus } from '../voice/asr.js'
+import { changeLanguage, i18n, resolveLanguage, t } from '../i18n/index.js'
+import { DEFAULT_SPEECH_TAG } from '../i18n/speech.js'
 
 const CONFIRM_DELAY_MS = 3000
 // sessionStorage scope of the settings draft (see settingsDraftStorage.js).
@@ -69,6 +71,7 @@ const STATUS_PENDING_TIMEOUT_MS = 15000
 // save. Drafts are never cleared on render or screen change – only on save.
 const SETTING_FIELD_IDS = {
   unit: 'settings-unit',
+  language: 'settings-language',
   thresholdMode: 'settings-threshold-mode',
   threshold: 'settings-threshold',
   voiceEnabled: 'settings-voice-enabled',
@@ -79,6 +82,10 @@ const SETTING_FIELD_IDS = {
   retentionDays: 'settings-retention-days',
 }
 const CLUB_DRAFT_IDS = ['club-name', 'club-min', 'club-max', 'club-id']
+
+// Detaches the language listener of a previous initApp call (tests mount the
+// app repeatedly; only the newest instance may own the mounted screen).
+let detachLanguageListener = null
 
 export async function initApp(container) {
   const state = {
@@ -491,7 +498,7 @@ export async function initApp(container) {
   }
 
   async function handleTestSyncConnection({ serverUrl, syncSecret }) {
-    state.syncTestResult = { ok: null, message: 'Teste Verbindung …' }
+    state.syncTestResult = { ok: null, message: t('sync.testing') }
     // Patch the result line in place instead of re-rendering: a full render
     // rebuilt the settings form from the stored settings, which reverted a
     // server URL the user had just typed and dropped the focus – after a
@@ -499,7 +506,7 @@ export async function initApp(container) {
     updateSyncTestResultInPlace()
     try {
       await testConnection({ serverUrl, syncSecret })
-      state.syncTestResult = { ok: true, message: 'Server erreichbar.' }
+      state.syncTestResult = { ok: true, message: t('sync.serverReachable') }
       // A successful connection test is a successful server contact – the
       // retention rules may now run (they are still gated by "minimal-local").
       if (state.settings?.syncEnabled) {
@@ -516,7 +523,7 @@ export async function initApp(container) {
   async function runSyncTrigger() {
     if (state.syncing) return
     if (!navigator.onLine) {
-      state.syncResult = { status: 'offline', message: 'Offline – Daten bleiben lokal.' }
+      state.syncResult = { status: 'offline', message: t('sync.offline') }
       if (state.view === 'config') render()
       return
     }
@@ -559,14 +566,14 @@ export async function initApp(container) {
   async function maybeAutoSync({ force = false } = {}) {
     if (!state.settings?.syncEnabled) {
       if (force) {
-        state.syncResult = { status: 'disabled', message: 'Sync ist deaktiviert.' }
+        state.syncResult = { status: 'disabled', message: t('sync.disabled') }
         if (state.view === 'config') render()
       }
       return
     }
     if (!navigator.onLine) {
       if (force) {
-        state.syncResult = { status: 'offline', message: 'Offline – Daten bleiben lokal.' }
+        state.syncResult = { status: 'offline', message: t('sync.offline') }
         if (state.view === 'config') render()
       }
       return
@@ -617,20 +624,20 @@ export async function initApp(container) {
     const online = navigator.onLine
     const swActive = state.swReady || Boolean(navigator.serviceWorker?.controller)
     if (!online) {
-      return { className: 'status-bar offline', text: 'Offline – App funktioniert lokal weiter' }
+      return { className: 'status-bar offline', text: t('status.offline') }
     }
     if (swActive) {
-      return { className: 'status-bar ready', text: 'Offline-fähig' }
+      return { className: 'status-bar ready', text: t('status.ready') }
     }
     if (state.swFailed) {
       return {
         className: 'status-bar failed',
-        text: 'Offline-Modus konnte nicht eingerichtet werden.',
-        hint: 'Die App funktioniert weiter, ist aber nicht offline verfügbar.',
-        retry: 'Erneut versuchen',
+        text: t('status.failed'),
+        hint: t('status.failedHint'),
+        retry: t('status.retry'),
       }
     }
-    return { className: 'status-bar pending', text: 'Wird vorbereitet …' }
+    return { className: 'status-bar pending', text: t('status.preparing') }
   }
 
   /** Writes text only when it actually changes (no needless live-region churn). */
@@ -680,7 +687,7 @@ export async function initApp(container) {
     setNodeText(statusRefs.hint, hint)
     if (statusRefs.hint.hidden !== !hint) statusRefs.hint.hidden = !hint
 
-    setNodeText(statusRefs.retry, info.retry ?? 'Erneut versuchen')
+    setNodeText(statusRefs.retry, info.retry ?? t('status.retry'))
     if (statusRefs.retry.hidden !== !info.retry) statusRefs.retry.hidden = !info.retry
   }
 
@@ -833,7 +840,7 @@ export async function initApp(container) {
       retry.type = 'button'
       retry.id = 'error-banner-retry'
       retry.className = 'btn btn-secondary error-banner-action'
-      retry.textContent = 'Erneut synchronisieren'
+      retry.textContent = t('sync.retry')
       retry.addEventListener('click', handleRetrySync)
       actions.appendChild(retry)
     }
@@ -842,8 +849,8 @@ export async function initApp(container) {
     dismiss.type = 'button'
     dismiss.id = 'error-banner-dismiss'
     dismiss.className = 'btn btn-secondary error-banner-action'
-    dismiss.textContent = 'Schließen'
-    dismiss.setAttribute('aria-label', 'Hinweis schließen')
+    dismiss.textContent = t('common.close')
+    dismiss.setAttribute('aria-label', t('sync.dismiss'))
     dismiss.addEventListener('click', () => handleDismissError(seq))
     actions.appendChild(dismiss)
 
@@ -956,12 +963,12 @@ export async function initApp(container) {
     }
     const metas = view.querySelectorAll('.session-meta')
     if (metas[1]) {
-      const text = `${state.sessionShots.length} Schläge`
+      const text = t('session.shotCount', { count: state.sessionShots.length })
       if (metas[1].textContent !== text) metas[1].textContent = text
     }
     const voiceEl = view.querySelector('.voice-status')
     if (voiceEl) {
-      const voiceText = getVoiceStateLabel(state.voiceState) || 'Sprache bereit'
+      const voiceText = getVoiceStateLabel(state.voiceState) || t('voiceState.ready')
       const textEl = voiceEl.querySelector('.voice-status-text') ?? voiceEl
       if (textEl.textContent !== voiceText) textEl.textContent = voiceText
       voiceEl.classList.toggle('is-listening', state.voiceState === VOICE_STATES.LISTENING)
@@ -1028,6 +1035,7 @@ export async function initApp(container) {
           onUndoDelete: handleUndoDelete,
           onUpdateSettings: handleUpdateSettings,
           onAutosaveSettings: handleAutosaveSettings,
+          onChangeLanguage: handleChangeLanguage,
           onToggleVoiceEnabled: handleToggleVoiceEnabled,
           onTestSyncConnection: handleTestSyncConnection,
           onSyncNow: () => maybeAutoSync({ force: true }),
@@ -1279,6 +1287,24 @@ export async function initApp(container) {
     }
   }
 
+  /**
+   * Persists an explicit language choice and applies it immediately. The
+   * `languageChanged` listener re-renders the mounted screen; the confirmation
+   * belongs to the new screen, because the old settings DOM is gone.
+   */
+  async function handleChangeLanguage(language) {
+    await run(
+      (async () => {
+        await updateSettings({ language })
+        state.settings = { ...state.settings, language }
+        clearSettingsDraft([SETTING_FIELD_IDS.language])
+        await changeLanguage(language)
+        const savedEl = container.querySelector?.('#unit-saved')
+        if (savedEl) savedEl.textContent = t('common.saved')
+      })()
+    )
+  }
+
   async function handleToggleVoiceEnabled(enabled) {
     await run(
       (async () => {
@@ -1493,9 +1519,9 @@ export async function initApp(container) {
     )
     const text = within
       ? deviation === 0
-        ? '✓ Innerhalb · genau'
-        : `✓ Innerhalb · ${deviation} ${unit}`
-      : `– ${deviation} ${unit} daneben`
+        ? t('session.verdictWithinExact')
+        : t('session.verdictWithin', { deviation, unit })
+      : t('session.verdictOutside', { deviation, unit })
     return { within, text }
   }
 
@@ -1620,7 +1646,7 @@ export async function initApp(container) {
         window.speechSynthesis.cancel()
         isSpeaking = true
         const utterance = new SpeechSynthesisUtterance(text)
-        utterance.lang = state.settings?.ttsLang ?? 'de-DE'
+        utterance.lang = state.settings?.ttsLang ?? DEFAULT_SPEECH_TAG
         const voices = window.speechSynthesis.getVoices()
         const deVoice = voices.find((v) => v.lang.startsWith('de'))
         if (deVoice) utterance.voice = deVoice
@@ -1718,7 +1744,7 @@ export async function initApp(container) {
       await run(
         (async () => {
           const club = state.clubs.find((c) => c.id === clubId)
-          if (!club) throw new Error('Schläger nicht gefunden')
+          if (!club) throw new Error(t('errors.clubNotFound'))
           const targetDistance = randomInteger(rangeMin, rangeMax)
 
           // Resolve the failure threshold for this session. An explicit setup
@@ -1924,6 +1950,25 @@ export async function initApp(container) {
   armStatusDeadline()
 
   await loadData()
+  // Resolve the UI language before the first render: an explicit stored choice
+  // wins; otherwise browser detection applies once and is persisted, so an
+  // existing installation switches to the browser language exactly once.
+  const resolvedLanguage = resolveLanguage({
+    stored: state.settings?.language,
+    navigatorLanguage: globalThis.navigator?.language,
+  })
+  if (!state.settings?.language) {
+    await updateSettings({ language: resolvedLanguage })
+    state.settings = { ...state.settings, language: resolvedLanguage }
+  }
+  await changeLanguage(resolvedLanguage)
+  // Registered only now: the initial resolution must not render ahead of the
+  // router. Every later switch re-renders the mounted screen (design: the
+  // views are declarative, a re-render is the established mechanism).
+  if (detachLanguageListener) detachLanguageListener()
+  const renderOnLanguageChange = () => render()
+  i18n.on('languageChanged', renderOnLanguageChange)
+  detachLanguageListener = () => i18n.off('languageChanged', renderOnLanguageChange)
   // Auto-close orphaned sessions before the first route is applied, so a
   // deep link to a stale live session redirects to its summary. Failures are
   // reported but never keep the app from starting.
