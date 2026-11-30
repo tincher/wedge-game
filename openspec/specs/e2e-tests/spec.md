@@ -2,1138 +2,1138 @@
 
 ## Purpose
 
-Die Playwright-E2E-Suite (`app/e2e/`) ist das ausführbare Regression-Netz für den offline-first Hands-Free-Session-Flow der PWA: Sie stellt sicher, dass der in `voice-shot-entry` und `practice-session` spezifizierte Flow (Auto-Listen nach der Ziel-Ansage, `confirming-countdown` mit Auto-Bestätigung, manuelle Übersteuerung, "Beenden" in allen States) in einem echten Browser gegen das gebaute Bundle funktioniert – ohne echtes Mikrofon, ohne TTS und ohne heruntergeladenes ASR-Modell.
+The Playwright E2E suite (`app/e2e/`) is the executable regression net for the offline-first hands-free session flow of the PWA: It ensures that the flow specified in `voice-shot-entry` and `practice-session` (auto-listening after the target announcement, `confirming-countdown` with auto-confirmation, manual override, "Beenden" in all states) works in a real browser against the built bundle – without a real microphone, without TTS and without a downloaded ASR model.
 
 ## Requirements
 
-### Requirement: E2E-Suite deckt den Hands-Free-Flow vollständig ab
+### Requirement: E2E suite fully covers the hands-free flow
 
-Die E2E-Suite SHALL den kompletten Session-Flow nach dem archivierten Change `hands-free-voice-input` abdecken: Session-Start wechselt automatisch in den Eingabe-Modus (`awaiting-result`) und startet das kontinuierliche Zuhören; ein per Sprache erkannter Wert erscheint im `confirming-countdown`-State und wird nach Ablauf des Countdowns automatisch gespeichert; manuelle Numpad-Eingaben überschreiben erkannte Sprachwerte; "Beenden" ist in jedem Session-State verfügbar und beendet die Session. Kein E2E-Test darf das alte Push-to-Talk-UI (`#voice-input`-Button, expliziter "Eingeben"-Klick nach Session-Start, `confirming`-State ohne Countdown) erwarten.
+The E2E suite SHALL cover the complete session flow according to the archived change `hands-free-voice-input`: session start automatically switches into input mode (`awaiting-result`) and starts continuous listening; a value recognized by voice appears in the `confirming-countdown` state and is stored automatically after the countdown expires; manual numpad entries overwrite recognized voice values; "Beenden" is available in every session state and ends the session. No E2E test may expect the old push-to-talk UI (`#voice-input` button, explicit "Eingeben" click after session start, `confirming` state without countdown).
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive der Voice-Specs
+#### Scenario: All E2E tests run green
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including the voice specs
 
-#### Scenario: Session-Start landet direkt im Eingabe-Modus
-- **WHEN** der E2E-Test eine Session startet (Club anlegen, "Session starten" klicken)
-- **THEN** ist ohne weiteren Klick das Numpad (`.numpad`) sichtbar und bei aktivierter Sprache der Status "Hört zu …" (`.voice-status`) angezeigt
+#### Scenario: Session start lands directly in input mode
+- **WHEN** the E2E test starts a session (create club, click "Session starten")
+- **THEN** the numpad (`.numpad`) is visible without a further click and, with voice enabled, the status "Hört zu …" (`.voice-status`) is shown
 
-#### Scenario: Sprachwert ohne Button-Druck erkannt und auto-bestätigt
-- **WHEN** das Voice-Mock ein Transkript wie "dreiundsiebzig" liefert und die Session läuft
-- **THEN** erscheint der Wert 73 im `confirming-countdown`-State (`.confirm-value`, Label "Erkannte Distanz", `.countdown`) und nach Ablauf des Countdowns (3 s) wird der Schlag gespeichert (Header zählt "1 Schläge") und das nächste Ziel angezeigt
+#### Scenario: Voice value recognized and auto-confirmed without button press
+- **WHEN** the voice mock delivers a transcript such as "dreiundsiebzig" and the session runs
+- **THEN** the value 73 appears in the `confirming-countdown` state (`.confirm-value`, label "Erkannte Distanz", `.countdown`) and after the countdown expires (3 s) the shot is stored (header counts "1 Schläge") and the next target shown
 
-#### Scenario: Manuelle Eingabe überschreibt Sprachwert
-- **WHEN** ein Sprachwert im Countdown angezeigt wird und der Test Numpad-Tasten tippt und "Weiter" klickt
-- **THEN** wird der manuelle Wert im `confirming-countdown`-State angezeigt und nach Countdown/"Bestätigen" gespeichert
+#### Scenario: Manual input overwrites the voice value
+- **WHEN** a voice value is shown in the countdown and the test taps numpad keys and clicks "Weiter"
+- **THEN** the manual value is shown in the `confirming-countdown` state and stored after countdown/"Bestätigen"
 
-#### Scenario: "Beenden" in jedem Session-State
-- **WHEN** der Test in `awaiting-result` oder `confirming-countdown` auf "Beenden" (`#end-session`) klickt
-- **THEN** wechselt die App in die Session-Zusammenfassung (Stats-Ansicht)
+#### Scenario: "Beenden" in every session state
+- **WHEN** the test clicks "Beenden" (`#end-session`) in `awaiting-result` or `confirming-countdown`
+- **THEN** the app switches into the session summary (stats view)
 
-### Requirement: Deterministische Voice-/TTS-Mocks ohne externe Ressourcen
+### Requirement: Deterministic voice/TTS mocks without external resources
 
-Die E2E-Suite SHALL das Mikrofon, den ASR-Pipeline und die Sprachausgabe vollständig mocken, sodass Tests offline, schnell und deterministisch laufen: `window.__E2E_VOICE_MOCK__` überspringt das Modell-Laden, `window.__e2eTranscribe` liefert das Transkript (als Einzelwert oder Warteschlange für mehrere Erkennungen pro Session), `navigator.mediaDevices.getUserMedia` liefert einen Fake-Stream, `MediaRecorder` wird als Klasse mit `start(timeslice)`/`requestData()`/`stop()` gemockt, die periodisch wachsende Audio-Chunks an `ondataavailable` liefert, und `speechSynthesis`/`SpeechSynthesisUtterance` werden so gemockt, dass `speak()` sofort `onend` feuert (damit TTS-Ansagen den Countdown nicht über den Watchdog verzögern). Der `MediaRecorder`-Mock und die übrigen Mocks SHALL in einer gemeinsamen Hilfsdatei (z. B. `app/e2e/helpers/voiceMocks.js`) liegen und von allen Voice-Specs importiert werden.
+The E2E suite SHALL fully mock the microphone, the ASR pipeline and the speech output, so that tests run offline, fast and deterministically: `window.__E2E_VOICE_MOCK__` skips model loading, `window.__e2eTranscribe` delivers the transcript (as a single value or a queue for several recognitions per session), `navigator.mediaDevices.getUserMedia` delivers a fake stream, `MediaRecorder` is mocked as a class with `start(timeslice)`/`requestData()`/`stop()` that periodically delivers growing audio chunks to `ondataavailable`, and `speechSynthesis`/`SpeechSynthesisUtterance` are mocked so that `speak()` fires `onend` immediately (so that TTS announcements do not delay the countdown beyond the watchdog). The `MediaRecorder` mock and the other mocks SHALL lie in a shared helper file (e.g. `app/e2e/helpers/voiceMocks.js`) and be imported by all voice specs.
 
-#### Scenario: Kein Netzwerkzugriff im Voice-Test
-- **WHEN** ein Voice-E2E-Test läuft
-- **THEN** wird kein ASR-Modell heruntergeladen und keine echte Mikrofon-/TTS-API verwendet (alle Zugriffe gehen über die installierten Mocks)
+#### Scenario: No network access in the voice test
+- **WHEN** a voice E2E test runs
+- **THEN** no ASR model is downloaded and no real microphone/TTS API is used (all accesses go through the installed mocks)
 
-#### Scenario: Mehrere Spracherkennungen pro Session
-- **WHEN** das Mock eine Transkript-Warteschlange erhält (z. B. ["dreiundsiebzig", "fünfundachtzig"])
-- **THEN** liefert jede empfangene Audio-Chunk-Sequenz das nächste Transkript der Warteschlange, sodass Korrektur-per-Sprache während des Countdowns testbar ist
+#### Scenario: Several speech recognitions per session
+- **WHEN** the mock receives a transcript queue (e.g. ["dreiundsiebzig", "fünfundachtzig"])
+- **THEN** every received audio chunk sequence delivers the next transcript of the queue, so that correction by voice during the countdown is testable
 
-#### Scenario: TTS-Ansage blockiert den Countdown nicht
-- **WHEN** die App im Test eine Ziel-Ansage oder Wert-Ansage per `speechSynthesis.speak()` ausgibt
-- **THEN** feuert der Mock sofort `onend`, sodass `isSpeaking` zurückgesetzt wird und der Countdown deterministisch nach 3 s (bzw. nach Test-Konfiguration) abläuft
+#### Scenario: TTS announcement does not block the countdown
+- **WHEN** the app outputs a target announcement or value announcement via `speechSynthesis.speak()` in the test
+- **THEN** the mock fires `onend` immediately, so that `isSpeaking` is reset and the countdown expires deterministically after 3 s (or per test configuration)
 
-### Requirement: Voice-deaktivierter Fallback ist E2E-getestet
+### Requirement: Voice-disabled fallback is E2E-tested
 
-Die E2E-Suite SHALL abdecken, dass bei deaktivierter Spracheingabe kein Zuhören startet, kein Voice-Status angezeigt wird und die manuelle Eingabe (Numpad, ±, "Weiter", "Bestätigen"/Countdown, "Beenden") vollständig funktioniert.
+The E2E suite SHALL cover that with voice input disabled no listening starts, no voice status is shown and manual input (numpad, ±, "Weiter", "Bestätigen"/countdown, "Beenden") works fully.
 
-#### Scenario: Numpad-Flow ohne aktivierte Sprache
-- **WHEN** die Spracheingabe in den Einstellungen deaktiviert ist und der Test eine Session startet
-- **THEN** ist das Numpad sichtbar, kein `.voice-status` mit "Hört zu" erscheint, und eine Numpad-Eingabe mit "Weiter" landet im `confirming-countdown`-State und wird gespeichert
+#### Scenario: Numpad flow without enabled voice
+- **WHEN** voice input is disabled in the settings and the test starts a session
+- **THEN** the numpad is visible, no `.voice-status` with "Hört zu" appears, and a numpad entry with "Weiter" lands in the `confirming-countdown` state and is stored
 
-### Requirement: E2E-Suite bleibt wartbar und schnell
+### Requirement: E2E suite stays maintainable and fast
 
-Die Voice-Specs SHALL gemeinsame Setup-Helfer verwenden (Club anlegen, Sprache aktivieren, Session starten), damit Änderungen am Setup nur an einer Stelle gepflegt werden. Die Countdown-Dauer (`CONFIRM_DELAY_MS`, 3000 ms) SHALL in den Tests nicht durch lange Real-Wartezeiten strapaziert werden – entweder wird der Countdown per "Bestätigen"-Klick übersprungen oder die Wartezeit wird explizit und großzügig getimeoutet (Playwright-Default-Timeouts erhöht, wo nötig).
+The voice specs SHALL use shared setup helpers (create club, enable voice, start session), so that changes to the setup are maintained in only one place. The countdown duration (`CONFIRM_DELAY_MS`, 3000 ms) SHALL not be strained by long real waiting times in the tests – either the countdown is skipped via "Bestätigen" click or the waiting time is explicitly and generously timed out (Playwright default timeouts raised where necessary).
 
-#### Scenario: Setup-Helfer zentral gepflegt
-- **WHEN** sich das Setup-UI ändert (z. B. neuer Button-Text)
-- **THEN** muss nur die gemeinsame Hilfsdatei angepasst werden, nicht jeder Spec einzeln
+#### Scenario: Setup helpers maintained centrally
+- **WHEN** the setup UI changes (e.g. new button text)
+- **THEN** only the shared helper file has to be adjusted, not every spec individually
 
-#### Scenario: Countdown-Tests sind nicht flaky
-- **WHEN** ein Test auf die Auto-Bestätigung nach Countdown wartet
-- **THEN** verwendet er `expect(...).toHaveCount(..., { timeout: ... })` mit ausreichend Puffer (Countdown 3 s + TTS-Mock + Rendering) und ist in wiederholten Läufen stabil
+#### Scenario: Countdown tests are not flaky
+- **WHEN** a test waits for the auto-confirmation after the countdown
+- **THEN** it uses `expect(...).toHaveCount(..., { timeout: ... })` with sufficient buffer (countdown 3 s + TTS mock + rendering) and is stable in repeated runs
 
-### Requirement: E2E-Suite bleibt grün mit varlock-konfiguriertem Server
+### Requirement: E2E suite stays green with a varlock-configured server
 
-Da `varlock-env-config` keine App-Code-Änderung vorsieht, SHALL die bestehende Playwright-Suite sicherstellen, dass die App mit einem Server läuft, der über `varlock run --` mit validierter, typisierter Konfiguration gestartet wurde. Der E2E-Aspekt ist ein Smoke-Test (`app/e2e/env-config.spec.js`, optional als CI-Schritt): Server via `varlock run -- uv run uvicorn …`, App-Build via `vite preview`; geprüft wird, dass Health-Check und ein Sync-/Export-Endpunkt über den so konfigurierten Server erreichbar sind und sensible Werte nicht in Logs landen.
+Since `varlock-env-config` intends no app code change, the existing Playwright suite SHALL ensure that the app runs with a server that was started via `varlock run --` with validated, typed configuration. The E2E aspect is a smoke test (`app/e2e/env-config.spec.js`, optionally as a CI step): server via `varlock run -- uv run uvicorn …`, app build via `vite preview`; it is checked that health check and a sync/export endpoint are reachable via the server configured this way and that sensitive values do not land in logs.
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** der Server über `varlock run --` gestartet ist und `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures)
+#### Scenario: All E2E tests run green
+- **WHEN** the server is started via `varlock run --` and `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures)
 
-#### Scenario: Server startet nur mit valider Konfiguration
-- **WHEN** `varlock run -- uv run uvicorn server.api:create_app --factory …` mit ungültigem Wert (z. B. nicht-numerisches `WEDGE_PORT`) ausgeführt wird
-- **THEN** bricht der Start mit einer Fehlermeldung ab, die Variable und erwarteten Typ nennt; ohne `varlock run`-Präfix schlägt der Start ebenfalls fehl (keine stillen Defaults) – geprüft als Shell-/CI-Schritt, nicht als Playwright-Test
+#### Scenario: Server starts only with valid configuration
+- **WHEN** `varlock run -- uv run uvicorn server.api:create_app --factory …` is executed with an invalid value (e.g. non-numeric `WEDGE_PORT`)
+- **THEN** the start aborts with an error message naming the variable and the expected type; without the `varlock run` prefix the start likewise fails (no silent defaults) – checked as a shell/CI step, not as a Playwright test
 
-#### Scenario: Secret-Redaktion in Server-Logs
-- **WHEN** der Server über `varlock run --` läuft und ein Prozess den Wert von `WEDGE_SYNC_SECRET` ausgibt
-- **THEN** erscheint in der Log-Ausgabe der redigierte Wert, nicht das Secret (Shell-/CI-Schritt)
+#### Scenario: Secret redaction in server logs
+- **WHEN** the server runs via `varlock run --` and a process outputs the value of `WEDGE_SYNC_SECRET`
+- **THEN** the redacted value appears in the log output, not the secret (shell/CI step)
 
-#### Scenario: App-Verhalten unverändert
-- **WHEN** die App gegen den varlock-konfigurierten Server läuft (Health-Check grün)
-- **THEN** funktionieren Session-Flow und Offline-Betrieb wie in der übrigen E2E-Suite spezifiziert
+#### Scenario: App behavior unchanged
+- **WHEN** the app runs against the varlock-configured server (health check green)
+- **THEN** session flow and offline operation work as specified in the rest of the E2E suite
 
-### Requirement: E2E-Suite deckt die session-eigene Fehlschlag-Schwelle ab
+### Requirement: E2E suite covers the session's own failure threshold
 
-Die Playwright-E2E-Suite (`app/e2e/session-tolerance.spec.js`) SHALL sicherstellen, dass der Modus/die Schwelle aus den Einstellungen korrekt in das Session-Setup vorbefüllt werden, dort pro Session überschrieben werden können (ohne die Einstellungen zu ändern) und dass die Session-Zusammenfassung die Treffergüte nach der session-eigenen, exakten Schwelle berechnet. Alle Tests laufen gegen das gebaute Bundle mit den Voice-Mocks aus `app/e2e/helpers/voiceMocks.js`.
+The Playwright E2E suite (`app/e2e/session-tolerance.spec.js`) SHALL ensure that the mode/threshold from the settings is correctly prefilled into the session setup, can be overridden there per session (without changing the settings) and that the session summary calculates the hit quality according to the session's own, exact threshold. All tests run against the built bundle with the voice mocks from `app/e2e/helpers/voiceMocks.js`.
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `session-tolerance.spec.js`
+#### Scenario: All E2E tests run green
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `session-tolerance.spec.js`
 
-#### Scenario: Einstellungen-Modus wird ins Setup vorbefüllt
-- **WHEN** in den Einstellungen der Schwellen-Modus auf "prozentual" mit Wert 10 gesetzt und gespeichert wird und danach eine Session gestartet wird
-- **THEN** zeigt das Session-Setup (`.setup-view`) den Modus "prozentual" und den Wert 10 vorbefüllt
+#### Scenario: Settings mode is prefilled into the setup
+- **WHEN** the threshold mode is set to "prozentual" with value 10 and saved in the settings and a session is started afterwards
+- **THEN** the session setup (`.setup-view`) shows the mode "prozentual" and the value 10 prefilled
 
-#### Scenario: Setup-Override ändert nur die Session, nicht die Einstellungen
-- **WHEN** im Session-Setup der Schwellenwert auf 5 geändert und die Session gestartet wird
-- **THEN** verwendet die Session die Schwelle 5; nach dem Session-Ende zeigen die Einstellungen weiterhin den Wert 10
+#### Scenario: Setup override changes only the session, not the settings
+- **WHEN** the threshold value is changed to 5 in the session setup and the session is started
+- **THEN** the session uses the threshold 5; after the session end the settings still show the value 10
 
-#### Scenario: Prozentuale Schwelle entscheidet die Treffergüte exakt
-- **WHEN** ein Schläger mit Range 70–90 konfiguriert ist, die Session mit prozentualer Schwelle 10 % läuft, Schläge per Numpad eingegeben werden (z. B. Ziel 80, Ist 74 → innerhalb bei 10 %, Ist 70 → außerhalb) und die Session beendet wird
-- **THEN** zeigt die Session-Zusammenfassung die Trefferquote exakt nach der prozentualen Regel (74 bei Ziel 80 zählt als Treffer, 70 nicht), ohne Rundung
+#### Scenario: Percentage threshold decides the hit quality exactly
+- **WHEN** a club with range 70–90 is configured, the session runs with percentage threshold 10 %, shots are entered via the numpad (e.g. target 80, actual 74 → within at 10 %, actual 70 → outside) and the session is ended
+- **THEN** the session summary shows the hit rate exactly according to the percentage rule (74 at target 80 counts as a hit, 70 does not), without rounding
 
-#### Scenario: Absolute Schwelle folgt der Session-Einheit
-- **WHEN** die Anzeige-Einheit Yards ist, die absolute Schwelle 5 in der Anzeige-Einheit beträgt und eine Session gestartet wird
-- **THEN** speichert die Session die Schwelle als 5 yd (keine Umrechnung nötig); die Zusammenfassung wertet mit diesem Wert aus
+#### Scenario: Absolute threshold follows the session unit
+- **WHEN** the display unit is yards, the absolute threshold is 5 in the display unit and a session is started
+- **THEN** the session stores the threshold as 5 yd (no conversion needed); the summary evaluates with this value
 
-#### Scenario: Session-Schwelle überlebt Reload
-- **WHEN** eine Session mit überschriebener Schwelle beendet und die App neu geladen wird
-- **THEN** zeigt die erneut geöffnete Session-Zusammenfassung dieselbe Schwelle und dieselbe Trefferquote wie vor dem Reload
+#### Scenario: Session threshold survives reload
+- **WHEN** a session with an overridden threshold is ended and the app is reloaded
+- **THEN** the reopened session summary shows the same threshold and the same hit rate as before the reload
 
-### Requirement: E2E-Suite prüft den Produktions-Build hinter dem Caddy-Proxy
+### Requirement: E2E suite checks the production build behind the Caddy proxy
 
-Die Playwright-E2E-Suite (`app/e2e/deployment.spec.js`) SHALL gegen den produktionsnahen Stack laufen: `docker compose up -d` (Caddy auf einem Test-Port, z. B. 8080, proxyt `/api/*` an den FastAPI-Container), Playwright-`baseURL` per Env-Override auf diesen Port. Damit ist sichergestellt, dass der Production-Build (Service Worker, precache inkl. Vosk-Modell, same-origin `/api`) im Container-Setup funktioniert – nicht nur unter `vite preview`.
+The Playwright E2E suite (`app/e2e/deployment.spec.js`) SHALL run against the near-production stack: `docker compose up -d` (Caddy on a test port, e.g. 8080, proxies `/api/*` to the FastAPI container), Playwright `baseURL` overridden to this port via env. This ensures that the production build (service worker, precache incl. Vosk model, same-origin `/api`) works in the container setup – not only under `vite preview`.
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** der Stack läuft und `E2E_BASE_URL=http://localhost:8080 npx playwright test e2e/deployment.spec.js` ausgeführt wird
-- **THEN** bestehen alle Tests (0 failures)
+#### Scenario: All E2E tests run green
+- **WHEN** the stack runs and `E2E_BASE_URL=http://localhost:8080 npx playwright test e2e/deployment.spec.js` is executed
+- **THEN** all tests pass (0 failures)
 
-#### Scenario: App-Shell und Service Worker aus dem Container
-- **WHEN** die App unter dem Caddy-Port geladen wird und der Service Worker aktiviert ist
-- **THEN** sind App-Shell, `sw.js` und die Vosk-Modell-Zips über den Caddy erreichbar (kein 404, korrekter MIME-Typ); nach `context.setOffline(true)` + Reload funktioniert die App (Offline-First auch im Deployment)
+#### Scenario: App shell and service worker from the container
+- **WHEN** the app is loaded under the Caddy port and the service worker is activated
+- **THEN** app shell, `sw.js` and the Vosk model zips are reachable via Caddy (no 404, correct MIME type); after `context.setOffline(true)` + reload the app works (offline-first also in the deployment)
 
-#### Scenario: Same-origin API-Routing über Caddy
-- **WHEN** `GET /api/health` über den Caddy-Port aufgerufen wird
-- **THEN** antwortet der FastAPI-Container mit `{"status": "ok"}` (Proxy-Regel `/api/*` greift, kein CORS nötig)
+#### Scenario: Same-origin API routing via Caddy
+- **WHEN** `GET /api/health` is called via the Caddy port
+- **THEN** the FastAPI container answers with `{"status": "ok"}` (proxy rule `/api/*` applies, no CORS needed)
 
-#### Scenario: Persistenz über Container-Neustart
-- **WHEN** Daten über die API gespeichert, `docker compose up -d --force-recreate` ausgeführt und erneut abgefragt werden
-- **THEN** ist der Datenbestand unverändert (SQLite-Volume)
+#### Scenario: Persistence across container restart
+- **WHEN** data is stored via the API, `docker compose up -d --force-recreate` is executed and it is queried again
+- **THEN** the data set is unchanged (SQLite volume)
 
-Hinweis: Dieser Spec läuft nur, wenn der Stack lokal gestartet ist (Guard per `process.env.E2E_BASE_URL` bzw. `test.skip`), damit `npm run test:e2e` ohne Docker unverändert grün bleibt.
+Note: This spec runs only when the stack is started locally (guard via `process.env.E2E_BASE_URL` or `test.skip`), so that `npm run test:e2e` stays green unchanged without Docker.
 
-### Requirement: E2E-Suite deckt den App-seitigen Sync-Flow ab
+### Requirement: E2E suite covers the app-side sync flow
 
-Die Playwright-E2E-Suite (`app/e2e/sync.spec.js`) SHALL den Sync gegen einen gemockten Server testen: `page.route('**/api/health', …)` und `page.route('**/api/sync', …)` liefern kontrollierte Antworten (200 + ACK-Listen bzw. 401), sodass kein echter Server nötig ist. Geprüft werden Auto-Sync beim Session-Ende, Keep-and-Mark (keine Löschung), Fehlerpfade und die Aufbewahrung.
+The Playwright E2E suite (`app/e2e/sync.spec.js`) SHALL test the sync against a mocked server: `page.route('**/api/health', …)` and `page.route('**/api/sync', …)` deliver controlled responses (200 + ACK lists or 401), so that no real server is needed. Checked are auto-sync at session end, keep-and-mark (no deletion), error paths and the retention.
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `sync.spec.js`
+#### Scenario: All E2E tests run green
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `sync.spec.js`
 
-#### Scenario: Auto-Sync am Session-Ende mit ACK-Markierung
-- **WHEN** Sync in den Einstellungen aktiviert ist (URL + Secret), `POST /api/sync` mit 200 und ACK-Listen antwortet, 2 Schläge aufgezeichnet und die Session beendet wird
-- **THEN** wird genau ein `POST /api/sync` mit `Authorization: Bearer <secret>` und dem Batch (Clubs, Sessions, Schläge) gesendet; danach sind die Schläge lokal als `synced` markiert und weiterhin in der Historie sichtbar (nichts gelöscht); die Statusanzeige zeigt den letzten erfolgreichen Sync
+#### Scenario: Auto-sync at session end with ACK marking
+- **WHEN** sync is enabled in the settings (URL + secret), `POST /api/sync` answers with 200 and ACK lists, 2 shots are recorded and the session is ended
+- **THEN** exactly one `POST /api/sync` with `Authorization: Bearer <secret>` and the batch (clubs, sessions, shots) is sent; afterwards the shots are marked locally as `synced` and still visible in the history (nothing deleted); the status display shows the last successful sync
 
-#### Scenario: Kein Sync wenn deaktiviert oder offline
-- **WHEN** Sync deaktiviert ist oder `context.setOffline(true)` aktiv ist und eine Session beendet wird
-- **THEN** wird kein Request an `/api/sync` gesendet; die Schläge bleiben `pending`
+#### Scenario: No sync when disabled or offline
+- **WHEN** sync is disabled or `context.setOffline(true)` is active and a session is ended
+- **THEN** no request to `/api/sync` is sent; the shots stay `pending`
 
-#### Scenario: 401 lässt alle Daten unverändert
-- **WHEN** `/api/sync` mit 401 antwortet
-- **THEN** erscheint eine verständliche Fehlermeldung; alle Schläge bleiben lokal `pending` und sichtbar; keine Löschung
+#### Scenario: 401 leaves all data unchanged
+- **WHEN** `/api/sync` answers with 401
+- **THEN** an understandable error message appears; all shots stay locally `pending` and visible; no deletion
 
-#### Scenario: Server nicht erreichbar lässt Daten unverändert
-- **WHEN** `/api/sync` nicht antwortet (Route aborted / offline)
-- **THEN** erscheint eine Fehlermeldung; der lokale Datenbestand ist unverändert
+#### Scenario: Server not reachable leaves data unchanged
+- **WHEN** `/api/sync` does not answer (route aborted / offline)
+- **THEN** an error message appears; the local data set is unchanged
 
-#### Scenario: Verbindungstest in den Einstellungen
-- **WHEN** in den Sync-Einstellungen auf "Verbindung testen" geklickt wird und `/api/health` `{"status":"ok"}` liefert bzw. nicht erreichbar ist
-- **THEN** zeigt die UI "erreichbar" bzw. eine Fehlermeldung
+#### Scenario: Connection test in the settings
+- **WHEN** "Verbindung testen" is clicked in the sync settings and `/api/health` delivers `{"status":"ok"}` or is not reachable
+- **THEN** the UI shows "erreichbar" or an error message
 
-#### Scenario: "minimal local" entfernt alte synced Sessions nach erfolgreichem Sync
-- **WHEN** Speichermodus "minimal-local" mit Frist 0 Tagen eingestellt ist, eine Session gesynct wurde und danach ein erfolgreicher Sync läuft
-- **THEN** ist die gesyncte Session (inkl. ihrer Schläge) aus der lokalen Historie entfernt; bei "local first" oder offline bleibt sie erhalten
+#### Scenario: "minimal local" removes old synced sessions after a successful sync
+- **WHEN** storage mode "minimal-local" with a period of 0 days is set, a session was synced and a successful sync runs afterwards
+- **THEN** the synced session (incl. its shots) is removed from the local history; with "local first" or offline it is retained
 
-#### Scenario: Manueller Sync-Button
-- **WHEN** trotz aktiviertem Sync der manuelle Button "Jetzt synchronisieren" geklickt wird
-- **THEN** wird ein Sync ausgelöst (gleiche Request-/ACK-Prüfung wie beim Auto-Sync)
+#### Scenario: Manual sync button
+- **WHEN** the manual button "Jetzt synchronisieren" is clicked despite enabled sync
+- **THEN** a sync is triggered (same request/ACK check as with auto-sync)
 
-### Requirement: E2E-Suite deckt den App-CSV-Export ab
+### Requirement: E2E suite covers the app CSV export
 
-Die Playwright-E2E-Suite (`app/e2e/csv-export.spec.js`) SHALL sicherstellen, dass der Einzel-Export in der Session-Zusammenfassung und der Alle-Export in den Einstellungen in einem echten Browser gegen das gebaute Bundle einen Download mit korrektem Dateinamen und CSV-Inhalt auslösen – vollständig offline (Service Worker aktiv, `context.setOffline(true)`). Downloads werden über `page.waitForEvent('download')` abgefangen und der Inhalt per `download.createReadStream()` bzw. als Text geprüft.
+The Playwright E2E suite (`app/e2e/csv-export.spec.js`) SHALL ensure that the single export in the session summary and the all-export in the settings trigger a download with the correct file name and CSV content in a real browser against the built bundle – fully offline (service worker active, `context.setOffline(true)`). Downloads are intercepted via `page.waitForEvent('download')` and the content is checked via `download.createReadStream()` or as text.
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `csv-export.spec.js`
+#### Scenario: All E2E tests run green
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `csv-export.spec.js`
 
-#### Scenario: Einzel-Export in der Session-Zusammenfassung
-- **WHEN** eine Session mit 2 Schlägen gespielt und beendet wird und in der Zusammenfassung auf "CSV exportieren" (`#export-session-csv`) geklickt wird
-- **THEN** feuert ein Download-Event mit Dateinamen-Muster `wedge-session-<datum>.csv`; der Inhalt beginnt mit der Header-Zeile des einheitlichen Schemas und enthält genau 2 Datenzeilen (eine pro Schlag) mit Session-Metadaten, Toleranz-Spalten und `within_threshold`
+#### Scenario: Single export in the session summary
+- **WHEN** a session with 2 shots is played and ended and "CSV exportieren" (`#export-session-csv`) is clicked in the summary
+- **THEN** a download event fires with the file name pattern `wedge-session-<datum>.csv`; the content begins with the header row of the uniform schema and contains exactly 2 data rows (one per shot) with session metadata, tolerance columns and `within_threshold`
 
-#### Scenario: Alle-Export in den Einstellungen
-- **WHEN** in den Einstellungen auf "Alle exportieren" (`#export-all-csv`) geklickt wird
-- **THEN** feuert ein Download-Event mit Dateinamen-Muster `wedge-all-sessions-<datum>.csv`; der Inhalt enthält eine Zeile pro aufgezeichnetem Schlag aller lokalen Sessions
+#### Scenario: All-export in the settings
+- **WHEN** "Alle exportieren" (`#export-all-csv`) is clicked in the settings
+- **THEN** a download event fires with the file name pattern `wedge-all-sessions-<datum>.csv`; the content contains one row per recorded shot of all local sessions
 
-#### Scenario: Export funktioniert offline
-- **WHEN** der Service Worker aktiv ist, `context.setOffline(true)` gesetzt wird und ein CSV-Export ausgelöst wird
-- **THEN** wird der Download trotzdem vollständig ausgeliefert (kein Server involviert)
+#### Scenario: Export works offline
+- **WHEN** the service worker is active, `context.setOffline(true)` is set and a CSV export is triggered
+- **THEN** the download is nevertheless delivered completely (no server involved)
 
-#### Scenario: Leerfall ohne Sessions
-- **WHEN** keine Sessions lokal gespeichert sind und "Alle exportieren" geklickt wird
-- **THEN** erscheint ein Hinweis (statt Download), dass keine Daten vorhanden sind
+#### Scenario: Empty case without sessions
+- **WHEN** no sessions are stored locally and "Alle exportieren" is clicked
+- **THEN** a hint appears (instead of a download) that no data is present
 
-### Requirement: E2E-Suite deckt den Server-Export-Button in der App ab
+### Requirement: E2E suite covers the server export button in the app
 
-Die Playwright-E2E-Suite (`app/e2e/server-csv-export.spec.js`) SHALL den App-seitigen Teil des Server-Exports testen: `page.route('**/api/export', …)` liefert eine kontrollierte CSV-Antwort bzw. 401, sodass kein echter Server nötig ist. Der serverseitige Endpunkt selbst ist über pytest (TestClient) abgedeckt (`server-csv-export` Tasks 2.x).
+The Playwright E2E suite (`app/e2e/server-csv-export.spec.js`) SHALL test the app-side part of the server export: `page.route('**/api/export', …)` delivers a controlled CSV response or 401, so that no real server is needed. The server-side endpoint itself is covered via pytest (TestClient) (`server-csv-export` Tasks 2.x).
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `server-csv-export.spec.js`
+#### Scenario: All E2E tests run green
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `server-csv-export.spec.js`
 
-#### Scenario: Button nur bei konfiguriertem Sync sichtbar
-- **WHEN** die App geöffnet wird
-- **THEN** ist "Vom Server exportieren" (`#export-server-csv`) in den Einstellungen nicht sichtbar, solange kein Sync (URL + Secret) konfiguriert ist; nach dem Konfigurieren ist der Button sichtbar
+#### Scenario: Button visible only with configured sync
+- **WHEN** the app is opened
+- **THEN** "Vom Server exportieren" (`#export-server-csv`) is not visible in the settings as long as no sync (URL + secret) is configured; after configuring, the button is visible
 
-#### Scenario: Alle-Export lädt CSV mit Bearer-Header
-- **WHEN** Sync konfiguriert ist, `GET /api/export` eine CSV antwortet und auf "Vom Server exportieren" geklickt wird
-- **THEN** geht genau ein Request mit `Authorization: Bearer <secret>` an `/api/export`; es feuert ein Download-Event mit CSV-Inhalt (Header + Datenzeilen); der Request-Header ist im Route-Handler prüfbar
+#### Scenario: All-export loads CSV with bearer header
+- **WHEN** sync is configured, `GET /api/export` answers with a CSV and "Vom Server exportieren" is clicked
+- **THEN** exactly one request with `Authorization: Bearer <secret>` goes to `/api/export`; a download event fires with CSV content (header + data rows); the request header is checkable in the route handler
 
-#### Scenario: 401 zeigt Fehlermeldung
-- **WHEN** `/api/export` mit 401 antwortet und der Export-Button geklickt wird
-- **THEN** erscheint eine verständliche Fehlermeldung (z. B. "nicht autorisiert"); es wird kein Download ausgelöst
+#### Scenario: 401 shows an error message
+- **WHEN** `/api/export` answers with 401 and the export button is clicked
+- **THEN** an understandable error message appears (e.g. "nicht autorisiert"); no download is triggered
 
-#### Scenario: Offline zeigt Fehlermeldung
-- **WHEN** `context.setOffline(true)` aktiv ist und der Export-Button geklickt wird
-- **THEN** erscheint eine Fehlermeldung (Server nicht erreichbar); kein Download, keine Datenänderung
+#### Scenario: Offline shows an error message
+- **WHEN** `context.setOffline(true)` is active and the export button is clicked
+- **THEN** an error message appears (server not reachable); no download, no data change
 
-### Requirement: CI-Smoke deckt die Verschlüsselungs-Grenze ab
+### Requirement: CI smoke covers the encryption boundary
 
-Da `env-config-encryption-scope` nur Spec-/Schema-Kommentare und das daraus generierte Env-Modul ändert, SHALL die Abdeckung als CI-/Smoke-Schritt erfolgen; es wird keine neue browser-sichtbare Playwright-Spec benötigt und `app/e2e/env-config.spec.js` bleibt unverändert. Geprüft werden: Schema-Validierung und Regeneration des generierten Moduls, die Server-Testsuite unter `varlock run --`, das unveränderte Blockieren von Klartext-Secrets durch den Pre-Commit-Hook sowie die unveränderte App-Suite. Die bestehenden Playwright-Helfer (`app/e2e/helpers/voiceMocks.js`) und alle übrigen Specs bleiben unberührt.
+Since `env-config-encryption-scope` only changes spec/schema comments and the env module generated from them, the coverage SHALL happen as a CI/smoke step; no new browser-visible Playwright spec is needed and `app/e2e/env-config.spec.js` stays unchanged. Checked are: schema validation and regeneration of the generated module, the server test suite under `varlock run --`, the unchanged blocking of plaintext secrets by the pre-commit hook as well as the unchanged app suite. The existing Playwright helpers (`app/e2e/helpers/voiceMocks.js`) and all other specs stay untouched.
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `env-config.spec.js`, ohne dass eine Spec angepasst werden musste
+#### Scenario: All E2E tests run green
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `env-config.spec.js`, without a spec having had to be adjusted
 
-#### Scenario: Schema und generiertes Modul sind konsistent
-- **WHEN** `varlock load` aus dem Repo-Root nach der Kommentar-Anpassung ausgeführt wird
-- **THEN** validiert die `.env.schema` fehlerfrei, und `server/src/server/env.py` wird deterministisch regeneriert (nur Doku-Strings ändern sich)
+#### Scenario: Schema and generated module are consistent
+- **WHEN** `varlock load` is executed from the repo root after the comment adjustment
+- **THEN** the `.env.schema` validates without errors, and `server/src/server/env.py` is regenerated deterministically (only doc strings change)
 
-#### Scenario: Server-Suite bleibt grün
-- **WHEN** `varlock run -- uv run --project server pytest -q` ausgeführt wird
-- **THEN** laufen alle Tests grün, und das generierte Env-Modul lädt weiterhin ohne Fehler
+#### Scenario: Server suite stays green
+- **WHEN** `varlock run -- uv run --project server pytest -q` is executed
+- **THEN** all tests run green, and the generated env module still loads without errors
 
-#### Scenario: Hook blockiert Klartext weiterhin
-- **WHEN** ein im Schema als sensitiv deklarierter Wert im Klartext in eine Datei gestaged und committet werden soll
-- **THEN** blockiert der Pre-Commit-Hook den Commit mit Hinweis auf den Fund (Shell-/CI-Schritt, keine Playwright-Spec)
+#### Scenario: Hook still blocks plaintext
+- **WHEN** a value declared as sensitive in the schema is staged in plaintext into a file and is to be committed
+- **THEN** the pre-commit hook blocks the commit with a reference to the finding (shell/CI step, no Playwright spec)
 
-#### Scenario: Container-Override bleibt ohne Repo-Secret
-- **WHEN** `git check-ignore .env.local` und ein Commit-Versuch mit einer plaintext `.env.local` im Arbeitsverzeichnis geprüft werden
-- **THEN** ist die Datei ignoriert, wird nicht committet, und der Container-Modus benötigt keine Code-Änderung
+#### Scenario: Container override stays without a repo secret
+- **WHEN** `git check-ignore .env.local` and a commit attempt with a plaintext `.env.local` in the working directory are checked
+- **THEN** the file is ignored, is not committed, and the container mode needs no code change
 
-### Requirement: Club-Einheiten sind im Browser regressionsgetestet
+### Requirement: Club units are regression-tested in the browser
 
-Die Playwright-Spec `app/e2e/club-units.spec.js` SHALL die Anzeige und Speicherung der Schläger-Einheit am gebauten App-Bundle prüfen. Sie nutzt `openSettings` und `addClub` aus `app/e2e/helpers/voiceMocks.js`; Schläger werden für die Tests über die UI angelegt.
+The Playwright spec `app/e2e/club-units.spec.js` SHALL check the display and storage of the club unit on the built app bundle. It uses `openSettings` and `addClub` from `app/e2e/helpers/voiceMocks.js`; clubs are created via the UI for the tests.
 
-#### Scenario: Unverändertes Bearbeiten erhält eine Yards-Range
+#### Scenario: Unchanged editing preserves a yards range
 
-- **WHEN** der Test PW 100–135 yd über die UI anlegt, Meter als Anzeige-Einheit setzt und den Schläger unverändert speichert
-- **THEN** bleibt die Zeile bei 91–123 m, beim Zurückschalten erscheint 100–135 yd, und IndexedDB enthält unit `yd` sowie minDistance 100 und maxDistance 135
+- **WHEN** the test creates PW 100–135 yd via the UI, sets meters as display unit and saves the club unchanged
+- **THEN** the row stays at 91–123 m, switching back shows 100–135 yd, and IndexedDB contains unit `yd` as well as minDistance 100 and maxDistance 135
 
-#### Scenario: Neuer Schläger übernimmt die Meter-Einheit
+#### Scenario: A new club takes over the meter unit
 
-- **WHEN** der Test Meter als Anzeige-Einheit setzt und einen Schläger mit 60–110 anlegt
-- **THEN** enthält IndexedDB den Schläger mit unit `m`, minDistance 60 und maxDistance 110
+- **WHEN** the test sets meters as display unit and creates a club with 60–110
+- **THEN** IndexedDB contains the club with unit `m`, minDistance 60 and maxDistance 110
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), einschließlich `club-units.spec.js` sowie der bestehenden `clubs.spec.js`, `settings.spec.js`, `settings-model-download.spec.js`, `sync.spec.js` und `offline.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `club-units.spec.js` as well as the existing `clubs.spec.js`, `settings.spec.js`, `settings-model-download.spec.js`, `sync.spec.js` and `offline.spec.js`
 
-### Requirement: E2E-Suite deckt den Einstellungs-Index ab
+### Requirement: E2E suite covers the settings index
 
-Die Playwright-Spec `app/e2e/settings-index.spec.js` SHALL den Index prüfen: Gruppenzeilen mit Wert-Zusammenfassung und Chevron, kein Speichern-Button, Navigation zu den Unterseiten, das Zurück-Ziel (Statistik bzw. Setup), die Autosave-Rückmeldung und dass eine ungültige Schwelle die Eingabe behält. Die Tests setzen den Viewport pro Test auf 390×844 und nutzen `app/e2e/helpers/settings.js`. Zudem prüft die Spec die absolute Schwelle in der Anzeige-Einheit, den unveränderten Wert beim Einheitwechsel und die einmalige Migration einer alten Meterschwelle ohne Umrechnung; dafür seedet `writeSettings` aus `app/e2e/helpers/settings.js` einen bestehenden Eintrag vor dem App-Start.
+The Playwright spec `app/e2e/settings-index.spec.js` SHALL check the index: group rows with value summary and chevron, no save button, navigation to the subpages, the back target (statistics or setup), the autosave feedback and that an invalid threshold retains the input. The tests set the viewport to 390×844 per test and use `app/e2e/helpers/settings.js`. In addition, the spec checks the absolute threshold in the display unit, the unchanged value on unit change and the one-time migration of an old meter threshold without conversion; for this, `writeSettings` from `app/e2e/helpers/settings.js` seeds an existing entry before the app start.
 
-#### Scenario: Index zeigt Gruppen und Zusammenfassungen
+#### Scenario: Index shows groups and summaries
 
-- **WHEN** der Test die Einstellungen öffnet
-- **THEN** sind die Gruppenzeilen (Schläger, Einheit und Schwelle, Spracheingabe, Daten, Sync) mit Zusammenfassung und Chevron sichtbar, ohne Speichern-Button
+- **WHEN** the test opens the settings
+- **THEN** the group rows (clubs, unit and threshold, voice input, data, sync) are visible with summary and chevron, without a save button
 
-#### Scenario: Zurück-Ziel aus der Statistik
+#### Scenario: Back target from the statistics
 
-- **WHEN** der Test die Einstellungen aus der Statistik öffnet und Zurück tippt
-- **THEN** landet er wieder in der Statistik
+- **WHEN** the test opens the settings from the statistics and taps back
+- **THEN** it lands back in the statistics
 
-#### Scenario: Ungültige Schwelle behält Eingabe
+#### Scenario: Invalid threshold retains input
 
-- **WHEN** der Test eine leere oder 0 Schwelle eingibt
-- **THEN** bleibt die Eingabe im Feld, ein deutscher Inline-Fehler erscheint und aria-invalid ist gesetzt
+- **WHEN** the test enters an empty or 0 threshold
+- **THEN** the input stays in the field, a German inline error appears and aria-invalid is set
 
-#### Scenario: Schwelle wird in der Anzeige-Einheit beschriftet und gespeichert
+#### Scenario: Threshold is labeled and stored in the display unit
 
-- **WHEN** der Test die Einheit-und-Schwelle-Seite bei Anzeige-Einheit Yards öffnet, 7 eingibt und IndexedDB liest
-- **THEN** lautet das Label `Toleranz (Yards)`, der Hinweis nennt Yards, ein umgerechnetes Äquivalent fehlt, und gespeichert sind `threshold: 7` mit `thresholdUnit: 'yd'`
+- **WHEN** the test opens the unit-and-threshold page with display unit yards, enters 7 and reads IndexedDB
+- **THEN** the label reads `Toleranz (Yards)`, the hint names yards, a converted equivalent is missing, and `threshold: 7` with `thresholdUnit: 'yd'` is stored
 
-#### Scenario: Einheitwechsel behält den Schwellenwert
+#### Scenario: Unit change keeps the threshold value
 
-- **WHEN** der Test nach dem Speichern von 7 die Anzeige-Einheit auf Meter umschaltet
-- **THEN** bleibt das Feld bei 7, gespeichert sind `threshold: 7` und `thresholdUnit: 'm'`, und das Label lautet `Toleranz (Meter)`
+- **WHEN** the test switches the display unit to meters after saving 7
+- **THEN** the field stays at 7, `threshold: 7` and `thresholdUnit: 'm'` are stored, and the label reads `Toleranz (Meter)`
 
-#### Scenario: Alte Meterschwelle wandert ohne Umrechnung in die Anzeige-Einheit
+#### Scenario: Old meter threshold moves into the display unit without conversion
 
-- **WHEN** der Test vor dem App-Start eine bestehende Einstellung mit Anzeige-Einheit Yards und absoluter Schwelle 5 m seedet und die Seite öffnet
-- **THEN** zeigt das Feld `Toleranz (Yards)` mit 5, und IndexedDB enthält `threshold: 5` mit `thresholdUnit: 'yd'`
+- **WHEN** the test seeds an existing setting with display unit yards and absolute threshold 5 m before the app start and opens the page
+- **THEN** the field shows `Toleranz (Yards)` with 5, and IndexedDB contains `threshold: 5` with `thresholdUnit: 'yd'`
 
-### Requirement: E2E-Suite deckt die Schläger-Seite ab
+### Requirement: E2E suite covers the clubs page
 
-Die Playwright-Spec `app/e2e/bag-screen.spec.js` SHALL die Schläger-Seite prüfen: aufsteigende Reihenfolge, Anlegen hinter `+ Hinzufügen`, expliziten Bearbeitungsmodus (Titel/Abbrechen/hervorgehobene Zeile), Löschen mit Bestätigung und Rückgängig, Leerzustand, Kürzung langer Namen (`document.scrollWidth === document.clientWidth`), Trefferflächen per `boundingBox()` und zugängliche Namen. Ein berechnetes Kontrast-Paar (Weiß auf Primär bzw. Gefahr) SHALL mit mindestens 4.5:1 assertet werden. Schläger werden deterministisch über die UI oder IndexedDB angelegt, nie über zufällige UUID-Reihenfolge.
+The Playwright spec `app/e2e/bag-screen.spec.js` SHALL check the clubs page: ascending order, creation behind `+ Hinzufügen`, explicit edit mode (title/cancel/highlighted row), deleting with confirmation and undo, empty state, truncation of long names (`document.scrollWidth === document.clientWidth`), hit areas via `boundingBox()` and accessible names. A computed contrast pair (white on primary or danger) SHALL be asserted with at least 4.5:1. Clubs are created deterministically via the UI or IndexedDB, never via random UUID order.
 
-#### Scenario: Reihenfolge und Anlegen
+#### Scenario: Order and creation
 
-- **WHEN** der Test Schläger mit unterschiedlichen Mindestdistanzen anlegt
-- **THEN** ist die Liste aufsteigend sortiert und das Formular erscheint erst nach `+ Hinzufügen`
+- **WHEN** the test creates clubs with different minimum distances
+- **THEN** the list is sorted ascending and the form appears only after `+ Hinzufügen`
 
-#### Scenario: Bearbeitungsmodus sichtbar
+#### Scenario: Edit mode visible
 
-- **WHEN** der Test eine Zeile antippt
-- **THEN** erscheint ein Panel mit Titel „Schläger bearbeiten – <Name>“, Abbrechen und „Änderungen speichern“, die Zeile ist hervorgehoben und das Namensfeld fokussiert
+- **WHEN** the test taps a row
+- **THEN** a panel appears with the title „Schläger bearbeiten – <Name>“, cancel and „Änderungen speichern“, the row is highlighted and the name field focused
 
-#### Scenario: Löschen mit Rückgängig
+#### Scenario: Deleting with undo
 
-- **WHEN** der Test einen Schläger löscht und Rückgängig tippt
-- **THEN** ist der Schläger wieder in der Liste
+- **WHEN** the test deletes a club and taps undo
+- **THEN** the club is back in the list
 
-#### Scenario: Kein horizontaler Scroll und große Trefferflächen
+#### Scenario: No horizontal scroll and large hit areas
 
-- **WHEN** der Test einen langen Namen anlegt und die Zeilen bei 390 px vermisst
-- **THEN** ist `document.scrollWidth === document.clientWidth`, die Zeilen-Buttons sind ≥44×44 px mit ≥12 px Abstand und der zugängliche Name enthält den Schlägernamen
+- **WHEN** the test creates a long name and measures the rows at 390 px
+- **THEN** `document.scrollWidth === document.clientWidth`, the row buttons are ≥44×44 px with ≥12 px spacing and the accessible name contains the club name
 
-#### Scenario: Kontrast-Paar erfüllt AA
+#### Scenario: Contrast pair meets AA
 
-- **WHEN** der Test die berechnete Vordergrund-/Hintergrundfarbe eines Primär- bzw. Gefahr-Buttons prüft
-- **THEN** beträgt das Kontrastverhältnis mindestens 4.5:1
+- **WHEN** the test checks the computed foreground/background color of a primary or danger button
+- **THEN** the contrast ratio is at least 4.5:1
 
-### Requirement: E2E-Suite deckt die Speicherpfade ab
+### Requirement: E2E suite covers the save paths
 
-Die Playwright-Spec `app/e2e/settings-saves.spec.js` SHALL prüfen, dass kein stiller Entwurfsverlust auftritt: ein Schläger-Speichern verwirft keinen Schwellen-Entwurf, ein Einheitwechsel löscht keinen neuen Schläger-Entwurf, und Zurück lässt keine Änderung fallen. Zudem SHALL ein Einheitwechsel `settings.unit` und `settings.thresholdUnit` schreiben, den Schwellenwert unverändert lassen und gespeicherte Sessions/Toleranzen unverändert lassen.
+The Playwright spec `app/e2e/settings-saves.spec.js` SHALL check that no silent draft loss occurs: saving a club discards no threshold draft, a unit change deletes no new club draft, and back drops no change. In addition, a unit change SHALL write `settings.unit` and `settings.thresholdUnit`, leave the threshold value unchanged and leave stored sessions/tolerances unchanged.
 
-#### Scenario: Schläger-Speichern behält Schwellen-Entwurf
+#### Scenario: Saving a club keeps the threshold draft
 
-- **WHEN** der Test eine Schwelle tippt und einen Schläger speichert
-- **THEN** bleibt der Schwellen-Entwurf erhalten
+- **WHEN** the test types a threshold and saves a club
+- **THEN** the threshold draft is retained
 
-#### Scenario: Einheitwechsel behält Schläger-Entwurf
+#### Scenario: Unit change keeps the club draft
 
-- **WHEN** der Test einen neuen Schläger tippt und die Einheit ändert
-- **THEN** bleibt der Schläger-Entwurf erhalten
+- **WHEN** the test types a new club and changes the unit
+- **THEN** the club draft is retained
 
-#### Scenario: Einheitwechsel verschiebt die Schwelle mit der Einheit
+#### Scenario: Unit change moves the threshold along with the unit
 
-- **WHEN** der Test die Einheit ändert und IndexedDB liest
-- **THEN** sind `settings.unit` und `settings.thresholdUnit` auf die neue Einheit gesetzt, der Schwellenwert ist unverändert, und Sessions und Toleranzen bleiben unverändert
+- **WHEN** the test changes the unit and reads IndexedDB
+- **THEN** `settings.unit` and `settings.thresholdUnit` are set to the new unit, the threshold value is unchanged, and sessions and tolerances stay unchanged
 
-### Requirement: E2E-Suite deckt Build-Stempel und Reload-Entwürfe ab
+### Requirement: E2E suite covers build stamp and reload drafts
 
-Die Playwright-Specs `app/e2e/settings-build-stamp.spec.js` und `app/e2e/settings-reload-drafts.spec.js` SHALL den portierten Gerätefix prüfen: der Build-Stempel ist im Index-Footer sichtbar und wird einmal beim Start geloggt; ein Settings-Entwurf überlebt einen vollen Reload, das Sync-Secret wird nie persistiert, und der Spiegel wird nach Speichern sowie beim Verlassen des Einstellungsbereichs geleert. Beide Specs nutzen `app/e2e/helpers/settings.js` für die Navigation und setzen 390×844. Die Secret-, Clear-on-Save- und Clear-on-Leave-Assertions MUST erhalten bleiben.
+The Playwright specs `app/e2e/settings-build-stamp.spec.js` and `app/e2e/settings-reload-drafts.spec.js` SHALL check the ported device fix: the build stamp is visible in the index footer and logged once at startup; a settings draft survives a full reload, the sync secret is never persisted, and the mirror is cleared after saving as well as when leaving the settings area. Both specs use `app/e2e/helpers/settings.js` for navigation and set 390×844. The secret, clear-on-save and clear-on-leave assertions MUST be retained.
 
-#### Scenario: Build-Stempel sichtbar
+#### Scenario: Build stamp visible
 
-- **WHEN** der Test die Einstellungen öffnet
-- **THEN** zeigt `#build-stamp` im `#settings-footer` „Build: <HEAD> <UTC-Zeit>“ und die Konsole enthält genau eine Build-Zeile
+- **WHEN** the test opens the settings
+- **THEN** `#build-stamp` in `#settings-footer` shows „Build: <HEAD> <UTC-Zeit>“ and the console contains exactly one build line
 
-#### Scenario: Entwurf überlebt Reload ohne Secret
+#### Scenario: Draft survives reload without secret
 
-- **WHEN** der Test URL und Schwelle tippt, das Secret tippt und die Seite neu lädt
-- **THEN** sind URL und Schwelle wieder da, das Secret steht auf dem gespeicherten Wert und der sessionStorage-Eintrag enthält weder Secret-Wert noch Secret-Feld-ID
+- **WHEN** the test types URL and threshold, types the secret and reloads the page
+- **THEN** URL and threshold are back, the secret stands at the stored value and the sessionStorage entry contains neither the secret value nor the secret field ID
 
-#### Scenario: Speichern und Verlassen leeren den Spiegel
+#### Scenario: Saving and leaving clear the mirror
 
-- **WHEN** der Test speichert bzw. den Einstellungsbereich verlässt
-- **THEN** ist der sessionStorage-Eintrag leer und ein Reload zeigt die gespeicherten Werte
+- **WHEN** the test saves or leaves the settings area
+- **THEN** the sessionStorage entry is empty and a reload shows the stored values
 
-### Requirement: Settings-Helfer sind zentral gepflegt
+### Requirement: Settings helpers are maintained centrally
 
-Die E2E-Suite SHALL die Settings-Helfer in `app/e2e/helpers/settings.js` bündeln: `openSettings(page)`, `openBag(page)`, `addClub(page, {name,min,max})`, `readClubRows(page)`. Die bestehenden Importe aus `app/e2e/helpers/voiceMocks.js` SHALL weiter funktionieren (Re-Export oder bewusste Aktualisierung aller Importeure); Voice-Mocks bleiben in `voiceMocks.js`.
+The E2E suite SHALL bundle the settings helpers in `app/e2e/helpers/settings.js`: `openSettings(page)`, `openBag(page)`, `addClub(page, {name,min,max})`, `readClubRows(page)`. The existing imports from `app/e2e/helpers/voiceMocks.js` SHALL continue to work (re-export or deliberate update of all importers); voice mocks stay in `voiceMocks.js`.
 
-#### Scenario: Helfer zentral gepflegt
+#### Scenario: Helpers maintained centrally
 
-- **WHEN** sich das Settings-UI ändert
-- **THEN** muss nur die gemeinsame Hilfsdatei angepasst werden, nicht jeder Spec einzeln
+- **WHEN** the settings UI changes
+- **THEN** only the shared helper file has to be adjusted, not every spec individually
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive der neuen Specs `settings-index.spec.js`, `bag-screen.spec.js`, `settings-saves.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including the new specs `settings-index.spec.js`, `bag-screen.spec.js`, `settings-saves.spec.js`
 
-### Requirement: Bestehende Settings-Specs sind auf die neuen Seiten migriert
+### Requirement: Existing settings specs are migrated to the new pages
 
-Die E2E-Suite SHALL die bestehenden Settings-Specs auf Index + Unterseiten migrieren, ohne Assertions abzuschwächen: `settings.spec.js`, `clubs.spec.js`, `offline.spec.js`, `sync.spec.js`, `session-tolerance.spec.js`, `csv-export.spec.js`, `server-csv-export.spec.js`, `settings-model-download.spec.js`, `voice-settings.spec.js`, `voice-input.spec.js`, `voice-session.spec.js`, `session-flow.spec.js`, `session-input.spec.js` und `club-units.spec.js`. Selektoren wandern auf die neuen Seiten (z. B. `#settings-unit`/`#settings-threshold` auf Einheit und Schwelle, die Sync-IDs auf Sync, `#export-all-csv`/`#export-server-csv` auf Daten); die Schläger-IDs und `.club-list` bleiben auf der Schläger-Seite. Die drei Sync-Szenarien des anderen Leads („the first connection test on a freshly opened settings view keeps the typed URL“, „tapping the connection test with a finger keeps the typed URL“, „a finishing auto-sync keeps a settings draft typed while it was running“) SHALL wortgleich bleiben und auf den neuen Seiten bestehen.
+The E2E suite SHALL migrate the existing settings specs to index + subpages, without weakening assertions: `settings.spec.js`, `clubs.spec.js`, `offline.spec.js`, `sync.spec.js`, `session-tolerance.spec.js`, `csv-export.spec.js`, `server-csv-export.spec.js`, `settings-model-download.spec.js`, `voice-settings.spec.js`, `voice-input.spec.js`, `voice-session.spec.js`, `session-flow.spec.js`, `session-input.spec.js` and `club-units.spec.js`. Selectors move to the new pages (e.g. `#settings-unit`/`#settings-threshold` to unit and threshold, the sync IDs to sync, `#export-all-csv`/`#export-server-csv` to data); the club IDs and `.club-list` stay on the clubs page. The three sync scenarios of the other lead („the first connection test on a freshly opened settings view keeps the typed URL“, „tapping the connection test with a finger keeps the typed URL“, „a finishing auto-sync keeps a settings draft typed while it was running“) SHALL remain verbatim and pass on the new pages.
 
-#### Scenario: Migrierte Specs bleiben grün
+#### Scenario: Migrated specs stay green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle migrierten Specs (0 failures), ohne dass Assertions abgeschwächt wurden
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all migrated specs pass (0 failures), without assertions having been weakened
 
-#### Scenario: Sync-Draft-Szenarien bleiben wortgleich
+#### Scenario: Sync draft scenarios remain verbatim
 
-- **WHEN** die Sync-Specs auf den neuen Seiten laufen
-- **THEN** bestehen die drei Draft-Szenarien mit unveränderten Titeln und Assertions (URL, Knoten-Identität, Fokus, nichts persistiert)
+- **WHEN** the sync specs run on the new pages
+- **THEN** the three draft scenarios pass with unchanged titles and assertions (URL, node identity, focus, nothing persisted)
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive aller migrierten Specs
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including all migrated specs
 
-### Requirement: E2E-Suite deckt den Sync-Entwurf und die Speicherbestätigung ab
+### Requirement: E2E suite covers the sync draft and the save confirmation
 
-Die Playwright-Spec `app/e2e/settings-index.spec.js` SHALL den expliziten Sync-Speicherpfad als zusammenhängenden Ablauf prüfen: Umlegen des Schalters ohne Speichern, sichtbarer Entwurfshinweis und entsperrter Speichern-Button im Viewport, danach Speichern mit „Gespeichert“-Bestätigung in einer `aria-live="polite"`-Zeile und anschließendem Index-Zustand. Die Spec nutzt die Helfer aus `app/e2e/helpers/settings.js` (`openSettings`, `openSync`, `readSettings`) und den Viewport 390×844. Die Assertions MUST beweisen, dass der Schalter allein nichts persistiert (IndexedDB bleibt auf dem alten Wert) und dass die Index-Zusammenfassung den gespeicherten Zustand nennt.
+The Playwright spec `app/e2e/settings-index.spec.js` SHALL check the explicit sync save path as a coherent sequence: toggling the switch without saving, visible draft hint and unlocked save button in the viewport, then saving with „Gespeichert“ confirmation in an `aria-live="polite"` line and subsequent index state. The spec uses the helpers from `app/e2e/helpers/settings.js` (`openSettings`, `openSync`, `readSettings`) and the viewport 390×844. The assertions MUST prove that the switch alone persists nothing (IndexedDB stays at the old value) and that the index summary names the stored state.
 
-#### Scenario: Umlegen markiert den Entwurf, ohne zu speichern
+#### Scenario: Toggling marks the draft without saving
 
-- **WHEN** der Test die Sync-Unterseite öffnet, `#settings-sync-enabled` umlegt und `readSettings` liest
-- **THEN** zeigt `#sync-saved` „Ungespeicherte Änderungen“, der Speichern-Button `#save-sync` liegt vollständig im 844-px-Viewport und IndexedDB enthält weiterhin `syncEnabled: false`
+- **WHEN** the test opens the sync subpage, toggles `#settings-sync-enabled` and reads `readSettings`
+- **THEN** `#sync-saved` shows „Ungespeicherte Änderungen“, the save button `#save-sync` lies fully within the 844-px viewport and IndexedDB still contains `syncEnabled: false`
 
-#### Scenario: Index nennt den gespeicherten Zustand plus Entwurfshinweis
+#### Scenario: Index names the stored state plus draft hint
 
-- **WHEN** der Test nach dem Umlegen zum Index zurückkehrt und die Sync-Unterseite erneut öffnet
-- **THEN** zeigt die Sync-Zeile „Aus“ und „Ungespeicherte Änderung“, und der Schalter steht durch den Entwurf auf „An“
+- **WHEN** the test returns to the index after toggling and opens the sync subpage again
+- **THEN** the sync row shows „Aus“ and „Ungespeicherte Änderung“, and the switch stands at „An“ due to the draft
 
-#### Scenario: Speichern bestätigt und aktualisiert den Index
+#### Scenario: Saving confirms and updates the index
 
-- **WHEN** der Test `#save-sync` klickt
-- **THEN** zeigt `#sync-saved` „Gespeichert“, `document.activeElement` ist `#sync-saved`, IndexedDB enthält `syncEnabled: true`, und nach Zurück zeigt die Sync-Zeile „An“ ohne Entwurfshinweis
+- **WHEN** the test clicks `#save-sync`
+- **THEN** `#sync-saved` shows „Gespeichert“, `document.activeElement` is `#sync-saved`, IndexedDB contains `syncEnabled: true`, and after back the sync row shows „An“ without draft hint
 
-#### Scenario: Verbindungstest-Ergebnis ist eine Live-Region
+#### Scenario: Connection test result is a live region
 
-- **WHEN** der Test die Sync-Unterseite rendert
-- **THEN** trägt `#sync-test-result` `role="status"` und `aria-live="polite"`
+- **WHEN** the test renders the sync subpage
+- **THEN** `#sync-test-result` carries `role="status"` and `aria-live="polite"`
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `settings-index.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `settings-index.spec.js`
 
-### Requirement: E2E-Suite prüft Header-Geometrie, Schalter-Trefferflächen und Fokus
+### Requirement: E2E suite checks header geometry, switch hit areas and focus
 
-Die Playwright-Spec `app/e2e/settings-index.spec.js` SHALL bei 390×844 die Kopfzeile jedes Einstellungs-Screens vermessen (Höhe 57 px ±1 px, Titel-Mittelpunkt ±1 px um die Viewport-Mitte, Zurück-Chevron einzeilig), die Toggle-Zeilen auf mindestens 44 px Höhe und `role="switch"` mit zustimmendem `aria-checked` prüfen und den Fokus nach Navigation und Sync-Speichern asserten. Die Messungen erfolgen per `boundingBox()` und `getBoundingClientRect()` im gebauten Bundle; die Spec nutzt `app/e2e/helpers/settings.js`.
+At 390×844, the Playwright spec `app/e2e/settings-index.spec.js` SHALL measure the header of every settings screen (height 57 px ±1 px, title center ±1 px around the viewport center, back chevron single-line), check the toggle rows for at least 44 px height and `role="switch"` with matching `aria-checked` and assert focus after navigation and sync saving. The measurements happen via `boundingBox()` and `getBoundingClientRect()` in the built bundle; the spec uses `app/e2e/helpers/settings.js`.
 
-#### Scenario: Header bleibt auf allen fünf Screens stabil
+#### Scenario: Header stays stable on all five screens
 
-- **WHEN** der Test die fünf Gruppen öffnet und jeweils die Kopfzeile und den Titel vermisst
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel-Mittelpunkt liegt innerhalb 1 px um 195, und der Zurück-Button ist 44×44 px ohne Umbruch
+- **WHEN** the test opens the five groups and measures the header and the title each time
+- **THEN** the header is 57 px (±1 px) high, the title center lies within 1 px around 195, and the back button is 44×44 px without wrapping
 
-#### Scenario: Schalter-Zeilen sind 44 px hoch und melden sich als switch
+#### Scenario: Switch rows are 44 px high and report as switch
 
-- **WHEN** der Test Spracheingabe und Sync öffnet
-- **THEN** ist jede `.toggle-row` mindestens 44 px hoch, und `getByRole('switch')` findet den Schalter mit passendem `aria-checked`
+- **WHEN** the test opens voice input and sync
+- **THEN** every `.toggle-row` is at least 44 px high, and `getByRole('switch')` finds the switch with matching `aria-checked`
 
-#### Scenario: Navigation setzt den Fokus auf die Überschrift
+#### Scenario: Navigation sets focus to the heading
 
-- **WHEN** der Test vom Index die Gruppe Einheit und Schwelle öffnet und danach zurückgeht
-- **THEN** ist `document.activeElement` jeweils die sichtbare `h1`
+- **WHEN** the test opens the group unit and threshold from the index and then goes back
+- **THEN** `document.activeElement` is the visible `h1` each time
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `settings-index.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `settings-index.spec.js`
 
-### Requirement: E2E-Suite prüft Löschdialog, Bearbeiten-Aktionen und Build-Stempel
+### Requirement: E2E suite checks delete dialog, edit actions and build stamp
 
-Die Playwright-Specs `app/e2e/bag-screen.spec.js` und `app/e2e/settings-build-stamp.spec.js` SHALL die verbleibenden Kritikpunkte abdecken: Escape schließt die Löschbestätigung ohne Löschung und gibt den Fokus auf den Zeilen-Button zurück; eine offene Bearbeitung und eine Löschbestätigung koexistieren nicht; die Bearbeiten-Aktionen sind je mindestens 44 px hoch und einzeilig; der Build-Stempel ist mindestens 12 px groß. Die Bag-Spec nutzt `openSettings`, `addClub` und `readClubRows` aus `app/e2e/helpers/settings.js`, die Build-Spec `openSettings`.
+The Playwright specs `app/e2e/bag-screen.spec.js` and `app/e2e/settings-build-stamp.spec.js` SHALL cover the remaining points of criticism: Escape closes the delete confirmation without deletion and returns focus to the row button; an open edit and a delete confirmation do not coexist; the edit actions are each at least 44 px high and single-line; the build stamp is at least 12 px large. The bag spec uses `openSettings`, `addClub` and `readClubRows` from `app/e2e/helpers/settings.js`, the build spec `openSettings`.
 
-#### Scenario: Escape schließt die Löschbestätigung
+#### Scenario: Escape closes the delete confirmation
 
-- **WHEN** der Test einen Schläger löschen antippt und Escape drückt
-- **THEN** ist `#delete-confirm` geschlossen, der Schläger ist noch in der Liste, und `document.activeElement` ist der Löschen-Button der Zeile
+- **WHEN** the test taps delete for a club and presses Escape
+- **THEN** `#delete-confirm` is closed, the club is still in the list, and `document.activeElement` is the delete button of the row
 
-#### Scenario: Löschbestätigung schließt die Bearbeitung
+#### Scenario: Delete confirmation closes the editing
 
-- **WHEN** der Test eine Bearbeitung öffnet und für einen anderen Schläger Löschen antippt
-- **THEN** ist `#club-form` geschlossen und nur die Bestätigung für den angetippten Schläger sichtbar
+- **WHEN** the test opens an edit and taps delete for another club
+- **THEN** `#club-form` is closed and only the confirmation for the tapped club is visible
 
-#### Scenario: Bearbeiten-Aktionen sind einzeilig und 44 px hoch
+#### Scenario: Edit actions are single-line and 44 px high
 
-- **WHEN** der Test die Bearbeitung bei 390 px öffnet
-- **THEN** sind `#cancel-club` und `#save-club` je mindestens 44 px hoch, und ihre Beschriftungen passen in eine Zeile
+- **WHEN** the test opens the edit at 390 px
+- **THEN** `#cancel-club` and `#save-club` are each at least 44 px high, and their labels fit in one line
 
-#### Scenario: Build-Stempel ist mindestens 12 px
+#### Scenario: Build stamp is at least 12 px
 
-- **WHEN** der Test die Einstellungen öffnet
-- **THEN** berechnet der Browser für `#build-stamp` eine Schriftgröße von mindestens 12 px
+- **WHEN** the test opens the settings
+- **THEN** the browser computes a font size of at least 12 px for `#build-stamp`
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `bag-screen.spec.js` und `settings-build-stamp.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `bag-screen.spec.js` and `settings-build-stamp.spec.js`
 
-### Requirement: Build-Smoke prüft den Stempel im gebauten Bundle
+### Requirement: Build smoke checks the stamp in the built bundle
 
-Da `docker-build-stamp-guard` nur Build-Konfiguration ändert (kein neues browser-sichtbares Verhalten), erfolgt die Abdeckung als CI-/Smoke-Schritt statt als neue Playwright-Spec.
+Since `docker-build-stamp-guard` only changes build configuration (no new browser-visible behavior), the coverage happens as a CI/smoke step instead of a new Playwright spec.
 
-Der dokumentierte Smoke-Check SHALL beweisen, dass `WEDGE_BUILD_STAMP` im gebauten Bundle ankommt: Build mit gesetztem Stempel, danach Grep nach dem Stempel in `app/dist/assets/*.js`; zusätzlich ein Build ohne Env-Wert, dessen Stempel dem kurzen Git-HEAD entspricht. Zusätzlich SHALL derselbe Smoke-Check die Build-Ablehnung ohne Stempel prüfen, indem `scripts/check-build-stamp.sh` (die vom Dockerfile aufgerufene Guard-Logik, kein Duplikat der Meldung) direkt mit POSIX `sh` ausgeführt wird: ohne Stempel Exit 1 mit der Meldung, mit Stempel Exit 0, mit leerem Stempel und `WEDGE_ALLOW_UNSTAMPED=1` Exit 0 mit Warnung. Wo Docker verfügbar ist, MUST ein `docker compose build` ohne `WEDGE_BUILD_STAMP` ebenfalls scheitern; in Umgebungen ohne Docker ersetzt der direkte Guard-Lauf diesen Nachweis.
+The documented smoke check SHALL prove that `WEDGE_BUILD_STAMP` arrives in the built bundle: build with a set stamp, then grep for the stamp in `app/dist/assets/*.js`; in addition a build without an env value whose stamp corresponds to the short Git HEAD. In addition, the same smoke check SHALL check the build rejection without a stamp by executing `scripts/check-build-stamp.sh` (the guard logic called by the Dockerfile, no duplicate of the message) directly with POSIX `sh`: without a stamp exit 1 with the message, with a stamp exit 0, with an empty stamp and `WEDGE_ALLOW_UNSTAMPED=1` exit 0 with a warning. Where Docker is available, a `docker compose build` without `WEDGE_BUILD_STAMP` MUST also fail; in environments without Docker, the direct guard run replaces this proof.
 
-Die bestehende Playwright-Spec `app/e2e/settings-build-stamp.spec.js` (nutzt `app/e2e/helpers/settings.js`, Viewport 390×844) deckt unverändert die Anzeige im Footer und die einmalige Konsolenzeile ab; die Voice-Mocks aus `app/e2e/helpers/voiceMocks.js` bleiben unberührt. Es wird keine neue Playwright-Spec benötigt, weil kein Browser-Verhalten hinzukommt.
+The existing Playwright spec `app/e2e/settings-build-stamp.spec.js` (uses `app/e2e/helpers/settings.js`, viewport 390×844) covers unchanged the display in the footer and the single console line; the voice mocks from `app/e2e/helpers/voiceMocks.js` stay untouched. No new Playwright spec is needed, because no browser behavior is added.
 
-#### Scenario: Build-Stempel landet im Bundle
+#### Scenario: Build stamp lands in the bundle
 
-- **WHEN** `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z" npm run build` ausgeführt und `app/dist/assets/*.js` nach `deadbeef` durchsucht wird
-- **THEN** ist der Stempel im Bundle vorhanden
+- **WHEN** `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z" npm run build` is executed and `app/dist/assets/*.js` is searched for `deadbeef`
+- **THEN** the stamp is present in the bundle
 
-#### Scenario: Build ohne Env-Wert stempelt den Checkout
+#### Scenario: Build without env value stamps the checkout
 
-- **WHEN** `npm run build` ohne `WEDGE_BUILD_STAMP` ausgeführt wird
-- **THEN** enthält das Bundle den kurzen HEAD des aktuellen Checkouts (`git rev-parse --short HEAD`)
+- **WHEN** `npm run build` is executed without `WEDGE_BUILD_STAMP`
+- **THEN** the bundle contains the short HEAD of the current checkout (`git rev-parse --short HEAD`)
 
-#### Scenario: Guard lehnt einen Build ohne Stempel ab
+#### Scenario: Guard rejects a build without a stamp
 
-- **WHEN** `sh scripts/check-build-stamp.sh` ohne `WEDGE_BUILD_STAMP` und ohne `WEDGE_ALLOW_UNSTAMPED=1` ausgeführt wird
-- **THEN** endet der Lauf mit Exit 1, und die Meldung nennt `sh scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED=1` sowie „Build: unknown“ und die nicht mehr unterscheidbaren veralteten precaches
+- **WHEN** `sh scripts/check-build-stamp.sh` is executed without `WEDGE_BUILD_STAMP` and without `WEDGE_ALLOW_UNSTAMPED=1`
+- **THEN** the run ends with exit 1, and the message names `sh scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED=1` as well as „Build: unknown“ and the no longer distinguishable outdated precaches
 
-#### Scenario: Guard akzeptiert einen gestempelten Build
+#### Scenario: Guard accepts a stamped build
 
-- **WHEN** `WEDGE_BUILD_STAMP="e1c4be2 2026-11-28T00:00:00Z" sh scripts/check-build-stamp.sh` ausgeführt wird
-- **THEN** endet der Lauf mit Exit 0 ohne Warnung
+- **WHEN** `WEDGE_BUILD_STAMP="e1c4be2 2026-11-28T00:00:00Z" sh scripts/check-build-stamp.sh` is executed
+- **THEN** the run ends with exit 0 without a warning
 
-#### Scenario: Guard erlaubt den bewusst ungestempelten Build
+#### Scenario: Guard permits the deliberately unstamped build
 
-- **WHEN** `WEDGE_BUILD_STAMP="" WEDGE_ALLOW_UNSTAMPED=1 sh scripts/check-build-stamp.sh` ausgeführt wird
-- **THEN** endet der Lauf mit Exit 0 und einer Warnung, dass der Footer „Build: unknown“ zeigt
+- **WHEN** `WEDGE_BUILD_STAMP="" WEDGE_ALLOW_UNSTAMPED=1 sh scripts/check-build-stamp.sh` is executed
+- **THEN** the run ends with exit 0 and a warning that the footer shows „Build: unknown“
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures, 79 passed/3 skipped), inklusive `settings-build-stamp.spec.js`, ohne dass eine Spec angepasst werden musste
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures, 79 passed/3 skipped), including `settings-build-stamp.spec.js`, without a spec having had to be adjusted
 
-### Requirement: E2E-Suite deckt Browser-Verlauf, Deep-Links und In-App-Zurück ab
+### Requirement: E2E suite covers browser history, deep links and in-app back
 
-Die Playwright-Spec `app/e2e/navigation.spec.js` SHALL das Routing am gebauten Bundle prüfen: URL je Screen, Browser Back/Forward, Einstellungs-Unterseiten im Verlauf, Deep-Link-Reload (auch offline nach aktivem Service Worker), In-App-Zurück ohne Doppeleinträge, Entwurfssicherheit sowie die Wiederherstellung von Session und Statistik aus der URL. Die Spec nutzt die Helfer aus `app/e2e/helpers/settings.js` (`openSettings`, `openUnit`, `openSync`, `addClub`, `readSettings`) und für Session-Tests `installVoiceMocks`/`startSession` aus `app/e2e/helpers/voiceMocks.js`; sie setzt den Viewport auf 390×844 wie die übrigen Settings-Specs.
+The Playwright spec `app/e2e/navigation.spec.js` SHALL check the routing on the built bundle: URL per screen, browser back/forward, settings subpages in the history, deep-link reload (also offline after an active service worker), in-app back without double entries, draft safety as well as the restoration of session and statistics from the URL. The spec uses the helpers from `app/e2e/helpers/settings.js` (`openSettings`, `openUnit`, `openSync`, `addClub`, `readSettings`) and for session tests `installVoiceMocks`/`startSession` from `app/e2e/helpers/voiceMocks.js`; it sets the viewport to 390×844 like the other settings specs.
 
-#### Scenario: Einstellungen öffnen, URL ändern, Back
+#### Scenario: Open settings, change URL, back
 
-- **WHEN** der Test vom Setup die Einstellungen öffnet und `page.goBack()` ausführt
-- **THEN** lautet das Fragment vor dem Back `#/einstellungen`, danach ist das Setup sichtbar und das Fragment leer
+- **WHEN** the test opens the settings from the setup and executes `page.goBack()`
+- **THEN** the fragment reads `#/einstellungen` before the back, afterwards the setup is visible and the fragment empty
 
-#### Scenario: Sessions öffnen, URL ändern, Back
+#### Scenario: Open sessions, change URL, back
 
-- **WHEN** der Test vom Setup die Sessions-Liste öffnet und `page.goBack()` ausführt
-- **THEN** lautet das Fragment vor dem Back `#/sessions`, danach ist wieder das Setup sichtbar
+- **WHEN** the test opens the sessions list from the setup and executes `page.goBack()`
+- **THEN** the fragment reads `#/sessions` before the back, afterwards the setup is visible again
 
-#### Scenario: Forward stellt den Screen wieder her
+#### Scenario: Forward restores the screen
 
-- **WHEN** der Test nach dem Back `page.goForward()` ausführt
-- **THEN** ist wieder der zuvor verlassene Screen samt Fragment sichtbar
+- **WHEN** the test executes `page.goForward()` after the back
+- **THEN** the previously left screen including fragment is visible again
 
-#### Scenario: Browser Back während einer Session
+#### Scenario: Browser back during a session
 
-- **WHEN** der Test eine Session startet, `page.goBack()` und danach `page.goForward()` ausführt
-- **THEN** ist nach dem Back das Setup sichtbar, nach dem Forward wieder die Session mit Numpad unter derselben `#/session/<id>`-URL
+- **WHEN** the test starts a session, executes `page.goBack()` and then `page.goForward()`
+- **THEN** after the back the setup is visible, after the forward the session with numpad under the same `#/session/<id>` URL
 
-#### Scenario: Einstellungs-Unterseite liegt im Verlauf
+#### Scenario: Settings subpage lies in the history
 
-- **WHEN** der Test vom Index „Einheit und Schwelle“ öffnet und zweimal `page.goBack()` ausführt
-- **THEN** ist nach dem ersten Back der Index (`#/einstellungen`) und nach dem zweiten das Setup (`/`) sichtbar
+- **WHEN** the test opens „Einheit und Schwelle“ from the index and executes `page.goBack()` twice
+- **THEN** after the first back the index (`#/einstellungen`) is visible and after the second the setup (`/`)
 
-#### Scenario: Deep-Link-Reload stellt die Unterseite wieder her
+#### Scenario: Deep-link reload restores the subpage
 
-- **WHEN** der Test `/#/einstellungen/sync` öffnet und die Seite neu lädt
-- **THEN** ist die Sync-Unterseite sichtbar und das Fragment unverändert
+- **WHEN** the test opens `/#/einstellungen/sync` and reloads the page
+- **THEN** the sync subpage is visible and the fragment unchanged
 
-#### Scenario: Deep-Link funktioniert offline
+#### Scenario: Deep link works offline
 
-- **WHEN** der Service Worker aktiv ist, der Test offline geht und `/#/sessions` lädt bzw. neu lädt
-- **THEN** ist die Sessions-Liste sichtbar (App-Shell aus dem Precache)
+- **WHEN** the service worker is active, the test goes offline and loads or reloads `/#/sessions`
+- **THEN** the sessions list is visible (app shell from the precache)
 
-#### Scenario: In-App-Zurück arbeitet mit dem Verlauf
+#### Scenario: In-app back works with the history
 
-- **WHEN** der Test eine Unterseite öffnet und `#config-back` tippt
-- **THEN** ist der Index sichtbar, das Fragment ist `#/einstellungen`, und ein anschließendes Browser-Back führt zum Setup (kein doppelter Eintrag)
+- **WHEN** the test opens a subpage and taps `#config-back`
+- **THEN** the index is visible, the fragment is `#/einstellungen`, and a subsequent browser back leads to the setup (no double entry)
 
-#### Scenario: Entwurf überlebt Index und Unterseite
+#### Scenario: Draft survives index and subpage
 
-- **WHEN** der Test auf „Einheit und Schwelle“ eine Schwelle tippt, zum Index und wieder zurück navigiert
-- **THEN** steht der getippte Wert weiterhin im Feld
+- **WHEN** the test types a threshold on „Einheit und Schwelle“, navigates to the index and back again
+- **THEN** the typed value still stands in the field
 
-#### Scenario: Browser Back aus den Einstellungen verwirft den Entwurf
+#### Scenario: Browser back out of the settings discards the draft
 
-- **WHEN** der Test auf der Sync-Unterseite eine URL tippt und dann zweimal `page.goBack()` ausführt
-- **THEN** bleibt der Entwurf beim ersten Back (Index) erhalten und ist nach dem zweiten Back (Setup) aus dem sessionStorage-Spiegel entfernt
+- **WHEN** the test types a URL on the sync subpage and then executes `page.goBack()` twice
+- **THEN** the draft is retained on the first back (index) and removed from the sessionStorage mirror after the second back (setup)
 
-#### Scenario: Kein History-Eintrag aus In-Place-Renders
+#### Scenario: No history entry from in-place renders
 
-- **WHEN** der Test auf der Sync-Unterseite speichert und die History-Länge vorher/nachher vergleicht
-- **THEN** ist sie unverändert und das Fragment gleich
+- **WHEN** the test saves on the sync subpage and compares the history length before/after
+- **THEN** it is unchanged and the fragment the same
 
-#### Scenario: Session-Reload setzt die Session fort
+#### Scenario: Session reload continues the session
 
-- **WHEN** der Test eine Session startet, die Session-URL neu lädt
-- **THEN** ist das Numpad sichtbar, die URL zeigt weiterhin `#/session/<id>` und die Session ist offen
+- **WHEN** the test starts a session and reloads the session URL
+- **THEN** the numpad is visible, the URL still shows `#/session/<id>` and the session is open
 
-#### Scenario: Statistik-Reload lädt aus IndexedDB
+#### Scenario: Statistics reload loads from IndexedDB
 
-- **WHEN** der Test eine Session beendet und die Statistik-URL neu lädt
-- **THEN** zeigt die Statistik dieselbe Session und dieselben Schläge
+- **WHEN** the test ends a session and reloads the statistics URL
+- **THEN** the statistics shows the same session and the same shots
 
-#### Scenario: Bestandsfluss ohne Regression
+#### Scenario: Existing flow without regression
 
-- **WHEN** der Test über die Einstellungen einen Schläger anlegt und die Seite verlässt
-- **THEN** funktioniert der Flow wie zuvor und die URL folgt den Screens
+- **WHEN** the test creates a club via the settings and leaves the page
+- **THEN** the flow works as before and the URL follows the screens
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `navigation.spec.js` und der bestehenden Specs, ohne dass eine bestehende Spec abgeschwächt wurde
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `navigation.spec.js` and the existing specs, without an existing spec having been weakened
 
-### Requirement: E2E-Suite beweist, dass gespeicherter Markup-Payload nicht ausgeführt wird
+### Requirement: E2E suite proves that stored markup payload is not executed
 
-Die Playwright-Suite SHALL eine eigene Sicherheits-Regression in `app/e2e/security.spec.js` führen. Sie SHALL einen Schläger mit Markup-Payload direkt in IndexedDB anlegen (über die vorhandenen Helfer in `app/e2e/helpers/`), die App neu laden und alle Ansichten öffnen, die den Schlägernamen rendern: Setup (`/`), laufende Session (`#/session/<id>`), Sessions-Liste (`#/sessions`) und Session-Statistik (`#/statistik/<id>`). Der Spec MUST ohne echtes Mikrofon und ohne TTS laufen und `app/e2e/helpers/voiceMocks.js` verwenden, wenn eine Session mit Spracheingabe nötig ist. Er SHALL auf `window.__xss`-Marker prüfen, die ein injizierter `onerror`- oder `onfocus`-Handler setzen würde.
+The Playwright suite SHALL run its own security regression in `app/e2e/security.spec.js`. It SHALL create a club with a markup payload directly in IndexedDB (via the existing helpers in `app/e2e/helpers/`), reload the app and open all views that render the club name: setup (`/`), running session (`#/session/<id>`), sessions list (`#/sessions`) and session statistics (`#/statistik/<id>`). The spec MUST run without a real microphone and without TTS and use `app/e2e/helpers/voiceMocks.js` when a session with voice input is needed. It SHALL check for `window.__xss` markers that an injected `onerror` or `onfocus` handler would set.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `app/e2e/security.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `app/e2e/security.spec.js`
 
-#### Scenario: Payload-Schläger wird auf keiner Ansicht ausgeführt
+#### Scenario: Payload club is executed on no view
 
-- **WHEN** `app/e2e/security.spec.js` einen Schläger mit `<img src=x onerror="window.__xss=1">` anlegt und Setup, Session, Sessions-Liste und Statistik öffnet
-- **THEN** bleibt `window.__xss` auf jeder Ansicht undefiniert, und keine Ansicht meldet einen Seitenfehler
+- **WHEN** `app/e2e/security.spec.js` creates a club with `<img src=x onerror="window.__xss=1">` and opens setup, session, sessions list and statistics
+- **THEN** `window.__xss` stays undefined on every view, and no view reports a page error
 
-#### Scenario: Literal bleibt sichtbar
+#### Scenario: Literal stays visible
 
-- **WHEN** die Sessions-Liste den Payload-Schläger rendert
-- **THEN** enthält die Zeile den vollständigen Namen als Text und kein zusätzliches `img`- oder `svg`-Element
+- **WHEN** the sessions list renders the payload club
+- **THEN** the row contains the full name as text and no additional `img` or `svg` element
 
-#### Scenario: Attribute halten den Namen
+#### Scenario: Attributes hold the name
 
-- **WHEN** ein Schlägername Anführungszeichen und `onfocus=` enthält
-- **THEN** bleibt `window.__xss` undefiniert und der zugängliche Name des Zeilen-Buttons enthält den vollständigen Namen
+- **WHEN** a club name contains quotation marks and `onfocus=`
+- **THEN** `window.__xss` stays undefined and the accessible name of the row button contains the full name
 
-#### Scenario: CSP blockiert Inline-Handler
+#### Scenario: CSP blocks inline handlers
 
-- **WHEN** der Test ein `<img onerror>`-Element in die Seite einschleust
-- **THEN** erscheint eine CSP-Verletzung in der Konsole und kein Handler läuft
+- **WHEN** the test injects an `<img onerror>` element into the page
+- **THEN** a CSP violation appears in the console and no handler runs
 
-### Requirement: E2E-Suite deckt die Pre-Shot-Karte ab
+### Requirement: E2E suite covers the pre-shot card
 
-Die Playwright-Suite SHALL die Setup-Pre-Shot-Karte als eigene Browser-Regression in `app/e2e/setup-card.spec.js` prüfen. Sie SHALL die gemeinsamen Helfer `app/e2e/helpers/settings.js` (Schläger anlegen, Einstellungen) und – für den Start mit Spracheingabe – `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `enableVoice`, `startSession`) verwenden, damit kein echtes Mikrofon, keine TTS und kein ASR-Modell nötig sind. Die Spec SHALL nachweisen: Ein-Tipp-Start mit den Werten der letzten Session, Vorbelegung ohne Historie, Range-Disclosure mit „angepasst · zurücksetzen“, Toleranz-Disclosure mit exaktem Anzeigewert, Inline-Validierung ohne `window.alert`, Erster-Start-Pfad ohne Schläger, Trefferflächen ≥44 px, daumen-verankerte Start-Aktion sowie Reflow bei 320 px und 200 % Textgröße. Bestehende Specs, die Setup-Selektoren oder Kopfaktionen verwenden, SHALL auf die neuen Fußaktionen und Disclosure-Selektoren angepasst werden, ohne ihre bisherigen Zusicherungen zu verlieren.
+The Playwright suite SHALL check the setup pre-shot card as its own browser regression in `app/e2e/setup-card.spec.js`. It SHALL use the shared helpers `app/e2e/helpers/settings.js` (create club, settings) and – for the start with voice input – `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `enableVoice`, `startSession`), so that no real microphone, no TTS and no ASR model are needed. The spec SHALL prove: one-tap start with the values of the last session, prefill without history, range disclosure with „angepasst · zurücksetzen“, tolerance disclosure with the exact display value, inline validation without `window.alert`, first-start path without clubs, hit areas ≥44 px, thumb-anchored start action as well as reflow at 320 px and 200 % text size. Existing specs that use setup selectors or header actions SHALL be adapted to the new footer actions and disclosure selectors, without losing their previous guarantees.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `app/e2e/setup-card.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `app/e2e/setup-card.spec.js`
 
-#### Scenario: Ein-Tipp-Start wiederholt die letzte Session
+#### Scenario: One-tap start repeats the last session
 
-- **WHEN** `app/e2e/setup-card.spec.js` eine Session über die Karte beendet und das Setup erneut öffnet
-- **THEN** zeigt die Karte Schläger, Range, Modus und Toleranz der letzten Session und „Wie letzte Session“, und ein Tipp auf die primäre Aktion startet die Session mit genau diesen Werten
+- **WHEN** `app/e2e/setup-card.spec.js` ends a session via the card and opens the setup again
+- **THEN** the card shows club, range, mode and tolerance of the last session and „Wie letzte Session“, and a tap on the primary action starts the session with exactly these values
 
-#### Scenario: Validierungsfehler erscheint inline und blockiert den Start
+#### Scenario: Validation error appears inline and blocks the start
 
-- **WHEN** der Test Min 200 und Max 150 eingibt und die primäre Aktion tippt
-- **THEN** erscheint ein Fehlertext in der Karte, es öffnet sich kein nativer Dialog, und die URL bleibt `/`
+- **WHEN** the test enters min 200 and max 150 and taps the primary action
+- **THEN** an error text appears in the card, no native dialog opens, and the URL stays `/`
 
-#### Scenario: Erster Start führt zum Schläger-Screen
+#### Scenario: First start leads to the clubs screen
 
-- **WHEN** der Test das Setup ohne konfigurierten Schläger öffnet und die primäre Aktion tippt
-- **THEN** öffnet sich `#/einstellungen/schlaeger`
+- **WHEN** the test opens the setup without a configured club and taps the primary action
+- **THEN** `#/einstellungen/schlaeger` opens
 
-#### Scenario: Trefferflächen und Fuß-Verankerung
+#### Scenario: Hit areas and footer anchoring
 
-- **WHEN** der Test das Setup bei 390×844 und 320×700 öffnet
-- **THEN** sind `#open-sessions`, `#open-config`, die Segmentoptionen und „Toleranz ändern“ mindestens 44 px hoch, und die primäre Aktion liegt am unteren Ende der Spalte
+- **WHEN** the test opens the setup at 390×844 and 320×700
+- **THEN** `#open-sessions`, `#open-config`, the segment options and „Toleranz ändern“ are at least 44 px high, and the primary action lies at the bottom end of the column
 
-#### Scenario: Kein Überlauf bei 320 px und 200 % Text
+#### Scenario: No overflow at 320 px and 200 % text
 
-- **WHEN** der Test das Setup bei 320 px Breite mit 32 px Wurzel-Schriftgröße öffnet
-- **THEN** ist `document.documentElement.scrollWidth` nicht größer als `clientWidth`, und der Titel „Neue Session“ ist vollständig sichtbar
+- **WHEN** the test opens the setup at 320 px width with 32 px root font size
+- **THEN** `document.documentElement.scrollWidth` is not larger than `clientWidth`, and the title „Neue Session“ is fully visible
 
-### Requirement: E2E-Suite deckt Start und Startgewicht ab
+### Requirement: E2E suite covers startup and startup weight
 
-Die Playwright-Suite SHALL eine eigene Regression in `app/e2e/startup.spec.js` führen, die den sichtbaren Start und das Startgewicht prüft. Sie SHALL ohne echtes Mikrofon, TTS und Modell laufen und bei Bedarf `app/e2e/helpers/voiceMocks.js` verwenden. Sie SHALL prüfen: die Ladezeile erscheint vor bzw. mit dem ersten Render und verschwindet danach, der Wachhund ersetzt sie nach Ablauf der Wartezeit durch die Fehlermeldung mit „Erneut laden“, ein abgelehnter `initApp`-Start rendert die Fehlerfläche, der `pending`-Status lautet „Wird vorbereitet …“, und das Setup mit deaktivierter Sprache löst keine Anfrage an das `vosk-browser`-Bündel oder die Modell-Datei aus.
+The Playwright suite SHALL run its own regression in `app/e2e/startup.spec.js` that checks the visible start and the startup weight. It SHALL run without a real microphone, TTS and model and use `app/e2e/helpers/voiceMocks.js` when needed. It SHALL check: the loading line appears before or with the first render and disappears afterwards, the watchdog replaces it after the waiting time expires with the error message including „Erneut laden“, a rejected `initApp` start renders the error surface, the `pending` status reads „Wird vorbereitet …“, and the setup with voice disabled triggers no request to the `vosk-browser` bundle or the model file.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `app/e2e/startup.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `app/e2e/startup.spec.js`
 
-#### Scenario: Ladezeile und erster Screen
+#### Scenario: Loading line and first screen
 
-- **WHEN** der Test die App öffnet und den ersten Screen abwartet
-- **THEN** war die Ladezeile vor dem ersten Render sichtbar (`#boot`) und ist danach nicht mehr im DOM
+- **WHEN** the test opens the app and waits for the first screen
+- **THEN** the loading line was visible before the first render (`#boot`) and is no longer in the DOM afterwards
 
-#### Scenario: Wachhund zeigt Wiederholen
+#### Scenario: Watchdog shows retry
 
-- **WHEN** der Test das App-Modul blockiert und die Wartezeit verstreichen lässt
-- **THEN** zeigt `#boot` „Die App konnte nicht geladen werden.“ und eine Aktion „Erneut laden“
+- **WHEN** the test blocks the app module and lets the waiting time pass
+- **THEN** `#boot` shows „Die App konnte nicht geladen werden.“ and an action „Erneut laden“
 
-#### Scenario: Setup lädt kein Vosk
+#### Scenario: Setup loads no Vosk
 
-- **WHEN** der Test das Setup mit deaktivierter Sprache öffnet und alle Anfragen mitschreibt
-- **THEN** enthält die Liste keine Anfrage, deren URL `vosk-browser` oder die Modell-Datei enthält
+- **WHEN** the test opens the setup with voice disabled and logs all requests
+- **THEN** the list contains no request whose URL contains `vosk-browser` or the model file
 
-#### Scenario: Statuszeile nennt keinen technischen Zustand
+#### Scenario: Status line names no technical state
 
-- **WHEN** der Test das Setup vor der Service-Worker-Bereitschaft öffnet
-- **THEN** lautet der Statustext „Wird vorbereitet …“
+- **WHEN** the test opens the setup before service worker readiness
+- **THEN** the status text reads „Wird vorbereitet …“
 
-### Requirement: E2E-Suite deckt Wahrheit und sichere Prüfung der Zusammenfassung ab
+### Requirement: E2E suite covers truth and safe checking of the summary
 
-Die Playwright-Spec `app/e2e/summary-payoff.spec.js` SHALL am gebauten Bundle prüfen, dass die Session-Zusammenfassung in jeder Anzeige-Einheit die richtigen Zahlen zeigt, jedem Schlag ein Urteil gibt, Löschen nur über den Bearbeitungszustand mit Rückgängig erlaubt, den Editor im Design-System hält und bei 320 px sowie 200 % Text ohne horizontalen Überlauf lesbar bleibt. Die Spec nutzt `installVoiceMocks`, `startSession` aus `app/e2e/helpers/voiceMocks.js`; `openSettings`, `addClub`, `readStore` aus `app/e2e/helpers/settings.js`; `seedSecurityData` aus `app/e2e/helpers/securityData.js` für in Metern gespeicherte Sessions und Schläge (App einmal laden, dann seeden, dann `#/statistik/<id>` öffnen). Sie setzt den Viewport pro Test auf 390 × 844 und misst per `boundingBox()`/`getComputedStyle()`; die Schriftgrößen-Szenarien setzen `document.documentElement.style.fontSize` wie `app/e2e/setup-card.spec.js`.
+The Playwright spec `app/e2e/summary-payoff.spec.js` SHALL check on the built bundle that the session summary shows the right numbers in every display unit, gives every shot a verdict, permits deleting only via the edit state with undo, keeps the editor in the design system and stays readable at 320 px and 200 % text without horizontal overflow. The spec uses `installVoiceMocks`, `startSession` from `app/e2e/helpers/voiceMocks.js`; `openSettings`, `addClub`, `readStore` from `app/e2e/helpers/settings.js`; `seedSecurityData` from `app/e2e/helpers/securityData.js` for sessions and shots stored in meters (load the app once, then seed, then open `#/statistik/<id>`). It sets the viewport to 390 × 844 per test and measures via `boundingBox()`/`getComputedStyle()`; the font size scenarios set `document.documentElement.style.fontSize` like `app/e2e/setup-card.spec.js`.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `summary-payoff.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `summary-payoff.spec.js`
 
-#### Scenario: Metern-Session in Yards und zurück
+#### Scenario: Meter session in yards and back
 
-- **WHEN** eine Session mit `unit: 'm'`, Ziel 60 m, Ist 70 m und absoluter Schwelle 5 m geseedet und bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** zeigen die Zeilen „66 yd“ und „77 yd“ (nicht „60 yd“/„70 yd“), die Toleranzzeile „Toleranz: ±5 m · 5,5 yd“ und die Meta-Zeile „Entfernungen in Yards“; nach Umschalten auf Meter zeigen dieselben Zeilen „60 m“/„70 m“, die Toleranzzeile „Toleranz: ±5 m“ und die Meta-Zeile „Entfernungen in Metern“
+- **WHEN** a session with `unit: 'm'`, target 60 m, actual 70 m and absolute threshold 5 m is seeded and opened with display unit yards
+- **THEN** the rows show „66 yd“ and „77 yd“ (not „60 yd“/„70 yd“), the tolerance line „Toleranz: ±5 m · 5,5 yd“ and the meta line „Entfernungen in Yards“; after switching to meters the same rows show „60 m“/„70 m“, the tolerance line „Toleranz: ±5 m“ and the meta line „Entfernungen in Metern“
 
-#### Scenario: Urteil entscheidet exakt an der gerundeten Schwelle
+#### Scenario: Verdict decides exactly at the rounded threshold
 
-- **WHEN** eine Session mit absoluter Schwelle 5 m und zwei in Yards gespeicherten Schlägen mit Ziel 59,7 yd sowie exakten Abweichungen von 5,4 yd und 5,6 yd bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** trägt die erste Ergebnis-Zelle die Treffer-Marke `✓` und die zweite die Fehl-Marke `×`, obwohl beide Ist-Werte als „65 yd“ erscheinen
+- **WHEN** a session with absolute threshold 5 m and two shots stored in yards with target 59.7 yd as well as exact deviations of 5.4 yd and 5.6 yd is opened with display unit yards
+- **THEN** the first result cell carries the hit mark `✓` and the second the miss mark `×`, although both actual values appear as „65 yd“
 
-#### Scenario: Ruhezeile ohne Löschen, Undo stellt wieder her
+#### Scenario: Resting row without deleting, undo restores
 
-- **WHEN** eine Session mit 12 Schlägen geöffnet wird, der Test die Ruhezeilen auf Aktionen prüft, dann „Bearbeiten“ von Schlag 4 öffnet, „Löschen“ antippt und anschließend „Rückgängig“ tippt
-- **THEN** hat jede Ruhezeile genau eine sichtbare Aktion („Bearbeiten“, ≥44 × 44 px) und keine Löschaktion, erscheint nach dem Löschen die Snackbar „„Schlag 4“ gelöscht.“ mit „Rückgängig“ und 11 Zeilen, und sind nach „Rückgängig“ wieder 12 Zeilen mit derselben Schlag-ID und denselben Kennzahlen vorhanden
+- **WHEN** a session with 12 shots is opened, the test checks the resting rows for actions, then opens „Bearbeiten“ of shot 4, taps „Löschen“ and then taps „Rückgängig“
+- **THEN** every resting row has exactly one visible action („Bearbeiten“, ≥44 × 44 px) and no delete action, after deleting the snackbar „„Schlag 4“ gelöscht.“ with „Rückgängig“ and 11 rows appears, and after „Rückgängig“ 12 rows with the same shot ID and the same key figures are present again
 
-#### Scenario: Editor hält Metrik, Einheit und Validierung
+#### Scenario: Editor keeps metric, unit and validation
 
-- **WHEN** der Test „Bearbeiten“ antippt, die Feldmetriken misst, das Feld leert und „Speichern“ tippt
-- **THEN** ist das Feld mindestens 44 px hoch, hat eine nicht-weiße Fläche und mindestens 1 rem Schrift, zeigt das Suffix „yd“, die Datenzeile behält ihre Höhe, und der leere Speicherversuch zeigt „Bitte eine Distanz größer als 0 eingeben.“ mit `aria-invalid="true"` ohne Schreibvorgang in IndexedDB
+- **WHEN** the test taps „Bearbeiten“, measures the field metrics, empties the field and taps „Speichern“
+- **THEN** the field is at least 44 px high, has a non-white surface and at least 1 rem font, shows the suffix „yd“, the data row keeps its height, and the empty save attempt shows „Bitte eine Distanz größer als 0 eingeben.“ with `aria-invalid="true"` without a write to IndexedDB
 
-#### Scenario: Gültiger Editor-Wert wird in die gespeicherte Einheit gerechnet
+#### Scenario: Valid editor value is converted into the stored unit
 
-- **WHEN** eine in Metern gespeicherte Session in Yards angezeigt wird und der Test im Editor 77 eingibt und speichert
-- **THEN** enthält der Schlag in IndexedDB `actualDistance` ≈ 70,41 m (Toleranz ±0,05) und die Kennzahlen sind aktualisiert
+- **WHEN** a session stored in meters is shown in yards and the test enters and saves 77 in the editor
+- **THEN** the shot in IndexedDB contains `actualDistance` ≈ 70.41 m (tolerance ±0.05) and the key figures are updated
 
-#### Scenario: Kein Überlauf und keine Schrumpfung bei 320 px und 200 % Text
+#### Scenario: No overflow and no shrinking at 320 px and 200 % text
 
-- **WHEN** der Test die Zusammenfassung bei 320 × 568 mit 16 px Wurzel-Schrift sowie bei 390 × 844 mit 32 px Wurzel-Schrift misst
-- **THEN** ist jeweils `document.documentElement.scrollWidth === clientWidth`, steht jede Zahl mit ihrer Einheit in einer Zeile, und die berechnete Schriftgröße der Tabellenzellen beträgt bei 32 px Wurzel mindestens 24 px
+- **WHEN** the test measures the summary at 320 × 568 with 16 px root font as well as at 390 × 844 with 32 px root font
+- **THEN** `document.documentElement.scrollWidth === clientWidth` each time, every number stands with its unit in one line, and the computed font size of the table cells is at least 24 px with 32 px root
 
-### Requirement: E2E-Suite deckt Live-Fortsetzen und KPI-Scope ab
+### Requirement: E2E suite covers live continuation and KPI scope
 
-Die Playwright-Spec `app/e2e/history-resume.spec.js` SHALL den P0-Vertrag am gebauten Bundle prüfen: Eine offene Session ist im Hub als `Läuft` markiert, ihr Klick und das Banner öffnen `#/session/<id>` statt der Statistik, und die Kennzahlen zählen weiterhin nur abgeschlossene Sessions, weisen die offene aber über `N abgeschlossen · M offen` aus. Die Spec setzt den Viewport auf 390×844, nutzt `installVoiceMocks` und `startSession` aus `app/e2e/helpers/voiceMocks.js`, `openSettings`, `addClub` und `readStore` aus `app/e2e/helpers/settings.js` sowie `readSession` aus `app/e2e/helpers/sessionData.js`. Die Live-Session wird über die echte UI gestartet und mit einem Schlag versehen; abgeschlossene Sessions werden über die UI beendet oder über den Fixture-Helfer in `sessionData.js` deterministisch angelegt. Die Assertions MUST beweisen, dass die Session in IndexedDB weiterhin `endedAt == null` hat und keine Statistik-Ansicht erscheint.
+The Playwright spec `app/e2e/history-resume.spec.js` SHALL check the P0 contract on the built bundle: an open session is marked as `Läuft` in the hub, its click and the banner open `#/session/<id>` instead of the statistics, and the key figures still count only completed sessions, but state the open one via `N abgeschlossen · M offen`. The spec sets the viewport to 390×844, uses `installVoiceMocks` and `startSession` from `app/e2e/helpers/voiceMocks.js`, `openSettings`, `addClub` and `readStore` from `app/e2e/helpers/settings.js` as well as `readSession` from `app/e2e/helpers/sessionData.js`. The live session is started via the real UI and provided with a shot; completed sessions are ended via the UI or created deterministically via the fixture helper in `sessionData.js`. The assertions MUST prove that the session still has `endedAt == null` in IndexedDB and that no statistics view appears.
 
-#### Scenario: Offene Zeile setzt die Session fort
+#### Scenario: Open row continues the session
 
-- **WHEN** der Test eine Session startet, einen Schlag speichert, zur Übersicht zurückkehrt und auf die Live-Zeile tippt
-- **THEN** lautet das Fragment `#/session/<id>`, das Numpad ist sichtbar, `.stats-view` hat den Zähler 0, und `readSession` liefert `endedAt: null`
+- **WHEN** the test starts a session, stores a shot, returns to the overview and taps the live row
+- **THEN** the fragment reads `#/session/<id>`, the numpad is visible, `.stats-view` has the count 0, and `readSession` delivers `endedAt: null`
 
-#### Scenario: Banner setzt die neueste offene Session fort
+#### Scenario: Banner continues the newest open session
 
-- **WHEN** nur eine offene Session existiert und der Test die Übersicht öffnet
-- **THEN** ist `#history-live-banner` sichtbar, sein Text passt auf `Session läuft seit \d{2}:\d{2} · Fortsetzen`, und ein Klick öffnet dieselbe `#/session/<id>`-URL wie die Live-Zeile
+- **WHEN** only one open session exists and the test opens the overview
+- **THEN** `#history-live-banner` is visible, its text matches `Session läuft seit \d{2}:\d{2} · Fortsetzen`, and a click opens the same `#/session/<id>` URL as the live row
 
-#### Scenario: KPI zählt abgeschlossene Sessions und weist die offene aus
+#### Scenario: KPI counts completed sessions and states the open one
 
-- **WHEN** zwei Sessions beendet sind und eine dritte offen ist und der Test die Übersicht öffnet
-- **THEN** zeigen die Karten `Abgeschlossen` 2, `Schläge` 2 und `Trefferquote` 100 %, über den Karten steht `2 abgeschlossen · 1 offen`, und die offene Zeile zeigt `Läuft · 1 Schlag`
+- **WHEN** two sessions are ended and a third is open and the test opens the overview
+- **THEN** the cards show `Abgeschlossen` 2, `Schläge` 2 and `Trefferquote` 100 %, above the cards reads `2 abgeschlossen · 1 offen`, and the open row shows `Läuft · 1 Schlag`
 
-#### Scenario: Abgeschlossene Zeile öffnet weiterhin die Zusammenfassung
+#### Scenario: Completed row still opens the summary
 
-- **WHEN** der Test auf eine Zeile mit `endedAt` tippt
-- **THEN** ist `.stats-view` sichtbar und das Fragment lautet `#/statistik/<id>`
+- **WHEN** the test taps a row with `endedAt`
+- **THEN** `.stats-view` is visible and the fragment reads `#/statistik/<id>`
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `history-resume.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `history-resume.spec.js`
 
-### Requirement: E2E-Suite deckt KPI-Basis, Schwelle, Zeilenergebnis, Gruppierung und Leerzustand ab
+### Requirement: E2E suite covers KPI basis, threshold, row result, grouping and empty state
 
-Die Playwright-Spec `app/e2e/history-resume.spec.js` SHALL die P1-Informationsarchitektur prüfen: die Trefferquote nennt `X von Y Schlägen` und eine einheitliche Schwelle (`± <Wert> <Einheit>`) oder `Schwellen je Session`; jede abgeschlossene Zeile trägt `X von Y in Schwelle`; die Liste gruppiert standardmäßig nach Tag und lässt sich über `Neueste` / `Schläger` umgruppieren; der Leerzustand lehrt den nächsten Schritt und führt ohne Schläger zur Schläger-Seite. Für deterministische Schwellen und Schlagzahlen nutzt die Spec den Fixture-Helfer in `app/e2e/helpers/sessionData.js`; die Live-/UI-Helfer bleiben `installVoiceMocks`, `startSession`, `openSettings`, `addClub` und `readStore`.
+The Playwright spec `app/e2e/history-resume.spec.js` SHALL check the P1 information architecture: the hit rate names `X von Y Schlägen` and a uniform threshold (`± <Wert> <Einheit>`) or `Schwellen je Session`; every completed row carries `X von Y in Schwelle`; the list groups by day by default and can be regrouped via `Neueste` / `Schläger`; the empty state teaches the next step and leads to the clubs page without clubs. For deterministic thresholds and shot counts, the spec uses the fixture helper in `app/e2e/helpers/sessionData.js`; the live/UI helpers remain `installVoiceMocks`, `startSession`, `openSettings`, `addClub` and `readStore`.
 
-#### Scenario: Trefferquote nennt Basis und einheitliche Schwelle
+#### Scenario: Hit rate names basis and uniform threshold
 
-- **WHEN** eine abgeschlossene Session mit zwei bewertbaren Schlägen, einem Treffer und der Schwelle 5 yd im Hub angezeigt wird
-- **THEN** zeigt die Karte `Trefferquote` `50 %`, die Basis `1 von 2 Schlägen` und die Schwelle `± 5 yd`
+- **WHEN** a completed session with two assessable shots, one hit and the threshold 5 yd is shown in the hub
+- **THEN** the card `Trefferquote` shows `50 %`, the basis `1 von 2 Schlägen` and the threshold `± 5 yd`
 
-#### Scenario: Gemischte Schwellen werden als solche benannt
+#### Scenario: Mixed thresholds are named as such
 
-- **WHEN** zwei abgeschlossene Sessions mit unterschiedlichen Schwellen im Hub angezeigt werden
-- **THEN** zeigt die Karte `Trefferquote` `Schwellen je Session` statt eines einzelnen Schwellenwerts
+- **WHEN** two completed sessions with different thresholds are shown in the hub
+- **THEN** the card `Trefferquote` shows `Schwellen je Session` instead of a single threshold value
 
-#### Scenario: Jede abgeschlossene Zeile trägt ihr Ergebnis
+#### Scenario: Every completed row carries its result
 
-- **WHEN** eine abgeschlossene Session mit zwei bewertbaren Schlägen und einem Treffer in der Liste steht
-- **THEN** enthält ihre Zeile `1 von 2 in Schwelle`
+- **WHEN** a completed session with two assessable shots and one hit stands in the list
+- **THEN** its row contains `1 von 2 in Schwelle`
 
-#### Scenario: Neueste gruppiert nach Tag, Schläger gruppiert nach Schläger
+#### Scenario: Neueste groups by day, Schläger groups by club
 
-- **WHEN** Sessions aus heute, gestern, dieser Woche und älter mit den Schlägern `9i` und `PW` existieren und der Test die Übersicht öffnet
-- **THEN** ist `Neueste` aktiv und die Gruppen `Heute`, `Gestern`, `Diese Woche`, `Älter` erscheinen in dieser Reihenfolge; nach einem Klick auf `Schläger` erscheinen Gruppenüberschriften mit `9i` und `PW`, und die Gruppe mit der neuesten Session steht oben
+- **WHEN** sessions from today, yesterday, this week and older with the clubs `9i` and `PW` exist and the test opens the overview
+- **THEN** `Neueste` is active and the groups `Heute`, `Gestern`, `Diese Woche`, `Älter` appear in this order; after a click on `Schläger`, group headings with `9i` and `PW` appear, and the group with the newest session stands on top
 
-#### Scenario: Leerzustand mit Schlägern erklärt den ersten Start
+#### Scenario: Empty state with clubs explains the first start
 
-- **WHEN** keine Session, aber ein Schläger existiert und der Test die Übersicht öffnet
-- **THEN** stehen `Noch keine Sessions`, der Satz `Eine Session trainiert die Ziel-Distanzen eines Schlägers. Danach siehst du hier Trefferquote und Verlauf.`, der Satz `Starte deine erste Session – die App sagt die Distanz an.` und die primäre Aktion `Neue Session` auf dem Screen
+- **WHEN** no session, but a club exists and the test opens the overview
+- **THEN** `Noch keine Sessions`, the sentence `Eine Session trainiert die Ziel-Distanzen eines Schlägers. Danach siehst du hier Trefferquote und Verlauf.`, the sentence `Starte deine erste Session – die App sagt die Distanz an.` and the primary action `Neue Session` stand on the screen
 
-#### Scenario: Leerzustand ohne Schläger führt zur Schläger-Seite
+#### Scenario: Empty state without clubs leads to the clubs page
 
-- **WHEN** weder Session noch Schläger existieren und der Test die Übersicht öffnet
-- **THEN** steht `Lege zuerst einen Schläger an. Ohne Schläger kann keine Session starten.`, `Neue Session` fehlt, und ein Klick auf `Ersten Schläger anlegen` öffnet `#/einstellungen/schlaeger`
+- **WHEN** neither session nor clubs exist and the test opens the overview
+- **THEN** `Lege zuerst einen Schläger an. Ohne Schläger kann keine Session starten.` stands, `Neue Session` is missing, and a click on `Ersten Schläger anlegen` opens `#/einstellungen/schlaeger`
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `history-resume.spec.js` und der aktualisierten `navigation-hub.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `history-resume.spec.js` and the updated `navigation-hub.spec.js`
 
-### Requirement: E2E-Suite deckt 200 % Textgröße im Hub ab
+### Requirement: E2E suite covers 200 % text size in the hub
 
-Die Playwright-Spec `app/e2e/history-resume.spec.js` SHALL den Hub bei 390×844 und Wurzel-Schriftgröße 32 px prüfen. Sie misst den Kopf mit `boundingBox()`/`getBoundingClientRect()` (Titeltext und Chevron dürfen sich nicht überlappen, der Titel bleibt vollständig sichtbar), prüft die einspaltig gestapelten Kennzahlen und rendert mindestens neun Sessions, um `document.scrollWidth === document.clientWidth` zu belegen. Die neun Sessions werden über den Fixture-Helfer in `app/e2e/helpers/sessionData.js` angelegt; die UI-Helfer aus `voiceMocks.js` und `settings.js` bleiben unverändert.
+The Playwright spec `app/e2e/history-resume.spec.js` SHALL check the hub at 390×844 and root font size 32 px. It measures the header with `boundingBox()`/`getBoundingClientRect()` (title text and chevron must not overlap, the title stays fully visible), checks the single-column stacked key figures and renders at least nine sessions to prove `document.scrollWidth === document.clientWidth`. The nine sessions are created via the fixture helper in `app/e2e/helpers/sessionData.js`; the UI helpers from `voiceMocks.js` and `settings.js` stay unchanged.
 
-#### Scenario: Titel überlappt den Chevron bei 200 % nicht
+#### Scenario: Title does not overlap the chevron at 200 %
 
-- **WHEN** der Test die Sessions-Übersicht bei 390 px und Wurzel 32 px öffnet
-- **THEN** endet der Zurück-Chevron vor dem sichtbaren Titeltext, der Titel ist vollständig sichtbar und einzeilig, und die Seite hat keinen horizontalen Überlauf
+- **WHEN** the test opens the sessions overview at 390 px and root 32 px
+- **THEN** the back chevron ends before the visible title text, the title is fully visible and single-line, and the page has no horizontal overflow
 
-#### Scenario: Kennzahlen stapeln bei 200 %
+#### Scenario: Key figures stack at 200 %
 
-- **WHEN** der Test die Kennzahlenzeile bei 390 px und Wurzel 32 px rendert
-- **THEN** stehen die drei Karten untereinander, jede Karte liegt innerhalb des 16-px-Rinnenabstands, und keine Beschriftung ist abgeschnitten
+- **WHEN** the test renders the key figure row at 390 px and root 32 px
+- **THEN** the three cards stand one below the other, every card lies within the 16-px inner margin, and no label is truncated
 
-#### Scenario: Neun Zeilen bleiben ohne horizontalen Überlauf
+#### Scenario: Nine rows stay without horizontal overflow
 
-- **WHEN** der Test neun Sessions bei 390 px und Wurzel 32 px rendert
-- **THEN** ist `document.scrollWidth` gleich `document.clientWidth`, und die Zeilen überlappen weder Titel noch Kennzahlen
+- **WHEN** the test renders nine sessions at 390 px and root 32 px
+- **THEN** `document.scrollWidth` equals `document.clientWidth`, and the rows overlap neither title nor key figures
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `history-resume.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `history-resume.spec.js`
 
-### Requirement: E2E-Suite deckt Ziel-Kontext, Schlag-Urteil und Rückgängig ab
+### Requirement: E2E suite covers target context, shot verdict and undo
 
-Die Playwright-Spec `app/e2e/session-target.spec.js` SHALL den Session-Flow als Browser-Regression prüfen: die dauerhafte Ziel-Zeile in Numpad und Countdown, die benannte Vorbelegung, das Urteil nach jedem gespeicherten Schlag, `#undo-shot` mit Löschung und Wiederherstellung sowie die Sichtbarkeit von Voice-Status und primärer Aktion bei kleinen Viewports und großer Schrift. Die Spec nutzt die gemeinsamen Helfer `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `enableVoice`, `startSession`) und `app/e2e/helpers/settings.js` (`openSettings`, `addClub`, `readStore`), damit kein echtes Mikrofon, keine TTS und kein ASR-Modell nötig sind. Schläge werden deterministisch über das Numpad eingegeben; Datenbank-Assertions lesen den Store `shots` über `readStore`. Die Spec setzt 390×844 als Standard und prüft zusätzlich 375×667, 320×568 sowie 390×844 mit 32 px Wurzel-Schriftgröße. Bestehende Specs, die die alte Ein-Slot-Anzeige oder „kein Undo“ annehmen (`app/e2e/navigation-hub.spec.js`, `app/e2e/session-input.spec.js`, `app/e2e/session-flow.spec.js`), SHALL auf den neuen Vertrag angepasst werden, ohne andere Zusicherungen abzuschwächen.
+The Playwright spec `app/e2e/session-target.spec.js` SHALL check the session flow as a browser regression: the persistent target row in numpad and countdown, the named prefill, the verdict after every stored shot, `#undo-shot` with deletion and restoration as well as the visibility of voice status and primary action at small viewports and with large text. The spec uses the shared helpers `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `enableVoice`, `startSession`) and `app/e2e/helpers/settings.js` (`openSettings`, `addClub`, `readStore`), so that no real microphone, no TTS and no ASR model are needed. Shots are entered deterministically via the numpad; database assertions read the `shots` store via `readStore`. The spec sets 390×844 as default and additionally checks 375×667, 320×568 as well as 390×844 with 32 px root font size. Existing specs that assume the old one-slot display or „no undo“ (`app/e2e/navigation-hub.spec.js`, `app/e2e/session-input.spec.js`, `app/e2e/session-flow.spec.js`) SHALL be adapted to the new contract, without weakening other guarantees.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `app/e2e/session-target.spec.js`, `session-flow.spec.js`, `session-input.spec.js`, `voice-input.spec.js` und `navigation-hub.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `app/e2e/session-target.spec.js`, `session-flow.spec.js`, `session-input.spec.js`, `voice-input.spec.js` and `navigation-hub.spec.js`
 
-#### Scenario: Ziel bleibt beim Tippen sichtbar
+#### Scenario: Target stays visible while typing
 
-- **WHEN** die Spec eine Session startet, die Ziel-Zeile liest, die Ziffern 8 und 0 tippt und erneut liest
-- **THEN** ist der Text von `.target-line` unverändert (`Ziel <ziel> yd`), `.input-display` zeigt `80`, und `.display-label` lautet `Ist`
+- **WHEN** the spec starts a session, reads the target row, taps the digits 8 and 0 and reads again
+- **THEN** the text of `.target-line` is unchanged (`Ziel <ziel> yd`), `.input-display` shows `80`, and `.display-label` reads `Ist`
 
-#### Scenario: Ziel bleibt im Countdown sichtbar
+#### Scenario: Target stays visible in the countdown
 
-- **WHEN** die Spec mit dem Voice-Mock das Transkript `dreiundsiebzig` auslöst und der `confirming-countdown` erscheint
-- **THEN** zeigt `.target-line` weiterhin das zuvor gelesene Ziel, `.confirm-value` zeigt `73`, und `.confirm-label` nennt `Erkannte Distanz`
+- **WHEN** the spec triggers the transcript `dreiundsiebzig` with the voice mock and the `confirming-countdown` appears
+- **THEN** `.target-line` still shows the previously read target, `.confirm-value` shows `73`, and `.confirm-label` names `Erkannte Distanz`
 
-#### Scenario: Vorbelegung ist benannt
+#### Scenario: Prefill is named
 
-- **WHEN** die Spec eine Session startet und die Anzeige vor der ersten Eingabe liest
-- **THEN** zeigt `.input-display` den Zielwert, `.display-label` `Ist`, und unter der Zahl steht `Ziel übernommen`
+- **WHEN** the spec starts a session and reads the display before the first input
+- **THEN** `.input-display` shows the target value, `.display-label` `Ist`, and below the number reads `Ziel übernommen`
 
-#### Scenario: Urteil und Rückgängig nach dem Speichern
+#### Scenario: Verdict and undo after storing
 
-- **WHEN** die Spec das vorbefüllte Ziel mit `Weiter` und `#confirm-shot` speichert
-- **THEN** zeigt `.shot-verdict` `✓ Innerhalb · genau`, `#undo-shot` ist sichtbar und mindestens 44 px hoch, und der Kopf zeigt `1 Schläge`
+- **WHEN** the spec stores the prefilled target with `Weiter` and `#confirm-shot`
+- **THEN** `.shot-verdict` shows `✓ Innerhalb · genau`, `#undo-shot` is visible and at least 44 px high, and the header shows `1 Schläge`
 
-#### Scenario: Rückgängig entfernt genau einen Schlag
+#### Scenario: Undo removes exactly one shot
 
-- **WHEN** die Spec zwei Schläge speichert, `#undo-shot` tippt und `readStore('shots')` liest
-- **THEN** zeigt der Kopf `1 Schläge`, `.shot-verdict` ist verschwunden, die URL ist weiterhin `#/session/<id>`, und der Store enthält genau einen Schlag
+- **WHEN** the spec stores two shots, taps `#undo-shot` and reads `readStore('shots')`
+- **THEN** the header shows `1 Schläge`, `.shot-verdict` has disappeared, the URL is still `#/session/<id>`, and the store contains exactly one shot
 
-#### Scenario: Rückgängig stellt Ziel und Vorbelegung wieder her
+#### Scenario: Undo restores target and prefill
 
-- **WHEN** die Spec einen Schlag mit einem vom Ziel abweichenden Ist-Wert speichert, `#undo-shot` tippt und die Anzeige liest
-- **THEN** zeigt `.target-line` wieder das Ziel des gelöschten Schlags, und `.input-display` ist mit dessen Ist-Wert vorbelegt
+- **WHEN** the spec stores a shot with an actual value deviating from the target, taps `#undo-shot` and reads the display
+- **THEN** `.target-line` again shows the target of the deleted shot, and `.input-display` is prefilled with its actual value
 
-#### Scenario: Kein Rückgängig vor dem ersten Schlag oder im Countdown
+#### Scenario: No undo before the first shot or in the countdown
 
-- **WHEN** die Spec die Session vor dem ersten Speichern und während des `confirming-countdown` rendert
-- **THEN** hat `#undo-shot` jeweils den Zähler 0
+- **WHEN** the spec renders the session before the first storing and during the `confirming-countdown`
+- **THEN** `#undo-shot` has the count 0 each time
 
-#### Scenario: Voice-Status liegt im Display-Block und über der Falz
+#### Scenario: Voice status lies in the display block and above the fold
 
-- **WHEN** die Spec eine Session mit aktivierter Sprache bei 390×844, 375×667 und 320×568 öffnet
-- **THEN** liegt `.voice-status` unterhalb der großen Zahl, oberhalb der primären Aktion und vollständig im Viewport; bei 390×844 zeigt er `Hört zu …` und trägt `role="status"` mit `aria-live="polite"`
+- **WHEN** the spec opens a session with voice enabled at 390×844, 375×667 and 320×568
+- **THEN** `.voice-status` lies below the large number, above the primary action and fully within the viewport; at 390×844 it shows `Hört zu …` and carries `role="status"` with `aria-live="polite"`
 
-#### Scenario: Sprache aus und Sprache an sind unterscheidbar
+#### Scenario: Voice off and voice on are distinguishable
 
-- **WHEN** die Spec eine Session ohne Sprache und eine mit aktivierter Sprache öffnet
-- **THEN** fehlt `.voice-status` bei deaktivierter Sprache vollständig, und bei aktivierter Sprache steht eine Zustandszeile aus `Hört zu …`, `Erkennt …`, `Modell wird geladen …`, `Fehler` oder `Sprache bereit`
+- **WHEN** the spec opens a session without voice and one with voice enabled
+- **THEN** `.voice-status` is fully missing with voice disabled, and with voice enabled a state line from `Hört zu …`, `Erkennt …`, `Modell wird geladen …`, `Fehler` or `Sprache bereit` stands
 
-Der Ruhezustand „Sprache bereit“ ist in der laufenden Session nicht über die Oberfläche erreichbar (die Aufnahme startet mit der Session und endet mit ihr); deshalb sichert ihn der Unit-Test der Ansicht ab, nicht die Browser-Spec.
+The idle state „Sprache bereit“ is not reachable via the interface in the running session (recording starts with the session and ends with it); that is why the unit test of the view secures it, not the browser spec.
 
-#### Scenario: Primäre Aktion bleibt bei kleinen Viewports sichtbar
+#### Scenario: Primary action stays visible at small viewports
 
-- **WHEN** die Spec die Session bei 375×667, bei 320×568 und bei 390×844 mit 32 px Wurzel-Schriftgröße vermisst
-- **THEN** liegt `#submit-input` jeweils vollständig im Viewport und ist mindestens 44 px hoch, und `document.documentElement.scrollWidth` ist nicht größer als `clientWidth`
+- **WHEN** the spec measures the session at 375×667, at 320×568 and at 390×844 with 32 px root font size
+- **THEN** `#submit-input` lies fully within the viewport each time and is at least 44 px high, and `document.documentElement.scrollWidth` is not larger than `clientWidth`
 
-### Requirement: E2E-Suite deckt Verlauf-Hub, Navigationswege und den gespeicherten Schlag ab
+### Requirement: E2E suite covers history hub, navigation paths and the stored shot
 
-Diese Anforderung ersetzt die entfernte Anforderung „E2E-Suite deckt Verlauf-Hub und Navigationswege ab“; alle Szenarien bleiben erhalten, nur die frühere Zusicherung „kein Undo“ entfällt, weil `session-target-context` ein an den zuletzt gespeicherten Schlag gebundenes Rückgängig einführt (Verhalten prüft `app/e2e/session-target.spec.js`).
+This requirement replaces the removed requirement „E2E-Suite deckt Verlauf-Hub und Navigationswege ab“; all scenarios are retained, only the earlier guarantee „no undo“ is dropped, because `session-target-context` introduces an undo bound to the last stored shot (behavior checked by `app/e2e/session-target.spec.js`).
 
-Die Kartenbeschriftungen der Kennzahlenzeile prüft diese Anforderung bewusst nicht: Die Capability `session-history` legt sie fest und ihre eigene E2E-Anforderung misst sie. Hier zählen nur die Werte, damit die Umbenennung der Karten nicht zwei Changes gegeneinander stellt.
+This requirement deliberately does not check the card labels of the key figure row: the capability `session-history` defines them and its own E2E requirement measures them. Only the values count here, so that the renaming of the cards does not set two changes against each other.
 
-Die Playwright-Spec `app/e2e/navigation-hub.spec.js` SHALL den neuen Navigationsfluss bei 390×844 prüfen. Sie nutzt die gemeinsamen Helfer `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `startSession`) und `app/e2e/helpers/settings.js` (`openSettings`, `addClub`, `readStore`) und erzeugt die Verlaufsdaten ausschließlich über die echte UI (Session starten, vorbefülltes Ziel bestätigen, beenden). Für den Auto-Close-Fall verschiebt die Spec `startedAt` der Session und `createdAt` ihrer Schläge per IndexedDB in die Vergangenheit und lädt die Seite neu. Die Spec MUST beweisen, dass die Kennzahlenzeile (`.history-stats`) nur abgeschlossene Sessions zählt, dass eine 25 Stunden alte offene Session beim Reload geschlossen wird und nicht mehr fortsetzbar ist, dass eine frische offene Session offen bleibt, dass Zurück aus der Zusammenfassung (`#stats-back`) in die Sessions-Liste keinen History-Eintrag anlegt, dass der Einstellungs-Index seinen Ursprung kennt, dass ein Deep-Link auf die Zusammenfassung per Replace zum Setup zurückfällt, dass die Überschrift nach Navigation den Fokus hat, dass „Beenden“ (`#end-session`) im Session-Kopf statt im unteren Aktionsblock liegt und dass `#undo-shot` nach einem gespeicherten Schlag im `.shot-feedback`-Block der Schlag-Schleife erscheint. `app/e2e/session-tolerance.spec.js` SHALL den bisherigen `#open-sessions`-Klick nach einem Reload der Zusammenfassung durch `#stats-back` ersetzen; `app/e2e/navigation.spec.js` SHALL die Sessions-Liste weiterhin über `#open-sessions` im Setup und `#back-to-setup` verlassen.
+The Playwright spec `app/e2e/navigation-hub.spec.js` SHALL check the new navigation flow at 390×844. It uses the shared helpers `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `startSession`) and `app/e2e/helpers/settings.js` (`openSettings`, `addClub`, `readStore`) and creates the history data exclusively via the real UI (start session, confirm prefilled target, end). For the auto-close case, the spec moves `startedAt` of the session and `createdAt` of its shots into the past via IndexedDB and reloads the page. The spec MUST prove that the key figure row (`.history-stats`) counts only completed sessions, that a 25-hour-old open session is closed on reload and is no longer continuable, that a fresh open session stays open, that back from the summary (`#stats-back`) into the sessions list creates no history entry, that the settings index knows its origin, that a deep link to the summary falls back to the setup via replace, that the heading has focus after navigation, that „Beenden“ (`#end-session`) lies in the session header instead of the lower action block and that `#undo-shot` appears after a stored shot in the `.shot-feedback` block of the shot loop. `app/e2e/session-tolerance.spec.js` SHALL replace the previous `#open-sessions` click after a reload of the summary with `#stats-back`; `app/e2e/navigation.spec.js` SHALL still leave the sessions list via `#open-sessions` in the setup and `#back-to-setup`.
 
-#### Scenario: Kennzahlenzeile zählt abgeschlossene Sessions
+#### Scenario: Key figure row counts completed sessions
 
-- **WHEN** der Test zwei Sessions startet, jeweils das vorbefüllte Ziel bestätigt, beide beendet und die Sessions-Übersicht öffnet
-- **THEN** zeigt `.history-stats` drei Karten mit den Werten 2 (abgeschlossene Sessions), 2 (Schläge) und 100 % (Trefferquote)
+- **WHEN** the test starts two sessions, confirms the prefilled target each time, ends both and opens the sessions overview
+- **THEN** `.history-stats` shows three cards with the values 2 (completed sessions), 2 (shots) and 100 % (hit rate)
 
-#### Scenario: Offene Session verändert die Kennzahlen nicht
+#### Scenario: Open session does not change the key figures
 
-- **WHEN** der Test eine dritte Session startet, ohne sie zu beenden, und zur Sessions-Übersicht zurückkehrt
-- **THEN** bleiben die Karten bei 2 Sessions und 2 Schlägen, während die Liste drei Einträge zeigt
+- **WHEN** the test starts a third session without ending it and returns to the sessions overview
+- **THEN** the cards stay at 2 sessions and 2 shots, while the list shows three entries
 
-#### Scenario: 25 Stunden alte Session wird beim Reload geschlossen
+#### Scenario: 25-hour-old session is closed on reload
 
-- **WHEN** der Test die Zeitstempel einer offenen Session per IndexedDB auf vor 25 Stunden setzt und die Seite neu lädt
-- **THEN** zählt die Session in `.history-stats` als abgeschlossen, und `#/session/<id>` leitet auf `#/statistik/<id>` um statt das Numpad zu zeigen
+- **WHEN** the test sets the timestamps of an open session to 25 hours ago via IndexedDB and reloads the page
+- **THEN** the session counts as completed in `.history-stats`, and `#/session/<id>` redirects to `#/statistik/<id>` instead of showing the numpad
 
-#### Scenario: Rückgängig gehört zur Schlag-Schleife
+#### Scenario: Undo belongs to the shot loop
 
-- **WHEN** der Test einen Schlag speichert und die laufende Session vermisst
-- **THEN** existiert `#undo-shot` innerhalb von `.shot-feedback` (nicht im Kopf und nicht im unteren Aktionsblock), und die URL bleibt `#/session/<id>`
+- **WHEN** the test stores a shot and measures the running session
+- **THEN** `#undo-shot` exists within `.shot-feedback` (not in the header and not in the lower action block), and the URL stays `#/session/<id>`
 
-#### Scenario: Kopf-Geometrie auf Sessions und Zusammenfassung
+#### Scenario: Header geometry on sessions and summary
 
-- **WHEN** der Test die Sessions-Übersicht und eine Zusammenfassung öffnet
-- **THEN** ist die Kopfzeile jeweils 57 px (±1 px) hoch, der Zurück-Chevron 44×44 px ohne Umbruch und der Titel-Mittelpunkt innerhalb 1 px um die Viewport-Mitte
+- **WHEN** the test opens the sessions overview and a summary
+- **THEN** the header is 57 px (±1 px) high each time, the back chevron 44×44 px without wrapping and the title center within 1 px around the viewport center
 
-#### Scenario: Setup-Kopf bleibt bei 320 px einzeilig
+#### Scenario: Setup header stays single-line at 320 px
 
-- **WHEN** der Test das Setup bei 320×700 öffnet
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel belegt eine Zeile, beide Aktionen sind sichtbar und der zugängliche Name der Überschrift ist „Neue Session“
+- **WHEN** the test opens the setup at 320×700
+- **THEN** the header is 57 px (±1 px) high, the title occupies one line, both actions are visible and the accessible name of the heading is „Neue Session“
 
-#### Scenario: Zurück aus der Zusammenfassung ohne neuen Eintrag
+#### Scenario: Back from the summary without a new entry
 
-- **WHEN** der Test in der Sessions-Liste eine Session öffnet, die History-Länge liest und `#stats-back` tippt
-- **THEN** ist wieder die Sessions-Liste sichtbar und die History-Länge unverändert
+- **WHEN** the test opens a session in the sessions list, reads the history length and taps `#stats-back`
+- **THEN** the sessions list is visible again and the history length unchanged
 
-#### Scenario: Einstellungen kennen ihren Ursprung
+#### Scenario: Settings know their origin
 
-- **WHEN** der Test aus der Sessions-Liste die Einstellungen öffnet und im Index `#config-back` tippt
-- **THEN** ist wieder die Sessions-Liste sichtbar; aus der Zusammenfassung geöffnet führt derselbe Weg zurück in die Zusammenfassung
+- **WHEN** the test opens the settings from the sessions list and taps `#config-back` in the index
+- **THEN** the sessions list is visible again; opened from the summary, the same way leads back into the summary
 
-#### Scenario: Deep-Link auf die Zusammenfassung fällt auf Setup zurück
+#### Scenario: Deep link to the summary falls back to setup
 
-- **WHEN** der Test `#/statistik/<id>` direkt öffnet und `#stats-back` tippt
-- **THEN** ist das Setup sichtbar und die History-Länge unverändert
+- **WHEN** the test opens `#/statistik/<id>` directly and taps `#stats-back`
+- **THEN** the setup is visible and the history length unchanged
 
-#### Scenario: Beenden liegt im Session-Kopf
+#### Scenario: End lies in the session header
 
-- **WHEN** der Test eine Session startet und den Kopf sowie den unteren Aktionsblock vermisst
-- **THEN** liegt `#end-session` im Kopf, ist mindestens 44 px hoch, und der untere Aktionsblock enthält nur die Schlag-Schleife („Weiter“)
+- **WHEN** the test starts a session and measures the header as well as the lower action block
+- **THEN** `#end-session` lies in the header, is at least 44 px high, and the lower action block contains only the shot loop („Weiter“)
 
-#### Scenario: Fokus nach Navigation
+#### Scenario: Focus after navigation
 
-- **WHEN** der Test vom Setup in die Sessions-Übersicht bzw. aus der Liste in eine Zusammenfassung wechselt
-- **THEN** ist jeweils die sichtbare `h1` das fokussierte Element
+- **WHEN** the test switches from the setup into the sessions overview or from the list into a summary
+- **THEN** the visible `h1` is the focused element each time
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `navigation-hub.spec.js`, `navigation.spec.js`, `session-tolerance.spec.js`, `session-target.spec.js` und den Voice-Specs
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `navigation-hub.spec.js`, `navigation.spec.js`, `session-tolerance.spec.js`, `session-target.spec.js` and the voice specs
 
-### Requirement: E2E-Suite deckt Startfehler-Klassen, Watchdog und Statuserholung ab
+### Requirement: E2E suite covers start error classes, watchdog and status recovery
 
-Die Playwright-Spec `app/e2e/startup-recovery.spec.js` SHALL die drei Startfehler-Klassen, die vollflächige Watchdog-Fehlerfläche samt Eskalation und Safe-Area, den zeitlich begrenzten Vorbereitungsstatus sowie dessen Wiederholung am gebauten Bundle prüfen. Die Spec arbeitet ohne Mikrofon, TTS oder ASR-Modell: Sie blockiert gezielt das App-Bundle (`**/assets/*.js`), `window.indexedDB`, die Service-Worker-Registrierung (`**/sw.js`) oder verzögert Antworten; die Voice-Mocks aus `app/e2e/helpers/voiceMocks.js` werden nicht benötigt. Für den Sync-Hinweis nutzt die Spec die Helfer `openSettings`, `openSync` und `readSettings` aus `app/e2e/helpers/settings.js` und konfiguriert Sync wie in `app/e2e/sync.spec.js`. `page.clock` (install + `fastForward`) macht Watchdog- und Status-Fristen deterministisch. Die bestehende `app/e2e/startup.spec.js` SHALL auf die neue Anatomie angepasst werden (Überschrift plus Ursachenzeile statt einer einzelnen `#boot-text`-Meldung, Fehlerzustand statt dauerhaftem „Wird vorbereitet …“ bei blockierter Registrierung), ohne ihre bisherigen Zusicherungen abzuschwächen.
+The Playwright spec `app/e2e/startup-recovery.spec.js` SHALL check the three start error classes, the full-surface watchdog error surface including escalation and safe area, the time-limited preparing status as well as its retry on the built bundle. The spec works without microphone, TTS or ASR model: It deliberately blocks the app bundle (`**/assets/*.js`), `window.indexedDB`, the service worker registration (`**/sw.js`) or delays responses; the voice mocks from `app/e2e/helpers/voiceMocks.js` are not needed. For the sync notice, the spec uses the helpers `openSettings`, `openSync` and `readSettings` from `app/e2e/helpers/settings.js` and configures sync like in `app/e2e/sync.spec.js`. `page.clock` (install + `fastForward`) makes watchdog and status deadlines deterministic. The existing `app/e2e/startup.spec.js` SHALL be adapted to the new anatomy (heading plus cause line instead of a single `#boot-text` message, error state instead of permanent „Wird vorbereitet …“ with blocked registration), without weakening its previous guarantees.
 
-#### Scenario: Startfehler nennt die Speicherklasse auf Deutsch
+#### Scenario: Start error names the storage class in German
 
-- **WHEN** die Spec `window.indexedDB` vor dem Laden entfernt und `/` öffnet
-- **THEN** zeigt `section.boot-error` die Überschrift „Die App konnte nicht gestartet werden.“, die Ursachenzeile „Der Speicher der App ist nicht verfügbar.“, die Handlungszeile „Schließe den Privatmodus oder gib Speicher frei und lade die App neu.“ und „Erneut laden“; „Technische Details“ ist geschlossen und die sichtbare Ursachenzeile enthält keinen englischen Engine-Text
+- **WHEN** the spec removes `window.indexedDB` before loading and opens `/`
+- **THEN** `section.boot-error` shows the heading „Die App konnte nicht gestartet werden.“, the cause line „Der Speicher der App ist nicht verfügbar.“, the action line „Schließe den Privatmodus oder gib Speicher frei und lade die App neu.“ and „Erneut laden“; „Technische Details“ is closed and the visible cause line contains no English engine text
 
-#### Scenario: Voller Speicher wird als solcher benannt
+#### Scenario: Full storage is named as such
 
-- **WHEN** die Spec `indexedDB.open` mit einem `QuotaExceededError` scheitern lässt
-- **THEN** zeigt die Fehlerfläche „Der Gerätespeicher ist voll.“ und „Gib Speicher frei und lade die App neu.“
+- **WHEN** the spec makes `indexedDB.open` fail with a `QuotaExceededError`
+- **THEN** the error surface shows „Der Gerätespeicher ist voll.“ and „Gib Speicher frei und lade die App neu.“
 
-#### Scenario: Watchdog zeigt eine Fläche mit Details
+#### Scenario: Watchdog shows a surface with details
 
-- **WHEN** die Spec das App-Bundle abbricht, `page.clock` installiert und 10 100 ms vorspult
-- **THEN** hat `#boot` die Klasse `boot-failed`, zeigt die Überschrift „Die App konnte nicht geladen werden.“, die Ursachenzeile, ein `details` mit „Details“, und `#boot-retry` ist sichtbar; „Wird geladen …“ ist nicht mehr zu sehen
+- **WHEN** the spec aborts the app bundle, installs `page.clock` and advances by 10 100 ms
+- **THEN** `#boot` has the class `boot-failed`, shows the heading „Die App konnte nicht geladen werden.“, the cause line, a `details` with „Details“, and `#boot-retry` is visible; „Wird geladen …“ is no longer visible
 
-#### Scenario: Watchdog-Aktion liegt bei 320 px im unteren Drittel
+#### Scenario: Watchdog action lies in the lower third at 320 px
 
-- **WHEN** die Spec die Watchdog-Fläche bei 320×568 rendert
-- **THEN** ist `#boot-retry` vollständig im Viewport und seine Oberkante liegt unterhalb von 378 px
+- **WHEN** the spec renders the watchdog surface at 320×568
+- **THEN** `#boot-retry` is fully within the viewport and its top edge lies below 378 px
 
-#### Scenario: Zweiter Fehlschlag eskaliert
+#### Scenario: Second failure escalates
 
-- **WHEN** die Watchdog-Fläche erscheint, die Spec „Erneut laden“ klickt, die App erneut nicht rendert und die Frist erneut abläuft
-- **THEN** lautet die Ursachenzeile „Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.“, und `sessionStorage` enthält die erhöhte Versuchszahl
+- **WHEN** the watchdog surface appears, the spec clicks „Erneut laden“, the app does not render again and the deadline expires again
+- **THEN** the cause line reads „Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.“, and `sessionStorage` contains the increased attempt count
 
-#### Scenario: Erfolgreicher Start löscht den Versuchszähler
+#### Scenario: Successful start clears the attempt counter
 
-- **WHEN** die Spec die Versuchszahl vor dem Laden setzt und die App normal startet
-- **THEN** ist der `sessionStorage`-Eintrag entfernt
+- **WHEN** the spec sets the attempt count before loading and the app starts normally
+- **THEN** the `sessionStorage` entry is removed
 
-#### Scenario: Safe-Area hält beide Aktionen frei
+#### Scenario: Safe area keeps both actions clear
 
-- **WHEN** die Spec `--safe-bottom: 34px` setzt und die Watchdog- sowie die Startfehler-Fläche bei 390×844 vermisst
-- **THEN** endet `#boot-retry` bzw. `.boot-error-retry` jeweils mindestens 50 px über der Viewport-Unterkante
+- **WHEN** the spec sets `--safe-bottom: 34px` and measures the watchdog as well as the start error surface at 390×844
+- **THEN** `#boot-retry` or `.boot-error-retry` ends at least 50 px above the viewport bottom edge each time
 
-#### Scenario: Abgelehnte Registrierung beendet „Wird vorbereitet …“
+#### Scenario: Rejected registration ends „Wird vorbereitet …“
 
-- **WHEN** die Spec `**/sw.js` abbricht und `/` öffnet
-- **THEN** zeigt `.status-bar.failed` „Offline-Modus konnte nicht eingerichtet werden.“, den Hinweis „Die App funktioniert weiter, ist aber nicht offline verfügbar.“ und den Button „Erneut versuchen“
+- **WHEN** the spec aborts `**/sw.js` and opens `/`
+- **THEN** `.status-bar.failed` shows „Offline-Modus konnte nicht eingerichtet werden.“, the hint „Die App funktioniert weiter, ist aber nicht offline verfügbar.“ and the button „Erneut versuchen“
 
-#### Scenario: Hängende Registrierung endet nach 15 s
+#### Scenario: Hanging registration ends after 15 s
 
-- **WHEN** die Spec die `sw.js`-Antwort hängen lässt, `page.clock` installiert und 15 100 ms vorspult
-- **THEN** wechselt die Statuszeile in den Fehlerzustand
+- **WHEN** the spec leaves the `sw.js` response hanging, installs `page.clock` and advances by 15 100 ms
+- **THEN** the status line switches into the error state
 
-#### Scenario: Laufende Installation bleibt in Vorbereitung
+#### Scenario: Ongoing installation stays in preparing
 
-- **WHEN** die Spec nach dem Laden eine installierende Registrierung meldet und 15 100 ms vorspult
-- **THEN** zeigt die Statuszeile weiterhin „Wird vorbereitet …“ und keine Fehlerklasse
+- **WHEN** the spec reports an installing registration after loading and advances by 15 100 ms
+- **THEN** the status line still shows „Wird vorbereitet …“ and no error class
 
-#### Scenario: Wiederholen setzt den Status zurück
+#### Scenario: Retry resets the status
 
-- **WHEN** die Spec im Fehlerzustand „Erneut versuchen“ klickt und die zweite `sw.js`-Antwort hängen lässt
-- **THEN** zeigt die Statuszeile wieder „Wird vorbereitet …“, und es wurde ein weiterer `sw.js`-Request gestartet
+- **WHEN** the spec clicks „Erneut versuchen“ in the error state and leaves the second `sw.js` response hanging
+- **THEN** the status line shows „Wird vorbereitet …“ again, and a further `sw.js` request was started
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `startup-recovery.spec.js` und der angepassten `startup.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `startup-recovery.spec.js` and the adapted `startup.spec.js`
 
-### Requirement: E2E-Suite deckt den ruhigen Sync-Hinweis ab
+### Requirement: E2E suite covers the calm sync notice
 
-Die Playwright-Spec `app/e2e/startup-recovery.spec.js` SHALL den Sync-Fehlerbanner am gebauten Bundle prüfen: Raster statt randlos, neutrale Fläche mit Amber-Akzent statt Gefahr-Rot, `role="alert"`, deutsche Meldung ohne HTTP-Code, Schließen und „Erneut synchronisieren“. Die Spec mockt `/api/health` und `/api/sync` per `page.route` wie `app/e2e/sync.spec.js` und nutzt `openSettings`, `openSync` und `readSettings` aus `app/e2e/helpers/settings.js`, um Sync zu konfigurieren. Die 401-Copy-Assertion in `app/e2e/sync.spec.js` SHALL auf die neue Meldung umgestellt werden (weiterhin „Sync abgelehnt“, „Secret“ und „Daten bleiben lokal“, zusätzlich kein „401“ im Meldungstext), ohne die Datenzusicherungen zu ändern.
+The Playwright spec `app/e2e/startup-recovery.spec.js` SHALL check the sync error banner on the built bundle: grid instead of edge to edge, neutral surface with amber accent instead of danger red, `role="alert"`, German message without HTTP code, closing and „Erneut synchronisieren“. The spec mocks `/api/health` and `/api/sync` via `page.route` like `app/e2e/sync.spec.js` and uses `openSettings`, `openSync` and `readSettings` from `app/e2e/helpers/settings.js` to configure sync. The 401 copy assertion in `app/e2e/sync.spec.js` SHALL be converted to the new message (still „Sync abgelehnt“, „Secret“ and „Daten bleiben lokal“, additionally no „401“ in the message text), without changing the data guarantees.
 
-#### Scenario: Hinweis sitzt im Raster und ist nicht rot
+#### Scenario: Notice sits on the grid and is not red
 
-- **WHEN** Sync konfiguriert ist, `/api/sync` mit 401 antwortet und eine Session beendet wird
-- **THEN** liegt `.error-banner-sync` mindestens 16 px vom linken und rechten Viewport-Rand entfernt, und seine berechnete Hintergrundfarbe ist nicht `--danger`
+- **WHEN** sync is configured, `/api/sync` answers with 401 and a session is ended
+- **THEN** `.error-banner-sync` lies at least 16 px away from the left and right viewport edge, and its computed background color is not `--danger`
 
-#### Scenario: Meldung führt mit der Handlung
+#### Scenario: Message leads with the action
 
-- **WHEN** der Sync-Hinweis erscheint
-- **THEN** lautet sein Text „Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.“ und enthält weder „401“ noch eine englische Fehlermeldung
+- **WHEN** the sync notice appears
+- **THEN** its text reads „Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.“ and contains neither „401“ nor an English error message
 
-#### Scenario: Kontrast des Hinweises erreicht AA
+#### Scenario: Contrast of the notice meets AA
 
-- **WHEN** die Spec Vordergrund- und Hintergrundfarbe des Sync-Hinweises berechnet
-- **THEN** beträgt das Kontrastverhältnis mindestens 4.5:1
+- **WHEN** the spec computes foreground and background color of the sync notice
+- **THEN** the contrast ratio is at least 4.5:1
 
-#### Scenario: Schließen entfernt nur den Hinweis
+#### Scenario: Closing removes only the notice
 
-- **WHEN** die Spec „Schließen“ klickt
-- **THEN** ist `.error-banner-sync` nicht mehr im DOM, das Setup bleibt sichtbar und die Schläge bleiben unverändert gespeichert
+- **WHEN** the spec clicks „Schließen“
+- **THEN** `.error-banner-sync` is no longer in the DOM, the setup stays visible and the shots stay stored unchanged
 
-#### Scenario: Erneut synchronisieren sendet einen weiteren Sync
+#### Scenario: Sync again sends a further sync
 
-- **WHEN** die Spec „Erneut synchronisieren“ klickt
-- **THEN** geht genau ein weiterer `POST /api/sync` mit `Authorization: Bearer <secret>` an den Server
+- **WHEN** the spec clicks „Erneut synchronisieren“
+- **THEN** exactly one further `POST /api/sync` with `Authorization: Bearer <secret>` goes to the server
 
-#### Scenario: Neuer Fehler erscheint nach dem Schließen
+#### Scenario: New error appears after closing
 
-- **WHEN** der Hinweis geschlossen wurde und ein weiterer Sync mit 401 ablehnt
-- **THEN** erscheint `.error-banner-sync` erneut mit derselben Meldung
+- **WHEN** the notice was closed and another sync rejects with 401
+- **THEN** `.error-banner-sync` appears again with the same message
 
-#### Scenario: Datenfehler bleibt rot
+#### Scenario: Data error stays red
 
-- **WHEN** ein Daten-/Ladefehler (kein Sync-Fehler) als Banner erscheint
-- **THEN** verwendet der Banner weiterhin die Gefahr-Hintergrundfarbe und nicht die Sync-Gestaltung
+- **WHEN** a data/load error (no sync error) appears as a banner
+- **THEN** the banner still uses the danger background color and not the sync styling
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `startup-recovery.spec.js`, `sync.spec.js` und `startup.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `startup-recovery.spec.js`, `sync.spec.js` and `startup.spec.js`
 
-### Requirement: E2E-Suite beweist stabile Live-Regionen
+### Requirement: E2E suite proves stable live regions
 
-Die Playwright-Spec `app/e2e/startup-recovery.spec.js` SHALL nachweisen, dass Statuszeile und Fehlerbanner bei Renders und Navigation ohne Zustandsänderung nicht neu aufgebaut werden. Sie vergleicht die Knotenidentität über einen Screen-Wechsel (Setup → Einstellungen → Setup) und beobachtet den Textknoten der Statuszeile mit einem `MutationObserver`; für den Banner zählt sie die `[role="alert"]`-Knoten nach einem unrelated Render. Die Spec setzt den Viewport auf 390×844 und nutzt `openSettings` aus `app/e2e/helpers/settings.js`.
+The Playwright spec `app/e2e/startup-recovery.spec.js` SHALL prove that status line and error banner are not rebuilt on renders and navigation without a state change. It compares the node identity across a screen change (setup → settings → setup) and observes the text node of the status line with a `MutationObserver`; for the banner it counts the `[role="alert"]` nodes after an unrelated render. The spec sets the viewport to 390×844 and uses `openSettings` from `app/e2e/helpers/settings.js`.
 
-#### Scenario: Statuszeile bleibt derselbe Knoten
+#### Scenario: Status line remains the same node
 
-- **WHEN** die Spec den `.status-bar`-Knoten vor der Navigation merkt, die Einstellungen öffnet und zurückkehrt
-- **THEN** ist `document.querySelector('.status-bar')` derselbe Knoten
+- **WHEN** the spec notes the `.status-bar` node before the navigation, opens the settings and returns
+- **THEN** `document.querySelector('.status-bar')` is the same node
 
-#### Scenario: Unveränderter Status löst keine Textänderung aus
+#### Scenario: Unchanged status triggers no text change
 
-- **WHEN** die Statuszeile „Offline-fähig“ zeigt und die Spec einen Screen-Wechsel ohne Statusänderung ausführt
-- **THEN** hat der `MutationObserver` keine Textänderung an der Statuszeile aufgezeichnet
+- **WHEN** the status line shows „Offline-fähig“ and the spec executes a screen change without status change
+- **THEN** the `MutationObserver` has recorded no text change on the status line
 
-#### Scenario: Derselbe Fehler wird nicht doppelt angesagt
+#### Scenario: The same error is not announced twice
 
-- **WHEN** ein Sync-Fehler angezeigt wird und die Spec einen unrelated Render auslöst (z. B. Ansicht öffnen und zurück)
-- **THEN** existiert genau ein `[role="alert"]`-Knoten, und es ist derselbe Knoten wie zuvor
+- **WHEN** a sync error is shown and the spec triggers an unrelated render (e.g. open a view and go back)
+- **THEN** exactly one `[role="alert"]` node exists, and it is the same node as before
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `startup-recovery.spec.js`, `startup.spec.js`, `sync.spec.js` und `navigation.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `startup-recovery.spec.js`, `startup.spec.js`, `sync.spec.js` and `navigation.spec.js`
 
-### Requirement: E2E-Suite deckt die erklärte Trefferquote ab
+### Requirement: E2E suite covers the explained hit rate
 
-Die Playwright-Spec `app/e2e/tolerance-explanation.spec.js` SHALL am gebauten Bundle prüfen, dass die Session-Zusammenfassung die zweite Karte `Trefferquote` nennt, die session-eigene Schwelle in der Anzeige-Einheit zeigt, den Erklärsatz nur beim ersten Anzeigen sichtbar rendert und ihn danach als zugängliche Beschreibung behält. Sie nutzt `installVoiceMocks` und `startSession` aus `app/e2e/helpers/voiceMocks.js` und `seedSecurityData` aus `app/e2e/helpers/securityData.js` (App einmal laden, dann seeden, dann `#/statistik/<id>` öffnen). Sie setzt den Viewport pro Test auf 390 × 844 und misst per `boundingBox()`, `getComputedStyle()` und `document.documentElement.scrollWidth`; für 200 % Text setzt sie `document.documentElement.style.fontSize` wie `app/e2e/setup-card.spec.js`.
+The Playwright spec `app/e2e/tolerance-explanation.spec.js` SHALL check on the built bundle that the session summary names the second card `Trefferquote`, shows the session's own threshold in the display unit, renders the explanation sentence visibly only on the first display and keeps it afterwards as the accessible description. It uses `installVoiceMocks` and `startSession` from `app/e2e/helpers/voiceMocks.js` and `seedSecurityData` from `app/e2e/helpers/securityData.js` (load the app once, then seed, then open `#/statistik/<id>`). It sets the viewport to 390 × 844 per test and measures via `boundingBox()`, `getComputedStyle()` and `document.documentElement.scrollWidth`; for 200 % text it sets `document.documentElement.style.fontSize` like `app/e2e/setup-card.spec.js`.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `tolerance-explanation.spec.js` sowie der bestehenden `summary-payoff.spec.js`, `navigation-hub.spec.js`, `session-tolerance.spec.js` und `csv-export.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `tolerance-explanation.spec.js` as well as the existing `summary-payoff.spec.js`, `navigation-hub.spec.js`, `session-tolerance.spec.js` and `csv-export.spec.js`
 
-#### Scenario: Trefferquote nennt die umgerechnete Schwelle
+#### Scenario: Hit rate names the converted threshold
 
-- **WHEN** eine Session mit absoluter Schwelle 5 m bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** lautet das Label der zweiten Karte `Trefferquote` und die Schwellenzeile `innerhalb 5,5 yd`
+- **WHEN** a session with absolute threshold 5 m is opened with display unit yards
+- **THEN** the label of the second card reads `Trefferquote` and the threshold line `innerhalb 5,5 yd`
 
-#### Scenario: Erklärung nur beim ersten Mal, danach für Screenreader
+#### Scenario: Explanation only the first time, afterwards for screen readers
 
-- **WHEN** die Zusammenfassung im frischen Browser-Kontext geöffnet und anschließend neu geladen wird
-- **THEN** ist der Satz „Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.“ beim ersten Anzeigen sichtbar, nach dem Reload visuell nicht mehr sichtbar, aber weiterhin Inhalt des `aria-describedby`-Ziels der Karte
+- **WHEN** the summary is opened in a fresh browser context and subsequently reloaded
+- **THEN** the sentence „Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.“ is visible on the first display, after the reload no longer visually visible, but still content of the `aria-describedby` target of the card
 
-#### Scenario: Altdaten ohne Schwelle zeigen keine erfundene Quote
+#### Scenario: Legacy data without threshold show no invented rate
 
-- **WHEN** eine Session ohne gespeicherte Schwelle geöffnet wird
-- **THEN** zeigt die Karte `Trefferquote`, den Wert `–` und `ohne Schwelle`, aber weder einen Erklärsatz noch `0 %`
+- **WHEN** a session without a stored threshold is opened
+- **THEN** the card shows `Trefferquote`, the value `–` and `ohne Schwelle`, but neither an explanation sentence nor `0 %`
 
-#### Scenario: Kein Überlauf bei 320 px und 200 % Text
+#### Scenario: No overflow at 320 px and 200 % text
 
-- **WHEN** die Zusammenfassung bei 320 × 568 mit 16 px Wurzel-Schrift sowie bei 390 × 844 mit 32 px Wurzel-Schrift geöffnet wird
-- **THEN** ist jeweils `document.documentElement.scrollWidth === clientWidth`, und die Karte bleibt vollständig sichtbar
+- **WHEN** the summary is opened at 320 × 568 with 16 px root font as well as at 390 × 844 with 32 px root font
+- **THEN** `document.documentElement.scrollWidth === clientWidth` each time, and the card stays fully visible
 
-### Requirement: E2E-Suite deckt die Session-Identität der Zusammenfassung ab
+### Requirement: E2E suite covers the session identity of the summary
 
-Die Playwright-Spec `app/e2e/summary-identity.spec.js` SHALL am gebauten Bundle prüfen, dass die Session-Zusammenfassung die angesehene Session mit Schläger, deutschem Datum und gerundeter Dauer benennt, dass diese Angaben zur angetippten Verlaufszeile passen, dass Altdaten und Sonderfälle ehrlich bleiben und dass die Zeile bei 320 px sowie 200 % Text ohne horizontalen Überlauf lesbar bleibt. Die Spec nutzt `installVoiceMocks` und `startSession` aus `app/e2e/helpers/voiceMocks.js`, `openSettings`, `addClub` und `readStore` aus `app/e2e/helpers/settings.js` sowie `seedSecurityData` aus `app/e2e/helpers/securityData.js` (App einmal laden, dann seeden, dann `#/statistik/<id>` bzw. `#/sessions` öffnen). Sie setzt den Viewport pro Test auf 390 × 844, misst per `boundingBox()`/`getComputedStyle()` und setzt die Wurzel-Schriftgröße für das 200 %-Szenario wie `app/e2e/setup-card.spec.js`.
+The Playwright spec `app/e2e/summary-identity.spec.js` SHALL check on the built bundle that the session summary names the viewed session with club, German date and rounded duration, that these details match the tapped history row, that legacy data and special cases stay honest and that the row stays readable at 320 px as well as 200 % text without horizontal overflow. The spec uses `installVoiceMocks` and `startSession` from `app/e2e/helpers/voiceMocks.js`, `openSettings`, `addClub` and `readStore` from `app/e2e/helpers/settings.js` as well as `seedSecurityData` from `app/e2e/helpers/securityData.js` (load the app once, then seed, then open `#/statistik/<id>` or `#/sessions`). It sets the viewport to 390 × 844 per test, measures via `boundingBox()`/`getComputedStyle()` and sets the root font size for the 200 % scenario like `app/e2e/setup-card.spec.js`.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `summary-identity.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `summary-identity.spec.js`
 
-#### Scenario: Metazeile passt zur angetippten Verlaufszeile
+#### Scenario: Meta line matches the tapped history row
 
-- **WHEN** der Test eine abgeschlossene Session mit Schläger, Start- und Endzeit im Verlauf-Hub öffnet und die Metazeile der Zusammenfassung mit der zuvor angetippten Zeile vergleicht
-- **THEN** nennt die Metazeile denselben Schläger, dasselbe lokale Datum und die aus den gespeicherten Zeitstempeln gerundete Dauer, und die Verlaufszeile nennt dieselbe Session
+- **WHEN** the test opens a completed session with club, start and end time in the history hub and compares the meta line of the summary with the previously tapped row
+- **THEN** the meta line names the same club, the same local date and the duration rounded from the stored timestamps, and the history row names the same session
 
-#### Scenario: Offene Session und Altdaten erfinden nichts
+#### Scenario: Open session and legacy data invent nothing
 
-- **WHEN** eine Session ohne `endedAt` über `#/statistik/<id>` geöffnet wird und eine zweite Session ohne `clubName` und ohne gültiges `startedAt` geöffnet wird
-- **THEN** fehlt bei der offenen Session das Dauer-Segment (kein `0 min`), und die Altdaten-Session zeigt `Unbekannter Schläger` ohne Datum und ohne Dauer
+- **WHEN** a session without `endedAt` is opened via `#/statistik/<id>` and a second session without `clubName` and without a valid `startedAt` is opened
+- **THEN** the duration segment is missing for the open session (no `0 min`), and the legacy data session shows `Unbekannter Schläger` without date and without duration
 
-#### Scenario: Kein Überlauf bei 320 px und 200 % Text
+#### Scenario: No overflow at 320 px and 200 % text
 
-- **WHEN** der Test die Zusammenfassung mit einem langen Schlägernamen bei 320 × 568 mit 16 px Wurzel-Schrift sowie bei 390 × 844 mit 32 px Wurzel-Schrift misst
-- **THEN** ist jeweils `document.documentElement.scrollWidth === clientWidth`, die Metazeile bricht innerhalb der Seite um, und der Kopf bleibt einzeilig (bei 320 px etwa 57 px hoch, bei 200 % Text mit der größeren Schrift, aber ohne zweite Zeile)
+- **WHEN** the test measures the summary with a long club name at 320 × 568 with 16 px root font as well as at 390 × 844 with 32 px root font
+- **THEN** `document.documentElement.scrollWidth === clientWidth` each time, the meta line wraps within the page, and the header stays single-line (about 57 px high at 320 px, with the larger font at 200 % text, but without a second line)
 
-#### Scenario: Überschrift wird durch die Metazeile beschrieben
+#### Scenario: Heading is described by the meta line
 
-- **WHEN** der Test die zugängliche Beschreibung der Überschrift und die Rolle der Metazeile prüft
-- **THEN** trägt die Überschrift `aria-describedby="summary-identity"`, die Metazeile ist eine Gruppe mit voll ausgeschriebener Beschreibung (`Samstag`, `November`, `12 Minuten`), und es existiert keine zusätzliche Live-Region für dieselben Angaben
+- **WHEN** the test checks the accessible description of the heading and the role of the meta line
+- **THEN** the heading carries `aria-describedby="summary-identity"`, the meta line is a group with a fully spelled-out description (`Samstag`, `November`, `12 Minuten`), and no additional live region exists for the same details
