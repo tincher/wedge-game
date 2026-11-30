@@ -2,137 +2,137 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt Ziel-Kontext, Schlag-Urteil und Rückgängig ab
+### Requirement: E2E suite covers target context, shot verdict and undo
 
-Die Playwright-Spec `app/e2e/session-target.spec.js` SHALL den Session-Flow als Browser-Regression prüfen: die dauerhafte Ziel-Zeile in Numpad und Countdown, die benannte Vorbelegung, das Urteil nach jedem gespeicherten Schlag, `#undo-shot` mit Löschung und Wiederherstellung sowie die Sichtbarkeit von Voice-Status und primärer Aktion bei kleinen Viewports und großer Schrift. Die Spec nutzt die gemeinsamen Helfer `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `enableVoice`, `startSession`) und `app/e2e/helpers/settings.js` (`openSettings`, `addClub`, `readStore`), damit kein echtes Mikrofon, keine TTS und kein ASR-Modell nötig sind. Schläge werden deterministisch über das Numpad eingegeben; Datenbank-Assertions lesen den Store `shots` über `readStore`. Die Spec setzt 390×844 als Standard und prüft zusätzlich 375×667, 320×568 sowie 390×844 mit 32 px Wurzel-Schriftgröße. Bestehende Specs, die die alte Ein-Slot-Anzeige oder „kein Undo“ annehmen (`app/e2e/navigation-hub.spec.js`, `app/e2e/session-input.spec.js`, `app/e2e/session-flow.spec.js`), SHALL auf den neuen Vertrag angepasst werden, ohne andere Zusicherungen abzuschwächen.
+The Playwright spec `app/e2e/session-target.spec.js` SHALL check the session flow as a browser regression: the permanent target line in numpad and countdown, the named prefill, the verdict after every saved shot, `#undo-shot` with deletion and restoration as well as the visibility of voice status and primary action at small viewports and with large text. The spec uses the shared helpers `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `enableVoice`, `startSession`) and `app/e2e/helpers/settings.js` (`openSettings`, `addClub`, `readStore`), so that no real microphone, no TTS and no ASR model are needed. Shots are entered deterministically via the numpad; database assertions read the store `shots` via `readStore`. The spec sets 390×844 as default and additionally checks 375×667, 320×568 as well as 390×844 with a 32 px root font size. Existing specs that assume the old single-slot display or "no undo" (`app/e2e/navigation-hub.spec.js`, `app/e2e/session-input.spec.js`, `app/e2e/session-flow.spec.js`) SHALL be adjusted to the new contract without weakening other assurances.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `app/e2e/session-target.spec.js`, `session-flow.spec.js`, `session-input.spec.js`, `voice-input.spec.js` und `navigation-hub.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `app/e2e/session-target.spec.js`, `session-flow.spec.js`, `session-input.spec.js`, `voice-input.spec.js` and `navigation-hub.spec.js`
 
-#### Scenario: Ziel bleibt beim Tippen sichtbar
+#### Scenario: Target stays visible while typing
 
-- **WHEN** die Spec eine Session startet, die Ziel-Zeile liest, die Ziffern 8 und 0 tippt und erneut liest
-- **THEN** ist der Text von `.target-line` unverändert (`Ziel <ziel> yd`), `.input-display` zeigt `80`, und `.display-label` lautet `Ist`
+- **WHEN** the spec starts a session, reads the target line, types the digits 8 and 0 and reads again
+- **THEN** the text of `.target-line` is unchanged (`Ziel <target> yd`), `.input-display` shows `80`, and `.display-label` is `Ist`
 
-#### Scenario: Ziel bleibt im Countdown sichtbar
+#### Scenario: Target stays visible in the countdown
 
-- **WHEN** die Spec mit dem Voice-Mock das Transkript `dreiundsiebzig` auslöst und der `confirming-countdown` erscheint
-- **THEN** zeigt `.target-line` weiterhin das zuvor gelesene Ziel, `.confirm-value` zeigt `73`, und `.confirm-label` nennt `Erkannte Distanz`
+- **WHEN** the spec triggers the transcript `dreiundsiebzig` with the voice mock and the `confirming-countdown` appears
+- **THEN** `.target-line` still shows the previously read target, `.confirm-value` shows `73`, and `.confirm-label` names `Erkannte Distanz`
 
-#### Scenario: Vorbelegung ist benannt
+#### Scenario: Prefill is named
 
-- **WHEN** die Spec eine Session startet und die Anzeige vor der ersten Eingabe liest
-- **THEN** zeigt `.input-display` den Zielwert, `.display-label` `Ist`, und unter der Zahl steht `Ziel übernommen`
+- **WHEN** the spec starts a session and reads the display before the first input
+- **THEN** `.input-display` shows the target value, `.display-label` `Ist`, and below the number stands `Ziel übernommen`
 
-#### Scenario: Urteil und Rückgängig nach dem Speichern
+#### Scenario: Verdict and undo after saving
 
-- **WHEN** die Spec das vorbefüllte Ziel mit `Weiter` und `#confirm-shot` speichert
-- **THEN** zeigt `.shot-verdict` `✓ Innerhalb · genau`, `#undo-shot` ist sichtbar und mindestens 44 px hoch, und der Kopf zeigt `1 Schläge`
+- **WHEN** the spec saves the prefilled target with `Weiter` and `#confirm-shot`
+- **THEN** `.shot-verdict` shows `✓ Innerhalb · genau`, `#undo-shot` is visible and at least 44 px high, and the header shows `1 Schläge`
 
-#### Scenario: Rückgängig entfernt genau einen Schlag
+#### Scenario: Undo removes exactly one shot
 
-- **WHEN** die Spec zwei Schläge speichert, `#undo-shot` tippt und `readStore('shots')` liest
-- **THEN** zeigt der Kopf `1 Schläge`, `.shot-verdict` ist verschwunden, die URL ist weiterhin `#/session/<id>`, und der Store enthält genau einen Schlag
+- **WHEN** the spec saves two shots, taps `#undo-shot` and reads `readStore('shots')`
+- **THEN** the header shows `1 Schläge`, `.shot-verdict` has disappeared, the URL is still `#/session/<id>`, and the store contains exactly one shot
 
-#### Scenario: Rückgängig stellt Ziel und Vorbelegung wieder her
+#### Scenario: Undo restores target and prefill
 
-- **WHEN** die Spec einen Schlag mit einem vom Ziel abweichenden Ist-Wert speichert, `#undo-shot` tippt und die Anzeige liest
-- **THEN** zeigt `.target-line` wieder das Ziel des gelöschten Schlags, und `.input-display` ist mit dessen Ist-Wert vorbelegt
+- **WHEN** the spec saves a shot with an actual value deviating from the target, taps `#undo-shot` and reads the display
+- **THEN** `.target-line` shows the target of the deleted shot again, and `.input-display` is prefilled with its actual value
 
-#### Scenario: Kein Rückgängig vor dem ersten Schlag oder im Countdown
+#### Scenario: No undo before the first shot or in the countdown
 
-- **WHEN** die Spec die Session vor dem ersten Speichern und während des `confirming-countdown` rendert
-- **THEN** hat `#undo-shot` jeweils den Zähler 0
+- **WHEN** the spec renders the session before the first save and during the `confirming-countdown`
+- **THEN** `#undo-shot` has the count 0 each time
 
-#### Scenario: Voice-Status liegt im Display-Block und über der Falz
+#### Scenario: Voice status lies in the display block and above the fold
 
-- **WHEN** die Spec eine Session mit aktivierter Sprache bei 390×844, 375×667 und 320×568 öffnet
-- **THEN** liegt `.voice-status` unterhalb der großen Zahl, oberhalb der primären Aktion und vollständig im Viewport; bei 390×844 zeigt er `Hört zu …` und trägt `role="status"` mit `aria-live="polite"`
+- **WHEN** the spec opens a session with enabled voice at 390×844, 375×667 and 320×568
+- **THEN** `.voice-status` lies below the big number, above the primary action and completely within the viewport; at 390×844 it shows `Hört zu …` and carries `role="status"` with `aria-live="polite"`
 
-#### Scenario: Sprache aus und Sprache an sind unterscheidbar
+#### Scenario: Voice off and voice on are distinguishable
 
-- **WHEN** die Spec eine Session ohne Sprache und eine mit aktivierter Sprache öffnet
-- **THEN** fehlt `.voice-status` bei deaktivierter Sprache vollständig, und bei aktivierter Sprache steht eine Zustandszeile aus `Hört zu …`, `Erkennt …`, `Modell wird geladen …`, `Fehler` oder `Sprache bereit`
+- **WHEN** the spec opens a session without voice and one with enabled voice
+- **THEN** `.voice-status` is completely absent with disabled voice, and with enabled voice a state line from `Hört zu …`, `Erkennt …`, `Modell wird geladen …`, `Fehler` or `Sprache bereit` stands there
 
-Der Ruhezustand „Sprache bereit“ ist in der laufenden Session nicht über die Oberfläche erreichbar (die Aufnahme startet mit der Session und endet mit ihr); deshalb sichert ihn der Unit-Test der Ansicht ab, nicht die Browser-Spec.
+The idle state „Sprache bereit“ is not reachable via the interface in the running session (the recording starts with the session and ends with it); the unit test of the view therefore secures it, not the browser spec.
 
-#### Scenario: Primäre Aktion bleibt bei kleinen Viewports sichtbar
+#### Scenario: Primary action stays visible at small viewports
 
-- **WHEN** die Spec die Session bei 375×667, bei 320×568 und bei 390×844 mit 32 px Wurzel-Schriftgröße vermisst
-- **THEN** liegt `#submit-input` jeweils vollständig im Viewport und ist mindestens 44 px hoch, und `document.documentElement.scrollWidth` ist nicht größer als `clientWidth`
+- **WHEN** the spec measures the session at 375×667, at 320×568 and at 390×844 with a 32 px root font size
+- **THEN** `#submit-input` lies completely within the viewport each time and is at least 44 px high, and `document.documentElement.scrollWidth` is not larger than `clientWidth`
 
-### Requirement: E2E-Suite deckt Verlauf-Hub, Navigationswege und den gespeicherten Schlag ab
+### Requirement: E2E suite covers the history hub, navigation paths and the saved shot
 
-Diese Anforderung ersetzt die entfernte Anforderung „E2E-Suite deckt Verlauf-Hub und Navigationswege ab“; alle Szenarien bleiben erhalten, nur die frühere Zusicherung „kein Undo“ entfällt, weil `session-target-context` ein an den zuletzt gespeicherten Schlag gebundenes Rückgängig einführt (Verhalten prüft `app/e2e/session-target.spec.js`).
+This requirement replaces the removed requirement "E2E suite covers the history hub and navigation paths"; all scenarios are preserved, only the former assurance "no undo" is dropped, because `session-target-context` introduces an undo bound to the last saved shot (behaviour is checked by `app/e2e/session-target.spec.js`).
 
-Die Kartenbeschriftungen der Kennzahlenzeile prüft diese Anforderung bewusst nicht: Die Capability `session-history` legt sie fest und ihre eigene E2E-Anforderung misst sie. Hier zählen nur die Werte, damit die Umbenennung der Karten nicht zwei Changes gegeneinander stellt.
+The card labels of the key-figure row are deliberately not checked by this requirement: the capability `session-history` defines them and its own E2E requirement measures them. Here only the values count, so that renaming the cards does not set two changes against each other.
 
-Die Playwright-Spec `app/e2e/navigation-hub.spec.js` SHALL den neuen Navigationsfluss bei 390×844 prüfen. Sie nutzt die gemeinsamen Helfer `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `startSession`) und `app/e2e/helpers/settings.js` (`openSettings`, `addClub`, `readStore`) und erzeugt die Verlaufsdaten ausschließlich über die echte UI (Session starten, vorbefülltes Ziel bestätigen, beenden). Für den Auto-Close-Fall verschiebt die Spec `startedAt` der Session und `createdAt` ihrer Schläge per IndexedDB in die Vergangenheit und lädt die Seite neu. Die Spec MUST beweisen, dass die Kennzahlenzeile (`.history-stats`) nur abgeschlossene Sessions zählt, dass eine 25 Stunden alte offene Session beim Reload geschlossen wird und nicht mehr fortsetzbar ist, dass eine frische offene Session offen bleibt, dass Zurück aus der Zusammenfassung (`#stats-back`) in die Sessions-Liste keinen History-Eintrag anlegt, dass der Einstellungs-Index seinen Ursprung kennt, dass ein Deep-Link auf die Zusammenfassung per Replace zum Setup zurückfällt, dass die Überschrift nach Navigation den Fokus hat, dass „Beenden“ (`#end-session`) im Session-Kopf statt im unteren Aktionsblock liegt und dass `#undo-shot` nach einem gespeicherten Schlag im `.shot-feedback`-Block der Schlag-Schleife erscheint. `app/e2e/session-tolerance.spec.js` SHALL den bisherigen `#open-sessions`-Klick nach einem Reload der Zusammenfassung durch `#stats-back` ersetzen; `app/e2e/navigation.spec.js` SHALL die Sessions-Liste weiterhin über `#open-sessions` im Setup und `#back-to-setup` verlassen.
+The Playwright spec `app/e2e/navigation-hub.spec.js` SHALL check the new navigation flow at 390×844. It uses the shared helpers `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `startSession`) and `app/e2e/helpers/settings.js` (`openSettings`, `addClub`, `readStore`) and creates the history data exclusively through the real UI (start session, confirm the prefilled target, end). For the auto-close case, the spec moves the session's `startedAt` and the `createdAt` of its shots into the past via IndexedDB and reloads the page. The spec MUST prove that the key-figure row (`.history-stats`) counts only completed sessions, that a 25 hour old open session is closed on reload and is no longer resumable, that a fresh open session stays open, that back from the summary (`#stats-back`) into the sessions list creates no history entry, that the settings index knows its origin, that a deep link to the summary falls back to the setup via replace, that the heading has the focus after navigation, that „Beenden“ (`#end-session`) lies in the session header instead of the lower action block and that `#undo-shot` appears after a saved shot in the `.shot-feedback` block of the shot loop. `app/e2e/session-tolerance.spec.js` SHALL replace the previous `#open-sessions` click after a reload of the summary with `#stats-back`; `app/e2e/navigation.spec.js` SHALL continue to leave the sessions list via `#open-sessions` in the setup and `#back-to-setup`.
 
-#### Scenario: Kennzahlenzeile zählt abgeschlossene Sessions
+#### Scenario: Key-figure row counts completed sessions
 
-- **WHEN** der Test zwei Sessions startet, jeweils das vorbefüllte Ziel bestätigt, beide beendet und die Sessions-Übersicht öffnet
-- **THEN** zeigt `.history-stats` drei Karten mit den Werten 2 (abgeschlossene Sessions), 2 (Schläge) und 100 % (Trefferquote)
+- **WHEN** the test starts two sessions, confirms the prefilled target each time, ends both and opens the sessions overview
+- **THEN** `.history-stats` shows three cards with the values 2 (completed sessions), 2 (shots) and 100 % (hit rate)
 
-#### Scenario: Offene Session verändert die Kennzahlen nicht
+#### Scenario: Open session does not change the key figures
 
-- **WHEN** der Test eine dritte Session startet, ohne sie zu beenden, und zur Sessions-Übersicht zurückkehrt
-- **THEN** bleiben die Karten bei 2 Sessions und 2 Schlägen, während die Liste drei Einträge zeigt
+- **WHEN** the test starts a third session without ending it and returns to the sessions overview
+- **THEN** the cards stay at 2 sessions and 2 shots, while the list shows three entries
 
-#### Scenario: 25 Stunden alte Session wird beim Reload geschlossen
+#### Scenario: 25 hour old session is closed on reload
 
-- **WHEN** der Test die Zeitstempel einer offenen Session per IndexedDB auf vor 25 Stunden setzt und die Seite neu lädt
-- **THEN** zählt die Session in `.history-stats` als abgeschlossen, und `#/session/<id>` leitet auf `#/statistik/<id>` um statt das Numpad zu zeigen
+- **WHEN** the test sets the timestamps of an open session to 25 hours ago via IndexedDB and reloads the page
+- **THEN** the session counts as completed in `.history-stats`, and `#/session/<id>` redirects to `#/statistik/<id>` instead of showing the numpad
 
-#### Scenario: Rückgängig gehört zur Schlag-Schleife
+#### Scenario: Undo belongs to the shot loop
 
-- **WHEN** der Test einen Schlag speichert und die laufende Session vermisst
-- **THEN** existiert `#undo-shot` innerhalb von `.shot-feedback` (nicht im Kopf und nicht im unteren Aktionsblock), und die URL bleibt `#/session/<id>`
+- **WHEN** the test saves a shot and measures the running session
+- **THEN** `#undo-shot` exists within `.shot-feedback` (not in the header and not in the lower action block), and the URL stays `#/session/<id>`
 
-#### Scenario: Kopf-Geometrie auf Sessions und Zusammenfassung
+#### Scenario: Header geometry on sessions and summary
 
-- **WHEN** der Test die Sessions-Übersicht und eine Zusammenfassung öffnet
-- **THEN** ist die Kopfzeile jeweils 57 px (±1 px) hoch, der Zurück-Chevron 44×44 px ohne Umbruch und der Titel-Mittelpunkt innerhalb 1 px um die Viewport-Mitte
+- **WHEN** the test opens the sessions overview and a summary
+- **THEN** the header row is 57 px (±1 px) high each time, the back chevron 44×44 px without wrapping and the title centre within 1 px around the viewport centre
 
-#### Scenario: Setup-Kopf bleibt bei 320 px einzeilig
+#### Scenario: Setup header stays single-line at 320 px
 
-- **WHEN** der Test das Setup bei 320×700 öffnet
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel belegt eine Zeile, beide Aktionen sind sichtbar und der zugängliche Name der Überschrift ist „Neue Session“
+- **WHEN** the test opens the setup at 320×700
+- **THEN** the header row is 57 px (±1 px) high, the title occupies one line, both actions are visible and the accessible name of the heading is „Neue Session“
 
-#### Scenario: Zurück aus der Zusammenfassung ohne neuen Eintrag
+#### Scenario: Back from the summary without a new entry
 
-- **WHEN** der Test in der Sessions-Liste eine Session öffnet, die History-Länge liest und `#stats-back` tippt
-- **THEN** ist wieder die Sessions-Liste sichtbar und die History-Länge unverändert
+- **WHEN** the test opens a session in the sessions list, reads the history length and taps `#stats-back`
+- **THEN** the sessions list is visible again and the history length unchanged
 
-#### Scenario: Einstellungen kennen ihren Ursprung
+#### Scenario: Settings know their origin
 
-- **WHEN** der Test aus der Sessions-Liste die Einstellungen öffnet und im Index `#config-back` tippt
-- **THEN** ist wieder die Sessions-Liste sichtbar; aus der Zusammenfassung geöffnet führt derselbe Weg zurück in die Zusammenfassung
+- **WHEN** the test opens the settings from the sessions list and taps `#config-back` in the index
+- **THEN** the sessions list is visible again; opened from the summary, the same way leads back into the summary
 
-#### Scenario: Deep-Link auf die Zusammenfassung fällt auf Setup zurück
+#### Scenario: Deep link to the summary falls back to setup
 
-- **WHEN** der Test `#/statistik/<id>` direkt öffnet und `#stats-back` tippt
-- **THEN** ist das Setup sichtbar und die History-Länge unverändert
+- **WHEN** the test opens `#/statistik/<id>` directly and taps `#stats-back`
+- **THEN** the setup is visible and the history length unchanged
 
-#### Scenario: Beenden liegt im Session-Kopf
+#### Scenario: End session lies in the session header
 
-- **WHEN** der Test eine Session startet und den Kopf sowie den unteren Aktionsblock vermisst
-- **THEN** liegt `#end-session` im Kopf, ist mindestens 44 px hoch, und der untere Aktionsblock enthält nur die Schlag-Schleife („Weiter“)
+- **WHEN** the test starts a session and measures the header as well as the lower action block
+- **THEN** `#end-session` lies in the header, is at least 44 px high, and the lower action block contains only the shot loop („Weiter“)
 
-#### Scenario: Fokus nach Navigation
+#### Scenario: Focus after navigation
 
-- **WHEN** der Test vom Setup in die Sessions-Übersicht bzw. aus der Liste in eine Zusammenfassung wechselt
-- **THEN** ist jeweils die sichtbare `h1` das fokussierte Element
+- **WHEN** the test changes from the setup into the sessions overview or from the list into a summary
+- **THEN** the visible `h1` is the focused element each time
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `navigation-hub.spec.js`, `navigation.spec.js`, `session-tolerance.spec.js`, `session-target.spec.js` und den Voice-Specs
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `navigation-hub.spec.js`, `navigation.spec.js`, `session-tolerance.spec.js`, `session-target.spec.js` and the voice specs
 
 ## REMOVED Requirements
 
-Die folgende Anforderung der Hauptspezifikation `e2e-tests` entfällt, weil ihr Szenario „Undo ist aus der Session-Ansicht entfernt“ der neuen Rückgängig-Funktion widerspricht. Sie wird durch „E2E-Suite deckt Verlauf-Hub, Navigationswege und den gespeicherten Schlag ab“ ersetzt.
+The following requirement of the main specification `e2e-tests` is dropped, because its scenario „Undo is removed from the session view“ contradicts the new undo function. It is replaced by "E2E suite covers the history hub, navigation paths and the saved shot".
 
-- `### Requirement: E2E-Suite deckt Verlauf-Hub und Navigationswege ab`
+- `### Requirement: E2E suite covers the history hub and navigation paths`
