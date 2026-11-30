@@ -2,32 +2,32 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Statistik nach Session-Ende
+### Requirement: Statistics after session end
 
-Nach dem Beenden einer Session SHALL die App automatisch die Zusammenfassung dieser Session anzeigen. Die Übersicht SHALL dem Nutzer ermöglichen, jeden einzelnen Schlag nachträglich zu korrigieren oder zu löschen.
+After ending a session, the app SHALL automatically show the summary of this session. The overview SHALL enable the user to subsequently correct or delete every single shot.
 
-#### Scenario: Zusammenfassung erscheint
+#### Scenario: Summary appears
 
-- **WHEN** der Nutzer eine laufende Session beendet
-- **THEN** wird ohne weiteren Nutzerschritt die Statistik-Ansicht der Session gezeigt
+- **WHEN** the user ends a running session
+- **THEN** the statistics view of the session is shown without a further user step
 
-#### Scenario: Schlag in der Übersicht korrigieren
+#### Scenario: Correct shot in the overview
 
-- **WHEN** der Nutzer in der Session-Übersicht einen Schlag bearbeitet und die Ist-Distanz von 73 auf 75 ändert
-- **THEN** wird der Schlag mit dem neuen Wert gespeichert und die Statistik aktualisiert
+- **WHEN** the user edits a shot in the session overview and changes the actual distance from 73 to 75
+- **THEN** the shot is stored with the new value and the statistics are updated
 
-#### Scenario: Schlag in der Übersicht löschen
+#### Scenario: Delete shot in the overview
 
-- **WHEN** der Nutzer in der Session-Übersicht einen Schlag löscht
-- **THEN** wird der Schlag aus der Session entfernt und die Statistik aktualisiert
+- **WHEN** the user deletes a shot in the session overview
+- **THEN** the shot is removed from the session and the statistics are updated
 
 ## ADDED Requirements
 
-### Requirement: Konsistente Statistik nach Bearbeitung
+### Requirement: Consistent statistics after editing
 
-Die App SHALL alle angezeigten Metriken sofort aktualisieren, wenn ein Schlag in der Übersicht geändert oder gelöscht wird.
+The app SHALL update all displayed metrics immediately when a shot is changed or deleted in the overview.
 
-#### Scenario: Statistik aktualisiert sich nach Korrektur
+#### Scenario: Statistics update after correction
 
-- **WHEN** der Nutzer einen Schlag korrigiert, wodurch die Anzahl der Treffer innerhalb der Schwelle steigt
-- **THEN** zeigt die Übersicht die neuen Prozentwerte und Ø-Abweichungen ohne Neuladen an
+- **WHEN** the user corrects a shot, which increases the number of hits within the threshold
+- **THEN** the overview shows the new percentage values and Ø deviations without reloading
