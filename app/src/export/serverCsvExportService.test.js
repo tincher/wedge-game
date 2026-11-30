@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { changeLanguage } from '../i18n/index.js'
 import { exportServerCsv, fetchServerCsv, ServerExportError } from './serverCsvExportService.js'
 
 const SERVER_URL = 'https://sync.example.test'
@@ -26,8 +27,23 @@ describe('fetchServerCsv', () => {
     const [url, options] = fetchImpl.mock.calls[0]
     expect(url).toBe(`${SERVER_URL}/api/export`)
     expect(options.method).toBe('GET')
-    expect(options.headers).toEqual({ Authorization: `Bearer ${SECRET}` })
+    expect(options.headers).toEqual({
+      'Accept-Language': 'de',
+      Authorization: `Bearer ${SECRET}`,
+    })
     expect(result.csv).toBe(CSV)
+  })
+
+  it.each([
+    ['de', 'de'],
+    ['en', 'en'],
+  ])('sends Accept-Language %s with the export request', async (language, expected) => {
+    await changeLanguage(language)
+    const fetchImpl = vi.fn(() => Promise.resolve(response()))
+
+    await fetchServerCsv({ serverUrl: SERVER_URL, syncSecret: SECRET, fetchImpl })
+
+    expect(fetchImpl.mock.calls[0][1].headers['Accept-Language']).toBe(expected)
   })
 
   it('uses the filename from Content-Disposition and falls back otherwise', async () => {
