@@ -2,48 +2,48 @@
 
 ## Purpose
 
-Steuert das Branding der Wedge Game PWA bei der Installation auf iOS: Das Home-Screen-Icon soll das Golf-Wedge-Motiv zeigen – randlos, ohne doppelte Eckenrundung und in den von iOS erwarteten Größen.
+Controls the branding of the Wedge Game PWA when installed on iOS: the home screen icon should show the golf wedge motif – edge to edge, without double corner rounding and in the sizes expected by iOS.
 
 ## Requirements
 
-### Requirement: Home-Screen-Icon zeigt das Golf-Wedge-Motiv
+### Requirement: Home screen icon shows the golf wedge motif
 
-Die installierte App SHALL auf dem Home-Screen mit dem Motiv aus `Polished Golf Wedge on Lush Fairway.png` als Icon erscheinen. Das Icon MUST das Motiv randlos zeigen: Der im Quellbild vorhandene helle Rand um das Motiv darf im gerenderten Icon nicht sichtbar sein.
+The installed app SHALL appear on the home screen with the motif from `Polished Golf Wedge on Lush Fairway.png` as icon. The icon MUST show the motif edge to edge: the light border around the motif present in the source image must not be visible in the rendered icon.
 
-#### Scenario: Kein heller Rand im Icon
+#### Scenario: No light border in the icon
 
-- **WHEN** die App auf dem Home-Screen eines iPhones installiert ist
-- **THEN** zeigt das Icon das Golf-Wedge-Motiv über die gesamte Icon-Fläche ohne umgebenden hellen Rahmen
+- **WHEN** the app is installed on an iPhone home screen
+- **THEN** the icon shows the golf wedge motif across the entire icon area without a surrounding light frame
 
-#### Scenario: Motiv ohne doppelte Eckenrundung
+#### Scenario: Motif without double corner rounding
 
-- **WHEN** das Icon von der Betriebssystem-Icon-Maske zugeschnitten wird
-- **THEN** reicht das Motiv bis in die Ecken der Icon-Fläche, sodass keine doppelte Abrundung entsteht und an den Ecken kein weißer Ausschnitt sichtbar wird
+- **WHEN** the icon is clipped by the operating system icon mask
+- **THEN** the motif reaches into the corners of the icon area, so that no double rounding arises and no white cutout becomes visible at the corners
 
-### Requirement: Icon in den geforderten Größen bereitstellen
+### Requirement: Provide the icon in the required sizes
 
-Die App SHALL Icon-Dateien in den von iOS geforderten Größen bereitstellen: mindestens 192x192 Pixel für die Standard-Installation und 512x512 Pixel für den Fallback, jeweils als PNG. Die Bildinhalte der unterschiedlichen Größen MUSS visuell dasselbe Motiv zeigen.
+The app SHALL provide icon files in the sizes required by iOS: at least 192x192 pixels for the standard installation and 512x512 pixels for the fallback, each as PNG. The image contents of the different sizes MUST show visually the same motif.
 
-#### Scenario: Standard-Icon für iOS-Home-Screen
+#### Scenario: Standard icon for the iOS home screen
 
-- **WHEN** der Nutzer die App über Safari zum Home-Screen hinzufügt
-- **THEN** verwendet die Seite das bereitgestellte 192x192-PNG als Home-Screen-Icon
+- **WHEN** the user adds the app to the home screen via Safari
+- **THEN** the page uses the provided 192x192 PNG as home screen icon
 
-#### Scenario: Hochauflösendes Icon im Manifest
+#### Scenario: High-resolution icon in the manifest
 
-- **WHEN** die Betriebssystem-Ebene ein Larger-Scale-Icon anfordert
-- **THEN** liefert das App-Manifest ein 512x512-PNG mit demselben Motiv bereit
+- **WHEN** the operating system level requests a larger-scale icon
+- **THEN** the app manifest provides a 512x512 PNG with the same motif
 
-### Requirement: Icon-Dateien für den Offline-Betrieb ausreichend klein
+### Requirement: Icon files small enough for offline operation
 
-Die bereitgestellten Icon-Dateien SHALL so groß sein, dass sie gemeinsam mit der restlichen App im Offline-Precache untergebracht werden, ohne das bestehende Offline-Budget der App (Workbox-Precache mit `maximumFileSizeToCacheInBytes` von 48 MB pro Datei) zu überschreiten. Konkret SHALL `icon-512.png` höchstens 400 KB, `icon-192.png` höchstens 80 KB und `apple-touch-icon.png` höchstens 80 KB gross sein. Der Korridor ist eine Regressionsschwelle gegen unbeabsichtigtes Aufblähen der Icons, nicht das Offline-Budget selbst; das harte Limit bleibt 48 MB pro Datei.
+The provided icon files SHALL be small enough that they fit into the offline precache together with the rest of the app, without exceeding the existing offline budget of the app (Workbox precache with `maximumFileSizeToCacheInBytes` of 48 MB per file). Specifically, `icon-512.png` SHALL be at most 400 KB, `icon-192.png` at most 80 KB and `apple-touch-icon.png` at most 80 KB in size. The corridor is a regression threshold against unintended bloat of the icons, not the offline budget itself; the hard limit remains 48 MB per file.
 
-#### Scenario: Icon ist offline verfügbar
+#### Scenario: Icon is available offline
 
-- **WHEN** die App im Flugmodus aus dem Home-Screen gestartet wird
-- **THEN** startet die App vollständig und das registrierte Icon-Motiv wird ohne Netzwerkzugriff geladen
+- **WHEN** the app is started from the home screen in airplane mode
+- **THEN** the app starts fully and the registered icon motif is loaded without network access
 
-#### Scenario: Icon-Dateigrössen im Korridor
+#### Scenario: Icon file sizes within the corridor
 
-- **WHEN** die Icon-Dateien mit dem Ableitungsskript erzeugt wurden
-- **THEN** ist `icon-512.png` ≤ 400 KB, `icon-192.png` ≤ 80 KB und `apple-touch-icon.png` ≤ 80 KB, und alle drei Dateien sind im Workbox-Precache-Manifest enthalten
+- **WHEN** the icon files were generated with the derivation script
+- **THEN** `icon-512.png` is ≤ 400 KB, `icon-192.png` ≤ 80 KB and `apple-touch-icon.png` ≤ 80 KB, and all three files are contained in the Workbox precache manifest

@@ -2,327 +2,327 @@
 
 ## Purpose
 
-Die Einstellungen als Einstiegs-Index mit einer Unterseite je Gruppe (Schläger, Einheit und Schwelle, Spracheingabe, Daten, Sync): Der Nutzer sieht beim Öffnen die richtige Gruppe mit ihrer Wert-Zusammenfassung, ändert Einheit/Schwelle/Sprache per Autosave mit Validierungstor, speichert Sync explizit und exportiert Daten – ohne stillen Entwurfsverlust, mit sichtbarem Build-Stempel und reload-sicheren Entwürfen (Secret nie persistiert).
+The settings as an entry index with one subpage per group (clubs, unit and threshold, voice input, data, sync): On opening, the user sees the right group with its value summary, changes unit/threshold/voice via autosave with a validation gate, saves sync explicitly and exports data – without silent draft loss, with a visible build stamp and reload-safe drafts (secret never persisted).
 
 ## Requirements
 
-### Requirement: Einstellungs-Index mit Gruppenzeilen
+### Requirement: Settings index with group rows
 
-Die App SHALL die Einstellungen als Index aus Gruppenzeilen öffnen: Schläger, Einheit und Schwelle, Spracheingabe, Daten und Sync. Jede Zeile SHALL eine Wert-Zusammenfassung und einen Chevron tragen und zu ihrer Unterseite führen. Der Index SHALL keinen Speichern-Button enthalten und am Ende einen Footer-Platzhalter (`#settings-footer`) bereitstellen. Die Schläger-Zusammenfassung nennt Anzahl und gesamte Range in der Anzeige-Einheit; Einheit und Schwelle nennt Anzeige-Einheit und Schwellenwert getrennt (z. B. „Yards · Toleranz 5 m“); Spracheingabe und Sync nennen An/Aus. Die Zusammenfassung MUST den gespeicherten Zustand zeigen, nie den Entwurf. Weicht ein Sync-Entwurf vom gespeicherten Zustand ab, SHALL die Sync-Zeile zusätzlich „Ungespeicherte Änderung“ anzeigen.
+The app SHALL open the settings as an index of group rows: clubs, unit and threshold, voice input, data and sync. Every row SHALL carry a value summary and a chevron and lead to its subpage. The index SHALL contain no save button and provide a footer placeholder (`#settings-footer`) at the end. The clubs summary names count and total range in the display unit; unit and threshold names display unit and threshold value separately (e.g. „Yards · Toleranz 5 m“); voice input and sync name on/off. The summary MUST show the stored state, never the draft. If a sync draft deviates from the stored state, the sync row SHALL additionally show „Ungespeicherte Änderung“.
 
-#### Scenario: Index zeigt Gruppen mit Zusammenfassung
+#### Scenario: Index shows groups with summary
 
-- **WHEN** der Nutzer die Einstellungen öffnet
-- **THEN** sieht er eine Liste von Gruppenzeilen mit Wert-Zusammenfassung und Chevron, ohne Speichern-Button
+- **WHEN** the user opens the settings
+- **THEN** he sees a list of group rows with value summary and chevron, without a save button
 
-#### Scenario: Schläger-Zusammenfassung aktualisiert sich
+#### Scenario: Clubs summary updates
 
-- **WHEN** der Nutzer einen Schläger anlegt oder löscht und zum Index zurückkehrt
-- **THEN** zeigt die Schläger-Zeile die neue Anzahl und Range
+- **WHEN** the user creates or deletes a club and returns to the index
+- **THEN** the clubs row shows the new count and range
 
-#### Scenario: Sync-Zeile zeigt den gespeicherten Zustand plus Entwurfshinweis
+#### Scenario: Sync row shows the stored state plus draft hint
 
-- **WHEN** der Nutzer den Sync-Schalter umlegt, ohne zu speichern, und zum Index zurückkehrt
-- **THEN** nennt die Sync-Zusammenfassung weiterhin den gespeicherten Zustand („Aus“) und die Zeile zeigt zusätzlich „Ungespeicherte Änderung“
+- **WHEN** the user toggles the sync switch without saving and returns to the index
+- **THEN** the sync summary still names the stored state („Aus“) and the row additionally shows „Ungespeicherte Änderung“
 
-#### Scenario: Nach dem Speichern verschwindet der Hinweis
+#### Scenario: The hint disappears after saving
 
-- **WHEN** der Nutzer den Sync-Entwurf erfolgreich speichert und zum Index zurückkehrt
-- **THEN** nennt die Sync-Zusammenfassung „An“ und „Ungespeicherte Änderung“ ist nicht mehr sichtbar
+- **WHEN** the user successfully saves the sync draft and returns to the index
+- **THEN** the sync summary names „An“ and „Ungespeicherte Änderung“ is no longer visible
 
-### Requirement: Navigation und Zurück-Ziel
+### Requirement: Navigation and back target
 
-Die App SHALL jede Gruppe als eigene Unterseite mit einem Zurück-Button zum Index öffnen. Der Zurück-Button SHALL ein kompakter, einzeiliger 44×44-px-Chevron (`←`) mit dem zugänglichen Namen „Zurück“ sein; er MUST bei 390 px Breite nicht umbrechen. Der Titel (`h1`) SHALL auf allen Einstellungs-Screens horizontal exakt zentriert und einzeilig bleiben; die Kopfzeile SHALL auf allen fünf Screens dieselbe Höhe (57 px, ±1 px) haben. Der Zurück-Button des Index SHALL zum Ausgangspunkt der Einstellungen führen: wurde die Einstellungen aus der Statistik geöffnet, landet der Nutzer wieder in der Statistik; aus der Sessions-Liste wieder in der Sessions-Liste; aus dem Setup im Setup. Der Zurück-Button einer Unterseite SHALL immer zum Index führen, nie direkt zum Setup.
+The app SHALL open every group as its own subpage with a back button to the index. The back button SHALL be a compact, single-line 44×44-px chevron (`←`) with the accessible name „Zurück“; at 390 px width it MUST not wrap. The title (`h1`) SHALL stay exactly horizontally centered and single-line on all settings screens; the header SHALL have the same height (57 px, ±1 px) on all five screens. The back button of the index SHALL lead to the starting point of the settings: if the settings were opened from the statistics, the user lands back in the statistics; from the sessions list back in the sessions list; from the setup in the setup. The back button of a subpage SHALL always lead to the index, never directly to the setup.
 
-#### Scenario: Aus der Statistik geöffnet kehrt zur Statistik zurück
+#### Scenario: Opened from the statistics returns to the statistics
 
-- **WHEN** der Nutzer die Einstellungen aus der Statistik öffnet und im Index Zurück tippt
-- **THEN** landet er wieder in der Statistik, nicht im Setup
+- **WHEN** the user opens the settings from the statistics and taps back in the index
+- **THEN** he lands back in the statistics, not in the setup
 
-#### Scenario: Aus der Sessions-Liste geöffnet kehrt zur Liste zurück
+#### Scenario: Opened from the sessions list returns to the list
 
-- **WHEN** der Nutzer die Einstellungen aus der Sessions-Liste öffnet und im Index Zurück tippt
-- **THEN** landet er wieder in der Sessions-Liste, nicht im Setup
+- **WHEN** the user opens the settings from the sessions list and taps back in the index
+- **THEN** he lands back in the sessions list, not in the setup
 
-#### Scenario: Unterseite kehrt zum Index zurück
+#### Scenario: Subpage returns to the index
 
-- **WHEN** der Nutzer eine Unterseite (z. B. Einheit und Schwelle) öffnet und Zurück tippt
-- **THEN** landet er im Einstellungs-Index
+- **WHEN** the user opens a subpage (e.g. unit and threshold) and taps back
+- **THEN** he lands in the settings index
 
-#### Scenario: Header bleibt bei 390 px einzeilig und zentriert
+#### Scenario: Header stays single-line and centered at 390 px
 
-- **WHEN** der Nutzer bei 390×844 die Screens Einstellungen, Einheit und Schwelle, Spracheingabe, Daten, Sync und Schläger öffnet
-- **THEN** ist die Kopfzeile jeweils 57 px (±1 px) hoch, der Zurück-Chevron einzeilig und der Titel-Mittelpunkt innerhalb von 1 px um die Viewport-Mitte
+- **WHEN** the user opens the screens settings, unit and threshold, voice input, data, sync and clubs at 390×844
+- **THEN** the header is 57 px (±1 px) high each time, the back chevron single-line and the title center within 1 px around the viewport center
 
-### Requirement: Autosave für Einheit, Schwelle und Sprache
+### Requirement: Autosave for unit, threshold and voice
 
-Die App SHALL Änderungen an Anzeige-Einheit, Fehlschlag-Schwelle (Modus und Wert) und Spracheingabe automatisch nach kurzer Verzögerung (Debounce, etwa 400 ms) speichern, ohne Speichern-Button. Nach erfolgreichem Speichern SHALL eine sichtbare „Gespeichert“-Rückmeldung in einer `aria-live="polite"`-Zeile erscheinen. Die Index-Zusammenfassung SHALL die gespeicherte Änderung beim Zurücknavigieren anzeigen.
+The app SHALL save changes to display unit, failure threshold (mode and value) and voice input automatically after a short delay (debounce, about 400 ms), without a save button. After a successful save, a visible „Gespeichert“ feedback SHALL appear in an `aria-live="polite"` line. The index summary SHALL show the stored change when navigating back.
 
-#### Scenario: Einheit ändern speichert automatisch mit Rückmeldung
+#### Scenario: Changing the unit saves automatically with feedback
 
-- **WHEN** der Nutzer Einheit und Schwelle öffnet, die Einheit ändert und zurückgeht
-- **THEN** ist die Änderung gespeichert, die Zusammenfassung aktualisiert, und eine Gespeichert-Rückmeldung (aria-live polite) war sichtbar
+- **WHEN** the user opens unit and threshold, changes the unit and goes back
+- **THEN** the change is saved, the summary updated, and a saved feedback (aria-live polite) was visible
 
-#### Scenario: Schwelle ändern speichert ohne Button
+#### Scenario: Changing the threshold saves without a button
 
-- **WHEN** der Nutzer einen gültigen Schwellenwert eingibt und die Debounce-Verzögerung verstreicht
-- **THEN** ist der Wert gespeichert und die Gespeichert-Rückmeldung sichtbar, ohne dass ein Speichern-Button geklickt wurde
+- **WHEN** the user enters a valid threshold value and the debounce delay passes
+- **THEN** the value is saved and the saved feedback visible, without a save button being clicked
 
-### Requirement: Schwellen-Validierung vor dem Speichern
+### Requirement: Threshold validation before saving
 
-Die App SHALL die Fehlschlag-Schwelle pro Modus validieren, bevor ein Wert `settingsRepo` erreicht: absolut eine ganze Zahl größer als 0, prozentual eine Dezimalzahl größer als 0. Leere, 0 oder ungültige Werte MUST nie persistiert werden. Ungültige Eingabe SHALL im Feld bleiben, einen deutschen Inline-Fehler am Feld zeigen, `aria-invalid` setzen und den Fokus im Feld behalten; solange der Wert ungültig ist, SHALL kein Autosave stattfinden. Die Semantik der Schwelle (absolut in `thresholdUnit`, prozentual als Anteil) bleibt durch `session-tolerance` bestimmt und wird hier nicht geändert.
+The app SHALL validate the failure threshold per mode before a value reaches `settingsRepo`: in absolute mode an integer greater than 0, in percentage mode a decimal greater than 0. Empty, 0 or invalid values MUST never be persisted. Invalid input SHALL stay in the field, show a German inline error at the field, set `aria-invalid` and keep focus in the field; as long as the value is invalid, no autosave SHALL take place. The semantics of the threshold (absolute in `thresholdUnit`, percentage as a share) remain determined by `session-tolerance` and are not changed here.
 
-#### Scenario: Leere oder 0 Schwelle bleibt erhalten und wird nicht gespeichert
+#### Scenario: Empty or 0 threshold is retained and not saved
 
-- **WHEN** die Fehlschlag-Schwelle leer oder 0 ist
-- **THEN** bleibt die Eingabe erhalten, ein deutscher Inline-Fehler steht am Feld, aria-invalid ist gesetzt und der Fokus liegt im Feld
+- **WHEN** the failure threshold is empty or 0
+- **THEN** the input is retained, a German inline error stands at the field, aria-invalid is set and focus lies in the field
 
-#### Scenario: Nicht-ganzzahlige absolute Schwelle wird abgewiesen
+#### Scenario: Non-integer absolute threshold is rejected
 
-- **WHEN** der Nutzer im absoluten Modus einen nicht-ganzzahligen Wert eingibt
-- **THEN** zeigt die App einen deutschen Inline-Fehler, setzt aria-invalid und speichert den Wert nicht
+- **WHEN** the user enters a non-integer value in absolute mode
+- **THEN** the app shows a German inline error, sets aria-invalid and does not save the value
 
-#### Scenario: Prozentuale Schwelle erlaubt Dezimalwerte
+#### Scenario: Percentage threshold allows decimal values
 
-- **WHEN** der Nutzer im prozentualen Modus 7.5 eingibt
-- **THEN** wird der Wert gespeichert, ohne Fehlermeldung
+- **WHEN** the user enters 7.5 in percentage mode
+- **THEN** the value is saved, without an error message
 
-### Requirement: Einheit ändert nur die Anzeige-Einheit
+### Requirement: Unit changes only the display unit
 
-Die App SHALL bei einer Änderung der Anzeige-Einheit ausschließlich `state.settings.unit` schreiben. Gespeicherte Sessions und ihre Toleranzen MUST unverändert bleiben (unveränderliche Sessions, Umrechnung nur bei der Erstellung). Die Schläger-Anzeige SHALL in der neuen Einheit umgerechnet erscheinen, ohne die gespeicherten Schläger-Werte zu verändern.
+On a change of the display unit, the app SHALL write exclusively `state.settings.unit`. Stored sessions and their tolerances MUST stay unchanged (immutable sessions, conversion only at creation). The club display SHALL appear converted into the new unit, without changing the stored club values.
 
-#### Scenario: Einheitwechsel schreibt nur die Einheit
+#### Scenario: Unit change writes only the unit
 
-- **WHEN** der Nutzer die Anzeige-Einheit von Yards auf Meter ändert
-- **THEN** ist nur `settings.unit` geändert; gespeicherte Sessions, Schläger und Toleranzen bleiben unverändert
+- **WHEN** the user changes the display unit from yards to meters
+- **THEN** only `settings.unit` is changed; stored sessions, clubs and tolerances stay unchanged
 
-### Requirement: Spracheingabe-Status folgt dem Schalter
+### Requirement: Voice input status follows the switch
 
-Die App SHALL den Status neben dem Spracheingabe-Schalter korrekt anzeigen: ist die Spracheingabe ausgeschaltet, MUST der Status „Deaktiviert“ lauten, nie „Bereit“. Der Modell-Download-Fortschritt SHALL nur die Statuszeile (`#voice-status`) in-place aktualisieren und den Rest der Einstellungen weder blockieren noch neu aufbauen.
+The app SHALL show the status next to the voice input switch correctly: if voice input is switched off, the status MUST read „Deaktiviert“, never „Bereit“. The model download progress SHALL update only the status line (`#voice-status`) in place and neither block nor rebuild the rest of the settings.
 
-#### Scenario: Ausschalten zeigt Deaktiviert
+#### Scenario: Switching off shows Deaktiviert
 
-- **WHEN** Spracheingabe ausgeschaltet wird
-- **THEN** zeigt der Status neben dem Schalter Deaktiviert, nie Bereit
+- **WHEN** voice input is switched off
+- **THEN** the status next to the switch shows Deaktiviert, never Bereit
 
-#### Scenario: Download baut die Seite nicht neu auf
+#### Scenario: Download does not rebuild the page
 
-- **WHEN** das Sprachmodell im Hintergrund lädt und Fortschritt meldet
-- **THEN** bleibt der Rest der Einstellungen-Seite unverändert (gleiche Knoten), nur die Statuszeile aktualisiert sich
+- **WHEN** the voice model loads in the background and reports progress
+- **THEN** the rest of the settings page stays unchanged (same nodes), only the status line updates
 
-### Requirement: Sync speichert nur explizit
+### Requirement: Sync saves only explicitly
 
-Die App SHALL die Sync-Einstellungen (Toggle, URL, Secret, Speichermodus, Frist) nur über den expliziten „Speichern“-Button persistieren; ein Umlegen des Schalters allein MUST nichts speichern. Der „Speichern“-Button SHALL in einer Sticky-Leiste am unteren Viewport-Rand liegen, mindestens 44 px hoch sein und ohne Scrollen sichtbar sein. Weicht der Formularzustand von den gespeicherten Werten ab, SHALL eine `role="status"`-Zeile mit `aria-live="polite"` „Ungespeicherte Änderungen“ anzeigen; nach erfolgreichem Speichern SHALL dieselbe Zeile „Gespeichert“ anzeigen und den Fokus erhalten. Ein fehlgeschlagener Verbindungstest SHALL die getippte URL und den Fokus behalten und nichts persistieren; ein erfolgreicher Verbindungstest SHALL ebenfalls nichts persistieren. Die Statuszeilen `#sync-test-result` und `#sync-status` SHALL immer gerendert und in-place aktualisiert werden, ohne Full-Render-Fallback; `#sync-test-result` SHALL `role="status"` mit `aria-live="polite"` tragen, damit ein Fehlschlag angesagt wird.
+The app SHALL persist the sync settings (toggle, URL, secret, storage mode, period) only via the explicit „Speichern“ button; toggling the switch alone MUST save nothing. The „Speichern“ button SHALL lie in a sticky bar at the bottom viewport edge, be at least 44 px high and be visible without scrolling. If the form state deviates from the stored values, a `role="status"` line with `aria-live="polite"` SHALL show „Ungespeicherte Änderungen“; after a successful save, the same line SHALL show „Gespeichert“ and retain focus. A failed connection test SHALL keep the typed URL and the focus and persist nothing; a successful connection test SHALL likewise persist nothing. The status lines `#sync-test-result` and `#sync-status` SHALL always be rendered and updated in place, without a full-render fallback; `#sync-test-result` SHALL carry `role="status"` with `aria-live="polite"`, so that a failure is announced.
 
-#### Scenario: Fehlgeschlagener Test behält URL und Fokus
+#### Scenario: Failed test keeps URL and focus
 
-- **WHEN** der Nutzer eine URL tippt und der Verbindungstest fehlschlägt
-- **THEN** bleiben die getippte URL und der Fokus erhalten, und es wird nichts gespeichert
+- **WHEN** the user types a URL and the connection test fails
+- **THEN** the typed URL and the focus are retained, and nothing is saved
 
-#### Scenario: Erfolgreicher Test speichert nicht
+#### Scenario: Successful test does not save
 
-- **WHEN** der Verbindungstest erfolgreich ist
-- **THEN** wird nichts persistiert; erst „Speichern“ schreibt die Sync-Einstellungen
+- **WHEN** the connection test is successful
+- **THEN** nothing is persisted; only „Speichern“ writes the sync settings
 
-#### Scenario: Umlegen ohne Speichern markiert den Entwurf
+#### Scenario: Toggling without saving marks the draft
 
-- **WHEN** der Nutzer „Sync aktivieren“ umlegt
-- **THEN** zeigt die Live-Zeile „Ungespeicherte Änderungen“, der Speichern-Button ist ohne Scrollen sichtbar, und IndexedDB enthält weiterhin den alten Wert
+- **WHEN** the user toggles „Sync aktivieren“
+- **THEN** the live line shows „Ungespeicherte Änderungen“, the save button is visible without scrolling, and IndexedDB still contains the old value
 
-#### Scenario: Speichern bestätigt in einer Live-Region
+#### Scenario: Saving confirms in a live region
 
-- **WHEN** der Nutzer den Sync-Entwurf speichert
-- **THEN** zeigt die Live-Zeile „Gespeichert“, der Fokus liegt auf dieser Zeile, und IndexedDB enthält den neuen Wert
+- **WHEN** the user saves the sync draft
+- **THEN** the live line shows „Gespeichert“, focus lies on this line, and IndexedDB contains the new value
 
-### Requirement: Daten-Export in den Einstellungen
+### Requirement: Data export in the settings
 
-Die App SHALL die CSV-Exporte auf der Daten-Unterseite beheimaten: „Alle exportieren“ (`#export-all-csv`) immer, „Vom Server exportieren“ (`#export-server-csv`) nur bei konfiguriertem Sync. Die zugehörigen aria-live-Hinweise (`#export-all-notice`, `#export-server-notice`) SHALL erhalten bleiben. Die Export-Semantik bleibt durch `session-export` und `server-export` bestimmt.
+The app SHALL host the CSV exports on the data subpage: „Alle exportieren“ (`#export-all-csv`) always, „Vom Server exportieren“ (`#export-server-csv`) only with sync configured. The associated aria-live notices (`#export-all-notice`, `#export-server-notice`) SHALL be retained. The export semantics remain determined by `session-export` and `server-export`.
 
-#### Scenario: Alle-Export liegt auf der Daten-Seite
+#### Scenario: All-export lies on the data page
 
-- **WHEN** der Nutzer die Daten-Unterseite öffnet
-- **THEN** ist „Alle exportieren“ sichtbar; „Vom Server exportieren“ nur bei konfiguriertem Sync
+- **WHEN** the user opens the data subpage
+- **THEN** „Alle exportieren“ is visible; „Vom Server exportieren“ only with sync configured
 
-### Requirement: Löschen mit Bestätigung und Rückgängig
+### Requirement: Deleting with confirmation and undo
 
-Die App SHALL das Löschen eines Schlägers als ruhige Zeilenaktion ausführen: eine In-App-Bestätigung (kein `window.confirm`), die den Schläger beim Namen nennt und Löschen/Abbrechen anbietet. Löschbestätigung und Bearbeitungsformular SHALL sich gegenseitig ausschließen: das Öffnen der Bestätigung schließt eine offene Bearbeitung (und hebt deren Zeilenhervorhebung auf), das Öffnen von Bearbeiten/Anlegen schließt die Bestätigung. Die Bestätigung SHALL mit Escape schließen (gleichbedeutend mit Abbrechen) und den Fokus auf den Löschen-Button der betroffenen Zeile zurückgeben. Nach dem Löschen SHALL eine Rückgängig-Snackbar (etwa 5 s, nur im Speicher) den Schläger wiederherstellen können. Ein Leerzustand SHALL mit Erklärung und CTA erscheinen, wenn keine Schläger vorhanden sind.
+The app SHALL perform the deletion of a club as a calm row action: an in-app confirmation (no `window.confirm`) that names the club by name and offers delete/cancel. Delete confirmation and edit form SHALL be mutually exclusive: opening the confirmation closes an open edit (and lifts its row highlight), opening edit/create closes the confirmation. The confirmation SHALL close with Escape (equivalent to cancel) and return focus to the delete button of the affected row. After deleting, an undo snackbar (about 5 s, in memory only) SHALL be able to restore the club. An empty state SHALL appear with explanation and CTA when no clubs exist.
 
-#### Scenario: Bestätigung nennt den Schläger
+#### Scenario: Confirmation names the club
 
-- **WHEN** der Nutzer Löschen für einen Schläger antippt
-- **THEN** erscheint eine In-App-Bestätigung, die den Schlägernamen nennt, mit Löschen und Abbrechen
+- **WHEN** the user taps delete for a club
+- **THEN** an in-app confirmation appears that names the club name, with delete and cancel
 
-#### Scenario: Escape schließt die Bestätigung
+#### Scenario: Escape closes the confirmation
 
-- **WHEN** die Löschbestätigung offen ist und der Nutzer Escape drückt
-- **THEN** ist die Bestätigung geschlossen, nichts wurde gelöscht, und der Fokus liegt auf dem Löschen-Button der Zeile
+- **WHEN** the delete confirmation is open and the user presses Escape
+- **THEN** the confirmation is closed, nothing was deleted, and focus lies on the delete button of the row
 
-#### Scenario: Bestätigung und Bearbeitung koexistieren nicht
+#### Scenario: Confirmation and editing do not coexist
 
-- **WHEN** eine Bearbeitung offen ist und der Nutzer für einen anderen Schläger Löschen antippt
-- **THEN** schließt das Bearbeitungsformular, und nur die Bestätigung für den angetippten Schläger ist sichtbar
+- **WHEN** an edit is open and the user taps delete for another club
+- **THEN** the edit form closes, and only the confirmation for the tapped club is visible
 
-#### Scenario: Rückgängig stellt den Schläger wieder her
+#### Scenario: Undo restores the club
 
-- **WHEN** der Nutzer nach dem Löschen innerhalb des Undo-Fensters Rückgängig tippt
-- **THEN** ist der Schläger wieder in der Liste
+- **WHEN** the user taps undo within the undo window after deleting
+- **THEN** the club is back in the list
 
-### Requirement: Trefferflächen, Kürzung und zugängliche Namen
+### Requirement: Hit areas, truncation and accessible names
 
-Die App SHALL Trefferflächen von mindestens 44×44 px mit mindestens 12 px Abstand bereitstellen. Die Toggle-Zeilen für Spracheingabe und Sync SHALL mindestens 44 px hoch sein und als ganze Zeile schaltbar sein; der Schalter MUST `role="switch"` und ein zu seinem Zustand passendes `aria-checked` tragen (die visuelle Checkbox-Optik bleibt). Die Aktionen des Schläger-Formulars SHALL je mindestens 44 px hoch sein und ohne umbrechende Beschriftung auskommen (gestapelt, primäre Aktion unten und volle Breite). Lange Schlägernamen SHALL mit Ellipse gekürzt werden, sodass bei 390 px Breite kein horizontaler Scroll entsteht (`document.scrollWidth === document.clientWidth`). Der zugängliche Name jedes Zeilen-Buttons SHALL den Schlägernamen enthalten. Distanzangaben SHALL tabellarische Ziffern (`tabular-nums`) nutzen.
+The app SHALL provide hit areas of at least 44×44 px with at least 12 px spacing. The toggle rows for voice input and sync SHALL be at least 44 px high and switchable as the whole row; the switch MUST carry `role="switch"` and an `aria-checked` matching its state (the visual checkbox look remains). The actions of the club form SHALL each be at least 44 px high and do without a wrapping label (stacked, primary action at the bottom and full width). Long club names SHALL be truncated with an ellipsis, so that no horizontal scroll arises at 390 px width (`document.scrollWidth === document.clientWidth`). The accessible name of each row button SHALL contain the club name. Distance values SHALL use tabular figures (`tabular-nums`).
 
-#### Scenario: Kein horizontaler Scroll bei langem Namen
+#### Scenario: No horizontal scroll with a long name
 
-- **WHEN** ein Schläger einen sehr langen Namen hat und die Seite bei 390 px Breite betrachtet wird
-- **THEN** ist der Name gekürzt und `document.scrollWidth` gleich `document.clientWidth`
+- **WHEN** a club has a very long name and the page is viewed at 390 px width
+- **THEN** the name is truncated and `document.scrollWidth` equals `document.clientWidth`
 
-#### Scenario: Zeilen-Button nennt den Schläger
+#### Scenario: Row button names the club
 
-- **WHEN** ein Screenreader die Schlägerzeilen liest
-- **THEN** enthält der zugängliche Name jedes Zeilen-Buttons den Schlägernamen
+- **WHEN** a screen reader reads the club rows
+- **THEN** the accessible name of each row button contains the club name
 
-#### Scenario: Schalter sind 44 px hoch und melden sich als switch
+#### Scenario: Switches are 44 px high and report as switch
 
-- **WHEN** die Screens Spracheingabe und Sync bei 390 px gerendert werden
-- **THEN** ist jede Toggle-Zeile mindestens 44 px hoch, und der Schalter ist mit `role="switch"` und einem zum Zustand passenden `aria-checked` erreichbar
+- **WHEN** the screens voice input and sync are rendered at 390 px
+- **THEN** every toggle row is at least 44 px high, and the switch is reachable with `role="switch"` and an `aria-checked` matching the state
 
-#### Scenario: Bearbeiten-Aktionen bleiben einzeilig
+#### Scenario: Edit actions stay single-line
 
-- **WHEN** die Bearbeitung eines Schlägers bei 390 px geöffnet ist
-- **THEN** sind „Abbrechen“ und „Änderungen speichern“ je mindestens 44 px hoch, ohne umbrechende Beschriftung
+- **WHEN** the editing of a club is open at 390 px
+- **THEN** „Abbrechen“ and „Änderungen speichern“ are each at least 44 px high, without a wrapping label
 
-### Requirement: Kein stiller Entwurfsverlust
+### Requirement: No silent draft loss
 
-Die App SHALL Benutzereingaben (Entwürfe) über Render und Seitenwechsel hinweg erhalten. Ein Schläger-Speichern SHALL keinen Schwellen-Entwurf verwerfen; ein Einheitwechsel SHALL keinen neuen Schläger-Entwurf löschen; Zurück SHALL keine Änderung fallen lassen. Entwürfe SHALL nur nach erfolgreichem Speichern geleert werden, nie bei Render oder Seitenwechsel. `app/src/ui/configDraft.js` bleibt unverändert; die Sync-Draft-Behandlung bleibt zentral.
+The app SHALL retain user inputs (drafts) across render and page changes. Saving a club SHALL not discard a threshold draft; a unit change SHALL not delete a new club draft; back SHALL not drop a change. Drafts SHALL be cleared only after a successful save, never on render or page change. `app/src/ui/configDraft.js` remains unchanged; the sync draft handling remains central.
 
-#### Scenario: Schläger-Speichern verwirft keinen Schwellen-Entwurf
+#### Scenario: Saving a club discards no threshold draft
 
-- **WHEN** der Nutzer eine Schwelle tippt und danach einen Schläger speichert
-- **THEN** bleibt der Schwellen-Entwurf erhalten
+- **WHEN** the user types a threshold and then saves a club
+- **THEN** the threshold draft is retained
 
-#### Scenario: Einheitwechsel löscht keinen Schläger-Entwurf
+#### Scenario: Unit change deletes no club draft
 
-- **WHEN** der Nutzer einen neuen Schläger tippt und die Einheit ändert
-- **THEN** bleibt der Schläger-Entwurf erhalten
+- **WHEN** the user types a new club and changes the unit
+- **THEN** the club draft is retained
 
-#### Scenario: Zurück lässt keine Änderung fallen
+#### Scenario: Back drops no change
 
-- **WHEN** der Nutzer eine Änderung tippt und zurück navigiert
-- **THEN** ist die Änderung beim erneuten Öffnen der Seite noch vorhanden oder gespeichert
+- **WHEN** the user types a change and navigates back
+- **THEN** the change is still present or saved when the page is opened again
 
-### Requirement: Sichtbarer Build-Stempel
+### Requirement: Visible build stamp
 
-Die App SHALL im Footer des Einstellungs-Index (`#settings-footer`) den Build-Stempel der tatsächlich laufenden Shell als ruhige Zeile (`#build-stamp`) anzeigen: „Build: <kurzer Git-HEAD> <UTC-Build-Zeit>“. Der Stempel SHALL zur Build-Zeit erzeugt werden (`vite.config.js`, Define `__WEDGE_BUILD__`) und ohne Zutun sichtbar sein; ohne Define (Entwicklung, Vitest) zeigt er `dev`. Der Stempel SHALL mindestens 12 px groß und weiterhin leise (gedämpfte Farbe) sein. Zusätzlich SHALL derselbe Stempel einmal beim Start in die Konsole geschrieben werden, damit ein Gerät mit veralteter precache-Shell in einem Blick erkennbar ist.
+In the footer of the settings index (`#settings-footer`), the app SHALL show the build stamp of the actually running shell as a quiet line (`#build-stamp`): „Build: <kurzer Git-HEAD> <UTC-Build-Zeit>“. The stamp SHALL be generated at build time (`vite.config.js`, define `__WEDGE_BUILD__`) and be visible without any action; without the define (development, Vitest) it shows `dev`. The stamp SHALL be at least 12 px large and still quiet (muted color). In addition, the same stamp SHALL be written to the console once at startup, so that a device with an outdated precache shell is recognizable at a glance.
 
-#### Scenario: Footer zeigt den laufenden Build
+#### Scenario: Footer shows the running build
 
-- **WHEN** der Nutzer die Einstellungen öffnet
-- **THEN** ist im Footer des Index eine sichtbare Build-Zeile mit kurzem Git-HEAD und UTC-Build-Zeit vorhanden
+- **WHEN** the user opens the settings
+- **THEN** a visible build line with short Git HEAD and UTC build time is present in the footer of the index
 
-#### Scenario: Stempel folgt dem ausgelieferten Build
+#### Scenario: Stamp follows the delivered build
 
-- **WHEN** ein neuer Build ausgeliefert und die App neu geladen wird
-- **THEN** nennt der Footer den HEAD des neuen Builds statt des alten
+- **WHEN** a new build is delivered and the app is reloaded
+- **THEN** the footer names the HEAD of the new build instead of the old one
 
-### Requirement: Entwürfe überleben einen Reload, Secret nie persistiert
+### Requirement: Drafts survive a reload, secret never persisted
 
-Die App SHALL Settings-Entwürfe zusätzlich zum In-Memory-Schutz (`configDraft.js`) in `sessionStorage` spiegeln (`settingsDraftStorage.js`, Präfix `wedge.draft.`, ein id-keyed Eintrag pro Scope), damit ein Reload oder iOS-Tab-Restore sie wiederherstellt. Die Spiegelung SHALL die Felder von Einheit und Schwelle, Spracheingabe, Sync und Daten umfassen und über Seitenwechsel hinweg mergen. Das Sync-Secret (`#settings-sync-secret`) MUST nie persistiert werden – weder Wert noch Feld-ID noch Fokus. Der Spiegel SHALL nach einem erfolgreichen expliziten Speichern (Sync) bzw. Autosave (Einheit/Schwelle/Sprache) für die gespeicherten Felder geleert werden, beim Verlassen des Einstellungsbereichs vollständig; `pagehide` SHALL ausstehende Änderungen sichern, aber nie leeren.
+In addition to the in-memory protection (`configDraft.js`), the app SHALL mirror settings drafts into `sessionStorage` (`settingsDraftStorage.js`, prefix `wedge.draft.`, one id-keyed entry per scope), so that a reload or iOS tab restore restores them. The mirroring SHALL comprise the fields of unit and threshold, voice input, sync and data and merge across page changes. The sync secret (`#settings-sync-secret`) MUST never be persisted – neither value nor field ID nor focus. The mirror SHALL be cleared for the saved fields after a successful explicit save (sync) or autosave (unit/threshold/voice), fully when leaving the settings area; `pagehide` SHALL save pending changes, but never clear them.
 
-#### Scenario: Entwurf überlebt einen Reload
+#### Scenario: Draft survives a reload
 
-- **WHEN** der Nutzer eine Server-URL und eine Schwelle eingibt und die Seite neu lädt
-- **THEN** zeigen Sync und Einheit und Schwelle die getippten Werte statt der gespeicherten
+- **WHEN** the user enters a server URL and a threshold and reloads the page
+- **THEN** sync and unit and threshold show the typed values instead of the stored ones
 
-#### Scenario: Secret wird nie gespeichert
+#### Scenario: Secret is never stored
 
-- **WHEN** der Nutzer ein Sync-Secret tippt
-- **THEN** enthält der sessionStorage-Eintrag weder den Wert noch die Feld-ID noch den Fokus des Secrets, und nach einem Reload zeigt das Feld den gespeicherten Wert
+- **WHEN** the user types a sync secret
+- **THEN** the sessionStorage entry contains neither the value nor the field ID nor the focus of the secret, and after a reload the field shows the stored value
 
-#### Scenario: Speichern leert den Entwurf
+#### Scenario: Saving clears the draft
 
-- **WHEN** der Nutzer die Sync-Einstellungen erfolgreich speichert
-- **THEN** ist der gespeicherte Entwurf dieser Felder entfernt und ein Reload zeigt die gespeicherten Werte
+- **WHEN** the user successfully saves the sync settings
+- **THEN** the saved draft of these fields is removed and a reload shows the stored values
 
-#### Scenario: Verlassen leert den Entwurf
+#### Scenario: Leaving clears the draft
 
-- **WHEN** der Nutzer mit einer ungespeicherten Änderung den Einstellungsbereich verlässt
-- **THEN** ist der Entwurf verworfen und ein erneutes Öffnen zeigt die gespeicherten Werte
+- **WHEN** the user leaves the settings area with an unsaved change
+- **THEN** the draft is discarded and opening again shows the stored values
 
-#### Scenario: Autosave hinterlässt keinen veralteten Entwurf
+#### Scenario: Autosave leaves no outdated draft
 
-- **WHEN** eine Schwelle per Autosave gespeichert wurde
-- **THEN** überlebt kein älterer Schwellen-Entwurf einen Reload
+- **WHEN** a threshold was saved via autosave
+- **THEN** no older threshold draft survives a reload
 
-### Requirement: Fokus nach Navigation und Speichern
+### Requirement: Focus after navigation and saving
 
-Die App SHALL nach einer Navigation innerhalb der Einstellungen den Fokus auf die Überschrift (`h1`, `tabindex="-1"`) des neuen Screens setzen. Nach dem Speichern eines Schlägers SHALL der Fokus auf der gespeicherten Zeile liegen; nach dem Speichern der Sync-Einstellungen auf der „Gespeichert“-Zeile; nach dem Löschen auf der Rückgängig-Aktion und nach dem Rückgängigmachen auf der wiederhergestellten Zeile. Hintergrund-Renders (Auto-Sync, Modell-Download) MUST den Fokus nicht verschieben.
+After a navigation within the settings, the app SHALL set focus to the heading (`h1`, `tabindex="-1"`) of the new screen. After saving a club, focus SHALL lie on the saved row; after saving the sync settings on the „Gespeichert“ line; after deleting on the undo action and after undoing on the restored row. Background renders (auto-sync, model download) MUST not move focus.
 
-#### Scenario: Unterseite fokussiert ihre Überschrift
+#### Scenario: Subpage focuses its heading
 
-- **WHEN** der Nutzer vom Index die Gruppe Einheit und Schwelle öffnet
-- **THEN** ist `document.activeElement` die Überschrift „Einheit und Schwelle“
+- **WHEN** the user opens the group unit and threshold from the index
+- **THEN** `document.activeElement` is the heading „Einheit und Schwelle“
 
-#### Scenario: Zurück fokussiert die Index-Überschrift
+#### Scenario: Back focuses the index heading
 
-- **WHEN** der Nutzer von einer Unterseite zum Index zurückkehrt
-- **THEN** ist `document.activeElement` die Überschrift „Einstellungen“
+- **WHEN** the user returns from a subpage to the index
+- **THEN** `document.activeElement` is the heading „Einstellungen“
 
-#### Scenario: Schläger-Speichern fokussiert die Zeile
+#### Scenario: Saving a club focuses the row
 
-- **WHEN** der Nutzer einen Schläger anlegt oder bearbeitet und speichert
-- **THEN** liegt der Fokus auf dem Zeilen-Button des gespeicherten Schlägers
+- **WHEN** the user creates or edits and saves a club
+- **THEN** focus lies on the row button of the saved club
 
-### Requirement: Schwellen-Einheit in Label und Hinweis
+### Requirement: Threshold unit in label and hint
 
-Die App SHALL die absolute Toleranz weiterhin in `thresholdUnit` speichern (Semantik unverändert, `session-tolerance`). Das sichtbare Label SHALL **„Toleranz“** heißen und die Einheit ausgeschrieben nennen (z. B. „Toleranz (Meter)“, im Prozent-Modus „(%)“). Der Hinweis SHALL in einem Satz erklären, wann ein Schlag als Treffer zählt, dann die gespeicherte Einheit nennen und das auf höchstens eine Nachkommastelle gerundete Äquivalent in der aktiven Anzeige-Einheit angeben, wenn diese abweicht. Die Index-Zusammenfassung SHALL Anzeige-Einheit und Toleranz getrennt ausweisen (z. B. „Yards · Toleranz 5 m“).
+The app SHALL continue to store the absolute tolerance in `thresholdUnit` (semantics unchanged, `session-tolerance`). The visible label SHALL be named **„Toleranz“** and name the unit spelled out (e.g. „Toleranz (Meter)“, in percentage mode „(%)“). The hint SHALL explain in one sentence when a shot counts as a hit, then name the stored unit and give the equivalent in the active display unit rounded to at most one decimal place if this differs. The index summary SHALL state display unit and tolerance separately (e.g. „Yards · Toleranz 5 m“).
 
-#### Scenario: Label und Hinweis erklären die gespeicherte Einheit
+#### Scenario: Label and hint explain the stored unit
 
-- **WHEN** die Anzeige-Einheit Yards ist und Einheit und Schwelle geöffnet wird
-- **THEN** lautet das Label „Toleranz (Meter)“, und der Hinweis erklärt den Trefferbegriff, nennt Meter als gespeicherte Einheit sowie das Äquivalent in Yards (5,5 yd)
+- **WHEN** the display unit is yards and unit and threshold is opened
+- **THEN** the label reads „Toleranz (Meter)“, and the hint explains the hit concept, names meters as the stored unit as well as the equivalent in yards (5,5 yd)
 
-#### Scenario: Prozent-Modus bleibt bei Prozent
+#### Scenario: Percentage mode stays with percent
 
-- **WHEN** der Nutzer den Modus prozentual wählt
-- **THEN** lautet das Label „Toleranz (%)“, und der Hinweis nennt den Anteil der Ziel-Distanz ohne Distanz-Einheit
+- **WHEN** the user chooses the percentage mode
+- **THEN** the label reads „Toleranz (%)“, and the hint names the share of the target distance without a distance unit
 
-#### Scenario: Index trennt Anzeige-Einheit und Toleranz
+#### Scenario: Index separates display unit and tolerance
 
-- **WHEN** der Nutzer den Index mit Anzeige-Einheit Yards und absoluter Toleranz 5 m öffnet
-- **THEN** lautet die Zusammenfassung „Yards · Toleranz 5 m“
+- **WHEN** the user opens the index with display unit yards and absolute tolerance 5 m
+- **THEN** the summary reads „Yards · Toleranz 5 m“
 
-#### Scenario: Trefferbegriff wird erklärt
+#### Scenario: Hit concept is explained
 
-- **WHEN** der Nutzer die Unterseite „Einheit und Schwelle“ öffnet
-- **THEN** steht im Hinweis ein Satz, der sagt, dass ein Schlag als Treffer zählt, wenn seine Abweichung höchstens der Toleranz entspricht
+- **WHEN** the user opens the subpage „Einheit und Schwelle“
+- **THEN** the hint contains a sentence saying that a shot counts as a hit when its deviation is at most the tolerance
 
-### Requirement: Build-Stempel folgt dem gebauten Commit auch ohne Git-Metadaten
+### Requirement: Build stamp follows the built commit even without Git metadata
 
-Der Build-Stempel (`__WEDGE_BUILD__`, angezeigt als `#build-stamp`) SHALL aus folgender Rangfolge entstehen: (1) `WEDGE_BUILD_STAMP` aus der Build-Umgebung, getrimmt und unverändert als Stempel übernommen; (2) sonst `<kurzer Git-HEAD> <UTC-Build-Zeit>` aus dem Checkout; (3) sonst `unknown`. Ein leerer oder nur aus Leerzeichen bestehender `WEDGE_BUILD_STAMP` MUST wie „nicht gesetzt“ behandelt werden. Damit nennt der Footer auch in einem Container-Build, dessen Kontext kein `.git` enthält, den Commit, aus dem das Image gebaut wurde.
+The build stamp (`__WEDGE_BUILD__`, shown as `#build-stamp`) SHALL arise from the following ranking: (1) `WEDGE_BUILD_STAMP` from the build environment, trimmed and taken over unchanged as the stamp; (2) otherwise `<kurzer Git-HEAD> <UTC-Build-Zeit>` from the checkout; (3) otherwise `unknown`. An empty `WEDGE_BUILD_STAMP` or one consisting only of spaces MUST be treated as „not set“. Thus the footer names the commit from which the image was built also in a container build whose context contains no `.git`.
 
-Ein Web-Image-Build ohne Stempel MUST abbrechen, bevor `npm run build` läuft, sofern `WEDGE_ALLOW_UNSTAMPED=1` den ungestempelten Build nicht ausdrücklich erlaubt. Die Abbruchmeldung MUST `scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED` und die Folge nennen: Der Footer zeigt „Build: unknown“, das Image ist keinem Commit zuzuordnen, und veraltete precaches sind nicht mehr vom aktuellen Build zu unterscheiden. `scripts/docker-build.sh` MUST `WEDGE_ALLOW_UNSTAMPED=0` explizit exportieren, ohne git-Checkout warnen und ebenfalls abbrechen, sofern `WEDGE_ALLOW_UNSTAMPED=1` den Build nicht bewusst erlaubt. Das Stempelformat und die Anzeige im Footer („Build: <Stempel>“, ≥12 px, gedämpft, zusätzlich einmal in der Konsole) bleiben unverändert.
+A web image build without a stamp MUST abort before `npm run build` runs, unless `WEDGE_ALLOW_UNSTAMPED=1` explicitly permits the unstamped build. The abort message MUST name `scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED` and the consequence: the footer shows „Build: unknown“, the image cannot be assigned to a commit, and outdated precaches can no longer be distinguished from the current build. `scripts/docker-build.sh` MUST export `WEDGE_ALLOW_UNSTAMPED=0` explicitly, warn without a git checkout and likewise abort, unless `WEDGE_ALLOW_UNSTAMPED=1` deliberately permits the build. The stamp format and the display in the footer („Build: <Stempel>“, ≥12 px, muted, additionally once in the console) remain unchanged.
 
-#### Scenario: Build-Env gewinnt gegen den Git-Fallback
+#### Scenario: Build env wins against the Git fallback
 
-- **WHEN** der Build mit `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z"` ausgeführt wird
-- **THEN** enthält das gebaute Bundle genau diesen Stempel, und der Footer zeigt „Build: deadbeef 2026-11-28T00:00:00Z“ – auch wenn im Build-Kontext ein anderer HEAD oder gar kein `.git` vorhanden ist
+- **WHEN** the build is executed with `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z"`
+- **THEN** the built bundle contains exactly this stamp, and the footer shows „Build: deadbeef 2026-11-28T00:00:00Z“ – even if a different HEAD or no `.git` at all is present in the build context
 
-#### Scenario: Ohne Env-Wert bleibt der lokale Git-Fallback
+#### Scenario: Without an env value the local Git fallback remains
 
-- **WHEN** `npm run build` ohne `WEDGE_BUILD_STAMP` ausgeführt wird
-- **THEN** besteht der Stempel aus dem kurzen HEAD des Checkouts und der UTC-Build-Zeit
+- **WHEN** `npm run build` is executed without `WEDGE_BUILD_STAMP`
+- **THEN** the stamp consists of the short HEAD of the checkout and the UTC build time
 
-#### Scenario: Container-Build ohne Stempel wird abgelehnt
+#### Scenario: Container build without a stamp is rejected
 
-- **WHEN** ein Docker-Build ohne `WEDGE_BUILD_STAMP` und ohne `WEDGE_ALLOW_UNSTAMPED=1` läuft (Kontext ohne `.git`)
-- **THEN** bricht der Build mit Exit 1 ab, bevor `npm run build` das Bundle erzeugt, und die Meldung nennt `sh scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED=1` sowie „Build: unknown“ und die nicht mehr unterscheidbaren veralteten precaches
+- **WHEN** a Docker build runs without `WEDGE_BUILD_STAMP` and without `WEDGE_ALLOW_UNSTAMPED=1` (context without `.git`)
+- **THEN** the build aborts with exit 1 before `npm run build` produces the bundle, and the message names `sh scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED=1` as well as „Build: unknown“ and the no longer distinguishable outdated precaches
 
-#### Scenario: Container ohne Stempel und ohne Git bleibt „unknown“
+#### Scenario: Container without stamp and without git stays „unknown“
 
-- **WHEN** ein Docker-Build ohne `WEDGE_BUILD_STAMP`, aber mit `WEDGE_ALLOW_UNSTAMPED=1` läuft (Kontext ohne `.git`)
-- **THEN** bricht der Build nicht ab, warnt vor dem bewusst ungestempelten Image, und der Footer zeigt „Build: unknown <UTC-Build-Zeit>“
+- **WHEN** a Docker build runs without `WEDGE_BUILD_STAMP`, but with `WEDGE_ALLOW_UNSTAMPED=1` (context without `.git`)
+- **THEN** the build does not abort, warns about the deliberately unstamped image, and the footer shows „Build: unknown <UTC-Build-Zeit>“
 
-#### Scenario: Wrapper ohne git bricht ohne Opt-in ab
+#### Scenario: Wrapper without git aborts without opt-in
 
-- **WHEN** `sh scripts/docker-build.sh` in einem Checkout ohne git-Metadaten läuft und `WEDGE_ALLOW_UNSTAMPED` nicht 1 ist
-- **THEN** warnt das Skript, dass nicht gestempelt werden kann, und bricht ab, ohne `docker compose build` aufzurufen
+- **WHEN** `sh scripts/docker-build.sh` runs in a checkout without git metadata and `WEDGE_ALLOW_UNSTAMPED` is not 1
+- **THEN** the script warns that no stamp can be made and aborts, without calling `docker compose build`
