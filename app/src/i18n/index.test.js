@@ -47,9 +47,18 @@ describe('English-only error catalog', () => {
       const value = key.split('.').reduce((node, part) => node?.[part], errors)
       expect(typeof value, `${path} is a string`).toBe('string')
       expect(value.trim(), `${path} is not empty`).not.toBe('')
+      expect(value, `${path} has no stray placeholder`).not.toMatch(/\{\{\s*\}\}/)
       expect(i18n.getResource('de', 'translation', path), `${path} (de)`).toBe(value)
       expect(i18n.getResource('en', 'translation', path), `${path} (en)`).toBe(value)
     }
+  })
+
+  it('covers every diagnostic group the rule names', () => {
+    for (const group of ['boot', 'start', 'sync', 'export', 'form', 'voice', 'offline']) {
+      expect(Object.keys(errors[group] ?? {}), `errors.${group}`).not.toHaveLength(0)
+    }
+    expect(errors.clubNotFound).toBe('Club not found')
+    expect(errors.session.unknownState).toBe('Unknown state')
   })
 
   it('carries no German text', () => {
