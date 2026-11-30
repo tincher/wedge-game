@@ -183,7 +183,7 @@ cd app && npm test
 
 **Neue Sprache:** JSON-Katalog unter `app/src/i18n/locales/` anlegen, in `app/src/i18n/index.js` als Ressource registrieren und in `SUPPORTED_LANGUAGES` aufnehmen (Sprachauswahl und `lang`-Attribut folgen automatisch). Die E2E-Suite pinnt Deutsch über `app/e2e/helpers/lang.js`; `app/e2e/i18n.spec.js` prüft Umschaltung und Formate.
 
-**Bewusst nicht übersetzt:** Der CSV-Export bleibt englisch (einheitliches Spalten-Schema), Server-Meldungen bleiben Aufgabe des Changes `server-message-localization`, und Voice-Grammatik/Sprachmodell folgen `voice-multilingual-models`. Nutzerdaten (Clubnamen, Session-Titel, Werte) werden nie übersetzt.
+**Bewusst nicht übersetzt:** Der CSV-Export bleibt englisch (einheitliches Spalten-Schema), Server-Meldungen folgen der Request-Sprache (siehe [Server](#server)), und Voice-Grammatik/Sprachmodell folgen `voice-multilingual-models`. Nutzerdaten (Clubnamen, Session-Titel, Werte) werden nie übersetzt.
 
 ### iPhone-Offline-Test
 
@@ -211,6 +211,8 @@ varlock run -- uv run --project server uvicorn server.api:create_app --factory -
 ```
 
 Der API-Server läuft unter http://localhost:8000/. Der Health-Check ist unter `/api/health` erreichbar. Host, Port und DB-Pfad lassen sich über die in `.env.schema` deklarierten Variablen (`WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_DB_PATH`) überschreiben – als plain Umgebungsvariablen vor dem `varlock run`-Aufruf.
+
+**Sprache der Server-Meldungen:** Nutzersichtbare Fehlertexte der API (die `detail`-Felder von 401 und 404) liegen auf Deutsch und Englisch im Server-Katalog `server/src/server/messages.py`. Die Sprache kommt pro Request allein aus `Accept-Language`: Tags, die mit `en` beginnen, ergeben Englisch, alles andere – inklusive fehlendem Header – Deutsch (Default). Statuscode, Header und Antwortstruktur sind sprachunabhängig; die App sendet bei Sync, Verbindungstest (`/api/health`) und Server-Export die aktive UI-Sprache (Fallback: Browsersprache als Kurzcode). CSV-Inhalte und Dateinamen bleiben bewusst Englisch (einheitliches Spalten-Schema), und FastAPI-Standardmeldungen (422-Feldvalidierung) sind nicht Teil des Katalogs.
 
 Server-Tests:
 
