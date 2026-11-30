@@ -396,6 +396,7 @@ function wireStartButton(ctx) {
 
 /** Fills the card from the model and wires every control in one pass. */
 function initCard(el, options) {
+  const { model, clubs, unit, voiceEnabled, maxRange, starting, toleranceDefaults } = options
   const nodes = queryCardNodes(el)
   const ctx = {
     nodes,
@@ -403,14 +404,21 @@ function initCard(el, options) {
     // the user corrects the value (design: inline validation instead of
     // window.alert). An untouched tolerance is the exact settings value; its
     // input shows a rounded display, so only an edit replaces it.
-    state: { model: options.model, attempted: false, toleranceEdited: false },
-    ...options,
+    state: { model, attempted: false, toleranceEdited: false },
+    clubs,
+    unit,
+    voiceEnabled,
+    maxRange,
+    starting,
+    toleranceDefaults,
+    onSetupChange: options.onSetupChange,
+    onStartSession: options.onStartSession,
   }
 
-  appendClubOptions(nodes.clubSelect, options.clubs, options.unit)
-  fillRangeInputs(nodes, { min: options.model.rangeMin, max: options.model.rangeMax })
+  appendClubOptions(nodes.clubSelect, clubs, unit)
+  fillRangeInputs(nodes, { min: model.rangeMin, max: model.rangeMax })
   fillToleranceInput(nodes, ctx.state)
-  nodes.clubSelect.value = options.model.clubId
+  nodes.clubSelect.value = model.clubId
   syncCard(ctx)
 
   wireClubDisclosure(ctx)
