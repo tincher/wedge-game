@@ -1,4 +1,9 @@
 /**
+ * Random target distances for a session: uniformly distributed integers in an
+ * inclusive range, without modulo bias.
+ */
+
+/**
  * Returns a uniformly distributed integer in the inclusive range [min, max]
  * using crypto.getRandomValues with rejection sampling to avoid modulo bias.
  */

@@ -1,3 +1,8 @@
+/**
+ * Settings store: the single `global` record. Reads complete older records with
+ * the current defaults; every write marks the settings pending for sync.
+ */
+
 import { getDB } from '../db/database.js'
 
 const SETTINGS_ID = 'global'
@@ -14,15 +19,15 @@ function alignThresholdUnit(settings) {
   return { ...settings, thresholdUnit: unit }
 }
 
+/** A complete settings record with the app defaults. */
 export function defaultSettings() {
   return {
     id: SETTINGS_ID,
     unit: 'yd',
-    // Default failure threshold for new sessions. `thresholdMode` selects how
-    // `threshold` is interpreted: 'absolute' = distance in `thresholdUnit`,
-    // 'percent' = share of the target distance (decimals allowed). An absolute
-    // threshold is always entered in the active display unit, so
-    // `thresholdUnit` follows `unit`.
+    // Default failure threshold for new sessions. 'absolute' = distance in
+    // `thresholdUnit`, 'percent' = share of the target distance (decimals
+    // allowed). An absolute threshold is always entered in the active display
+    // unit, so `thresholdUnit` follows `unit`.
     thresholdMode: 'absolute',
     threshold: 5,
     thresholdUnit: 'yd',
@@ -40,8 +45,8 @@ export function defaultSettings() {
     // server contact.
     storageMode: 'local-first',
     retentionDays: 30,
-    // Last successful sync (persisted so the settings view can show it after a
-    // restart).
+    // Last successful sync, persisted so the settings view can show it after a
+    // restart.
     lastSyncAt: null,
     lastSyncCount: 0,
     syncStatus: 'pending',
@@ -50,30 +55,39 @@ export function defaultSettings() {
   }
 }
 
+/** The stored settings, completed with defaults and migrated once if needed. */
 export async function getSettings() {
   const db = await getDB()
   const settings = await db.get('settings', SETTINGS_ID)
-  if (settings) {
-    // Settings records written before newer fields existed are completed with
-    // the current defaults (e.g. sync fields after the server-sync change).
-    const merged = alignThresholdUnit({ ...defaultSettings(), ...settings, id: SETTINGS_ID })
-    // Older records kept the threshold in a fixed unit (metres) next to the
-    // display unit. Persist the one-time alignment, but never convert the
-    // number: the user's "5" stays "5" and now means 5 of the displayed unit.
-    if (merged.thresholdUnit !== settings.thresholdUnit) {
-      await db.put('settings', merged)
-    }
-    return merged
+  if (!settings) {
+    const created = defaultSettings()
+    await db.put('settings', created)
+    return created
   }
-  const created = defaultSettings()
-  await db.put('settings', created)
-  return created
+
+  // Records written before newer fields existed are completed with the current
+  // defaults (e.g. the sync fields after the server-sync change).
+  const merged = alignThresholdUnit({ ...defaultSettings(), ...settings, id: SETTINGS_ID })
+  // Older records kept the threshold in a fixed unit (metres) next to the
+  // display unit. Persist the one-time alignment, but never convert the number:
+  // the user's "5" stays "5" and now means 5 of the displayed unit.
+  if (merged.thresholdUnit !== settings.thresholdUnit) {
+    await db.put('settings', merged)
+  }
+  return merged
 }
 
+/** Merges `updates` into the stored settings and marks them pending. */
 export async function updateSettings(updates) {
   const db = await getDB()
-  const existing = await db.get('settings', SETTINGS_ID) ?? defaultSettings()
-  const settings = alignThresholdUnit({ ...defaultSettings(), ...existing, ...updates, id: SETTINGS_ID, syncStatus: 'pending' })
+  const existing = (await db.get('settings', SETTINGS_ID)) ?? defaultSettings()
+  const settings = alignThresholdUnit({
+    ...defaultSettings(),
+    ...existing,
+    ...updates,
+    id: SETTINGS_ID,
+    syncStatus: 'pending',
+  })
   await db.put('settings', settings)
   return settings
 }
