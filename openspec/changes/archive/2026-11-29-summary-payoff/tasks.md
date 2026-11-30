@@ -1,43 +1,43 @@
 # Tasks
 
-## Gruppe 1 — Einheiten-Wahrheit (P0)
+## Group 1 — Unit truth (P0)
 
-- [x] 1.1 `app/src/logic/units.js`: `formatDistance(value, fromUnit, toUnit, { maxFractionDigits = 1 })` mit `Intl.NumberFormat('de-DE')` (Komma, höchstens eine Stelle, kein `,0`); `displayValue` bleibt unverändert der Ganzzahl-Formatierer. `app/src/logic/units.test.js` ergänzen (5 m → „5,5 yd“, gleiche Einheit → kein zweiter Wert, 100 yd → „91,4 m“).
-- [x] 1.2 `app/src/ui/statsView.js`: Ziel/Ist je Zeile über `displayValue(shot.x, shot.unit, unit)` rendern; Meta-Zeile „Entfernungen in Yards“/„Entfernungen in Metern“ unmittelbar unter dem Kopf; Toleranzzeile „Toleranz: ±5 m · 5,5 yd“ (gleiche Einheit: „±5 yd“; Prozent: „10 % der Ziel-Distanz“).
-- [x] 1.3 `app/src/style.css`: `.stats-unit` als leise Meta-Zeile (0.8125rem, Flag Shadow); keine neue Fläche.
+- [x] 1.1 `app/src/logic/units.js`: `formatDistance(value, fromUnit, toUnit, { maxFractionDigits = 1 })` with `Intl.NumberFormat('de-DE')` (comma, at most one digit, no `,0`); `displayValue` remains unchanged as the integer formatter. Extend `app/src/logic/units.test.js` (5 m → „5,5 yd“, same unit → no second value, 100 yd → „91,4 m“).
+- [x] 1.2 `app/src/ui/statsView.js`: render target/actual per row via `displayValue(shot.x, shot.unit, unit)`; meta line „Entfernungen in Yards“/„Entfernungen in Metern“ immediately below the header; tolerance line „Toleranz: ±5 m · 5,5 yd“ (same unit: „±5 yd“; percent: „10 % der Ziel-Distanz“).
+- [x] 1.3 `app/src/style.css`: `.stats-unit` as a quiet meta line (0.8125rem, Flag Shadow); no new surface.
 
-## Gruppe 2 — Verdikt pro Schlag (P1)
+## Group 2 — Verdict per shot (P1)
 
-- [x] 2.1 `app/src/logic/stats.js`: `shotVerdict(shot, options)` exportieren — exakte Entscheidung über `isWithinTolerance`, Δ aus den angezeigten Werten, Richtung „zu weit“/„zu kurz“, Unter-1-Einheit-Dezimalfall; `computeStats` unverändert lassen. `app/src/logic/stats.test.js` ergänzen (Grenzfall 5,4/5,6 yd bei 5 m, Δ 0, Rundung).
-- [x] 2.2 `app/src/ui/statsView.js`: Spalte `#` entfernen, Kopf `Ziel · Ist · Ergebnis · Aktion`; Ergebnis-Zelle mit Marke `✓`/`×` (Sight Green/Flag Shadow als Schrift), sichtbarem Delta und Richtung, screenreader-Text „Innerhalb der Schwelle“/„Außerhalb der Schwelle“; Zeilenaktion `aria-label="Schlag <n> bearbeiten"`.
-- [x] 2.3 `app/src/style.css`: `.shot-verdict`, `.verdict-mark` (Schrift, keine Fläche), `tabular-nums`.
+- [x] 2.1 `app/src/logic/stats.js`: export `shotVerdict(shot, options)` — exact decision via `isWithinTolerance`, Δ from the displayed values, direction „zu weit“/„zu kurz“, decimal case below 1 unit; leave `computeStats` unchanged. Extend `app/src/logic/stats.test.js` (edge case 5,4/5,6 yd at 5 m, Δ 0, rounding).
+- [x] 2.2 `app/src/ui/statsView.js`: remove column `#`, header `Ziel · Ist · Ergebnis · Aktion`; result cell with mark `✓`/`×` (Sight Green/Flag Shadow as font), visible delta and direction, screen-reader text „Innerhalb der Schwelle“/„Außerhalb der Schwelle“; row action `aria-label="Schlag <n> bearbeiten"`.
+- [x] 2.3 `app/src/style.css`: `.shot-verdict`, `.verdict-mark` (font, no surface), `tabular-nums`.
 
-## Gruppe 3 — Tabelle im Design-System und Reflow (P1)
+## Group 3 — Table in the design system and reflow (P1)
 
-- [x] 3.1 `app/src/style.css`: `.shots-table` mit den `stats-table`-Metriken (0.9375rem, 10px 8px, Haarlinie, gedämpfte 500er-Köpfe); `.distance` als `nowrap`-Span; Aktionen ≥44 px mit ≥12 px Abstand.
-- [x] 3.2 `app/src/style.css`: `.shots-table-wrap { container-type: inline-size }`, Container-Query unter ~20em für die zweizeilige Zeile („Ziel → Ist“, darunter „Ergebnis + Aktion“); bei 200 % Text greift dieselbe Regel, kein px-Breakpoint.
-- [x] 3.3 `app/src/ui/statsView.js`: `table` in `.shots-table-wrap` legen und Zellen mit `<span class="distance"><span class="value">…</span> <span class="unit">…</span></span>` ausgeben.
+- [x] 3.1 `app/src/style.css`: `.shots-table` with the `stats-table` metrics (0.9375rem, 10px 8px, hairline, muted 500 heads); `.distance` as a `nowrap` span; actions ≥44 px with ≥12 px spacing.
+- [x] 3.2 `app/src/style.css`: `.shots-table-wrap { container-type: inline-size }`, container query below ~20em for the two-line row („Ziel → Ist“, below „Ergebnis + Aktion“); at 200 % text the same rule applies, no px breakpoint.
+- [x] 3.3 `app/src/ui/statsView.js`: place `table` in `.shots-table-wrap` and output cells with `<span class="distance"><span class="value">…</span> <span class="unit">…</span></span>`.
 
-## Gruppe 4 — Editor-Zustand (P1)
+## Group 4 — Editor state (P1)
 
-- [x] 4.1 `app/src/ui/statsView.js`: Editor als eigene Unterzeile `<tr class="shot-edit-row">` mit Feld (Token `input-field`, 1rem, ≥44 px), Einheiten-Suffix, Aktionen „Speichern“/„Abbrechen“/„Löschen“; Datenzeile bleibt sichtbar und höhenstabil.
-- [x] 4.2 `app/src/ui/statsView.js`: Validierung beim Speichern — leer/0/negativ/nicht numerisch: kein Callback, `role="alert"`-Meldung „Bitte eine Distanz größer als 0 eingeben.“, `aria-invalid="true"`, Fokus im Feld; gültig: `convert(value, unit, shot.unit)` und `onUpdateShot(shotId, { actualDistance })` ungerundet.
-- [x] 4.3 `app/src/style.css`: `.shot-edit-row`, `.shot-edit-input` (Night Turf, 1px, 10px Radius, 1rem, ≥44 px), gestapelte Aktionen mit ≥12 px Abstand; `.error` für die Meldung.
+- [x] 4.1 `app/src/ui/statsView.js`: editor as its own sub-row `<tr class="shot-edit-row">` with field (token `input-field`, 1rem, ≥44 px), unit suffix, actions „Speichern“/„Abbrechen“/„Löschen“; data row stays visible and height-stable.
+- [x] 4.2 `app/src/ui/statsView.js`: validation on save — empty/0/negative/non-numeric: no callback, `role="alert"` message „Bitte eine Distanz größer als 0 eingeben.“, `aria-invalid="true"`, focus in the field; valid: `convert(value, unit, shot.unit)` and `onUpdateShot(shotId, { actualDistance })` unrounded.
+- [x] 4.3 `app/src/style.css`: `.shot-edit-row`, `.shot-edit-input` (Night Turf, 1px, 10px radius, 1rem, ≥44 px), stacked actions with ≥12 px spacing; `.error` for the message.
 
-## Gruppe 5 — Sicheres Löschen mit Rückgängig (P0)
+## Group 5 — Safe deletion with undo (P0)
 
-- [x] 5.1 `app/src/repos/shotsRepo.js`: `restoreShot(shot)` (db.put des gemerkten Datensatzes, gleiche ID/`syncStatus`); `app/src/repos/repos.test.js` ergänzen (Wiederherstellen ändert keine anderen Datensätze, `synced` bleibt `synced`).
-- [x] 5.2 `app/src/ui/app.js`: `handleDeleteShotFromStats` merkt den Datensatz vor dem Löschen, hält ihn ~5 s im State, rendert die Snackbar und bietet `onUndoDeleteShot`; Undo ruft `restoreShot` + `refreshSessionShots`; Fokus nach Löschen auf „Rückgängig“, nach Undo auf der Zeilenaktion; Fenster endet beim Verlassen der Ansicht.
-- [x] 5.3 `app/src/style.css`: `.undo-snackbar` in der Zusammenfassung (bestehende Optik, `role="status"`), Undo-Button ≥44 px.
-- [x] 5.4 `app/src/ui/statsView.test.js`/`app/src/ui/app.test.js`: Ruhezeile ohne Löschaktion, Löschen aus dem Editor, Snackbar-Text, Undo-Aufruf und Fokus.
+- [x] 5.1 `app/src/repos/shotsRepo.js`: `restoreShot(shot)` (db.put of the remembered record, same ID/`syncStatus`); extend `app/src/repos/repos.test.js` (restoring changes no other records, `synced` stays `synced`).
+- [x] 5.2 `app/src/ui/app.js`: `handleDeleteShotFromStats` remembers the record before deletion, keeps it in state for ~5 s, renders the snackbar and offers `onUndoDeleteShot`; undo calls `restoreShot` + `refreshSessionShots`; focus after deletion on „Rückgängig“, after undo on the row action; the window ends when leaving the view.
+- [x] 5.3 `app/src/style.css`: `.undo-snackbar` in the summary (existing look, `role="status"`), undo button ≥44 px.
+- [x] 5.4 `app/src/ui/statsView.test.js`/`app/src/ui/app.test.js`: idle row without delete action, deletion from the editor, snackbar text, undo call and focus.
 
-## Gruppe 6 — Browser-Regression
+## Group 6 — Browser regression
 
-- [x] 6.1 `app/e2e/summary-payoff.spec.js` schreiben: Metern-Session in Yards/Metern (`seedSecurityData`), exaktes Urteil an der 5-m-Schwelle, Ruhezeilen ohne Löschen + Undo, Editor-Metrik/Validierung/Rückrechnung, 320 px und 200 % Text; Helfer `app/e2e/helpers/voiceMocks.js`, `app/e2e/helpers/settings.js`, `app/e2e/helpers/securityData.js`.
-- [x] 6.2 `cd app && npm run test:e2e` grün, inklusive `summary-payoff.spec.js` und der bestehenden `navigation-hub.spec.js`, `session-tolerance.spec.js`, `csv-export.spec.js`, `security.spec.js`, `setup-card.spec.js`.
+- [x] 6.1 Write `app/e2e/summary-payoff.spec.js`: meters session in yards/meters (`seedSecurityData`), exact verdict at the 5-m threshold, idle rows without deletion + undo, editor metric/validation/conversion, 320 px and 200 % text; helpers `app/e2e/helpers/voiceMocks.js`, `app/e2e/helpers/settings.js`, `app/e2e/helpers/securityData.js`.
+- [x] 6.2 `cd app && npm run test:e2e` green, including `summary-payoff.spec.js` and the existing `navigation-hub.spec.js`, `session-tolerance.spec.js`, `csv-export.spec.js`, `security.spec.js`, `setup-card.spec.js`.
 
-## Gruppe 7 — Verifikation
+## Group 7 — Verification
 
-- [x] 7.1 `DESIGN.md`: Schlagliste als Verdikt-Liste präzisieren (vier Spalten, Ergebnis-Anatomie, zweizeiliger Reflow, Löschen nur im Editor) — kein neues Token.
-- [x] 7.2 `openspec validate summary-payoff --strict` erfolgreich.
-- [x] 7.3 Finales Gate: `cd app && npm run build && npm test && npm run test:e2e` — Build exit 0, Vitest grün, E2E 0 failures.
+- [x] 7.1 `DESIGN.md`: refine the shot list as a verdict list (four columns, result anatomy, two-line reflow, deletion only in the editor) — no new token.
+- [x] 7.2 `openspec validate summary-payoff --strict` successful.
+- [x] 7.3 Final gate: `cd app && npm run build && npm test && npm run test:e2e` — build exit 0, Vitest green, E2E 0 failures.

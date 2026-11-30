@@ -2,173 +2,173 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Konsistente Statistik nach Bearbeitung
+### Requirement: Consistent statistics after editing
 
-Die App SHALL alle angezeigten Metriken sofort aktualisieren, wenn ein Schlag in der Übersicht geändert, gelöscht oder wiederhergestellt wird. Nach dem Löschen SHALL die Zusammenfassung den neuen Stand ohne Neuladen zeigen und eine `role="status"`-Meldung mit `aria-live="polite"` den gelöschten Schlag nennen („„Schlag 4“ gelöscht.“) und „Rückgängig“ anbieten; nach „Rückgängig“ MUST der vorherige Stand inklusive aller Kennzahlen wiederhergestellt sein.
+The app SHALL update all displayed metrics immediately when a shot is changed, deleted or restored in the overview. After deletion, the summary SHALL show the new state without a reload and a `role="status"` message with `aria-live="polite"` SHALL name the deleted shot („„Schlag 4“ gelöscht.“) and offer „Rückgängig“; after „Rückgängig“, the previous state including all key figures MUST be restored.
 
-#### Scenario: Statistik aktualisiert sich nach Korrektur
+#### Scenario: Statistics update after a correction
 
-- **WHEN** der Nutzer einen Schlag korrigiert, wodurch die Anzahl der Treffer innerhalb der Schwelle steigt
-- **THEN** zeigt die Übersicht die neuen Prozentwerte und Ø-Abweichungen ohne Neuladen an
+- **WHEN** the user corrects a shot, which increases the number of hits within the threshold
+- **THEN** the overview shows the new percentages and avg deviations without a reload
 
-#### Scenario: Löschen aktualisiert und meldet den Schlag
+#### Scenario: Deletion updates and reports the shot
 
-- **WHEN** der Nutzer einen Schlag löscht
-- **THEN** sinkt die Schlagzahl sofort um eins, die Kennzahlen werden neu berechnet, und eine Live-Region meldet „„Schlag 4“ gelöscht.“ mit der Aktion „Rückgängig“
+- **WHEN** the user deletes a shot
+- **THEN** the shot count drops by one immediately, the key figures are recalculated, and a live region reports „„Schlag 4“ gelöscht.“ with the action „Rückgängig“
 
-#### Scenario: Rückgängig stellt Kennzahlen wieder her
+#### Scenario: Undo restores the key figures
 
-- **WHEN** der Nutzer nach dem Löschen „Rückgängig“ tippt
-- **THEN** enthält die Session wieder denselben Schlag, und alle Kennzahlen entsprechen exakt dem Stand vor dem Löschen
+- **WHEN** the user taps „Rückgängig“ after deletion
+- **THEN** the session again contains the same shot, and all key figures correspond exactly to the state before deletion
 
 ## ADDED Requirements
 
-### Requirement: Ehrliche Einheiten in der Zusammenfassung
+### Requirement: Honest units in the summary
 
-Die Zusammenfassung SHALL jede Distanz in der aktiven Anzeige-Einheit (`settings.unit`) anzeigen. In der Schlagliste MUST Ziel- und Ist-Distanz aus der gespeicherten Einheit des Schlags (`shot.unit`) in die Anzeige-Einheit umgerechnet werden (über `displayValue(shot.x, shot.unit, unit)`); eine gespeicherte Magnitude MUST NOT mit einer fremden Einheit beschriftet werden. Die absolute Toleranz SHALL ihren gespeicherten Wert mit höchstens einer Nachkommastelle und der gespeicherten Einheit nennen und, wenn diese von der Anzeige-Einheit abweicht, zusätzlich das umgerechnete Äquivalent: „Toleranz: ±5 m · 5,5 yd“. Stimmen gespeicherte und aktive Einheit überein, SHALL nur ein Wert erscheinen („Toleranz: ±5 yd“). Im Prozent-Modus SHALL die Zeile „Toleranz: 10 % der Ziel-Distanz“ lauten und keine Distanz-Einheit tragen. Zahlen SHALL mit deutschem Dezimalkomma und höchstens einer Nachkommastelle formatiert werden, ohne nachgestelltes „,0“. Die aktive Anzeige-Einheit SHALL genau einmal, unmittelbar unter dem Kopf, als Meta-Zeile „Entfernungen in Yards“ bzw. „Entfernungen in Metern“ genannt werden. Fehlt der Session eine gespeicherte Schwelle (Altdaten), SHALL die Toleranzzeile „Toleranz: nicht gespeichert“ lauten und keine Zahl nennen.
+The summary SHALL show every distance in the active display unit (`settings.unit`). In the shot list, target and actual distance MUST be converted from the stored unit of the shot (`shot.unit`) into the display unit (via `displayValue(shot.x, shot.unit, unit)`); a stored magnitude MUST NOT be labeled with a foreign unit. The absolute tolerance SHALL name its stored value with at most one decimal place and the stored unit and, when the latter differs from the display unit, additionally the converted equivalent: „Toleranz: ±5 m · 5,5 yd“. If stored and active unit are the same, only one value SHALL appear („Toleranz: ±5 yd“). In percent mode, the line SHALL read „Toleranz: 10 % der Ziel-Distanz“ and carry no distance unit. Numbers SHALL be formatted with a German decimal comma and at most one decimal place, without a trailing „,0“. The active display unit SHALL be named exactly once, immediately below the header, as the meta line „Entfernungen in Yards“ or „Entfernungen in Metern“. If the session lacks a stored threshold (legacy data), the tolerance line SHALL read „Toleranz: nicht gespeichert“ and name no number.
 
-#### Scenario: In Metern gespeicherte Session in Yards
+#### Scenario: Session stored in meters, displayed in yards
 
-- **WHEN** eine Session mit Ziel 60 m, Ist 70 m und absoluter Schwelle 5 m bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** zeigt die Zeile „66 yd“ und „77 yd“, die Toleranzzeile „Toleranz: ±5 m · 5,5 yd“ und die Meta-Zeile „Entfernungen in Yards“; die Werte „60 yd“ und „70 yd“ erscheinen nirgends
+- **WHEN** a session with target 60 m, actual 70 m and absolute threshold 5 m is opened with display unit yards
+- **THEN** the row shows „66 yd“ and „77 yd“, the tolerance line „Toleranz: ±5 m · 5,5 yd“ and the meta line „Entfernungen in Yards“; the values „60 yd“ and „70 yd“ appear nowhere
 
-#### Scenario: In Yards gespeicherte Session in Metern
+#### Scenario: Session stored in yards, displayed in meters
 
-- **WHEN** eine Session mit Ziel 100 yd, Ist 95 yd und absoluter Schwelle 5 yd bei Anzeige-Einheit Meter geöffnet wird
-- **THEN** zeigt die Zeile „91 m“ und „87 m“ und die Toleranzzeile „Toleranz: ±5 yd · 4,6 m“
+- **WHEN** a session with target 100 yd, actual 95 yd and absolute threshold 5 yd is opened with display unit meters
+- **THEN** the row shows „91 m“ and „87 m“ and the tolerance line „Toleranz: ±5 yd · 4,6 m“
 
-#### Scenario: Gleiche Einheit ohne Doppelung
+#### Scenario: Same unit without duplication
 
-- **WHEN** eine in Yards gespeicherte Session mit absoluter Schwelle 5 yd bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** lautet die Toleranzzeile „Toleranz: ±5 yd“ und enthält kein zweites Äquivalent
+- **WHEN** a session stored in yards with absolute threshold 5 yd is opened with display unit yards
+- **THEN** the tolerance line reads „Toleranz: ±5 yd“ and contains no second equivalent
 
-#### Scenario: Prozentuale Schwelle nennt keine Distanz
+#### Scenario: Percentage threshold names no distance
 
-- **WHEN** eine Session mit prozentualer Schwelle 10 % geöffnet wird
-- **THEN** lautet die Toleranzzeile „Toleranz: 10 % der Ziel-Distanz“
+- **WHEN** a session with percentage threshold 10 % is opened
+- **THEN** the tolerance line reads „Toleranz: 10 % der Ziel-Distanz“
 
-#### Scenario: Altdaten ohne Schwelle erfinden keine Toleranz
+#### Scenario: Legacy data without threshold invents no tolerance
 
-- **WHEN** eine Session ohne gespeicherte Schwelle geöffnet wird
-- **THEN** lautet die Toleranzzeile „Toleranz: nicht gespeichert“ und nennt keine Zahl
+- **WHEN** a session without a stored threshold is opened
+- **THEN** the tolerance line reads „Toleranz: nicht gespeichert“ and names no number
 
-#### Scenario: Einheit bleibt an der Zahl
+#### Scenario: Unit stays with the number
 
-- **WHEN** die Schlagliste bei 320 px gerendert wird
-- **THEN** enthält jede Ziel-/Ist-Zelle Zahl und Einheit in einer Zeile, ohne Umbruch zwischen Zahl und Einheit
+- **WHEN** the shot list is rendered at 320 px
+- **THEN** every target/actual cell contains number and unit on one line, without a wrap between number and unit
 
-### Requirement: Schlag-Verdikt pro Zeile
+### Requirement: Shot verdict per row
 
-Die Schlagliste SHALL pro Schlag ein Ergebnis anzeigen und dafür die Spalte `#` NICHT mehr rendern; die Spalten SHALL `Ziel`, `Ist`, `Ergebnis` und `Aktion` heißen. Das Ergebnis SHALL aus einer Marke (`✓` für innerhalb, `×` für außerhalb), dem Betrag der Abweichung und der Richtung („zu weit“ bei Ist > Ziel, „zu kurz“ bei Ist < Ziel) bestehen, z. B. „✓ 2 yd zu kurz“ oder „× 8 yd zu weit“; die Richtungsangabe trägt das Vorzeichen, die Zahl bleibt ohne „+“/„−“. Die Entscheidung innerhalb/außerhalb MUST exakt und ungerundet nach der session-eigenen Schwelle erfolgen (`isWithinTolerance`); die gerundete Anzeige MUST NOT über das Urteil entscheiden. Die Abweichung SHALL als ganze Zahl der Anzeige-Einheit aus der Differenz der angezeigten Ziel- und Ist-Werte gebildet werden; liegt die exakte Abweichung unter 1 Anzeige-Einheit, SHALL sie mit einer Nachkommastelle erscheinen, damit ein Fehlschlag nicht als „0“ erscheint. Bei Abweichung 0 SHALL „✓ 0 yd“ ohne Richtung erscheinen. Fehlt der Session eine gespeicherte Schwelle (Altdaten), SHALL die Ergebnis-Zelle „–“ mit dem Screenreader-Text „Keine Schwelle gespeichert“ zeigen, statt ein Urteil zu erfinden. Die Marke MUST das Urteil auch als Text tragen („Innerhalb der Schwelle“ bzw. „Außerhalb der Schwelle“ für Screenreader); Farbe MUST NOT alleiniger Träger sein: Treffer in Sight-Green-Schrift, Fehlschlag in Flag Shadow, ohne zusätzliche Fläche.
+The shot list SHALL show a result per shot and therefore NOT render the column `#` any more; the columns SHALL be called `Ziel`, `Ist`, `Ergebnis` and `Aktion`. The result SHALL consist of a mark (`✓` for inside, `×` for outside), the magnitude of the deviation and the direction („zu weit“ when actual > target, „zu kurz“ when actual < target), e.g. „✓ 2 yd zu kurz“ or „× 8 yd zu weit“; the direction carries the sign, the number stays without "+"/"−". The inside/outside decision MUST be made exactly and unrounded according to the session's own threshold (`isWithinTolerance`); the rounded display MUST NOT decide the verdict. The deviation SHALL be formed as an integer of the display unit from the difference of the displayed target and actual values; if the exact deviation is below 1 display unit, it SHALL appear with one decimal place so that a miss does not appear as "0". At deviation 0, „✓ 0 yd“ SHALL appear without a direction. If the session lacks a stored threshold (legacy data), the result cell SHALL show „–“ with the screen-reader text „Keine Schwelle gespeichert“, instead of inventing a verdict. The mark MUST also carry the verdict as text („Innerhalb der Schwelle“ or „Außerhalb der Schwelle“ for screen readers); color MUST NOT be the only carrier: hits in Sight Green font, misses in Flag Shadow, without an additional surface.
 
-#### Scenario: Treffer mit Richtung
+#### Scenario: Hit with direction
 
-- **WHEN** ein Schlag Ziel 75 yd, Ist 73 yd bei absoluter Schwelle 5 yd gerendert wird
-- **THEN** zeigt die Ergebnis-Zelle „✓ 2 yd zu kurz“ in Sight-Green-Schrift und der zugängliche Text nennt „Innerhalb der Schwelle“
+- **WHEN** a shot target 75 yd, actual 73 yd is rendered with absolute threshold 5 yd
+- **THEN** the result cell shows „✓ 2 yd zu kurz“ in Sight Green font and the accessible text names „Innerhalb der Schwelle“
 
-#### Scenario: Fehlschlag mit Richtung
+#### Scenario: Miss with direction
 
-- **WHEN** ein Schlag Ziel 75 yd, Ist 83 yd bei absoluter Schwelle 5 yd gerendert wird
-- **THEN** zeigt die Ergebnis-Zelle „× 8 yd zu weit“ in Flag-Shadow-Schrift und der zugängliche Text nennt „Außerhalb der Schwelle“
+- **WHEN** a shot target 75 yd, actual 83 yd is rendered with absolute threshold 5 yd
+- **THEN** the result cell shows „× 8 yd zu weit“ in Flag Shadow font and the accessible text names „Außerhalb der Schwelle“
 
-#### Scenario: Urteil folgt dem exakten Wert, nicht der Rundung
+#### Scenario: Verdict follows the exact value, not the rounding
 
-- **WHEN** die absolute Schwelle 5 m beträgt (5,47 yd) und ein Schlag eine exakte Abweichung von 5,4 yd bzw. 5,6 yd hat
-- **THEN** gilt der erste Schlag als innerhalb und der zweite als außerhalb, obwohl die gerundete Schwelle „5 yd“ lautet
+- **WHEN** the absolute threshold is 5 m (5,47 yd) and a shot has an exact deviation of 5,4 yd or 5,6 yd respectively
+- **THEN** the first shot counts as inside and the second as outside, although the rounded threshold reads „5 yd“
 
-#### Scenario: Knapper Fehlschlag erscheint nicht als Null
+#### Scenario: A close miss does not appear as zero
 
-- **WHEN** ein Schlag bei Anzeige-Einheit Yards eine exakte Abweichung von 0,4 yd hat und außerhalb der Schwelle liegt
-- **THEN** zeigt die Ergebnis-Zelle „× 0,4 yd zu kurz“ statt „0 yd“
+- **WHEN** a shot with display unit yards has an exact deviation of 0,4 yd and lies outside the threshold
+- **THEN** the result cell shows „× 0,4 yd zu kurz“ instead of „0 yd“
 
-#### Scenario: Punktgenauer Schlag
+#### Scenario: Dead-on shot
 
-- **WHEN** Ziel- und Ist-Distanz eines Schlags identisch sind
-- **THEN** zeigt die Ergebnis-Zelle „✓ 0 yd“ ohne Richtungsangabe
+- **WHEN** the target and actual distance of a shot are identical
+- **THEN** the result cell shows „✓ 0 yd“ without a direction
 
-#### Scenario: Altdaten ohne Schwelle tragen kein Urteil
+#### Scenario: Legacy data without threshold carries no verdict
 
-- **WHEN** eine Session ohne gespeicherte Schwelle geöffnet wird
-- **THEN** zeigt die Ergebnis-Zelle „–“ und der zugängliche Text nennt „Keine Schwelle gespeichert“
+- **WHEN** a session without a stored threshold is opened
+- **THEN** the result cell shows „–“ and the accessible text names „Keine Schwelle gespeichert“
 
-### Requirement: Schlagliste folgt dem Design-System und bleibt lesbar
+### Requirement: Shot list follows the design system and stays legible
 
-Die Schlagliste SHALL dieselbe Metrik wie die Statistik-Tabelle verwenden: 0,9375 rem Schrift, Zellenpolster 10 px × 8 px, eine Haarlinie pro Zeile, gedämpfte Kopfzeilen in 500 (Flag Shadow) und `tabular-nums` für Zahlen. Jede Aktion SHALL mindestens 44 × 44 px groß sein und mindestens 12 px Abstand zur nächsten Aktion haben. Zahl und Einheit MUST in einem nicht umbrechenden Element stehen. Bei 320 px Breite und bei 200 % Textgröße MUST die Seite ohne horizontalen Überlauf bleiben (`document.scrollWidth === document.clientWidth`) und die Tabellenschrift MUST mit der Wurzel-Schriftgröße wachsen, statt durch Browser-Zoom verkleinert zu werden. Reichen die vier Spalten nicht (320 px bei normaler Schrift oder 200 % Text bei 390 px), SHALL die Zeile zweizeilig werden: „Ziel → Ist“ in der ersten Zeile, „Ergebnis“ und „Aktion“ in der zweiten.
+The shot list SHALL use the same metric as the statistics table: 0,9375 rem font, cell padding 10 px × 8 px, one hairline per row, muted header rows in 500 (Flag Shadow) and `tabular-nums` for numbers. Every action SHALL be at least 44 × 44 px in size and at least 12 px away from the next action. Number and unit MUST stand in a non-wrapping element. At 320 px width and at 200 % text size, the page MUST stay without horizontal overflow (`document.scrollWidth === document.clientWidth`) and the table font MUST grow with the root font size instead of being shrunk by browser zoom. If the four columns do not suffice (320 px at normal font or 200 % text at 390 px), the row SHALL become two lines: „Ziel → Ist“ in the first line, „Ergebnis“ and „Aktion“ in the second.
 
-#### Scenario: Metrik der Statistik-Tabelle
+#### Scenario: Metric of the statistics table
 
-- **WHEN** die Schlagliste bei 390 px gerendert wird
-- **THEN** entsprechen Schriftgröße, Zellenpolster, Zeilenlinie und Kopffarbe denen der by-Club-Tabelle
+- **WHEN** the shot list is rendered at 390 px
+- **THEN** font size, cell padding, row line and header color correspond to those of the by-club table
 
-#### Scenario: Kein Überlauf bei 320 px
+#### Scenario: No overflow at 320 px
 
-- **WHEN** die Zusammenfassung bei 320 × 568 geöffnet wird
-- **THEN** ist `document.documentElement.scrollWidth` gleich `clientWidth`, und keine Zelle bricht zwischen Zahl und Einheit um
+- **WHEN** the summary is opened at 320 × 568
+- **THEN** `document.documentElement.scrollWidth` equals `clientWidth`, and no cell wraps between number and unit
 
-#### Scenario: Kein Schrumpfen bei 200 % Text
+#### Scenario: No shrinking at 200 % text
 
-- **WHEN** die Wurzel-Schriftgröße auf 32 px gesetzt und die Zusammenfassung bei 390 px geöffnet wird
-- **THEN** ist kein horizontaler Überlauf vorhanden, und die berechnete Schriftgröße der Tabellenzellen beträgt mindestens 24 px
+- **WHEN** the root font size is set to 32 px and the summary is opened at 390 px
+- **THEN** no horizontal overflow is present, and the computed font size of the table cells is at least 24 px
 
-#### Scenario: Zweizeilige Zeile im engen Layout
+#### Scenario: Two-line row in the narrow layout
 
-- **WHEN** die Zusammenfassung bei 320 px gerendert wird
-- **THEN** stehen Ziel und Ist in der ersten Zeile sowie Ergebnis und Aktion in der zweiten Zeile jeder Schlagzeile
+- **WHEN** the summary is rendered at 320 px
+- **THEN** target and actual stand in the first line and result and action in the second line of every shot row
 
-### Requirement: Bearbeitungszustand mit validiertem Feld
+### Requirement: Edit state with a validated field
 
-Die Schlagliste SHALL das Bearbeiten als eigenen Zustand öffnen: eine Editor-Unterzeile unter der Datenzeile mit einem Eingabefeld im `input-field`-Token (Night-Turf-Fläche, 1 px Rahmen, 10 px Radius, 1 rem Schrift, mindestens 44 px hoch), einem sichtbaren Einheiten-Suffix der Anzeige-Einheit (`yd` bzw. `m`) und den Aktionen „Speichern“ (primär), „Abbrechen“ und „Löschen“, jede mindestens 44 px hoch und mindestens 12 px voneinander entfernt. Die Höhe der Datenzeile und der übrigen Zeilen MUST sich beim Öffnen des Editors nicht ändern. „Speichern“ SHALL einen Wert, der leer, 0, negativ oder nicht numerisch ist, NICHT schreiben: der Editor bleibt offen, zeigt „Bitte eine Distanz größer als 0 eingeben.“ als `role="alert"`, setzt `aria-invalid="true"` am Feld und behält den Fokus im Feld. Ein gültiger Wert SHALL aus der Anzeige-Einheit in die gespeicherte Einheit des Schlags umgerechnet und ungerundet gespeichert werden (z. B. 77 yd in einer in Metern gespeicherten Session → 70,41 m ± 0,05), die Kennzahlen aktualisieren und den Fokus auf die Aktion der Zeile setzen. „Abbrechen“ SHALL ohne Schreibvorgang zum Anzeigezustand zurückkehren und den Fokus auf die Zeilenaktion setzen.
+The shot list SHALL open editing as its own state: an editor sub-row below the data row with an input field in the `input-field` token (Night Turf surface, 1 px border, 10 px radius, 1 rem font, at least 44 px high), a visible unit suffix of the display unit (`yd` or `m`) and the actions „Speichern“ (primary), „Abbrechen“ and „Löschen“, each at least 44 px high and at least 12 px apart. The height of the data row and of the remaining rows MUST not change when the editor opens. „Speichern“ SHALL NOT write a value that is empty, 0, negative or non-numeric: the editor stays open, shows „Bitte eine Distanz größer als 0 eingeben.“ as `role="alert"`, sets `aria-invalid="true"` at the field and keeps the focus in the field. A valid value SHALL be converted from the display unit into the stored unit of the shot and stored unrounded (e.g. 77 yd in a session stored in meters → 70,41 m ± 0,05), update the key figures and set the focus to the action of the row. „Abbrechen“ SHALL return to the display state without a write and set the focus to the row action.
 
-#### Scenario: Editor nutzt das Feld-Token und bleibt in der Zeile
+#### Scenario: Editor uses the field token and stays in the row
 
-- **WHEN** der Nutzer bei 390 px „Bearbeiten“ für einen Schlag antippt
-- **THEN** ist das Feld mindestens 44 px hoch, hat eine Night-Turf-Fläche (nicht Weiß), mindestens 1 rem Schrift, zeigt das Einheiten-Suffix „yd“, und die Höhe der Datenzeile sowie der Nachbarzeilen bleibt unverändert
+- **WHEN** the user taps „Bearbeiten“ for a shot at 390 px
+- **THEN** the field is at least 44 px high, has a Night Turf surface (not white), at least 1 rem font, shows the unit suffix „yd“, and the height of the data row as well as the neighboring rows stays unchanged
 
-#### Scenario: Leerer Wert wird sichtbar abgelehnt
+#### Scenario: Empty value is visibly rejected
 
-- **WHEN** der Nutzer das Feld leert und „Speichern“ antippt
-- **THEN** erscheint „Bitte eine Distanz größer als 0 eingeben.“ als Alarm, das Feld trägt `aria-invalid="true"`, der Fokus bleibt im Feld und es wird nichts gespeichert
+- **WHEN** the user empties the field and taps „Speichern“
+- **THEN** „Bitte eine Distanz größer als 0 eingeben.“ appears as an alert, the field carries `aria-invalid="true"`, the focus stays in the field and nothing is stored
 
-#### Scenario: Null wird sichtbar abgelehnt
+#### Scenario: Zero is visibly rejected
 
-- **WHEN** der Nutzer „0“ eingibt und „Speichern“ antippt
-- **THEN** bleibt der Editor offen, zeigt dieselbe Fehlermeldung und schreibt nichts
+- **WHEN** the user enters „0“ and taps „Speichern“
+- **THEN** the editor stays open, shows the same error message and writes nothing
 
-#### Scenario: Gültiger Wert wird in die gespeicherte Einheit gerechnet
+#### Scenario: Valid value is converted into the stored unit
 
-- **WHEN** eine in Metern gespeicherte Session in Yards angezeigt wird und der Nutzer im Editor 77 eingibt und speichert
-- **THEN** enthält der gespeicherte Schlag `actualDistance` ≈ 70,41 m (Toleranz ±0,05) und die Kennzahlen sind aktualisiert
+- **WHEN** a session stored in meters is displayed in yards and the user enters 77 in the editor and saves
+- **THEN** the stored shot contains `actualDistance` ≈ 70,41 m (tolerance ±0,05) and the key figures are updated
 
-#### Scenario: Abbrechen schreibt nicht
+#### Scenario: Cancel does not write
 
-- **WHEN** der Nutzer im Editor einen anderen Wert eingibt und „Abbrechen“ antippt
-- **THEN** zeigt die Zeile wieder den gespeicherten Wert, der Datensatz ist unverändert und der Fokus liegt auf der Zeilenaktion
+- **WHEN** the user enters a different value in the editor and taps „Abbrechen“
+- **THEN** the row shows the stored value again, the record is unchanged and the focus lies on the row action
 
-### Requirement: Löschen nur im Bearbeitungszustand, mit Rückgängig
+### Requirement: Deletion only in the edit state, with undo
 
-Die Ruhezeile eines Schlags MUST NOT eine Löschaktion enthalten und SHALL genau eine Aktion tragen: eine leise, mindestens 44 × 44 px große Aktion „Bearbeiten“ mit dem zugänglichen Namen „Schlag <n> bearbeiten“ (n = Position in der Session). Löschen SHALL ausschließlich im Bearbeitungszustand angeboten werden und ohne Modal auskommen. Nach dem Löschen SHALL die bestehende Rückgängig-Snackbar (`.undo-snackbar`, `role="status"`, `aria-live="polite"`) „„Schlag <n>“ gelöscht.“ und die mindestens 44 px hohe Aktion „Rückgängig“ für etwa 5 Sekunden zeigen. „Rückgängig“ SHALL den exakten Datensatz wiederherstellen (gleiche ID, gleiche Werte, gleicher `syncStatus`) und keine anderen Datensätze verändern; der Fokus SHALL nach dem Löschen auf „Rückgängig“ und nach dem Wiederherstellen auf der Aktion der wiederhergestellten Zeile liegen. Nach Ablauf des Fensters oder beim Verlassen der Ansicht MUST die Rückgängig-Möglichkeit verschwinden. `window.confirm` MUST NOT verwendet werden.
+The idle row of a shot MUST NOT contain a delete action and SHALL carry exactly one action: a quiet, at least 44 × 44 px action „Bearbeiten“ with the accessible name „Schlag <n> bearbeiten“ (n = position in the session). Deletion SHALL be offered exclusively in the edit state and SHALL get by without a modal. After deletion, the existing undo snackbar (`.undo-snackbar`, `role="status"`, `aria-live="polite"`) SHALL show „„Schlag <n>“ gelöscht.“ and the at least 44 px high action „Rückgängig“ for about 5 seconds. „Rückgängig“ SHALL restore the exact record (same ID, same values, same `syncStatus`) and change no other records; after deletion the focus SHALL lie on „Rückgängig“ and after restoring on the action of the restored row. After the window expires or when leaving the view, the undo option MUST disappear. `window.confirm` MUST NOT be used.
 
-#### Scenario: Ruhezeile bietet nur Bearbeiten
+#### Scenario: Idle row offers only editing
 
-- **WHEN** die Zusammenfassung mit 12 Schlägen gerendert wird
-- **THEN** enthält jede Schlagzeile genau eine Aktion („Bearbeiten“, ≥44 × 44 px) und keine sichtbare Löschaktion
+- **WHEN** the summary is rendered with 12 shots
+- **THEN** every shot row contains exactly one action („Bearbeiten“, ≥44 × 44 px) and no visible delete action
 
-#### Scenario: Löschen aus dem Editor
+#### Scenario: Deletion from the editor
 
-- **WHEN** der Nutzer eine Zeile bearbeitet und im Editor „Löschen“ antippt
-- **THEN** verschwindet die Zeile, die Kennzahlen werden neu berechnet, und die Snackbar meldet „„Schlag 4“ gelöscht.“ mit „Rückgängig“, ohne Dialog
+- **WHEN** the user edits a row and taps „Löschen“ in the editor
+- **THEN** the row disappears, the key figures are recalculated, and the snackbar reports „„Schlag 4“ gelöscht.“ with „Rückgängig“, without a dialog
 
-#### Scenario: Rückgängig stellt den Datensatz exakt wieder her
+#### Scenario: Undo restores the record exactly
 
-- **WHEN** der Nutzer nach dem Löschen „Rückgängig“ antippt
-- **THEN** ist der Schlag mit derselben ID, denselben Werten und demselben `syncStatus` wieder in der Session, die Kennzahlen entsprechen dem Stand davor, und der Fokus liegt auf seiner Zeilenaktion
+- **WHEN** the user taps „Rückgängig“ after deletion
+- **THEN** the shot is back in the session with the same ID, the same values and the same `syncStatus`, the key figures correspond to the state before, and the focus lies on its row action
 
-#### Scenario: Wiederherstellen erzeugt keinen zweiten Sync
+#### Scenario: Restoring creates no second sync
 
-- **WHEN** ein bereits synchronisierter Schlag gelöscht und rückgängig gemacht wird
-- **THEN** trägt der wiederhergestellte Schlag weiterhin `syncStatus: 'synced'` und wird nicht erneut als `pending` hochgeladen
+- **WHEN** an already synced shot is deleted and undone
+- **THEN** the restored shot still carries `syncStatus: 'synced'` and is not uploaded again as `pending`
 
-#### Scenario: Rückgängig-Fenster endet
+#### Scenario: Undo window ends
 
-- **WHEN** der Nutzer die Ansicht verlässt oder das Fenster von etwa 5 Sekunden verstreicht
-- **THEN** wird keine Rückgängig-Aktion mehr angeboten und der Schlag bleibt gelöscht
+- **WHEN** the user leaves the view or the window of about 5 seconds expires
+- **THEN** no undo action is offered any more and the shot stays deleted
