@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { openSettings, openUnit, openBag, addClub } from './helpers/settings.js'
 
 async function readClubsFromIndexedDB(page) {

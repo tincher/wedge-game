@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { installVoiceMocks, startSession } from './helpers/voiceMocks.js'
 import { openSettings, openUnit, openSync, addClub } from './helpers/settings.js'
 

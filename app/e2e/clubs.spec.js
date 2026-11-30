@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { openSettings, openBag, addClub } from './helpers/settings.js'
 
 test('add-club flow says Hinzufügen, edit flow says Änderungen speichern', async ({ page }) => {

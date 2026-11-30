@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { installVoiceMocks, startSession } from './helpers/voiceMocks.js'
 import { openSettings, addClub, readStore } from './helpers/settings.js'
 import { localTimestamp, readSession, seedHistory } from './helpers/sessionData.js'

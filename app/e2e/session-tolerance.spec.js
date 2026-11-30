@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { installVoiceMocks, openSettings, addClub, startSession, openUnit } from './helpers/voiceMocks.js'
 
 // The target distance is drawn with crypto.getRandomValues. Pin it by

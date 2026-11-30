@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { openSettings, openBag, addClub, readClubRows } from './helpers/settings.js'
 
 // The bag is the phone list: assert order, targets and truncation at 390 px.

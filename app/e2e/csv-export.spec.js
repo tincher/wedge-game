@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { installVoiceMocks, openSettings, addClub, startSession, openUnit, openData } from './helpers/voiceMocks.js'
 
 const HEADER =

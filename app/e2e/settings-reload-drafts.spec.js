@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { openSettings, openUnit, openSync, readSettings } from './helpers/settings.js'
 
 // sessionStorage entry of the mirrored settings draft

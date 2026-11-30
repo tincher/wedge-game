@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 
 // Browser regression for the visible start (app-startup capability):
 // - the static boot shell is there before the first render,

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { openSettings, openVoice } from './helpers/settings.js'
 
 test('voice settings show enable toggle and Vosk model label, and persist after reload', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { openSettings } from './helpers/settings.js'
 
 // The stamp is baked in at build time: short git HEAD + UTC build time

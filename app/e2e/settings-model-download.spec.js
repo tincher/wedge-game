@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { openSettings, openVoice, addClub } from './helpers/settings.js'
 
 const MODEL_CHUNK_BYTES = 1024

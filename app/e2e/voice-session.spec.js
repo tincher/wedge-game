@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { installVoiceMocks, openSettings, addClub, enableVoice, startSession } from './helpers/voiceMocks.js'
 
 test('hands-free listening starts automatically when voice is enabled', async ({ page }) => {

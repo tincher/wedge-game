@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { openSettings, openUnit, openSync, addClub, readSettings } from './helpers/settings.js'
 
 test('settings persist after reload', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { installVoiceMocks, openSettings, addClub, startSession } from './helpers/voiceMocks.js'
 
 // Die laufende Session bietet ein Rückgängig nur für den zuletzt gespeicherten

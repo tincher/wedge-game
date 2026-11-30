@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './helpers/lang.js'
 import { installVoiceMocks, openSettings, addClub, enableVoice, startSession, openVoice } from './helpers/voiceMocks.js'
 
 test('spoken distance is recognized without a button click and saved on confirm', async ({ page }) => {
