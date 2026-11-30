@@ -15,7 +15,7 @@ const fetchMock = vi.fn()
 vi.stubGlobal('fetch', (...args) => fetchMock(...args))
 
 // Re-import after mocking so the module uses the mocks.
-const { loadAsrModel, transcribe, createStreamingRecognizer, getAsrStatus, resetAsrForTests, DEFAULT_MODEL, ASR_MODELS } = await import('./asr.js')
+const { loadAsrModel, transcribe, createStreamingRecognizer, getAsrStatus, resetAsrForTests, DEFAULT_MODEL, ASR_MODELS, MODEL_LOAD_FAILED_MESSAGE } = await import('./asr.js')
 
 function makeFakeRecognizer(resultText = 'dreiundsiebzig') {
   const listeners = { result: [], error: [], partialresult: [] }
@@ -185,6 +185,34 @@ describe('asr (vosk)', () => {
     expect(result.success).toBe(false)
     expect(getAsrStatus().state).toBe('error')
     expect(result.error).toContain('404')
+  })
+
+  it('fails a model init that never settles instead of hanging forever', async () => {
+    // A recognizer worker that cannot start (e.g. blocked by the document CSP)
+    // never posts 'load'. vosk-browser ignores 'error', so createModel() never
+    // settles – the bounded wait must surface that as an error.
+    createModelMock.mockReturnValue(new Promise(() => {}))
+    mockModelArchiveFetch()
+
+    const result = await loadAsrModel(DEFAULT_MODEL, undefined, { timeoutMs: 5 })
+
+    expect(result.success).toBe(false)
+    expect(getAsrStatus().state).toBe('error')
+    expect(result.error).toBe(MODEL_LOAD_FAILED_MESSAGE)
+  })
+
+  it('surfaces the model init failure as an actionable message, not a stack trace', async () => {
+    createModelMock.mockReturnValue(new Promise(() => {}))
+    mockModelArchiveFetch()
+
+    const result = await loadAsrModel(DEFAULT_MODEL, undefined, { timeoutMs: 5 })
+
+    // Names what happened, what the user can do, and that manual entry stays.
+    expect(result.error).toContain('Sprachmodell wurde nicht gestartet')
+    expect(result.error).toContain('neu laden')
+    expect(result.error).toContain('Zifferntastatur')
+    expect(result.error).not.toMatch(/EvalError|unsafe-eval|Content Security|at \w/)
+    expect(getAsrStatus().error).toBe(result.error)
   })
 
   it('preloads the model archive zip via fetch before createModel', async () => {

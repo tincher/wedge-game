@@ -903,4 +903,17 @@ describe('voice screen status', () => {
     const el = render({ screen: 'voice', settings: { ...baseSettings, voiceEnabled: true }, voiceStatus: { state: 'ready' } })
     expect(el.querySelector('#voice-status').textContent).toBe('Bereit')
   })
+
+  it('shows the actionable model failure on the voice screen', () => {
+    const message =
+      'Spracheingabe nicht verfügbar: Das Sprachmodell wurde nicht gestartet. Bitte die Seite neu laden; wenn das nicht hilft, die App aktualisieren. Die Zifferntastatur funktioniert weiter.'
+    const el = render({
+      screen: 'voice',
+      settings: { ...baseSettings, voiceEnabled: true },
+      voiceStatus: { state: 'error', error: message },
+    })
+    const status = el.querySelector('#voice-status')
+    expect(status.textContent).toBe(`Fehler: ${message}`)
+    expect(status.classList.contains('error')).toBe(true)
+  })
 })
