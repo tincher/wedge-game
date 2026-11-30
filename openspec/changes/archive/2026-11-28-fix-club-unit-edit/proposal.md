@@ -2,28 +2,28 @@
 
 ## Why
 
-Wird ein Schläger in einer anderen Anzeige-Einheit als seiner gespeicherten Einheit bearbeitet, zeigt das Formular gerundete umgerechnete Distanzen an. Beim Speichern landen diese Anzeige-Werte bisher unverändert in der Datenbank; ein unverändertes PW mit 100–135 yd wird so zu 91–123 yd. Das verfälscht die Trainings-Ranges still.
+When a club is edited in a display unit other than its stored unit, the form shows rounded, converted distances. On saving, these display values have so far landed unchanged in the database; an unchanged PW with 100–135 yd thus becomes 91–123 yd. That silently falsifies the training ranges.
 
 ## What Changes
 
-- Bearbeitete Schläger behalten ihre gespeicherte Einheit; geänderte Distanzen werden aus der Anzeige-Einheit zurückgerechnet.
-- Unveränderte, gerundet angezeigte Werte behalten exakt ihre gespeicherten Distanzen.
-- Neue Schläger werden weiterhin in der aktiven Anzeige-Einheit gespeichert.
-- Keine UI-Überarbeitung und keine neuen Formularfelder.
-- Playwright- und Vitest-Regressionstests decken Bearbeiten und Anlegen ab.
+- Edited clubs keep their stored unit; changed distances are converted back from the display unit.
+- Unchanged, rounded display values keep exactly their stored distances.
+- New clubs are still stored in the active display unit.
+- No UI overhaul and no new form fields.
+- Playwright and vitest regression tests cover editing and creating.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `e2e-tests`: Browser-Regression für die Anzeige- und Speichereinheit in `app/e2e/club-units.spec.js`.
+- `e2e-tests`: browser regression for the display and storage unit in `app/e2e/club-units.spec.js`.
 
 ### Modified Capabilities
 
-- `club-configuration`: Bearbeiten erhält die gespeicherte Einheit; neue Schläger verwenden weiterhin die aktive Anzeige-Einheit.
+- `club-configuration`: editing preserves the stored unit; new clubs continue to use the active display unit.
 
 ## Impact
 
-- **App:** `app/src/ui/configView.js` normalisiert die Distanzwerte beim Speichern des Formulars.
-- **Tests:** `app/src/ui/configView.test.js` und `app/e2e/club-units.spec.js`.
-- **Out of scope:** Settings-Redesign und weitere Distanz- oder Statistikpfade.
+- **App:** `app/src/ui/configView.js` normalises the distance values when saving the form.
+- **Tests:** `app/src/ui/configView.test.js` and `app/e2e/club-units.spec.js`.
+- **Out of scope:** settings redesign and further distance or statistics paths.
