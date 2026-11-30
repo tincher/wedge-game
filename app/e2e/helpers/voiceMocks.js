@@ -25,10 +25,27 @@ import { expect } from '@playwright/test'
  *
  * @param {import('@playwright/test').Page} page
  * @param {string[]} [transcripts] queue of transcripts, one per audio chunk
+ * @param {{ loadedModels?: string[], modelDownloads?: object }} [options]
+ *   loadedModels: registry keys the mock reports as downloaded (default: German).
+ *   modelDownloads: per-key simulated download plans (array of progress steps or
+ *   { fail: true }). Empty means every download succeeds with default steps.
  */
-export async function installVoiceMocks(page, transcripts = []) {
-  await page.addInitScript((queue) => {
+export const VOICE_MODEL_KEYS = {
+  de: 'vosk-model-small-de-0.15',
+  en: 'vosk-model-small-en-us-0.15',
+}
+
+export async function installVoiceMocks(page, transcripts = [], options = {}) {
+  const {
+    loadedModels = [VOICE_MODEL_KEYS.de],
+    modelDownloads = {},
+  } = options
+  await page.addInitScript(({ queue, loadedModels: mockLoadedModels, modelDownloads: mockDownloads }) => {
     window.__E2E_VOICE_MOCK__ = true
+    // The app reads these two hooks instead of the real cache/settings for
+    // model state: no model archive is ever fetched in the E2E suite.
+    window.__E2E_VOICE_MODELS__ = [...mockLoadedModels]
+    window.__E2E_MODEL_DOWNLOAD__ = mockDownloads
 
     let transcriptIndex = 0
     window.__e2eTranscribe = () => (transcriptIndex < queue.length ? queue[transcriptIndex++] : '')
@@ -147,7 +164,7 @@ export async function installVoiceMocks(page, transcripts = []) {
         window.setTimeout(() => utterance.onend?.(), 0)
       },
     }
-  }, transcripts)
+  }, { queue: transcripts, loadedModels, modelDownloads })
 }
 
 /** Opens the app and navigates to the settings (clubs) view. */
@@ -184,6 +201,6 @@ export async function startSession(page) {
   while (await page.locator('#config-back').isVisible()) {
     await page.click('#config-back')
   }
-  await page.click('text=Session starten')
+  await page.click('#start-session')
   await expect(page.locator('.numpad')).toBeVisible({ timeout: 5000 })
 }

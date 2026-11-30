@@ -1,7 +1,8 @@
 import { test, expect } from './helpers/lang.js'
 import { openSettings, openVoice } from './helpers/settings.js'
+import { VOICE_MODEL_KEYS } from './helpers/voiceMocks.js'
 
-test('voice settings show enable toggle and Vosk model label, and persist after reload', async ({ page }) => {
+test('voice settings show the enable toggle and the model list, and persist after reload', async ({ page }) => {
   await openSettings(page)
   await openVoice(page)
 
@@ -9,15 +10,23 @@ test('voice settings show enable toggle and Vosk model label, and persist after 
   await expect(page.locator('h1')).toHaveText('Spracheingabe')
   await expect(page.locator('#settings-voice-enabled')).toBeVisible()
 
-  // Model label shows the single Vosk model (no dropdown anymore)
-  await expect(page.locator('.voice-model-label')).toContainText('Vosk de (1–250)')
+  // Model list: one row per supported model, none downloaded by default.
+  await expect(page.locator('h2')).toContainText('Sprachmodelle')
+  const deRow = page.locator(`[data-voice-model="${VOICE_MODEL_KEYS.de}"]`)
+  const enRow = page.locator(`[data-voice-model="${VOICE_MODEL_KEYS.en}"]`)
+  await expect(deRow).toContainText('Deutsch')
+  await expect(enRow).toContainText('English')
+  await expect(deRow.locator('[data-voice-status]')).toHaveText('Nicht geladen')
+  await expect(enRow.locator('[data-voice-status]')).toHaveText('Nicht geladen')
+  await expect(deRow.locator('[data-voice-action="download"]')).toBeVisible()
 
   // Default: disabled
   await expect(page.locator('#settings-voice-enabled')).not.toBeChecked()
 
-  // Enable voice input – this triggers a background model load that may fail in the test browser
+  // Enabling voice does not download a model (no implicit download).
   await page.check('#settings-voice-enabled')
   await expect(page.locator('#settings-voice-enabled')).toBeChecked()
+  await expect(deRow.locator('[data-voice-status]')).toHaveText('Nicht geladen')
 
   // Wait briefly so the settings save can complete before reloading
   await page.waitForTimeout(500)

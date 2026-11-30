@@ -1,5 +1,6 @@
 import { test, expect } from './helpers/lang.js'
 import { openSettings, openVoice, addClub } from './helpers/settings.js'
+import { VOICE_MODEL_KEYS } from './helpers/voiceMocks.js'
 
 const MODEL_CHUNK_BYTES = 1024
 const MODEL_TOTAL_BYTES = 100 * 1024
@@ -59,34 +60,39 @@ async function pushProgress(page, times) {
   }
 }
 
-test('other settings stay editable while the speech model downloads', async ({ page }) => {
+function modelRow(page) {
+  return page.locator(`[data-voice-model="${VOICE_MODEL_KEYS.en}"]`)
+}
+
+test('other settings stay editable while a speech model downloads', async ({ page }) => {
   await installSlowModelDownload(page)
   await openSettings(page)
   await openVoice(page)
 
-  // Enabling voice starts the (slow) model download.
-  await page.check('#settings-voice-enabled')
-  await expect(page.locator('#voice-status')).toContainText('Wird geladen …')
+  // The download starts only from the model row's button (never on enable).
+  await modelRow(page).locator('[data-voice-action="download"]').click()
+  await expect(modelRow(page).locator('[data-voice-status]')).toContainText('Wird geladen …')
 
   // Tag the voice screen structure; progress must not replace it.
   await page.evaluate(() => {
     window.__voiceFormNode = document.querySelector('#voice-form')
     window.__voiceToggleNode = document.querySelector('#settings-voice-enabled')
+    window.__voiceRowNode = document.querySelector('[data-voice-model="vosk-model-small-en-us-0.15"]')
   })
 
   await pushProgress(page, 5)
 
-  // Only the download line reflects the download state …
-  await expect(page.locator('#voice-status')).toContainText(/Wird geladen … \d+%/)
+  // Only the download row reflects the download state …
+  await expect(modelRow(page).locator('[data-voice-status]')).toContainText(/Wird geladen … \d+ %/)
   // … the rest of the voice screen keeps its nodes and the toggle state.
   const observed = await page.evaluate(() => ({
     sameForm: document.querySelector('#voice-form') === window.__voiceFormNode,
     sameToggle: document.querySelector('#settings-voice-enabled') === window.__voiceToggleNode,
-    checked: document.querySelector('#settings-voice-enabled')?.checked,
+    sameRow: document.querySelector('[data-voice-model="vosk-model-small-en-us-0.15"]') === window.__voiceRowNode,
   }))
   expect(observed.sameForm).toBe(true)
   expect(observed.sameToggle).toBe(true)
-  expect(observed.checked).toBe(true)
+  expect(observed.sameRow).toBe(true)
 
   // The rest of the app stays usable during the download: navigate away and
   // add a club (the download progress must not block or rebuild other screens).
@@ -94,17 +100,17 @@ test('other settings stay editable while the speech model downloads', async ({ p
   await expect(page.locator('.club-list li')).toContainText('Eisen 7')
 })
 
-test('download progress updates only the voice status line', async ({ page }) => {
+test('download progress updates only the model row', async ({ page }) => {
   await installSlowModelDownload(page)
   await openSettings(page)
   await openVoice(page)
 
-  await page.check('#settings-voice-enabled')
-  await expect(page.locator('#voice-status')).toContainText('Wird geladen …')
+  await modelRow(page).locator('[data-voice-action="download"]').click()
+  await expect(modelRow(page).locator('[data-voice-status]')).toContainText('Wird geladen …')
 
   // Tag the status line and the voice screen; progress must not replace them.
   await page.evaluate(() => {
-    window.__voiceStatusNode = document.querySelector('#voice-status')
+    window.__voiceStatusNode = document.querySelector('[data-voice-model="vosk-model-small-en-us-0.15"] [data-voice-status]')
     window.__voiceFormNode = document.querySelector('#voice-form')
     window.__voiceStatusTexts = new Set()
     window.__voiceStatusTexts.add(window.__voiceStatusNode.textContent)
@@ -113,9 +119,9 @@ test('download progress updates only the voice status line', async ({ page }) =>
   await pushProgress(page, 4)
 
   const observed = await page.evaluate(() => ({
-    sameStatusNode: document.querySelector('#voice-status') === window.__voiceStatusNode,
+    sameStatusNode: document.querySelector('[data-voice-model="vosk-model-small-en-us-0.15"] [data-voice-status]') === window.__voiceStatusNode,
     sameFormNode: document.querySelector('#voice-form') === window.__voiceFormNode,
-    statusText: document.querySelector('#voice-status')?.textContent ?? '',
+    statusText: document.querySelector('[data-voice-model="vosk-model-small-en-us-0.15"] [data-voice-status]')?.textContent ?? '',
     previousTexts: [...window.__voiceStatusTexts],
   }))
 
