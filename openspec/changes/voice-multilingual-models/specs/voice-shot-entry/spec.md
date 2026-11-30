@@ -22,11 +22,11 @@ Die App SHALL eine datengetriebene Liste verfügbarer Voice-Modelle führen (zun
 #### Scenario: Frische Installation ohne Modell
 
 - **WHEN** in einer frisch installierten App noch kein Modell geladen ist und der Nutzer in einer Session das Mikrofon nutzt
-- **THEN** bleibt die Spracheingabe aktiv, die erste Erkennungs-Nutzung zeigt eine lokalisierte Fehlermeldung mit Verweis (Link) auf die Modell-Liste der Einstellungen, und es startet kein stiller Download
+- **THEN** bleibt die Spracheingabe aktiv, die erste Erkennungs-Nutzung zeigt eine Fehlermeldung (Text englisch aus dem Fehlerkatalog, unabhängig von der UI-Sprache) mit lokalisiertem Verweis (Link/Button) auf die Modell-Liste der Einstellungen, und es startet kein stiller Download
 
 ### Requirement: Modell- und Sprachwahl
 
-Die App SHALL für die Erkennung das Modell verwenden, das der aktiven UI-Sprache entspricht, sofern geladen; andernfalls SHALL sie ein beliebiges geladenes Modell verwenden (Präferenz: zuletzt geladenes). Das Zahlen-Parsing SHALL der Sprache des tatsächlich verwendeten Modells folgen, nicht der UI-Sprache. Ist kein Modell geladen, gilt das Fehlerverhalten der Modell-Liste (lokalisierte Meldung mit Link).
+Die App SHALL für die Erkennung das Modell verwenden, das der aktiven UI-Sprache entspricht, sofern geladen; andernfalls SHALL sie ein beliebiges geladenes Modell verwenden (Präferenz: zuletzt geladenes). Das Zahlen-Parsing SHALL der Sprache des tatsächlich verwendeten Modells folgen, nicht der UI-Sprache. Ist kein Modell geladen, gilt das Fehlerverhalten der Modell-Liste (englischer Fehlertext mit lokalisiertem Link).
 
 #### Scenario: UI und Modell stimmen überein
 
@@ -41,7 +41,7 @@ Die App SHALL für die Erkennung das Modell verwenden, das der aktiven UI-Sprach
 #### Scenario: Kein Modell geladen
 
 - **WHEN** die Spracheingabe aktiv ist, aber kein Modell geladen ist und der Nutzer eine Zahl sprechen will
-- **THEN** meldet die App das fehlende Modell mit Verweis auf die Einstellungen statt zu schweigen oder automatisch herunterzuladen
+- **THEN** meldet die App das fehlende Modell (englischer Fehlertext) mit lokalisiertem Verweis auf die Einstellungen statt zu schweigen oder automatisch herunterzuladen
 
 ### Requirement: Ansagesprache folgt der UI-Sprache
 
@@ -100,7 +100,7 @@ Das Laden der Modelle erfolgt ausschließlich über die Modell-Liste der Einstel
 #### Scenario: Modell kommt nicht aus dem Precache
 
 - **WHEN** die frisch installierte PWA im Flugmodus zum ersten Mal eine Session mit aktivierter Sprache öffnet und kein Modell über die Liste geladen wurde
-- **THEN** startet die Engine aus dem Precache, aber die Erkennung meldet das fehlende Modell mit Link zu den Einstellungen
+- **THEN** startet die Engine aus dem Precache, aber die Erkennung meldet das fehlende Modell (englischer Fehlertext) mit lokalisiertem Link zu den Einstellungen
 
 #### Scenario: ASR-Code kommt aus dem Precache
 

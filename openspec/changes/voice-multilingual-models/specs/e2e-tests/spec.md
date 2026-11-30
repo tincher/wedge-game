@@ -17,7 +17,7 @@ Die E2E-Suite SHALL den Zustand der Voice-Modell-Liste deterministisch ohne echt
 #### Scenario: Fehlendes Modell führt in die Einstellungen
 
 - **WHEN** kein Modell geladen ist und der Nutzer in der Session die Spracherkennung auslöst
-- **THEN** erscheint die lokalisierte Fehlermeldung mit Link, der Test navigiert per Klick in die Einstellungen zur Modell-Liste, und der simulierte Download schließt erfolgreich ab
+- **THEN** erscheint die englische Fehlermeldung mit lokalisiertem Link/Button, der Test navigiert per Klick in die Einstellungen zur Modell-Liste, und der simulierte Download schließt erfolgreich ab
 
 #### Scenario: Download blockiert den Session-Flow nicht
 
