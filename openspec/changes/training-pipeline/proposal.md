@@ -2,31 +2,31 @@
 
 ## Why
 
-Die Ziel-Ansagen sollen adaptiv werden: Distanzen, die der Nutzer häufig verfehlt, sollen öfter trainiert werden. Dafür braucht es eine reproduzierbare Trainings-Pipeline auf dem Server, die aus den synchronisierten Schlägen pro Schläger eine gewichtete Distanz-Verteilung erzeugt und sie der App zum Download bereitstellt. Die konkrete Modellklasse bleibt bewusst offen; v1 implementiert ein transparentes, gewichtetes Histogramm hinter einer austauschbaren Export-Schnittstelle.
+The target announcements should become adaptive: distances that the user frequently misses should be trained more often. That requires a reproducible training pipeline on the server that creates a weighted distance distribution per club from the synchronized shots and provides it to the app for download. The concrete model class deliberately stays open; v1 implements a transparent, weighted histogram behind an interchangeable export interface.
 
 ## What Changes
 
-- **Trainings-CLI** (`uv run train …`): liest die SQLite-Datenbank, filtert auf Modus Carry, trainiert pro Schläger (ab konfigurierbarer Mindest-Schlagzahl, Default 30)
-- **Gewichtung**: Fehlschlag = absolute Abweichung über Schwelle (Default 5 m, konfigurierbar); Gewicht einer Distanz proportional zur Fehlschlag-Häufigkeit mit Laplace-Glättung (ungespielte Distanzen behalten ein Restgewicht); zusätzlich Explorations-Mix mit uniformer Verteilung (ε, Default 0,15)
-- **Export**: JSON-Modell (Club, Einheit Meter, Schwelle, ε, Zeitpunkt, Stichprobengröße, Gewichte je Distanz) unter `server/models/<club_id>/`, plus Modell-Registry in der Datenbank (Zeiger auf das jeweils aktuelle Modell); Export über eine Format-Schnittstelle, die später auch ONNX bedienen kann
-- **ClearML optional**: wenn das Paket verfügbar und konfiguriert ist, werden Parameter, Metriken und das Modell-Artefakt geloggt; wenn nicht, läuft das Training unverändert weiter (Warnung)
-- **Server-Endpunkte**: `GET /api/model/{club_id}` (aktuelles Modell als JSON, 404 wenn keines existiert) und `GET /api/models` (Übersicht)
+- **Training CLI** (`uv run train …`): reads the SQLite database, filters on mode Carry, trains per club (from a configurable minimum shot count, default 30)
+- **Weighting**: miss = absolute deviation above threshold (default 5 m, configurable); weight of a distance proportional to the miss frequency with Laplace smoothing (unplayed distances keep a residual weight); additionally an exploration mix with uniform distribution (ε, default 0.15)
+- **Export**: JSON model (club, unit meters, threshold, ε, timestamp, sample size, weights per distance) under `server/models/<club_id>/`, plus a model registry in the database (pointer to the respective current model); export via a format interface that can later also serve ONNX
+- **ClearML optional**: if the package is available and configured, parameters, metrics and the model artifact are logged; if not, training continues unchanged (warning)
+- **Server endpoints**: `GET /api/model/{club_id}` (current model as JSON, 404 if none exists) and `GET /api/models` (overview)
 
 ## Capabilities
 
 ### New Capabilities
 
-- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+- `e2e-tests`: Playwright E2E coverage of the change (see `specs/e2e-tests/spec.md`)
 
-- `distance-model-training`: Erzeugt aus den gespeicherten Schlägen pro Schläger eine reproduzierbare, gewichtete Distanz-Verteilung (Fehlschlag-Häufigkeit) und exportiert sie als Modell-Artefakt
-- `model-distribution`: Stellt das jeweils aktuelle Modell pro Schläger per HTTP zum Download bereit
+- `distance-model-training`: Creates a reproducible, weighted distance distribution (miss frequency) per club from the stored shots and exports it as a model artifact
+- `model-distribution`: Provides the respective current model per club over HTTP for download
 
 ### Modified Capabilities
 
-Keine.
+None.
 
 ## Impact
 
-- `server/`: neues Subpackage `training/` (CLI, Datenaufbereitung, Gewichtung, Export, optionales ClearML), zwei neue API-Endpunkte, DB-Tabelle `models` (Registry), Ablage `server/models/` (gitignored)
-- Keine App-Änderungen (der Download kommt in `model-inference-app`)
-- Baut auf `server-sync` auf (Datenbasis) und `setup-project` (uv-Struktur)
+- `server/`: new subpackage `training/` (CLI, data preparation, weighting, export, optional ClearML), two new API endpoints, DB table `models` (registry), storage `server/models/` (gitignored)
+- No app changes (the download comes in `model-inference-app`)
+- Builds on `server-sync` (data basis) and `setup-project` (uv structure)

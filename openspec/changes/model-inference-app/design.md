@@ -2,36 +2,36 @@
 
 ## Context
 
-Baut auf `app-core-game` (State Machine, Ziel-Auswahl-Hook, Einheiten-Umrechnung) und `training-pipeline` (Modell-Contract: JSON mit `unit: "m"`, `weights: [{distance, weight}]`, Exploration bereits eingemischt) auf. Der Download nutzt die konfigurierte `serverUrl` (Heimnetz). Siehe proposal.md – Why.
+Builds on `app-core-game` (state machine, target selection hook, unit conversion) and `training-pipeline` (model contract: JSON with `unit: "m"`, `weights: [{distance, weight}]`, exploration already mixed in). The download uses the configured `serverUrl` (home network). See proposal.md – Why.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Ein einziger, klarer Eingriffspunkt in die Ziel-Auswahl: Modell vorhanden → gewichtet ziehen, sonst uniform random
-- Lokale Modell-Ablage mit vollständiger Transparenz (Datum, Datenlage) für den Nutzer
-- Statistisch korrektes, testbares Sampling
+- A single, clear intervention point in the target selection: model present → draw weighted, otherwise uniform random
+- Local model storage with full transparency (date, data situation) for the user
+- Statistically correct, testable sampling
 
 **Non-Goals:**
-- Inferenz von ONNX-/Baum-Modellen (der JSON-Contract bleibt; komplexere Formate wären ein späterer Change hinter derselben Lade-Schnittstelle)
-- Automatisches Modell-Update im Hintergrund (Laden bleibt bewusst manuell per Knopfdruck)
-- Clientseitiges Lernen oder Adaptieren der Gewichte
+- Inference of ONNX/tree models (the JSON contract stays; more complex formats would be a later change behind the same load interface)
+- Automatic model update in the background (loading deliberately remains manual via button)
+- Client-side learning or adapting of the weights
 
 ## Decisions
 
-1. **Sampling per Inversionsmethode über kumulierter Verteilung.** Beim Laden des Modells wird die CDF der Gewichte vorbereitet; pro Ansage: `u ~ crypto-uniform [0,1)` → Binary Search in der CDF → Distanz. O(log n) pro Ziehung, exakt gewichtstreu, mit `crypto.getRandomValues` konsistent zur bisherigen Zufallsquelle. Alternative Alias-Methode: verworfen (unnötige Optimierung bei ~100 Bins).
+1. **Sampling via the inversion method over the cumulative distribution.** When the model is loaded, the CDF of the weights is prepared; per announcement: `u ~ crypto-uniform [0,1)` → binary search in the CDF → distance. O(log n) per draw, exactly weight-faithful, with `crypto.getRandomValues` consistent with the previous random source. Alternative alias method: rejected (unnecessary optimization at ~100 bins).
 
-2. **Neuer IndexedDB-Store `models`:** `{ clubId, payload, fetchedAt }` – `payload` ist das unveränderte Server-JSON. Keine clientseitige Validierung über Pflichtfelder hinaus (`club_id`, `weights` nicht leer); ungültige Modelle werden verworfen und das alte bleibt aktiv.
+2. **New IndexedDB store `models`:** `{ clubId, payload, fetchedAt }` – `payload` is the unchanged server JSON. No client-side validation beyond mandatory fields (`club_id`, `weights` not empty); invalid models are discarded and the old one stays active.
 
-3. **Eingriffspunkt Ziel-Auswahl:** Die State Machine fragt vor jeder Ansage einen `TargetSelector` an: `selectTarget(clubId, rangeMin, rangeMax, unit)` → Zahl in Anzeige-Einheit. Implementierung: modellgestützt (Umrechnung m → Anzeige-Einheit, Rundung) oder Random-Fallback. Die Trennung hält `practice-session` stabil und macht den Strategiewechsel an einer Stelle testbar.
+3. **Intervention point target selection:** The state machine queries a `TargetSelector` before every announcement: `selectTarget(clubId, rangeMin, rangeMax, unit)` → number in display unit. Implementation: model-guided (conversion m → display unit, rounding) or random fallback. The separation keeps `practice-session` stable and makes the strategy switch testable in one place.
 
-4. **Einheiten-Brücke im Selector, nicht im Modell.** Das Modell bleibt in Metern; die Umrechnung (× 1/0,9144 für Yards) mit ganzzahliger Rundung erfolgt bei der Ansage. So bleibt der Modell-Contract einheitsstabil, egal wie der Nutzer die Anzeige umstellt.
+4. **Unit bridge in the selector, not in the model.** The model stays in meters; the conversion (× 1/0.9144 for yards) with integer rounding happens at the announcement. This keeps the model contract unit-stable, regardless of how the user changes the display.
 
-5. **Range-Konflikt nur kommentieren, nicht blockieren.** Deckt das Modell eine andere Range ab als aktuell konfiguriert (z. B. Range nachträglich geändert), zeigt die UI einen Hinweis, nutzt das Modell aber weiter – die Modell-Range ist die konsistentere Datenbasis. Der Nutzer kann durch erneutes Training/Laden auflösen.
+5. **Range conflict only commented, not blocked.** If the model covers a different range than currently configured (e.g. range changed afterwards), the UI shows a notice but keeps using the model – the model range is the more consistent data basis. The user can resolve it by retraining/loading again.
 
-6. **Fehlerbehandlung Download:** Unterscheidung 404 (fachlich: noch nichts trainiert → Hinweis) vs. Netzwerk-/Serverfehler (technisch → Fehlermeldung mit URL-Hinweis). In beiden Fällen bleibt der Bestand unverändert.
+6. **Error handling download:** Distinction 404 (functional: nothing trained yet → notice) vs. network/server error (technical → error message with URL hint). In both cases the inventory remains unchanged.
 
 ## Risks / Trade-offs
 
-- Veraltetes Modell bleibt lange aktiv → Datum und `sample_count` immer sichtbar; der Nutzer steuert die Aktualisierung selbst (Knopfdruck).
-- Statistische Tests auf "signifikant häufiger" sind flaky-anfällig → Tests prüfen mit festem Seed/ injizierter Zufallsfolge exakt und zusätzlich mit großen Stichproben gegen Toleranzbänder (χ²-ähnlich, grobe Schranken), nicht mit harten Schwellen.
-- Rundung bei der Einheiten-Umrechnung kann benachbarte Bins auf dieselbe angezeigte Zahl abbilden (m→yd) → akzeptiert; die Varianz der Ansagen bleibt praktisch erhalten.
+- Outdated model stays active for a long time → date and `sample_count` always visible; the user controls the update themselves (button).
+- Statistical tests on "significantly more often" are prone to flakiness → tests check exactly with a fixed seed / injected random sequence and additionally with large samples against tolerance bands (χ²-like, rough bounds), not with hard thresholds.
+- Rounding in the unit conversion can map neighboring bins to the same displayed number (m→yd) → accepted; the variance of the announcements remains practically preserved.

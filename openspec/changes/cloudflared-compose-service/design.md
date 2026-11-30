@@ -1,59 +1,59 @@
 ## Context
 
-Der Compose-Stack läuft im Proxmox-Gastnetz und besteht heute aus `web` (Caddy, `app/Caddyfile`, `:80`) und `server` (FastAPI). `docker ps` zeigt `0.0.0.0:8080->80/tcp`; der Tunnel läuft außerhalb des Repos. Siehe proposal.md – Why. Der varlock-Override tauscht nur den Server-Entrypoint und bleibt von diesem Change unberührt.
+The compose stack runs in the Proxmox guest network and currently consists of `web` (Caddy, `app/Caddyfile`, `:80`) and `server` (FastAPI). `docker ps` shows `0.0.0.0:8080->80/tcp`; the tunnel runs outside the repo. See proposal.md – Why. The varlock override only swaps the server entrypoint and remains untouched by this change.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Der Tunnel ist Teil desselben Compose-Modells wie die App und startet mit einem Befehl.
-- Kein Port des Stacks ist aus dem Gastnetz erreichbar; die einzige Host-Bindung ist Loopback.
-- Lokaler Dev-Betrieb und die bestehende E2E-Suite funktionieren ohne Tunnel-Token unverändert.
-- Kein Secret-Wert im Repo oder in einem Image.
+- The tunnel is part of the same compose model as the app and starts with one command.
+- No port of the stack is reachable from the guest network; the only host binding is loopback.
+- Local dev operation and the existing E2E suite work unchanged without a tunnel token.
+- No secret value in the repo or in an image.
 
 **Non-Goals:**
 
-- Cloudflare-DNS, Public-Hostname und Edge-Einstellungen (WAF, Rate-Limits, Access) – die bleiben im Dashboard.
-- Automatische Token-Rotation oder Secret-Verwaltung über varlock.
-- Ein Healthcheck für den Tunnel-Container (siehe Decisions 6).
+- Cloudflare DNS, public hostname and edge settings (WAF, rate limits, Access) – these stay in the dashboard.
+- Automatic token rotation or secret management via varlock.
+- A healthcheck for the tunnel container (see Decisions 6).
 
 ## Decisions
 
-1. **Token-basierter, remotely-managed Tunnel statt lokaler `config.yml` mit Credentials-JSON.** Der Container bekommt nur ein Token; Ingress-Regeln liegen im Cloudflare-Dashboard. *Alternative:* lokal verwalteter Tunnel mit `config.yml` + `credentials.json` im Mount – besser versionierbar, aber legt eine langlebige Credentials-Datei auf die VM und braucht einen zusätzlichen Mount. Der Token ist die kleinere Angriffsfläche und in einem Befehl rotierbar. Preis: Die Ingress-Regel (`hostname → http://web:80`) ist nicht im Repo versioniert; README dokumentiert sie als Soll-Zustand.
+1. **Token-based, remotely managed tunnel instead of a local `config.yml` with credentials JSON.** The container only receives a token; ingress rules live in the Cloudflare dashboard. *Alternative:* locally managed tunnel with `config.yml` + `credentials.json` in the mount – easier to version, but puts a long-lived credentials file on the VM and needs an additional mount. The token is the smaller attack surface and can be rotated in one command. Price: The ingress rule (`hostname → http://web:80`) is not versioned in the repo; README documents it as the target state.
 
-2. **Compose-Profil `tunnel` statt Pflicht-Variable oder Dauerbetrieb.** *Alternativen:* (a) `${WEDGE_TUNNEL_TOKEN:?}` – scheitert ohne Token und bricht damit `docker compose up -d`, die E2E-Suite und jeden lokalen Start; (b) Service immer starten – ohne Token entsteht eine Neustart-Schleife mit irreführenden Logs. Das Profil hält den Default-Start unverändert und macht den öffentlichen Betrieb zu einer bewussten, einen Flag langen Entscheidung (`docker compose --profile tunnel up -d`).
+2. **Compose profile `tunnel` instead of a mandatory variable or permanent operation.** *Alternatives:* (a) `${WEDGE_TUNNEL_TOKEN:?}` – fails without a token and thereby breaks `docker compose up -d`, the E2E suite and every local start; (b) always start the service – without a token a restart loop with misleading logs arises. The profile keeps the default start unchanged and turns public operation into a deliberate, one-flag decision (`docker compose --profile tunnel up -d`).
 
-3. **Ingress auf `http://web:80` über das Compose-Netz statt auf den Host-Port.** Der Tunnel wird nicht von der veröffentlichten Portnummer abhängig; ein Portwechsel in `WEDGE_HTTP_PORT` berührt den Tunnel nicht. Zusätzlich verschwindet die Notwendigkeit, den Port überhaupt im Gastnetz zu veröffentlichen.
+3. **Ingress to `http://web:80` via the compose network instead of the host port.** The tunnel does not become dependent on the published port number; a port change in `WEDGE_HTTP_PORT` does not affect the tunnel. In addition, the need to publish the port in the guest network at all disappears.
 
-4. **`web` bindet nur an `127.0.0.1`.** Erhält `curl http://localhost:8080/api/health` und `E2E_BASE_URL=http://localhost:8080` unverändert, entfernt aber die Erreichbarkeit aus dem Gastnetz. *Trade-off:* Direktzugriff von einem anderen Gerät im Gastnetz funktioniert nicht mehr – gewollt; für ad-hoc-Tests dient ein SSH-Port-Forward über Tailscale.
+4. **`web` binds only to `127.0.0.1`.** Keeps `curl http://localhost:8080/api/health` and `E2E_BASE_URL=http://localhost:8080` unchanged, but removes reachability from the guest network. *Trade-off:* Direct access from another device in the guest network no longer works – intended; for ad-hoc tests an SSH port forward over Tailscale serves.
 
-5. **Gepinntes `cloudflare/cloudflared`-Image, kein `latest`.** Passt zur bestehenden Konvention (`caddy:2.10-alpine`, `python:3.13-alpine`, `ghcr.io/dmno-dev/varlock:1.25.0`). Die konkrete Version wird bei der Umsetzung aus dem aktuellen stabilen Tag gewählt und im Task festgehalten.
+5. **Pinned `cloudflare/cloudflared` image, no `latest`.** Matches the existing convention (`caddy:2.10-alpine`, `python:3.13-alpine`, `ghcr.io/dmno-dev/varlock:1.25.0`). The concrete version is chosen from the current stable tag during implementation and recorded in the task.
 
-6. **Kein Healthcheck für `cloudflared`.** Das offizielle Image bringt keine verlässliche Shell-/HTTP-Tooling-Garantie mit, und `/ready` setzt einen zusätzlichen Metrics-Listener voraus. Stattdessen tragen `restart: unless-stopped`, `depends_on: web` und der Connector-Status im Cloudflare-Dashboard die Betriebssicherheit.
+6. **No healthcheck for `cloudflared`.** The official image brings no reliable shell/HTTP tooling guarantee, and `/ready` requires an additional metrics listener. Instead, `restart: unless-stopped`, `depends_on: web` and the connector status in the Cloudflare dashboard carry the operational safety.
 
-7. **Token per Umgebungsvariable an `cloudflared`, nicht per `--token`-Argument.** Ein Argument steht in der Prozessliste (`docker inspect`, `ps`) und in Compose-Logs; die Umgebungsvariable `TUNNEL_TOKEN` ist der von Cloudflare dokumentierte Weg für den Container. Falls die gepinnte Version die Variable nicht liest, fällt die Implementierung auf `--token ${WEDGE_TUNNEL_TOKEN}` zurück – dann bleibt der Eintrag in `docker inspect` als bewusste, dokumentierte Grenze.
+7. **Token via environment variable to `cloudflared`, not via `--token` argument.** An argument appears in the process list (`docker inspect`, `ps`) and in compose logs; the environment variable `TUNNEL_TOKEN` is the way documented by Cloudflare for the container. If the pinned version does not read the variable, the implementation falls back to `--token ${WEDGE_TUNNEL_TOKEN}` – then the entry in `docker inspect` remains as a deliberate, documented limit.
 
-8. **E2E prüft das Compose-Modell, nicht die Tunnel-Verbindung.** `deployment.spec.js` liest `docker compose --profile tunnel config --format json`; das ist ohne Cloudflare-Zugangsdaten deterministisch und belegt die eigentliche Zusicherung (Loopback-Bindung, Profil, kein Port, interner Ingress). Eine Live-Verbindung bliebe von externen Faktoren abhängig und wäre als Test wertlos.
+8. **E2E checks the compose model, not the tunnel connection.** `deployment.spec.js` reads `docker compose --profile tunnel config --format json`; that is deterministic without Cloudflare credentials and proves the actual assurance (loopback binding, profile, no port, internal ingress). A live connection would remain dependent on external factors and would be worthless as a test.
 
-9. **Locker interpolierter Token statt Pflicht-Interpolation (`:?`).** `cloudflare/cloudflared` basiert auf distroless (keine Shell, also kein Guard-Skript), und Compose wertet `${WEDGE_TUNNEL_TOKEN:?…}` beim Laden für **alle** Services aus, auch für inaktive Profile – der Start ohne Profil und die E2E-Suite würden daran scheitern. Der Token wird deshalb als `${WEDGE_TUNNEL_TOKEN:-}` übergeben; fehlt er, bricht cloudflared sofort mit Exit 255 und dem Usage-Fehler ab, `docker compose ps` zeigt `Restarting`. Das ist sichtbar, nennt aber – anders als eine Compose-Pflichtvariable – nicht den Variablennamen; README und dieses Design nennen die Grenze. Der spätere Wechsel auf ein lokales `config.yml` würde hier nichts verbessern.
+9. **Loosely interpolated token instead of mandatory interpolation (`:?`).** `cloudflare/cloudflared` is based on distroless (no shell, thus no guard script), and compose evaluates `${WEDGE_TUNNEL_TOKEN:?…}` on load for **all** services, also for inactive profiles – the start without profile and the E2E suite would fail on it. The token is therefore passed as `${WEDGE_TUNNEL_TOKEN:-}`; if it is missing, cloudflared aborts immediately with exit 255 and the usage error, `docker compose ps` shows `Restarting`. That is visible but – unlike a compose mandatory variable – does not name the variable name; README and this design name the limit. A later switch to a local `config.yml` would not improve anything here.
 
 ## Risks / Trade-offs
 
-- [Ingress-Regeln sind nicht im Repo versioniert] → README nennt den Soll-Zustand (`hostname → http://web:80`); ein späterer Wechsel auf eine lokale `config.yml` ist ein eigener, kleiner Change.
-- [`docker compose up -d` ohne Profil liefert keine öffentliche Erreichbarkeit] → Der Startbefehl steht in README/AGENTS.md; `docker compose ps` zeigt sofort, ob der Tunnel läuft.
-- [Loopback-Bindung bricht direkten LAN-Zugriff] → Gewollt; SSH-Port-Forward über Tailscale als dokumentierter Ausweg.
-- [Token ist für jeden mit Docker-/Root-Zugriff auf der VM lesbar] → Unvermeidbar bei einem Runtime-Secret; die VM ist ein Einzweck-Host ohne weitere Workloads.
-- [Gepinnte Tunnel-Version veraltet] → Version im Task dokumentieren; Update ist ein Ein-Zeilen-Bump plus `docker compose --profile tunnel up -d`.
+- [Ingress rules are not versioned in the repo] → README names the target state (`hostname → http://web:80`); a later switch to a local `config.yml` is its own, small change.
+- [`docker compose up -d` without profile delivers no public reachability] → The start command is in README/AGENTS.md; `docker compose ps` immediately shows whether the tunnel runs.
+- [Loopback binding breaks direct LAN access] → Intended; SSH port forward over Tailscale as documented way out.
+- [Token is readable by anyone with Docker/root access on the VM] → Unavoidable with a runtime secret; the VM is a single-purpose host without further workloads.
+- [Pinned tunnel version becomes outdated] → Document the version in the task; the update is a one-line bump plus `docker compose --profile tunnel up -d`.
 
 ## Migration Plan
 
-1. `WEDGE_TUNNEL_TOKEN` in die gitignorierte `.env` auf der VM schreiben.
+1. Write `WEDGE_TUNNEL_TOKEN` into the gitignored `.env` on the VM.
 2. `sh scripts/docker-build.sh && docker compose --profile tunnel up -d`.
-3. Prüfen: `docker compose ps` (drei Container), Cloudflare-Dashboard zeigt einen gesunden Connector, der öffentliche Hostname liefert die App.
-4. Alten host-weiten `cloudflared`-Dienst deaktivieren (`systemctl disable --now cloudflared`), damit nicht zwei Connectoren denselben Tunnel bedienen.
-5. Rollback: `docker compose --profile tunnel down`, alten Dienst wieder aktivieren; `web` und `server` laufen unverändert weiter.
+3. Check: `docker compose ps` (three containers), the Cloudflare dashboard shows a healthy connector, the public hostname serves the app.
+4. Disable the old host-wide `cloudflared` service (`systemctl disable --now cloudflared`), so that two connectors do not serve the same tunnel.
+5. Rollback: `docker compose --profile tunnel down`, re-enable the old service; `web` and `server` continue running unchanged.
 
 ## Open Questions
 
-- Konkreter Public-Hostname und Pfad-Regeln im Dashboard – ändern die Specs nicht.
-- Gepinnter `cloudflared`-Tag bei der Umsetzung: `2026.11.2` (aktueller stabiler Tag am 2026-11-29). Update ist ein Ein-Zeilen-Bump plus `docker compose --profile tunnel up -d`.
+- Concrete public hostname and path rules in the dashboard – do not change the specs.
+- Pinned `cloudflared` tag at implementation: `2026.11.2` (current stable tag on 2026-11-29). Update is a one-line bump plus `docker compose --profile tunnel up -d`.

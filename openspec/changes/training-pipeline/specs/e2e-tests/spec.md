@@ -2,22 +2,22 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Test deckt den Trainings- → Modell-Download-Pfad ab
+### Requirement: E2E test covers the training → model download path
 
-Da die Trainings-Pipeline serverseitig läuft (pytest deckt CLI/Gewichtung/Endpunkte ab), SHALL ein Playwright-E2E-Test (`app/e2e/training-pipeline.spec.js`) den kompletten Pfad im Browser gegen einen leichtgewichtigen, lokal im Test gestarteten HTTP-Stub verifizieren: Training artefakt wird als Modell-JSON ausgeliefert, die App lädt es über `GET /api/model/<club_id>` und spielt eine Session mit modellgestützten Ansagen. Der Stub ersetzt den echten Server (`page.route` auf `**/api/model/**`), das Training selbst bleibt pytest-seitig.
+Since the training pipeline runs server-side (pytest covers CLI/weighting/endpoints), a Playwright E2E test (`app/e2e/training-pipeline.spec.js`) SHALL verify the complete path in the browser against a lightweight HTTP stub started locally in the test: the training artifact is served as model JSON, the app loads it via `GET /api/model/<club_id>` and plays a session with model-guided announcements. The stub replaces the real server (`page.route` on `**/api/model/**`), the training itself remains on the pytest side.
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `training-pipeline.spec.js`
+#### Scenario: All E2E tests run green
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `training-pipeline.spec.js`
 
-#### Scenario: Vom Training zum Modell in der App
-- **WHEN** ein Modell-JSON (wie vom `uv run train`-Export erzeugt: `club_id`, `unit: "m"`, `weights`, `generated_at`, `sample_count`) über `page.route('**/api/model/<club_id>')` ausgeliefert wird, die App das Modell im Setup lädt und eine Session startet
-- **THEN** erscheinen die Ziel-Ansagen gemäß den Modell-Gewichten (bei eindeutigem Maximalgewicht deterministisch dieser Wert), das Modell ist lokal gecacht
+#### Scenario: From training to the model in the app
+- **WHEN** a model JSON (as created by the `uv run train` export: `club_id`, `unit: "m"`, `weights`, `generated_at`, `sample_count`) is served via `page.route('**/api/model/<club_id>')`, the app loads the model in setup and starts a session
+- **THEN** the target announcements appear according to the model weights (with a unique maximum weight deterministically this value), the model is cached locally
 
-#### Scenario: Modell-Übersicht im Setup
-- **WHEN** `GET /api/models` eine Liste mit Einträgen antwortet
-- **THEN** zeigt die Modell-Statusanzeige die bekannten Schläger mit Erzeugungsdatum an
+#### Scenario: Model overview in setup
+- **WHEN** `GET /api/models` answers with a list of entries
+- **THEN** the model status display shows the known clubs with generation date
 
-#### Scenario: 404 ohne trainiertes Modell
-- **WHEN** `GET /api/model/<club_id>` 404 liefert
-- **THEN** bleibt die Ziel-Auswahl uniform random in der konfigurierten Range; die App zeichnet weiterhin normal auf
+#### Scenario: 404 without trained model
+- **WHEN** `GET /api/model/<club_id>` returns 404
+- **THEN** the target selection remains uniform random in the configured range; the app keeps recording normally

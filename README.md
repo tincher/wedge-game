@@ -1,127 +1,127 @@
 # Wedge Game
 
-Offline-first Golf-Distanztraining für das iPhone, mit Spracheingabe, optionaler Synchronisation auf einen eigenen Server und später ML-gestützten Ziel-Ansagen.
+Offline-first golf distance training for the iPhone, with voice input, optional synchronization to your own server and later ML-guided target announcements.
 
-Das Projekt ist als Monorepo aufgebaut:
+The project is built as a monorepo:
 
-- `app/` – Progressive Web App (PWA) mit Vite (Vanilla-JS)
-- `server/` – FastAPI-Backend und Trainings-Pipeline (Python via uv)
+- `app/` – Progressive Web App (PWA) with Vite (vanilla JS)
+- `server/` – FastAPI backend and training pipeline (Python via uv)
 
-## Voraussetzungen
+## Prerequisites
 
 - Node.js ≥ 20
-- [uv](https://docs.astral.sh/uv/) (Python-Package-Manager)
-- [varlock](https://varlock.dev) als Standalone-Binary (keine npm-/Python-Abhängigkeit) – für Server, Tests und den optionalen Docker-varlock-Modus:
+- [uv](https://docs.astral.sh/uv/) (Python package manager)
+- [varlock](https://varlock.dev) as a standalone binary (no npm/Python dependency) – for the server, tests and the optional Docker varlock mode:
 
   ```bash
   curl -sSfL https://varlock.dev/install.sh | sh
-  # alternativ: brew install dmno-dev/tap/varlock
+  # alternative: brew install dmno-dev/tap/varlock
   ```
 
-- Docker mit Compose v2 (nur für das Deployment, siehe unten)
+- Docker with Compose v2 (only for deployment, see below)
 
-## Konfiguration (varlock)
+## Configuration (varlock)
 
-Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) – mit Typ, Default und Beschreibung, aber ohne geheime Werte. Diese Datei ist die Konfigurations-Oberfläche für Menschen, Tools und AI-Agents; neue Variablen werden dort deklariert, bevor Code sie liest.
+All project variables live in the committed [`.env.schema`](.env.schema) – with type, default and description, but without secret values. This file is the configuration surface for humans, tools and AI agents; new variables are declared there before code reads them.
 
-- **Server und Tests immer über `varlock run --` starten.** Das Präfix löst die Konfiguration auf, validiert sie und injiziert alle Variablen als plain Umgebungsvariablen. Ohne Präfix scheitert der Start mit einer klaren varlock-Meldung statt mit stillen Defaults. Server-/Test-Kommandos laufen aus dem Repo-Root; varlock findet das Schema dort, und relative Pfade wie der `WEDGE_DB_PATH`-Default (`server/data/wedge.db`) werden relativ zum Repo-Root aufgelöst.
-- **Lokale Overrides** gehören in die gitignored `.env.local`. Im Dev-Workflow auf dem Host sensible Werte dort niemals im Klartext ablegen, sondern verschlüsseln:
+- **Always start the server and tests via `varlock run --`.** The prefix resolves the configuration, validates it and injects all variables as plain environment variables. Without the prefix, startup fails with a clear varlock message instead of silent defaults. Server/test commands run from the repo root; varlock finds the schema there, and relative paths such as the `WEDGE_DB_PATH` default (`server/data/wedge.db`) are resolved relative to the repo root.
+- **Local overrides** belong in the gitignored `.env.local`. In the dev workflow on the host, never store sensitive values there in plaintext; encrypt them:
 
   ```bash
   varlock encrypt --file .env.local
   ```
 
-  Die Datei enthält danach nur noch `varlock("local:…")`-Referenzen; Klartext-Secret-Dateien existieren nicht.
+  Afterwards the file contains only `varlock("local:…")` references; plaintext secret files do not exist.
 
-  Für Docker gilt das **nicht**: Container haben kein Verschlüsselungs-Backend, deshalb enthält die in den Container gemountete `.env.local` plaintext-Werte (gitignored, read-only). Details unter „Deployment (Docker Compose)“.
+  This does **not** apply to Docker: containers have no encryption backend, so the `.env.local` mounted into the container contains plaintext values (gitignored, read-only). Details under "Deployment (Docker Compose)".
 
-- **Generiertes Env-Modul:** `server/src/server/env.py` wird bei jedem `varlock load`/`varlock run` aus dem Schema erzeugt und ist mitcommittet. Schema-Änderungen immer zusammen mit dem regenerierten Modul committen.
-- **Leak-Schutz als Pre-Commit-Hook** blockiert Commits, die einen aufgelösten `@sensitive`-Wert im Klartext enthalten. Der Hook ist versioniert (`scripts/git-hooks/pre-commit`) und wird ins gemeinsame Git-Verzeichnis installiert; er gilt damit für master und alle Worktrees:
+- **Generated env module:** `server/src/server/env.py` is generated from the schema on every `varlock load`/`varlock run` and is committed. Always commit schema changes together with the regenerated module.
+- **Leak protection as a pre-commit hook** blocks commits that contain a resolved `@sensitive` value in plaintext. The hook is versioned (`scripts/git-hooks/pre-commit`) and is installed into the shared Git directory; it therefore applies to master and all worktrees:
 
   ```bash
   sh scripts/install-hooks.sh
   ```
 
-  Fehlt varlock oder verweigert die Umgebung (z. B. nono-Sandbox) die Ausführung, probiert der Hook automatisch eine erlaubte Kopie unter `~/.cache/varlock/bin` inklusive `XDG_CONFIG_HOME` und blockiert andernfalls mit Remediation. Bewusster Einzelfall: `WEDGE_SKIP_LEAK_SCAN=1 git commit …` überspringt den Scan mit lauter Warnung.
+  If varlock is missing or the environment (e.g. the nono sandbox) refuses to execute it, the hook automatically tries an allowed copy under `~/.cache/varlock/bin` including `XDG_CONFIG_HOME` and otherwise blocks with remediation. Deliberate one-off: `WEDGE_SKIP_LEAK_SCAN=1 git commit …` skips the scan with a loud warning.
 
-- **Agent-Skill:** Der Varlock-Skill für OpenCode liegt unter [`.opencode/skills/varlock/SKILL.md`](.opencode/skills/varlock/SKILL.md) und bringt Schema-Checkliste, CLI-Nutzung und `--agent`-Flags mit.
+- **Agent skill:** The varlock skill for OpenCode lives at [`.opencode/skills/varlock/SKILL.md`](.opencode/skills/varlock/SKILL.md) and includes a schema checklist, CLI usage and `--agent` flags.
 
-## Funktionen
+## Features
 
-- **Training:** Session mit Schläger, Distanz-Range, Modus Carry/Total und Fehlschlag-Schwelle; zufällige Ziel-Distanz per Sprachansage, Erfassung per Sprache oder Numpad, 3-Sekunden-Korrekturfenster und Session-Zusammenfassung mit Trefferquote und Ø-Abweichung (gesamt und pro Schläger). „Beenden“ steht in jedem Zustand im Session-Kopf, getrennt von der primären Aktion; Schläge lassen sich in der Zusammenfassung nachträglich bearbeiten oder löschen.
-- **Verlauf:** Die Sessions-Liste ist der Hub mit Kennzahlenzeile („Sessions“, „Schläge“, „Innerhalb Schwelle“ – nur abgeschlossene Sessions, jeder Schlag gegen die Schwelle seiner eigenen Session), Einstellungen als sekundäre Fußaktion und einem Zurück-Chevron zum Setup. Offene Sessions, deren letzte Aktivität mehr als 24 Stunden zurückliegt, werden beim Start und beim Öffnen des Verlaufs lokal geschlossen; ein bereits als offen synchronisiertes Session-Ende reicht der nächste Sync per Session-Upsert nach.
-- **Spracheingabe:** Deutsches Vosk-Modell läuft on-device über WebAssembly; das Modell wird einmal geladen, vom Service Worker vorgehalten und funktioniert danach offline. Audio verlässt das Gerät nicht.
-- **Einstellungen:** Index mit fünf Gruppen (Schläger, Einheit und Schwelle, Spracheingabe, Daten, Sync), je eine Unterseite mit Wert-Zusammenfassung; Einheit, Schwelle und Sprache speichern per Autosave, Sync nur explizit, Schläger mit sichtbarem Bearbeiten-Modus und Löschen samt Rückgängig.
-- **Sync (optional, standardmäßig aus):** Auto-Sync beim App-Öffnen und am Session-Ende, manueller Sync, Verbindungstest, Keep-and-Mark und zwei Speichermodi mit Aufbewahrungsfrist. Die App bleibt ohne Sync vollständig lokal.
-- **CSV-Export:** Einzelne Session in der Zusammenfassung oder alle lokal gespeicherten Sessions in den Einstellungen – vollständig offline, ein einheitliches 16-Spalten-Schema. Zusätzlich kann die App den Server-Bestand exportieren.
-- **Offline-first PWA:** App-Shell und Sprachmodell werden precached; alle Trainingsfunktionen laufen nach dem ersten Laden auch im Flugmodus.
+- **Training:** Session with club, distance range, Carry/Total mode and miss threshold; random target distance via voice announcement, capture by voice or numpad, a 3-second correction window and a session summary with hit rate and Ø deviation (overall and per club). „Beenden“ is available in every state in the session header, separate from the primary action; shots can be edited or deleted afterwards in the summary.
+- **History:** The sessions list is the hub with a metrics row („Sessions“, „Schläge“, „Innerhalb Schwelle“ – completed sessions only, each shot against the threshold of its own session), settings as a secondary footer action and a back chevron to setup. Open sessions whose last activity is more than 24 hours in the past are closed locally on app start and when the history is opened; a session end that was already synced as open is delivered by the next sync via session upsert.
+- **Voice input:** German Vosk model runs on-device via WebAssembly; the model is loaded once, kept by the service worker and works offline afterwards. Audio never leaves the device.
+- **Settings:** Index with five groups (clubs, unit and threshold, voice input, data, sync), each a subpage with a value summary; unit, threshold and language save via autosave, sync only explicitly, clubs with a visible edit mode and delete including undo.
+- **Sync (optional, off by default):** auto-sync on app open and at session end, manual sync, connection test, keep-and-mark and two storage modes with a retention period. Without sync the app remains fully local.
+- **CSV export:** A single session in the summary or all locally stored sessions in settings – fully offline, one uniform 16-column schema. In addition, the app can export the server inventory.
+- **Offline-first PWA:** App shell and voice model are precached; all training features keep working in airplane mode after the first load.
 
-## Bedienung
+## Usage
 
-### Navigation und URLs
+### Navigation and URLs
 
-Jeder Screen hat eine eigene URL. Geroutet wird über das Fragment, damit die App-Shell unter `/` precacht bleibt und Deep-Links auch offline ohne Server-Rewrite funktionieren.
+Each screen has its own URL. Routing uses the fragment so that the app shell stays precached under `/` and deep links work offline without a server rewrite.
 
 | Screen | URL |
 | --- | --- |
 | Setup | `/` |
-| Sessions-Liste | `#/sessions` |
-| Laufende Session | `#/session/<id>` |
-| Zusammenfassung | `#/statistik/<id>` |
-| Einstellungen | `#/einstellungen` |
-| Einstellungs-Unterseiten | `#/einstellungen/<slug>` (`schlaeger`, `einheit`, `sprache`, `daten`, `sync`) |
+| Sessions list | `#/sessions` |
+| Running session | `#/session/<id>` |
+| Summary | `#/statistik/<id>` |
+| Settings | `#/einstellungen` |
+| Settings subpages | `#/einstellungen/<slug>` (`schlaeger`, `einheit`, `sprache`, `daten`, `sync`) |
 
-Browser Back/Forward stellen den vorherigen Screen samt URL wieder her; Back auf `/` verlässt die App. Reload und Deep-Link öffnen direkt den Ziel-Screen – auch offline: Einstellungen aus dem Entwurf, Session und Statistik aus IndexedDB; eine beendete oder automatisch geschlossene Session leitet auf ihre Zusammenfassung um, eine laufende wird fortgesetzt. In-App-Zurück (`#config-back`, `#back-to-setup`, `#stats-back`) geht einen vorhandenen Verlaufseintrag zurück und stapelt keinen neuen; auf einem Deep-Link ersetzt es den Eintrag durch das sinnvolle Ziel. Der Einstellungs-Index kehrt zu seinem Ursprung zurück (Setup, Sessions-Liste oder Zusammenfassung).
+Browser back/forward restore the previous screen including its URL; back on `/` leaves the app. Reload and deep link open the target screen directly – also offline: settings from the draft, session and statistics from IndexedDB; an ended or automatically closed session redirects to its summary, a running one is resumed. In-app back (`#config-back`, `#back-to-setup`, `#stats-back`) goes back one existing history entry and does not stack a new one; on a deep link it replaces the entry with the sensible target. The settings index returns to its origin (setup, sessions list or summary).
 
-### Einstellungen
+### Settings
 
-Die Einstellungen sind über den Button im Session-Setup, in der Sessions-Liste und in der Statistik erreichbar und öffnen als Index fünf Gruppenzeilen mit Wert-Zusammenfassung: **Schläger**, **Einheit und Schwelle**, **Spracheingabe**, **Daten** und **Sync**. Jede Zeile führt zu ihrer Unterseite; Zurück geht zum Index, aus dem Index zum Ausgangspunkt. Der Index hat keinen Speichern-Button.
+The settings are reachable via the button in session setup, in the sessions list and in the statistics, and open as an index with five group rows and a value summary: **Schläger**, **Einheit und Schwelle**, **Spracheingabe**, **Daten** and **Sync**. Each row leads to its subpage; back goes to the index, from the index to the starting point. The index has no save button.
 
-**Autosave.** Einheit, Fehlschlag-Schwelle und Spracheingabe speichern nach kurzer Eingabepause automatisch; eine „Gespeichert“-Zeile bestätigt es. Eine ungültige Schwelle bleibt im Feld stehen und blockiert nur ihr eigenes Speichern. **Sync** speichert weiterhin nur über seinen Speichern-Button; ein ungespeicherter Sync-Entwurf ist auf der Unterseite und in der Index-Zeile markiert. Nicht gespeicherte Entwürfe überleben Neu-Renders, Reloads und iOS-Tab-Restores; das Sync-Secret wird nie persistiert. Unten im Index steht der Build-Stempel.
+**Autosave.** Unit, miss threshold and voice input save automatically after a short input pause; a „Gespeichert“ row confirms it. An invalid threshold stays in the field and blocks only its own saving. **Sync** still saves only via its save button; an unsaved sync draft is marked on the subpage and in the index row. Unsaved drafts survive re-renders, reloads and iOS tab restores; the sync secret is never persisted. The build stamp sits at the bottom of the index.
 
-**Schläger.** `+ Hinzufügen` öffnet das Formular „Schläger hinzufügen“ mit der Aktion „Hinzufügen“. Ein Tippen auf eine Zeile öffnet den sichtbaren Bearbeiten-Modus „Schläger bearbeiten – <Name>“ mit „Abbrechen“ und „Änderungen speichern“; die Distanz wird in der Einheit gespeichert, in der sie eingegeben wurde. Löschen ist eine ruhige Zeilenaktion mit Bestätigung (Escape bricht ab) und einer Rückgängig-Snackbar, die den Schläger samt Historie wiederherstellt.
+**Schläger.** `+ Hinzufügen` opens the form „Schläger hinzufügen“ with the action „Hinzufügen“. Tapping a row opens the visible edit mode „Schläger bearbeiten – <Name>“ with „Abbrechen“ and „Änderungen speichern“; the distance is stored in the unit in which it was entered. Delete is a quiet row action with confirmation (Escape cancels) and an undo snackbar that restores the club including its history.
 
-**Anzeige-Einheit.** Yards oder Meter. Gespeicherte Werte bleiben in ihrer Eingabeeinheit erhalten; umgerechnet wird nur für die Anzeige (1 Yard = 0,9144 m, gerundet auf ganze Zahlen).
+**Anzeige-Einheit.** Yards or meters. Stored values keep their input unit; conversion happens only for display (1 yard = 0.9144 m, rounded to whole numbers).
 
-**Fehlschlag-Schwelle.** Default für neue Sessions, bestehend aus Modus und Wert:
+**Fehlschlag-Schwelle.** Default for new sessions, consisting of mode and value:
 
-- `Absolut (Distanz)` erwartet eine ganze Zahl größer als 0 (Default 5 m; die Schwelle hat eine eigene Einheit und wird beim Session-Start exakt in die Session-Einheit umgerechnet).
-- `Prozentual vom Ziel` erlaubt Dezimalwerte größer als 0, z. B. `7.5` für 7,5 % der Ziel-Distanz.
+- `Absolut (Distanz)` expects an integer greater than 0 (default 5 m; the threshold has its own unit and is converted exactly into the session unit at session start).
+- `Prozentual vom Ziel` allows decimal values greater than 0, e.g. `7.5` for 7.5 % of the target distance.
 
-Ungültige Werte zeigen eine Fehlermeldung und blockieren das Speichern. Das Session-Setup befüllt Modus und Wert vor und erlaubt pro Session eine Abweichung; die Session speichert ihre Schwelle dauerhaft, spätere Änderungen der Einstellungen wirken nur auf neue Sessions.
+Invalid values show an error message and block saving. Session setup pre-fills mode and value and allows a deviation per session; the session stores its threshold permanently, later changes to the settings only affect new sessions.
 
-**Spracheingabe.** Der Schalter **Sprachmodell laden** lädt das Modell `Vosk de (1–250)` einmalig über `/models/`; danach liegt es im Service-Worker-Cache und die Erkennung funktioniert offline. Die Statuszeile zeigt `Wird geladen … n %`, `Bereit`, `Nicht geladen`, `Deaktiviert` oder einen Fehler. Der Download läuft im Hintergrund und aktualisiert nur diese Zeile – die übrigen Einstellungen bleiben bedienbar. Fehlt das Modell und ist der Server nicht erreichbar, nennt die App den Ausweg: die App einmal im Heimnetz öffnen, damit das Modell geladen wird.
+**Spracheingabe.** The **Sprachmodell laden** switch loads the model `Vosk de (1–250)` once via `/models/`; afterwards it is in the service-worker cache and recognition works offline. The status line shows `Wird geladen … n %`, `Bereit`, `Nicht geladen`, `Deaktiviert` or an error. The download runs in the background and updates only this line – the other settings remain usable. If the model is missing and the server is unreachable, the app names the way out: open the app once on the home network so that the model is loaded.
 
-**Build-Stempel.** Unten in den Einstellungen steht `Build: <kurzer Git-HEAD> <UTC-Build-Zeit>` (`#build-stamp`), dieselbe Angabe erscheint beim Start in der Konsole (`[wedge] build …`). Damit lässt sich prüfen, ob das Gerät wirklich den zuletzt deployten Stand ausführt.
+**Build stamp.** At the bottom of the settings it says `Build: <short Git HEAD> <UTC build time>` (`#build-stamp`), the same value appears at startup in the console (`[wedge] build …`). This lets you check whether the device is really running the most recently deployed state.
 
-### Session-Ablauf
+### Session flow
 
-Im Setup Schläger, Distanz-Range (aus dem Schläger vorbefüllt), Modus Carry/Total und Fehlschlag-Schwelle wählen und **Session starten**. Die erste Ziel-Distanz wird per TTS angesagt; danach hört die App bei aktivierter Spracheingabe kontinuierlich zu, während das Numpad als manuelle Alternative sichtbar bleibt.
+In setup, choose club, distance range (pre-filled from the club), Carry/Total mode and miss threshold, and **Session starten**. The first target distance is announced via TTS; afterwards, with voice input enabled, the app listens continuously while the numpad remains visible as a manual alternative.
 
-Nach einem erkannten oder eingegebenen Wert läuft ein 3-Sekunden-Fenster: **Bestätigen** speichert sofort, **Korrigieren** verwirft den Entwurf und startet die Eingabe neu, Stille speichert automatisch. Anschließend wird die nächste Ziel-Distanz angesagt. **Beenden** steht in jedem Zustand im Session-Kopf, stoppt eine laufende Aufnahme und öffnet die Zusammenfassung. Dort lassen sich Schläge nachträglich bearbeiten oder löschen, die CSV der Session exportieren und über **Einstellungen** die Einstellungen öffnen; der Zurück-Chevron führt in die Sessions-Liste, nach dem Session-Ende ins Setup.
+After a recognized or entered value, a 3-second window runs: **Bestätigen** saves immediately, **Korrigieren** discards the draft and restarts input, silence saves automatically. Then the next target distance is announced. **Beenden** is available in every state in the session header, stops a running recording and opens the summary. There, shots can be edited or deleted afterwards, the session CSV exported, and via **Einstellungen** the settings opened; the back chevron leads into the sessions list, and after the session end into setup.
 
-Eine offene Session, deren letzte Aktivität mehr als 24 Stunden zurückliegt, wird beim App-Start und beim Öffnen des Verlaufs automatisch geschlossen. `endedAt` ist dabei die letzte Aktivität (spätester Schlag, sonst Startzeit), nicht der Zeitpunkt des App-Starts; jüngere offene Sessions bleiben fortsetzbar.
+An open session whose last activity is more than 24 hours in the past is closed automatically on app start and when the history is opened. `endedAt` is then the last activity (latest shot, otherwise start time), not the time of app start; younger open sessions remain resumable.
 
 ### Sync
 
-Sync ist standardmäßig **aus**; ohne aktivierten Sync unternimmt die App keine Netzwerkzugriffe für den Sync und arbeitet vollständig lokal. Zum Aktivieren **Sync aktivieren**, Server-URL und **Shared Secret** eintragen und speichern.
+Sync is **off** by default; without activated sync the app makes no network requests for the sync and works fully locally. To enable it, **Sync aktivieren**, enter server URL and **Shared Secret** and save.
 
-- **Server-URL:** vorbelegt mit `https://tincher.de`; Self-Hoster tragen ihre eigene URL ein. Eine leere URL bedeutet „nicht konfiguriert“. Es gibt keinen same-origin-Fallback auf `/api`; verwendet werden nur explizite `http(s)`-URLs.
-- **Secret:** der Wert von `WEDGE_SYNC_SECRET` auf dem Server (deklariert in `.env.schema`). Der Health-Endpunkt ist offen, Sync und Export sind Bearer-geschützt.
-- **Verbindung testen:** ruft `GET /api/health` auf und zeigt das Ergebnis nur in der Statuszeile. Der Test selbst speichert keine Einstellungen; ein fehlgeschlagener Test lässt alle lokalen Daten unverändert. Schlägt er fehl, bleiben URL und Secret im Formular erhalten (auch nach einem Reload); bei einem Neu-Render werden Fokus und Cursorposition nach Möglichkeit wiederhergestellt. Geprüft wird die Erreichbarkeit, nicht das Secret – ein falsches Secret fällt erst beim Sync oder Export als 401 auf. Ein erfolgreicher Test gilt als Server-Kontakt; im Modus „Minimal lokal“ kann danach die Aufbewahrung laufen.
-- **Automatisch:** beim App-Öffnen und am Session-Ende, jeweils nur wenn Sync aktiviert, das Gerät online und mindestens ein Datensatz ausstehend ist. **Jetzt synchronisieren** kontaktiert den Server auch ohne ausstehende Daten (das ist der erfolgreiche Kontakt, den die Aufbewahrung braucht). Während eines Laufs ist kein zweiter Sync möglich.
-- **Keep-and-Mark:** Der Server antwortet mit ACK-Listen; die App markiert exakt die bestätigten IDs lokal als `synced` und löscht im Sync nie Daten. Die Statuszeile zeigt ausstehende Datensätze, letzten Sync (Zeitpunkt und Anzahl) und das letzte Ergebnis. Fehler (offline, Timeout, 401, Serverfehler, ungültige Antwort) lassen alle lokalen Daten unverändert `pending`.
-- **Speichermodus:** `Lokal zuerst` (Default) behält alles dauerhaft lokal. `Minimal lokal` entfernt synced Sessions, die älter als die Aufbewahrungsfrist sind (Default 30 Tage, ganzzahlig ab 0), samt ihren Schlägen – ausschließlich nach erfolgreichem Server-Kontakt und nur bei aktiviertem Sync. Unsynced Daten werden nie automatisch entfernt; ohne Server-Kontakt passiert nichts.
+- **Server URL:** pre-filled with `https://tincher.de`; self-hosters enter their own URL. An empty URL means "not configured". There is no same-origin fallback to `/api`; only explicit `http(s)` URLs are used.
+- **Secret:** the value of `WEDGE_SYNC_SECRET` on the server (declared in `.env.schema`). The health endpoint is open, sync and export are bearer-protected.
+- **Test connection:** calls `GET /api/health` and shows the result only in the status line. The test itself stores no settings; a failed test leaves all local data unchanged. If it fails, URL and secret remain in the form (also after a reload); on a re-render, focus and cursor position are restored where possible. Reachability is checked, not the secret – a wrong secret only shows up as a 401 during sync or export. A successful test counts as server contact; in "Minimal lokal" mode the retention can run afterwards.
+- **Automatic:** on app open and at session end, only if sync is enabled, the device is online and at least one record is pending. **Jetzt synchronisieren** contacts the server even without pending data (that is the successful contact the retention needs). During a run no second sync is possible.
+- **Keep-and-mark:** The server replies with ACK lists; the app marks exactly the acknowledged IDs locally as `synced` and never deletes data during sync. The status line shows pending records, last sync (time and count) and the last result. Errors (offline, timeout, 401, server error, invalid response) leave all local data unchanged as `pending`.
+- **Storage mode:** `Lokal zuerst` (default) keeps everything locally forever. `Minimal lokal` removes synced sessions that are older than the retention period (default 30 days, integer from 0) including their shots – exclusively after successful server contact and only with sync enabled. Unsynced data is never removed automatically; without server contact nothing happens.
 
-Serverseitig nimmt `POST /api/sync` Clubs, Sessions (inklusive Toleranzfeldern) und Schläge transaktional an. Die client-generierten IDs machen Wiederholungen idempotent; ohne konfiguriertes Secret wird jeder Sync abgelehnt (fail closed).
+On the server side, `POST /api/sync` accepts clubs, sessions (including tolerance fields) and shots transactionally. The client-generated IDs make retries idempotent; without a configured secret every sync is rejected (fail closed).
 
-### CSV-Export
+### CSV export
 
-- **Einzelne Session:** Button **CSV exportieren** in der Session-Zusammenfassung; die Datei enthält genau die Schläge dieser Session (eine Session ohne Schläge ergibt eine reine Header-Datei). Dateiname: `wedge-session-<datum>.csv`, datiert nach dem Session-Start.
-- **Alle lokal gespeicherten Sessions:** Button **Alle exportieren** in den Einstellungen; eine kombinierte Datei, neueste Session zuerst. Ohne Sessions erscheint nur ein Hinweis und es wird keine Datei erzeugt. Dateiname: `wedge-all-sessions-<datum>.csv`.
-- **Offline:** Beide Exporte lesen ausschließlich aus IndexedDB und laden über Blob/Anchor herunter – kein Server beteiligt.
+- **Single session:** Button **CSV exportieren** in the session summary; the file contains exactly the shots of this session (a session without shots yields a header-only file). Filename: `wedge-session-<date>.csv`, dated by the session start.
+- **All locally stored sessions:** Button **Alle exportieren** in the settings; a combined file, newest session first. Without sessions only a notice appears and no file is created. Filename: `wedge-all-sessions-<date>.csv`.
+- **Offline:** Both exports read exclusively from IndexedDB and download via Blob/anchor – no server involved.
 
-Beide Exporte nutzen dasselbe Schema: eine Zeile pro Schlag, Session-Metadaten pro Zeile wiederholt, 16 Spalten in dieser Reihenfolge:
+Both exports use the same schema: one row per shot, session metadata repeated per row, 16 columns in this order:
 
 ```
 session_started, session_ended, club, mode, range_min, range_max,
@@ -129,11 +129,11 @@ tolerance_mode, session_tolerance, tolerance_unit, shot_nr, target,
 actual, deviation, unit, within_threshold, synced
 ```
 
-`target`, `actual`, `deviation` und `unit` sind exakt die gespeicherten Rohwerte in der Einheit des Schlags – ohne Umrechnung und ohne Rundung; `deviation` ist `|actual − target|`. `tolerance_mode`, `session_tolerance` und `tolerance_unit` beschreiben die session-eigene Schwelle, `within_threshold` (`yes`/`no`) wird daraus exakt berechnet und ist unabhängig von den aktuellen Einstellungen. Format: Komma-getrennt, Punkt als Dezimalzeichen, ISO-8601-Zeitstempel, UTF-8 mit Header und RFC-4180-Quoting.
+`target`, `actual`, `deviation` and `unit` are exactly the stored raw values in the shot's unit – without conversion and without rounding; `deviation` is `|actual − target|`. `tolerance_mode`, `session_tolerance` and `tolerance_unit` describe the session's own threshold, `within_threshold` (`yes`/`no`) is computed exactly from it and is independent of the current settings. Format: comma-separated, dot as decimal separator, ISO-8601 timestamps, UTF-8 with header and RFC-4180 quoting.
 
-Der Server bietet denselben Export unter `GET /api/export` (gesamter Bestand, Sessions neueste zuerst) und `GET /api/export?session=<id>` (nur diese Session; unbekannte ID → 404). Beide verlangen `Authorization: Bearer <WEDGE_SYNC_SECRET>`; fehlendes oder falsches Secret sowie ein Server ohne konfiguriertes Secret ergeben 401 (fail closed). Die Dateien heißen `wedge-server-all-sessions-<datum>.csv` bzw. `wedge-server-session-<datum>.csv`. Bei konfiguriertem Sync (aktiviert, gültige URL, Secret) zeigt die App zusätzlich **Vom Server exportieren**; der Einzel-Export bleibt API-only.
+The server offers the same export at `GET /api/export` (entire inventory, sessions newest first) and `GET /api/export?session=<id>` (only this session; unknown ID → 404). Both require `Authorization: Bearer <WEDGE_SYNC_SECRET>`; a missing or wrong secret as well as a server without a configured secret result in 401 (fail closed). The files are named `wedge-server-all-sessions-<date>.csv` and `wedge-server-session-<date>.csv`. With configured sync (enabled, valid URL, secret) the app additionally shows **Vom Server exportieren**; the single export remains API-only.
 
-## Entwicklung
+## Development
 
 ### App
 
@@ -143,9 +143,9 @@ npm install
 npm run dev
 ```
 
-Der Dev-Server läuft unter http://localhost:5173/.
+The dev server runs at http://localhost:5173/.
 
-Produktions-Build und Preview:
+Production build and preview:
 
 ```bash
 cd app
@@ -157,38 +157,38 @@ Tests:
 
 ```bash
 cd app
-npm test            # Unit-Tests für Logik, Repos und State Machine
-npm run test:e2e    # Playwright-E2E-Tests für kritische UI-Flows
+npm test            # unit tests for logic, repos and state machine
+npm run test:e2e    # Playwright E2E tests for critical UI flows
 ```
 
-### iPhone-Offline-Test
+### iPhone offline test
 
-iOS Safari lädt Service-Worker nur in einem **sicheren Kontext** (HTTPS oder `localhost`). Damit die App auf dem iPhone offline funktioniert, muss sie über HTTPS erreichbar sein.
+iOS Safari loads service workers only in a **secure context** (HTTPS or `localhost`). For the app to work offline on the iPhone, it must be reachable via HTTPS.
 
-Die HTTPS-Preview lädt Zertifikat und Key aus `app/certs/` (`cert.pem`/`key.pem`, gitignored). Falls noch keine Zertifikate existieren, zuerst die lokale CA und das Server-Zertifikat erzeugen – die Befehle stehen in [AGENTS.md](AGENTS.md#zertifikats-setup-https-preview).
+The HTTPS preview loads certificate and key from `app/certs/` (`cert.pem`/`key.pem`, gitignored). If no certificates exist yet, first create the local CA and the server certificate – the commands are in [AGENTS.md](AGENTS.md#certificate-setup-https-preview).
 
 ```bash
 cd app
 npm run preview:https -- --host 0.0.0.0 --port 4173
 ```
 
-Damit Safari dem Zertifikat vertraut, einmalig `app/certs/ca-cert.cer` auf dem iPhone installieren (z. B. per AirDrop) und unter **Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen** das volle Vertrauen für „Wedge Game Local CA“ aktivieren.
+For Safari to trust the certificate, install `app/certs/ca-cert.cer` once on the iPhone (e.g. via AirDrop) and under **Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen** activate full trust for „Wedge Game Local CA“.
 
-Dann im iPhone-Safari eine Adresse aus den SANs des Zertifikats öffnen, z. B. `https://wedge.local:4173/` oder `https://192.168.178.198:4173/` (siehe `app/certs/san.cnf`).
+Then open an address from the SANs of the certificate in iPhone Safari, e.g. `https://wedge.local:4173/` or `https://192.168.178.198:4173/` (see `app/certs/san.cnf`).
 
-Sobald die App einmal geladen wurde, installiert der Service-Worker alle Assets. Danach funktioniert sie im Flugmodus und nach App-Neustart.
+Once the app has been loaded once, the service worker installs all assets. Afterwards it works in airplane mode and after an app restart.
 
 ### Server
 
 ```bash
-# aus dem Repo-Root
+# from the repo root
 uv sync --project server
 varlock run -- uv run --project server uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
-Der API-Server läuft unter http://localhost:8000/. Der Health-Check ist unter `/api/health` erreichbar. Host, Port und DB-Pfad lassen sich über die in `.env.schema` deklarierten Variablen (`WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_DB_PATH`) überschreiben – als plain Umgebungsvariablen vor dem `varlock run`-Aufruf.
+The API server runs at http://localhost:8000/. The health check is reachable at `/api/health`. Host, port and DB path can be overridden via the variables declared in `.env.schema` (`WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_DB_PATH`) – as plain environment variables before the `varlock run` call.
 
-Server-Tests:
+Server tests:
 
 ```bash
 varlock run -- uv run --project server pytest
@@ -196,25 +196,25 @@ varlock run -- uv run --project server pytest
 
 ### Deployment (Docker Compose)
 
-Der Stack besteht aus drei Containern: **Caddy** liefert den Produktions-Build der PWA aus und proxyt `/api/*` same-origin an **FastAPI**; im Default-Start laufen nur diese beiden. Der dritte Container, **cloudflared**, verbindet den Stack per Cloudflare Tunnel mit dem Internet und startet ausschließlich über das Compose-Profil `tunnel`. Die SQLite-Datei liegt im benannten Volume `wedge-data` (`WEDGE_DB_PATH=/data/wedge.db`). Voraussetzung ist Docker mit Compose v2.
+The stack consists of three containers: **Caddy** serves the production build of the PWA and proxies `/api/*` same-origin to **FastAPI**; in the default start only these two run. The third container, **cloudflared**, connects the stack to the internet via Cloudflare Tunnel and starts exclusively through the Compose profile `tunnel`. The SQLite file lives in the named volume `wedge-data` (`WEDGE_DB_PATH=/data/wedge.db`). The prerequisite is Docker with Compose v2.
 
 ```bash
-# aus dem Repo-Root – lokaler/dev Betrieb ohne Tunnel
+# from the repo root – local/dev operation without tunnel
 sh scripts/docker-build.sh
 docker compose up -d
 curl http://localhost:8080/api/health   # {"status":"ok"}
 
-# Produktion mit öffentlichem Tunnel (WEDGE_TUNNEL_TOKEN in der .env)
+# production with public tunnel (WEDGE_TUNNEL_TOKEN in .env)
 sh scripts/docker-build.sh
 docker compose --profile tunnel up -d
-docker compose ps                       # web, server und cloudflared
+docker compose ps                       # web, server and cloudflared
 ```
 
-- **Build-Stempel:** `sh scripts/docker-build.sh` stempelt den Web-Build mit „`<kurzer HEAD> <UTC>`“ aus dem aktuellen Checkout (funktioniert auch im detached HEAD). Nur so nennt der Footer der Einstellungen den Commit, der wirklich im Image läuft: der Build-Kontext enthält kein `.git` (`.dockerignore`), deshalb kann der Container den HEAD nicht selbst lesen. Ein direktes `docker compose build` **bricht jetzt bewusst ab** (Guard in `app/Dockerfile` via `scripts/check-build-stamp.sh`): ohne Stempel zeigt der Footer „Build: unknown“, und eine veraltete precache-Shell wäre nicht mehr vom aktuellen Build zu unterscheiden. Für ein absichtlich ungestempeltes Entwicklungs-Image: `WEDGE_ALLOW_UNSTAMPED=1 docker compose build` (bzw. `WEDGE_ALLOW_UNSTAMPED=1 sh scripts/docker-build.sh`, wenn kein git vorhanden ist). Ohne git warnt das Skript und bricht ab, außer `WEDGE_ALLOW_UNSTAMPED=1` macht den ungestempelten Build zur bewussten Entscheidung. Eine veraltete precache-Shell auf dem iPhone erkennt man, indem man den Footer-Stempel mit dem deployten Commit vergleicht. Nach einem `docker compose restart` (ohne Rebuild) läuft weiterhin das alte Image – neu bauen und `up -d` ausführen.
-- **Nur Loopback-Port:** `WEDGE_HTTP_PORT` (Default `8080`, deklariert in `.env.schema`) wird ausschließlich an `127.0.0.1` gebunden – lokale Prüfungen und die E2E-Suite erreichen ihn, das Gastnetz nicht. Der Server-Container bleibt intern. Öffentliche Erreichbarkeit kommt allein über den Tunnel-Container; Caddy lauscht bewusst nur auf `:80` und erzwingt keine HTTPS-Weiterleitung – so entsteht hinter dem Terminierer kein Redirect-Loop. Für Direktzugriff von einem anderen Gerät dient ein SSH-Port-Forward über Tailscale statt einer LAN-Bindung.
-- **Konfiguration:** `WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_DB_PATH`, `WEDGE_ENV` als plain Umgebungsvariablen (Shell oder gitignorierte `.env` neben dem Compose-File). Ohne Overrides gelten container-taugliche Defaults: `0.0.0.0`, `8000`, `/data/wedge.db`, `production`.
-- **Secrets:** `WEDGE_SYNC_SECRET` und `WEDGE_TUNNEL_TOKEN` in die gitignorierte `.env` schreiben (Compose reicht sie per `env_file` bzw. als Umgebungsvariable in den jeweiligen Container) oder als Shell-Variable setzen. Weder Compose-Dateien noch Images enthalten einen Secret-Wert.
-- **Volume:** `docker compose down` behält das Volume, `docker compose down -v` löscht es. Persistenz prüfen:
+- **Build stamp:** `sh scripts/docker-build.sh` stamps the web build with „`<short HEAD> <UTC>`“ from the current checkout (also works in a detached HEAD). This is the only way the settings footer names the commit that really runs in the image: the build context contains no `.git` (`.dockerignore`), so the container cannot read the HEAD itself. A direct `docker compose build` **now deliberately aborts** (guard in `app/Dockerfile` via `scripts/check-build-stamp.sh`): without a stamp the footer shows „Build: unknown“, and an outdated precache shell could no longer be told apart from the current build. For a deliberately unstamped development image: `WEDGE_ALLOW_UNSTAMPED=1 docker compose build` (or `WEDGE_ALLOW_UNSTAMPED=1 sh scripts/docker-build.sh` if no git is present). Without git the script warns and aborts, unless `WEDGE_ALLOW_UNSTAMPED=1` turns the unstamped build into a deliberate decision. An outdated precache shell on the iPhone is recognized by comparing the footer stamp with the deployed commit. After a `docker compose restart` (without a rebuild) the old image keeps running – rebuild and run `up -d`.
+- **Loopback port only:** `WEDGE_HTTP_PORT` (default `8080`, declared in `.env.schema`) is bound exclusively to `127.0.0.1` – local checks and the E2E suite reach it, the guest network does not. The server container remains internal. Public reachability comes solely via the tunnel container; Caddy deliberately listens only on `:80` and does not enforce an HTTPS redirect – that way no redirect loop arises behind the terminator. For direct access from another device, an SSH port forward over Tailscale serves instead of a LAN binding.
+- **Configuration:** `WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_DB_PATH`, `WEDGE_ENV` as plain environment variables (shell or gitignored `.env` next to the compose file). Without overrides, container-suitable defaults apply: `0.0.0.0`, `8000`, `/data/wedge.db`, `production`.
+- **Secrets:** Write `WEDGE_SYNC_SECRET` and `WEDGE_TUNNEL_TOKEN` into the gitignored `.env` (Compose passes them via `env_file` or as an environment variable into the respective container) or set them as a shell variable. Neither compose files nor images contain a secret value.
+- **Volume:** `docker compose down` keeps the volume, `docker compose down -v` deletes it. Checking persistence:
 
   ```bash
   docker compose exec -T server python -c '
@@ -229,66 +229,66 @@ docker compose ps                       # web, server und cloudflared
   print(sqlite3.connect("/data/wedge.db").execute("SELECT * FROM probe").fetchall())'
   ```
 
-- **Nach Codeänderungen:** `sh scripts/docker-build.sh && docker compose up -d` (der Stempel-Schritt, siehe Build-Stempel oben). `--force-recreate` ersetzt Container, ohne das Volume zu verlieren. Ein `docker compose restart` startet nur die vorhandenen Container neu und **baut nichts neu** – Änderungen an App oder Server bleiben dann unsichtbar, der alte Build läuft weiter. Ein direktes `docker compose build` bricht ohne Build-Stempel ab (Guard in `app/Dockerfile`); `WEDGE_ALLOW_UNSTAMPED=1 docker compose build` erlaubt bewusst einen ungestempelten Entwicklungs-Build.
+- **After code changes:** `sh scripts/docker-build.sh && docker compose up -d` (the stamp step, see build stamp above). `--force-recreate` replaces containers without losing the volume. A `docker compose restart` only restarts the existing containers and **rebuilds nothing** – changes to app or server then remain invisible, the old build keeps running. A direct `docker compose build` aborts without a build stamp (guard in `app/Dockerfile`); `WEDGE_ALLOW_UNSTAMPED=1 docker compose build` deliberately allows an unstamped development build.
 
-**Optionaler varlock-Modus** (Schema-Validierung beim Start + Redaktion sensibler Werte in den Logs):
+**Optional varlock mode** (schema validation at startup + redaction of sensitive values in the logs):
 
 ```bash
-touch .env.local   # einmalig; unverschlüsselte Werte/Overrides eintragen (gitignored)
+touch .env.local   # once; enter unencrypted values/overrides (gitignored)
 sh scripts/docker-build.sh -f docker-compose.yml -f docker-compose.varlock.yml
 docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d
 ```
 
-Das Override tauscht ausschließlich den Server-Entrypoint (`varlock run -- /usr/local/bin/wedge-server`) und mountet `.env.schema` + `.env.local` read-only. Ein ungültiger Wert verhindert den Start mit benannter Fehlermeldung; `@sensitive`-Werte erscheinen in den Logs redigiert (`▒`). Das varlock-Binary wird aus dem versionierten Image `ghcr.io/dmno-dev/varlock:1.25.0` ins Server-Image kopiert (kein curl/Node); die App-Images enthalten kein varlock. Im Plain-Modus arbeitet ein kleiner Entrypoint-Adapter (`server/src/server/container_entrypoint.py`) mit denselben Werten – der App-Code ist in beiden Modi identisch.
+The override only swaps the server entrypoint (`varlock run -- /usr/local/bin/wedge-server`) and mounts `.env.schema` + `.env.local` read-only. An invalid value prevents startup with a named error message; `@sensitive` values appear redacted in the logs (`▒`). The varlock binary is copied from the versioned image `ghcr.io/dmno-dev/varlock:1.25.0` into the server image (no curl/Node); the app images contain no varlock. In plain mode a small entrypoint adapter (`server/src/server/container_entrypoint.py`) works with the same values – the app code is identical in both modes.
 
-- **Werte im Container sind plaintext:** Der varlock-Modus bringt Schema-Validierung beim Start und Log-Redaktion – **keine Verschlüsselung at rest**. Container haben kein Verschlüsselungs-Backend; varlock weicht dort auf einen flüchtigen Datei-Key aus. Host-verschlüsselte Werte (`varlock("local:…")`) scheitern deshalb mit `Decryption failed`, und der Container startet in einer Crash-Schleife. Die Docker-gemountete `.env.local` (oder die plain `.env`) enthält die Werte daher unverschlüsselt; sie ist gitignored, read-only gemountet und verlässt den Host nicht.
-- **Grenze des Secrets:** Das Sync-Secret liegt zur Laufzeit im Prozessspeicher (unvermeidbar für ein inbound Secret); varlock schützt es in Logs und in der Agent-Oberfläche. Dev und Prod nutzen unterschiedliche Secret-Werte.
+- **Values in the container are plaintext:** The varlock mode brings schema validation at startup and log redaction – **no encryption at rest**. Containers have no encryption backend; varlock falls back to an ephemeral file key there. Host-encrypted values (`varlock("local:…")`) therefore fail with `Decryption failed`, and the container starts in a crash loop. The Docker-mounted `.env.local` (or the plain `.env`) therefore contains the values unencrypted; it is gitignored, mounted read-only and never leaves the host.
+- **Limit of the secret:** At runtime the sync secret lives in process memory (unavoidable for an inbound secret); varlock protects it in logs and in the agent surface. Dev and prod use different secret values.
 
-**Cloudflare-Tunnel (öffentlicher Betrieb):** Der Tunnel ist der dritte Compose-Service `cloudflared` (Profil `tunnel`, Image `cloudflare/cloudflared:2026.11.2`, kein veröffentlichter Port). Er ist token-basiert und remotely-managed: Ingress-Regeln liegen im Cloudflare-Dashboard, im Repo steht nur das Token.
+**Cloudflare tunnel (public operation):** The tunnel is the third compose service `cloudflared` (profile `tunnel`, image `cloudflare/cloudflared:2026.11.2`, no published port). It is token-based and remotely managed: ingress rules live in the Cloudflare dashboard, only the token is in the repo.
 
-1. **Tunnel anlegen:** Im Zero Trust Dashboard unter *Networks → Tunnels* einen Tunnel erzeugen und das Token kopieren.
-2. **Token hinterlegen:** `WEDGE_TUNNEL_TOKEN=<token>` in die gitignorierte `.env` neben dem Compose-File schreiben (nie committen; `.env.schema` deklariert die Variable nur).
-3. **Ingress-Regel:** Public Hostname → Service `HTTP` → `web:80`. Der Soll-Zustand `http://web:80` steht zusätzlich als Label `wedge.tunnel.ingress` am Service; der Deployment-Smoke prüft ihn, cloudflared selbst liest nur das Token.
-4. **Starten und prüfen:**
+1. **Create tunnel:** In the Zero Trust dashboard under *Networks → Tunnels*, create a tunnel and copy the token.
+2. **Store token:** Write `WEDGE_TUNNEL_TOKEN=<token>` into the gitignored `.env` next to the compose file (never commit; `.env.schema` only declares the variable).
+3. **Ingress rule:** Public hostname → service `HTTP` → `web:80`. The target state `http://web:80` is additionally documented as label `wedge.tunnel.ingress` on the service; the deployment smoke test checks it, cloudflared itself only reads the token.
+4. **Start and check:**
 
    ```bash
    sh scripts/docker-build.sh
    docker compose --profile tunnel up -d
-   docker compose ps          # web, server und cloudflared; cloudflared ohne Ports
+   docker compose ps          # web, server and cloudflared; cloudflared without ports
    ```
 
-   Im Dashboard muss genau ein Connector des Tunnels gesund sein; der öffentliche Hostname liefert die App.
-5. **Alten host-weiten Dienst deaktivieren:** Läuft `cloudflared` noch als systemd- oder ad-hoc-Prozess, `systemctl disable --now cloudflared` (bzw. den Dienst stoppen) – sonst bedienen zwei Connectoren denselben Tunnel.
+   In the dashboard exactly one connector of the tunnel must be healthy; the public hostname serves the app.
+5. **Disable the old host-wide service:** If `cloudflared` still runs as a systemd or ad-hoc process, `systemctl disable --now cloudflared` (or stop the service) – otherwise two connectors serve the same tunnel.
 
-- **Fehlender Token:** Der Tunnel-Container startet nicht bzw. bricht sofort ab; `docker compose --profile tunnel up -d` ohne `WEDGE_TUNNEL_TOKEN` zeigt in den Logs des Containers den cloudflared-Fehler, statt still ohne Tunnel weiterzulaufen. `docker compose up -d` ohne Profil ist davon unberührt und startet weiterhin nur `web` und `server`.
-- **Rollback:** `docker compose --profile tunnel down` stoppt den Tunnel; `web` und `server` laufen weiter, `curl http://localhost:8080/api/health` bleibt grün, der öffentliche Hostname antwortet nicht mehr.
-- **Grenze:** DNS, Public Hostname, Edge-Einstellungen (WAF, Access) und die Ingress-Regeln bleiben im Dashboard; ein späterer Wechsel auf eine lokale `config.yml` wäre ein eigener Change. Der Token ist für jeden mit Docker-/Root-Zugriff auf der VM lesbar – unvermeidbar für ein Runtime-Secret.
+- **Missing token:** The tunnel container does not start or aborts immediately; `docker compose --profile tunnel up -d` without `WEDGE_TUNNEL_TOKEN` shows the cloudflared error in the container logs instead of silently continuing without a tunnel. `docker compose up -d` without a profile is unaffected and still starts only `web` and `server`.
+- **Rollback:** `docker compose --profile tunnel down` stops the tunnel; `web` and `server` keep running, `curl http://localhost:8080/api/health` stays green, the public hostname no longer answers.
+- **Limit:** DNS, public hostname, edge settings (WAF, Access) and the ingress rules stay in the dashboard; a later switch to a local `config.yml` would be its own change. The token is readable by anyone with Docker/root access on the VM – unavoidable for a runtime secret.
 
-### Troubleshooting: Der Browser zeigt noch den alten Build
+### Troubleshooting: The browser still shows the old build
 
-`docker compose restart` baut nichts neu; nach Codeänderungen immer `sh scripts/docker-build.sh && docker compose up -d` verwenden (siehe oben). Ob der Browser oder die installierte PWA wirklich den neuen Stand ausführt, zeigt der Build-Stempel unten in den Einstellungen. Ohne Blick in die App prüft dieser One-Liner das ausgelieferte Index-Asset:
+`docker compose restart` rebuilds nothing; after code changes always use `sh scripts/docker-build.sh && docker compose up -d` (see above). Whether the browser or the installed PWA really runs the new state is shown by the build stamp at the bottom of the settings. Without looking into the app, this one-liner checks the served index asset:
 
 ```bash
-curl -s https://dein-server.example/ \
+curl -s https://your-server.example/ \
   | grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' | head -n 1 \
-  | xargs -I{} curl -s "https://dein-server.example{}" \
+  | xargs -I{} curl -s "https://your-server.example{}" \
   | grep -oE '[0-9a-f]{7} [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z|preventScroll' | sort -u
 ```
 
-Erwartet wird der aktuelle `git rev-parse --short HEAD` mit UTC-Build-Zeit; `preventScroll` bestätigt den Settings-Draft-Fix im Bundle. Fehlt beides, liefert der Edge oder Browser noch ein altes `index.html`: bei Cloudflare den Cache für `/` bzw. `index.html` purgen, die installierte PWA einmal vollständig schließen und neu öffnen (der Service Worker lädt `sw.js` mit `updateViaCache: 'none'`) und die Seite neu laden.
+Expected is the current `git rev-parse --short HEAD` with UTC build time; `preventScroll` confirms the settings draft fix in the bundle. If both are missing, the edge or browser still delivers an old `index.html`: on Cloudflare purge the cache for `/` or `index.html`, close the installed PWA completely once and reopen it (the service worker loads `sw.js` with `updateViaCache: 'none'`) and reload the page.
 
-## Projektstruktur
+## Project structure
 
-- `.env.schema` – deklarierte Projektkonfiguration (Typen, Defaults, Sensitivität; keine Secrets)
-- `app/` – Vite-PWA mit Service-Worker und Manifest
-- `server/src/server/api/` – FastAPI-App-Factory und Endpunkte
-- `server/src/server/env.py` – generiertes, typisiertes Env-Modul (aus `.env.schema`)
-- `server/src/server/training/` – Platzhalter für die ML-Trainings-Pipeline
-- `server/data/` – SQLite-Datenbank (gitignored, außer `.gitkeep`)
-- `server/models/` – ML-Modelle (gitignored, außer `.gitkeep`)
+- `.env.schema` – declared project configuration (types, defaults, sensitivity; no secrets)
+- `app/` – Vite PWA with service worker and manifest
+- `server/src/server/api/` – FastAPI app factory and endpoints
+- `server/src/server/env.py` – generated, typed env module (from `.env.schema`)
+- `server/src/server/training/` – placeholder for the ML training pipeline
+- `server/data/` – SQLite database (gitignored, except `.gitkeep`)
+- `server/models/` – ML models (gitignored, except `.gitkeep`)
 
-## Konventionen
+## Conventions
 
-- In `app/` wird bewusst kein JS-Framework verwendet.
-- Python-Abhängigkeiten werden ausschließlich über `uv` verwaltet.
-- Commits sind klein und fokussiert.
+- In `app/`, no JS framework is deliberately used.
+- Python dependencies are managed exclusively via `uv`.
+- Commits are small and focused.
