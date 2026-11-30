@@ -2,171 +2,171 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Einstellungs-Index mit Gruppenzeilen
+### Requirement: Settings index with group rows
 
-Die App SHALL die Einstellungen als Index aus Gruppenzeilen öffnen: Schläger, Einheit und Schwelle, Spracheingabe, Daten und Sync. Jede Zeile SHALL eine Wert-Zusammenfassung und einen Chevron tragen und zu ihrer Unterseite führen. Der Index SHALL keinen Speichern-Button enthalten und am Ende einen Footer-Platzhalter (`#settings-footer`) bereitstellen. Die Schläger-Zusammenfassung nennt Anzahl und gesamte Range in der Anzeige-Einheit; Einheit und Schwelle nennt Anzeige-Einheit und Schwellenwert getrennt (z. B. „Yards · Toleranz 5 m“); Spracheingabe und Sync nennen An/Aus. Die Zusammenfassung MUST den gespeicherten Zustand zeigen, nie den Entwurf. Weicht ein Sync-Entwurf vom gespeicherten Zustand ab, SHALL die Sync-Zeile zusätzlich „Ungespeicherte Änderung“ anzeigen.
+The app SHALL open the settings as an index of group rows: clubs, units and tolerance, voice input, data and sync. Each row SHALL carry a value summary and a chevron and lead to its subpage. The index SHALL not contain a save button and SHALL provide a footer placeholder (`#settings-footer`) at the end. The club summary names the count and the total range in the display unit; units and tolerance names display unit and threshold value separately (e.g. „Yards · Toleranz 5 m“); voice input and sync name on/off. The summary MUST show the saved state, never the draft. If a sync draft differs from the saved state, the sync row SHALL additionally show „Ungespeicherte Änderung“.
 
-#### Scenario: Index zeigt Gruppen mit Zusammenfassung
+#### Scenario: Index shows groups with summary
 
-- **WHEN** der Nutzer die Einstellungen öffnet
-- **THEN** sieht er eine Liste von Gruppenzeilen mit Wert-Zusammenfassung und Chevron, ohne Speichern-Button
+- **WHEN** the user opens the settings
+- **THEN** they see a list of group rows with value summary and chevron, without a save button
 
-#### Scenario: Schläger-Zusammenfassung aktualisiert sich
+#### Scenario: Club summary updates
 
-- **WHEN** der Nutzer einen Schläger anlegt oder löscht und zum Index zurückkehrt
-- **THEN** zeigt die Schläger-Zeile die neue Anzahl und Range
+- **WHEN** the user creates or deletes a club and returns to the index
+- **THEN** the club row shows the new count and range
 
-#### Scenario: Sync-Zeile zeigt den gespeicherten Zustand plus Entwurfshinweis
+#### Scenario: Sync row shows the saved state plus draft hint
 
-- **WHEN** der Nutzer den Sync-Schalter umlegt, ohne zu speichern, und zum Index zurückkehrt
-- **THEN** nennt die Sync-Zusammenfassung weiterhin den gespeicherten Zustand („Aus“) und die Zeile zeigt zusätzlich „Ungespeicherte Änderung“
+- **WHEN** the user flips the sync switch without saving and returns to the index
+- **THEN** the sync summary still names the saved state („Aus“) and the row additionally shows „Ungespeicherte Änderung“
 
-#### Scenario: Nach dem Speichern verschwindet der Hinweis
+#### Scenario: After saving the hint disappears
 
-- **WHEN** der Nutzer den Sync-Entwurf erfolgreich speichert und zum Index zurückkehrt
-- **THEN** nennt die Sync-Zusammenfassung „An“ und „Ungespeicherte Änderung“ ist nicht mehr sichtbar
+- **WHEN** the user successfully saves the sync draft and returns to the index
+- **THEN** the sync summary names „An“ and „Ungespeicherte Änderung“ is no longer visible
 
-### Requirement: Navigation und Zurück-Ziel
+### Requirement: Navigation and back target
 
-Die App SHALL jede Gruppe als eigene Unterseite mit einem Zurück-Button zum Index öffnen. Der Zurück-Button SHALL ein kompakter, einzeiliger 44×44-px-Chevron (`←`) mit dem zugänglichen Namen „Zurück“ sein; er MUST bei 390 px Breite nicht umbrechen. Der Titel (`h1`) SHALL auf allen Einstellungs-Screens horizontal exakt zentriert und einzeilig bleiben; die Kopfzeile SHALL auf allen fünf Screens dieselbe Höhe (57 px, ±1 px) haben. Der Zurück-Button des Index SHALL zum Ausgangspunkt der Einstellungen führen: wurde die Einstellungen aus der Statistik geöffnet, landet der Nutzer wieder in der Statistik; wurde sie aus dem Setup geöffnet, im Setup. Der Zurück-Button einer Unterseite SHALL immer zum Index führen, nie direkt zum Setup.
+The app SHALL open each group as its own subpage with a back button to the index. The back button SHALL be a compact, single-line 44×44-px chevron (`←`) with the accessible name „Zurück“; it MUST not wrap at 390 px width. The title (`h1`) SHALL stay horizontally exactly centered and on one line on all settings screens; the header SHALL have the same height on all five screens (57 px, ±1 px). The back button of the index SHALL lead to the point of origin of the settings: if the settings were opened from the statistics, the user lands back in the statistics; if they were opened from the setup, in the setup. The back button of a subpage SHALL always lead to the index, never directly to the setup.
 
-#### Scenario: Aus der Statistik geöffnet kehrt zur Statistik zurück
+#### Scenario: Opened from the statistics, returns to the statistics
 
-- **WHEN** der Nutzer die Einstellungen aus der Statistik öffnet und im Index Zurück tippt
-- **THEN** landet er wieder in der Statistik, nicht im Setup
+- **WHEN** the user opens the settings from the statistics and taps back in the index
+- **THEN** they land back in the statistics, not in the setup
 
-#### Scenario: Unterseite kehrt zum Index zurück
+#### Scenario: Subpage returns to the index
 
-- **WHEN** der Nutzer eine Unterseite (z. B. Einheit und Schwelle) öffnet und Zurück tippt
-- **THEN** landet er im Einstellungs-Index
+- **WHEN** the user opens a subpage (e.g. units and tolerance) and taps back
+- **THEN** they land in the settings index
 
-#### Scenario: Header bleibt bei 390 px einzeilig und zentriert
+#### Scenario: Header stays on one line and centered at 390 px
 
-- **WHEN** der Nutzer bei 390×844 die Screens Einstellungen, Einheit und Schwelle, Spracheingabe, Daten, Sync und Schläger öffnet
-- **THEN** ist die Kopfzeile jeweils 57 px (±1 px) hoch, der Zurück-Chevron einzeilig und der Titel-Mittelpunkt innerhalb von 1 px um die Viewport-Mitte
+- **WHEN** the user opens the screens settings, units and tolerance, voice input, data, sync and clubs at 390×844
+- **THEN** the header is 57 px (±1 px) high each time, the back chevron on one line and the title center within 1 px of the viewport center
 
-### Requirement: Sync speichert nur explizit
+### Requirement: Sync saves only explicitly
 
-Die App SHALL die Sync-Einstellungen (Toggle, URL, Secret, Speichermodus, Frist) nur über den expliziten „Speichern“-Button persistieren; ein Umlegen des Schalters allein MUST nichts speichern. Der „Speichern“-Button SHALL in einer Sticky-Leiste am unteren Viewport-Rand liegen, mindestens 44 px hoch sein und ohne Scrollen sichtbar sein. Weicht der Formularzustand von den gespeicherten Werten ab, SHALL eine `role="status"`-Zeile mit `aria-live="polite"` „Ungespeicherte Änderungen“ anzeigen; nach erfolgreichem Speichern SHALL dieselbe Zeile „Gespeichert“ anzeigen und den Fokus erhalten. Ein fehlgeschlagener Verbindungstest SHALL die getippte URL und den Fokus behalten und nichts persistieren; ein erfolgreicher Verbindungstest SHALL ebenfalls nichts persistieren. Die Statuszeilen `#sync-test-result` und `#sync-status` SHALL immer gerendert und in-place aktualisiert werden, ohne Full-Render-Fallback; `#sync-test-result` SHALL `role="status"` mit `aria-live="polite"` tragen, damit ein Fehlschlag angesagt wird.
+The app SHALL persist the sync settings (toggle, URL, secret, storage mode, deadline) only via the explicit „Speichern“ button; flipping the switch alone MUST not save anything. The „Speichern“ button SHALL sit in a sticky bar at the bottom edge of the viewport, be at least 44 px high and be visible without scrolling. If the form state differs from the saved values, a `role="status"` line with `aria-live="polite"` SHALL show „Ungespeicherte Änderungen“; after a successful save the same line SHALL show „Gespeichert“ and receive focus. A failed connection test SHALL keep the typed URL and the focus and persist nothing; a successful connection test SHALL likewise persist nothing. The status lines `#sync-test-result` and `#sync-status` SHALL always be rendered and updated in place, without a full-render fallback; `#sync-test-result` SHALL carry `role="status"` with `aria-live="polite"` so that a failure is announced.
 
-#### Scenario: Fehlgeschlagener Test behält URL und Fokus
+#### Scenario: Failed test keeps URL and focus
 
-- **WHEN** der Nutzer eine URL tippt und der Verbindungstest fehlschlägt
-- **THEN** bleiben die getippte URL und der Fokus erhalten, und es wird nichts gespeichert
+- **WHEN** the user types a URL and the connection test fails
+- **THEN** the typed URL and the focus are kept, and nothing is saved
 
-#### Scenario: Erfolgreicher Test speichert nicht
+#### Scenario: Successful test does not save
 
-- **WHEN** der Verbindungstest erfolgreich ist
-- **THEN** wird nichts persistiert; erst „Speichern“ schreibt die Sync-Einstellungen
+- **WHEN** the connection test is successful
+- **THEN** nothing is persisted; only „Speichern“ writes the sync settings
 
-#### Scenario: Umlegen ohne Speichern markiert den Entwurf
+#### Scenario: Flipping without saving marks the draft
 
-- **WHEN** der Nutzer „Sync aktivieren“ umlegt
-- **THEN** zeigt die Live-Zeile „Ungespeicherte Änderungen“, der Speichern-Button ist ohne Scrollen sichtbar, und IndexedDB enthält weiterhin den alten Wert
+- **WHEN** the user flips „Sync aktivieren“
+- **THEN** the live line shows „Ungespeicherte Änderungen“, the save button is visible without scrolling, and IndexedDB still contains the old value
 
-#### Scenario: Speichern bestätigt in einer Live-Region
+#### Scenario: Saving confirms in a live region
 
-- **WHEN** der Nutzer den Sync-Entwurf speichert
-- **THEN** zeigt die Live-Zeile „Gespeichert“, der Fokus liegt auf dieser Zeile, und IndexedDB enthält den neuen Wert
+- **WHEN** the user saves the sync draft
+- **THEN** the live line shows „Gespeichert“, the focus is on this line, and IndexedDB contains the new value
 
-### Requirement: Löschen mit Bestätigung und Rückgängig
+### Requirement: Deletion with confirmation and undo
 
-Die App SHALL das Löschen eines Schlägers als ruhige Zeilenaktion ausführen: eine In-App-Bestätigung (kein `window.confirm`), die den Schläger beim Namen nennt und Löschen/Abbrechen anbietet. Löschbestätigung und Bearbeitungsformular SHALL sich gegenseitig ausschließen: das Öffnen der Bestätigung schließt eine offene Bearbeitung (und hebt deren Zeilenhervorhebung auf), das Öffnen von Bearbeiten/Anlegen schließt die Bestätigung. Die Bestätigung SHALL mit Escape schließen (gleichbedeutend mit Abbrechen) und den Fokus auf den Löschen-Button der betroffenen Zeile zurückgeben. Nach dem Löschen SHALL eine Rückgängig-Snackbar (etwa 5 s, nur im Speicher) den Schläger wiederherstellen können. Ein Leerzustand SHALL mit Erklärung und CTA erscheinen, wenn keine Schläger vorhanden sind.
+The app SHALL perform the deletion of a club as a quiet row action: an in-app confirmation (no `window.confirm`) that names the club and offers delete/cancel. Delete confirmation and edit form SHALL be mutually exclusive: opening the confirmation closes an open edit (and removes its row highlight), opening edit/create closes the confirmation. The confirmation SHALL close with Escape (equivalent to cancel) and return focus to the delete button of the affected row. After deletion, an undo snackbar (about 5 s, in memory only) SHALL be able to restore the club. An empty state SHALL appear with an explanation and CTA when no clubs exist.
 
-#### Scenario: Bestätigung nennt den Schläger
+#### Scenario: Confirmation names the club
 
-- **WHEN** der Nutzer Löschen für einen Schläger antippt
-- **THEN** erscheint eine In-App-Bestätigung, die den Schlägernamen nennt, mit Löschen und Abbrechen
+- **WHEN** the user taps delete for a club
+- **THEN** an in-app confirmation appears that names the club name, with delete and cancel
 
-#### Scenario: Escape schließt die Bestätigung
+#### Scenario: Escape closes the confirmation
 
-- **WHEN** die Löschbestätigung offen ist und der Nutzer Escape drückt
-- **THEN** ist die Bestätigung geschlossen, nichts wurde gelöscht, und der Fokus liegt auf dem Löschen-Button der Zeile
+- **WHEN** the delete confirmation is open and the user presses Escape
+- **THEN** the confirmation is closed, nothing was deleted, and the focus is on the delete button of the row
 
-#### Scenario: Bestätigung und Bearbeitung koexistieren nicht
+#### Scenario: Confirmation and editing do not coexist
 
-- **WHEN** eine Bearbeitung offen ist und der Nutzer für einen anderen Schläger Löschen antippt
-- **THEN** schließt das Bearbeitungsformular, und nur die Bestätigung für den angetippten Schläger ist sichtbar
+- **WHEN** an edit is open and the user taps delete for another club
+- **THEN** the edit form closes, and only the confirmation for the tapped club is visible
 
-#### Scenario: Rückgängig stellt den Schläger wieder her
+#### Scenario: Undo restores the club
 
-- **WHEN** der Nutzer nach dem Löschen innerhalb des Undo-Fensters Rückgängig tippt
-- **THEN** ist der Schläger wieder in der Liste
+- **WHEN** the user taps undo within the undo window after deletion
+- **THEN** the club is back in the list
 
-### Requirement: Trefferflächen, Kürzung und zugängliche Namen
+### Requirement: Hit areas, truncation and accessible names
 
-Die App SHALL Trefferflächen von mindestens 44×44 px mit mindestens 12 px Abstand bereitstellen. Die Toggle-Zeilen für Spracheingabe und Sync SHALL mindestens 44 px hoch sein und als ganze Zeile schaltbar sein; der Schalter MUST `role="switch"` und ein zu seinem Zustand passendes `aria-checked` tragen (die visuelle Checkbox-Optik bleibt). Die Aktionen des Schläger-Formulars SHALL je mindestens 44 px hoch sein und ohne umbrechende Beschriftung auskommen (gestapelt, primäre Aktion unten und volle Breite). Lange Schlägernamen SHALL mit Ellipse gekürzt werden, sodass bei 390 px Breite kein horizontaler Scroll entsteht (`document.scrollWidth === document.clientWidth`). Der zugängliche Name jedes Zeilen-Buttons SHALL den Schlägernamen enthalten. Distanzangaben SHALL tabellarische Ziffern (`tabular-nums`) nutzen.
+The app SHALL provide hit areas of at least 44×44 px with at least 12 px spacing. The toggle rows for voice input and sync SHALL be at least 44 px high and switchable as a whole row; the switch MUST carry `role="switch"` and an `aria-checked` matching its state (the visual checkbox look remains). The actions of the club form SHALL each be at least 44 px high and get by without a wrapping label (stacked, primary action at the bottom and full width). Long club names SHALL be truncated with an ellipsis so that no horizontal scroll arises at 390 px width (`document.scrollWidth === document.clientWidth`). The accessible name of every row button SHALL contain the club name. Distance figures SHALL use tabular digits (`tabular-nums`).
 
-#### Scenario: Kein horizontaler Scroll bei langem Namen
+#### Scenario: No horizontal scroll with a long name
 
-- **WHEN** ein Schläger einen sehr langen Namen hat und die Seite bei 390 px Breite betrachtet wird
-- **THEN** ist der Name gekürzt und `document.scrollWidth` gleich `document.clientWidth`
+- **WHEN** a club has a very long name and the page is viewed at 390 px width
+- **THEN** the name is truncated and `document.scrollWidth` equals `document.clientWidth`
 
-#### Scenario: Zeilen-Button nennt den Schläger
+#### Scenario: Row button names the club
 
-- **WHEN** ein Screenreader die Schlägerzeilen liest
-- **THEN** enthält der zugängliche Name jedes Zeilen-Buttons den Schlägernamen
+- **WHEN** a screen reader reads the club rows
+- **THEN** the accessible name of every row button contains the club name
 
-#### Scenario: Schalter sind 44 px hoch und melden sich als switch
+#### Scenario: Switches are 44 px high and announce themselves as switch
 
-- **WHEN** die Screens Spracheingabe und Sync bei 390 px gerendert werden
-- **THEN** ist jede Toggle-Zeile mindestens 44 px hoch, und der Schalter ist mit `role="switch"` und einem zum Zustand passenden `aria-checked` erreichbar
+- **WHEN** the screens voice input and sync are rendered at 390 px
+- **THEN** each toggle row is at least 44 px high, and the switch is reachable with `role="switch"` and an `aria-checked` matching the state
 
-#### Scenario: Bearbeiten-Aktionen bleiben einzeilig
+#### Scenario: Edit actions stay on one line
 
-- **WHEN** die Bearbeitung eines Schlägers bei 390 px geöffnet ist
-- **THEN** sind „Abbrechen“ und „Änderungen speichern“ je mindestens 44 px hoch, ohne umbrechende Beschriftung
+- **WHEN** the editing of a club is open at 390 px
+- **THEN** „Abbrechen“ and „Änderungen speichern“ are each at least 44 px high, without a wrapping label
 
-### Requirement: Sichtbarer Build-Stempel
+### Requirement: Visible build stamp
 
-Die App SHALL im Footer des Einstellungs-Index (`#settings-footer`) den Build-Stempel der tatsächlich laufenden Shell als ruhige Zeile (`#build-stamp`) anzeigen: „Build: <kurzer Git-HEAD> <UTC-Build-Zeit>“. Der Stempel SHALL zur Build-Zeit erzeugt werden (`vite.config.js`, Define `__WEDGE_BUILD__`) und ohne Zutun sichtbar sein; ohne Define (Entwicklung, Vitest) zeigt er `dev`. Der Stempel SHALL mindestens 12 px groß und weiterhin leise (gedämpfte Farbe) sein. Zusätzlich SHALL derselbe Stempel einmal beim Start in die Konsole geschrieben werden, damit ein Gerät mit veralteter precache-Shell in einem Blick erkennbar ist.
+The app SHALL show the build stamp of the actually running shell in the footer of the settings index (`#settings-footer`) as a quiet line (`#build-stamp`): „Build: <short Git HEAD> <UTC build time>“. The stamp SHALL be generated at build time (`vite.config.js`, define `__WEDGE_BUILD__`) and be visible without any action; without the define (development, Vitest) it shows `dev`. The stamp SHALL be at least 12 px in size and still quiet (muted color). Additionally, the same stamp SHALL be written once to the console at startup, so that a device with an outdated precache shell can be recognized at a glance.
 
-#### Scenario: Footer zeigt den laufenden Build
+#### Scenario: Footer shows the running build
 
-- **WHEN** der Nutzer die Einstellungen öffnet
-- **THEN** ist im Footer des Index eine sichtbare Build-Zeile mit kurzem Git-HEAD und UTC-Build-Zeit vorhanden
+- **WHEN** the user opens the settings
+- **THEN** a visible build line with short Git HEAD and UTC build time is present in the footer of the index
 
-#### Scenario: Stempel folgt dem ausgelieferten Build
+#### Scenario: Stamp follows the shipped build
 
-- **WHEN** ein neuer Build ausgeliefert und die App neu geladen wird
-- **THEN** nennt der Footer den HEAD des neuen Builds statt des alten
+- **WHEN** a new build is shipped and the app is reloaded
+- **THEN** the footer names the HEAD of the new build instead of the old one
 
 ## ADDED Requirements
 
-### Requirement: Fokus nach Navigation und Speichern
+### Requirement: Focus after navigation and saving
 
-Die App SHALL nach einer Navigation innerhalb der Einstellungen den Fokus auf die Überschrift (`h1`, `tabindex="-1"`) des neuen Screens setzen. Nach dem Speichern eines Schlägers SHALL der Fokus auf der gespeicherten Zeile liegen; nach dem Speichern der Sync-Einstellungen auf der „Gespeichert“-Zeile; nach dem Löschen auf der Rückgängig-Aktion und nach dem Rückgängigmachen auf der wiederhergestellten Zeile. Hintergrund-Renders (Auto-Sync, Modell-Download) MUST den Fokus nicht verschieben.
+The app SHALL set the focus to the heading (`h1`, `tabindex="-1"`) of the new screen after a navigation inside the settings. After saving a club, the focus SHALL be on the saved row; after saving the sync settings on the „Gespeichert“ line; after deletion on the undo action and after undoing on the restored row. Background renders (auto-sync, model download) MUST not move the focus.
 
-#### Scenario: Unterseite fokussiert ihre Überschrift
+#### Scenario: Subpage focuses its heading
 
-- **WHEN** der Nutzer vom Index die Gruppe Einheit und Schwelle öffnet
-- **THEN** ist `document.activeElement` die Überschrift „Einheit und Schwelle“
+- **WHEN** the user opens the group units and tolerance from the index
+- **THEN** `document.activeElement` is the heading „Einheit und Schwelle“
 
-#### Scenario: Zurück fokussiert die Index-Überschrift
+#### Scenario: Back focuses the index heading
 
-- **WHEN** der Nutzer von einer Unterseite zum Index zurückkehrt
-- **THEN** ist `document.activeElement` die Überschrift „Einstellungen“
+- **WHEN** the user returns from a subpage to the index
+- **THEN** `document.activeElement` is the heading „Einstellungen“
 
-#### Scenario: Schläger-Speichern fokussiert die Zeile
+#### Scenario: Saving a club focuses the row
 
-- **WHEN** der Nutzer einen Schläger anlegt oder bearbeitet und speichert
-- **THEN** liegt der Fokus auf dem Zeilen-Button des gespeicherten Schlägers
+- **WHEN** the user creates or edits a club and saves
+- **THEN** the focus is on the row button of the saved club
 
-### Requirement: Schwellen-Einheit in Label und Hinweis
+### Requirement: Threshold unit in label and hint
 
-Die App SHALL die absolute Fehlschlag-Schwelle weiterhin in `thresholdUnit` speichern (Semantik unverändert, `session-tolerance`). Das Label SHALL die Einheit ausgeschrieben nennen (z. B. „Fehlschlag-Schwelle (Meter)“, im Prozent-Modus „(%)“). Der Hinweis SHALL die gespeicherte Einheit erklären und das gerundete Äquivalent in der aktiven Anzeige-Einheit nennen, wenn diese abweicht. Die Index-Zusammenfassung SHALL Anzeige-Einheit und Toleranz getrennt ausweisen (z. B. „Yards · Toleranz 5 m“).
+The app SHALL continue to store the absolute failure threshold in `thresholdUnit` (semantics unchanged, `session-tolerance`). The label SHALL name the unit spelled out (e.g. „Fehlschlag-Schwelle (Meter)“, in percent mode „(%)“). The hint SHALL explain the stored unit and name the rounded equivalent in the active display unit when the latter differs. The index summary SHALL state display unit and tolerance separately (e.g. „Yards · Toleranz 5 m“).
 
-#### Scenario: Label und Hinweis erklären die gespeicherte Einheit
+#### Scenario: Label and hint explain the stored unit
 
-- **WHEN** die Anzeige-Einheit Yards ist und Einheit und Schwelle geöffnet wird
-- **THEN** lautet das Label „Fehlschlag-Schwelle (Meter)“, und der Hinweis nennt Meter als gespeicherte Einheit sowie das Äquivalent in Yards
+- **WHEN** the display unit is yards and units and tolerance is opened
+- **THEN** the label reads „Fehlschlag-Schwelle (Meter)“, and the hint names meters as the stored unit as well as the equivalent in yards
 
-#### Scenario: Prozent-Modus bleibt bei Prozent
+#### Scenario: Percent mode stays with percent
 
-- **WHEN** der Nutzer den Modus prozentual wählt
-- **THEN** lautet das Label „Fehlschlag-Schwelle (%)“, und der Hinweis nennt den Anteil der Ziel-Distanz ohne Distanz-Einheit
+- **WHEN** the user selects the percentage mode
+- **THEN** the label reads „Fehlschlag-Schwelle (%)“, and the hint names the share of the target distance without a distance unit
 
-#### Scenario: Index trennt Anzeige-Einheit und Toleranz
+#### Scenario: Index separates display unit and tolerance
 
-- **WHEN** der Nutzer den Index mit Anzeige-Einheit Yards und absoluter Schwelle 5 m öffnet
-- **THEN** lautet die Zusammenfassung „Yards · Toleranz 5 m“
+- **WHEN** the user opens the index with display unit yards and absolute threshold 5 m
+- **THEN** the summary reads „Yards · Toleranz 5 m“

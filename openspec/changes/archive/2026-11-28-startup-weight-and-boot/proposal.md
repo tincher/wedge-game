@@ -2,31 +2,31 @@
 
 ## Why
 
-Die erste Seite lädt heute den kompletten Sprach-Stack mit: `app.js` importiert `voiceInput.js` statisch, das über `asr.js` das `vosk-browser`-Bündel zieht – **13,2 MB** (Dev, unminifiziert) für einen Bildschirm, auf dem Sprache standardmäßig aus ist und kein Modell geladen wird. Gleichzeitig ist der Start unsichtbar: `#app` bleibt leer, bis `loadData → closeStaleSessions → countPendingRecords → router.start` durch sind; bei langsamem oder fehlgeschlagenem Modul-Laden sieht der Nutzer eine leere dunkle Fläche ohne Erklärung, und die Statuszeile meldet in dieser Zeit „Initialisieren …“ – ein technischer Zustand statt einer Auskunft.
+The first page today loads the complete voice stack with it: `app.js` imports `voiceInput.js` statically, which pulls in the `vosk-browser` bundle via `asr.js` – **13,2 MB** (dev, unminified) for a screen on which voice is off by default and no model is loaded. At the same time the start is invisible: `#app` stays empty until `loadData → closeStaleSessions → countPendingRecords → router.start` have run; with slow or failed module loading the user sees an empty dark surface without an explanation, and the status line reports „Initialisieren …“ in the meantime – a technical state instead of information.
 
 ## What Changes
 
-- **Sofort sichtbarer Start.** `app/index.html` enthält eine statische Boot-Shell in `#app` (Statuszeile, „Wird geladen …“, `<noscript>`), die vor jedem JavaScript erscheint und von `initApp` ersetzt wird. Ein kleines, abhängigkeitsfreies `app/src/boot.js` (klassisches Skript, `defer`) setzt einen Wachhund: Bleibt `window.__wedgeBooted` nach 10 s aus, ersetzt es die Ladezeile durch „Die App konnte nicht geladen werden.“ mit „Erneut laden“ – statt einer ewigen Ladeanzeige.
-- **Startfehler werden erklärt.** Der `initApp`-Catch setzt keinen rohen Text mehr in `innerHTML`, sondern rendert eine gestaltete Fehlerfläche mit Ursache und Wiederholen-Aktion; `__wedgeBooted` wird erst nach erfolgreichem ersten Render gesetzt.
-- **Statuszeile spricht Deutsch, nicht Technik.** Der `pending`-Zustand heißt „Wird vorbereitet …“ statt „Initialisieren …“; `ready`/`offline` bleiben inhaltlich unverändert.
-- **Sprach-Stack erst bei Bedarf.** `vosk-browser` wird in `asr.js` dynamisch geladen (nicht mehr statisch importiert), und `voiceInput.js` wird von `app.js` nur noch dynamisch geladen, wenn Spracheingabe aktiviert ist oder eine Session mit aktivierter Sprache startet. Auf dem Setup-Route entstehen damit **keine** `vosk-browser`-Requests; das 46,5-MB-Modell bleibt wie bisher ausschließlich am expliziten Aktivieren.
-- **Gesten bleiben intakt.** Das Nachladen des Sprachmoduls darf die TTS-Ansage beim Session-Start nicht hinter ein `await` legen (iOS verliert sonst die Nutzer-Geste für `speechSynthesis`): Die Ansage läuft zuerst, das Modul wird parallel vorgewärmt und erst für die Aufnahme erwartet. Bei aktivierter Sprache beginnt das Vorwärmen bereits beim App-Start.
-- **Offline bleibt vollständig.** Alle gebauten JS-Chunks des Sprach-Stacks bleiben im Precache des Service Workers; der Flugmodus-Test der bestehenden Suite bleibt das Gate.
+- **Start visible immediately.** `app/index.html` contains a static boot shell in `#app` (status line, „Wird geladen …“, `<noscript>`) that appears before any JavaScript and is replaced by `initApp`. A small, dependency-free `app/src/boot.js` (classic script, `defer`) sets up a watchdog: if `window.__wedgeBooted` is still missing after 10 s, it replaces the loading line with „Die App konnte nicht geladen werden.“ and „Erneut laden“ – instead of an eternal loading indicator.
+- **Start failures are explained.** The `initApp` catch no longer puts raw text into `innerHTML` but renders a styled error surface with cause and a retry action; `__wedgeBooted` is set only after a successful first render.
+- **Status line speaks German, not technology.** The `pending` state reads „Wird vorbereitet …“ instead of „Initialisieren …“; `ready`/`offline` stay unchanged in content.
+- **Voice stack only on demand.** `vosk-browser` is loaded dynamically in `asr.js` (no longer imported statically), and `voiceInput.js` is only loaded dynamically by `app.js` when voice input is enabled or a session starts with voice enabled. On the setup route this produces **no** `vosk-browser` requests; the 46,5-MB model remains, as before, tied exclusively to explicit activation.
+- **Gestures stay intact.** Reloading the voice module must not put the TTS announcement at session start behind an `await` (otherwise iOS loses the user gesture for `speechSynthesis`): the announcement runs first, the module is pre-warmed in parallel and only awaited for the recording. With voice enabled, pre-warming already begins at app start.
+- **Offline stays complete.** All built JS chunks of the voice stack remain in the service worker precache; the existing suite's airplane-mode test remains the gate.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `app-startup`: Was der Nutzer vor dem ersten gerenderten Screen sieht, wie ein fehlgeschlagener Start erklärt wird und welche Zustände die Statuszeile nennt.
+- `app-startup`: what the user sees before the first rendered screen, how a failed start is explained and which states the status line names.
 
 ### Modified Capabilities
 
-- `voice-shot-entry`: Das Modell-Management trennt Code-Laden von Modell-Download – der ASR-Code wird erst bei aktivierter Sprache geladen, der Modell-Download weiterhin nur auf ausdrücklichen Wunsch.
-- `e2e-tests`: neue Browser-Regression `app/e2e/startup.spec.js` für Boot-Shell, Wachhund, Fehlerfläche und den Nachweis, dass das Setup ohne Sprach-Aktivierung keine `vosk-browser`-Anfrage auslöst.
+- `voice-shot-entry`: model management separates code loading from model download – the ASR code is loaded only with voice enabled, the model download continues only on explicit request.
+- `e2e-tests`: new browser regression `app/e2e/startup.spec.js` for the boot shell, watchdog, error surface and the proof that the setup without voice activation triggers no `vosk-browser` request.
 
 ## Impact
 
-- **App:** `app/index.html` (Boot-Shell, Statuszeile), neu `app/src/boot.js`, `app/src/main.js` (Booted-Flag, Fehlerfläche), `app/src/ui/app.js` (Status-Copy, dynamischer Voice-Import, Vorwärmen), `app/src/voice/asr.js` (dynamischer `vosk-browser`-Import), ggf. `app/vite.config.js` (Precache-Muster für alle JS-Chunks prüfen), `app/src/style.css` (Boot-/Fehlerfläche).
-- **Tests:** neu `app/e2e/startup.spec.js`; Anpassungen in `app/e2e/offline.spec.js` (Boot-Shell darf den bestehenden Flow nicht stören); Vitest für `boot.js`/`main.js`-Fehlerpfad und den Voice-Loader.
-- **Betrieb:** Kein Server-, Sync- oder Datenmodell-Eingriff. Der Build muss weiterhin alle Chunks precachen; das Deployment-Gate (`scripts/docker-build.sh` + `deployment.spec.js`) bleibt.
-- **Out of scope:** Weitere Code-Splitting-Kandidaten (Settings-/Statistik-Views), HTTP-Caching-Header, ML-Pipeline, Modell-Komprimierung.
+- **App:** `app/index.html` (boot shell, status line), new `app/src/boot.js`, `app/src/main.js` (booted flag, error surface), `app/src/ui/app.js` (status copy, dynamic voice import, pre-warming), `app/src/voice/asr.js` (dynamic `vosk-browser` import), possibly `app/vite.config.js` (check precache pattern for all JS chunks), `app/src/style.css` (boot/error surface).
+- **Tests:** new `app/e2e/startup.spec.js`; adjustments in `app/e2e/offline.spec.js` (boot shell must not disturb the existing flow); Vitest for the `boot.js`/`main.js` error path and the voice loader.
+- **Operations:** No server, sync or data model involvement. The build must continue to precache all chunks; the deployment gate (`scripts/docker-build.sh` + `deployment.spec.js`) remains.
+- **Out of scope:** further code-splitting candidates (settings/stats views), HTTP caching headers, ML pipeline, model compression.

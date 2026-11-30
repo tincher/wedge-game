@@ -2,108 +2,108 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Schläger anlegen
+### Requirement: Create clubs
 
-Die App SHALL das Anlegen eines Schlägers mit Name und Distanz-Range (Mindest- und Maximaldistanz in der aktiven Anzeige-Einheit) ermöglichen. Die Range MUSS validiert werden: beide Werte größer als 0 und Mindestdistanz kleiner als Maximaldistanz. Der Name MUST nicht leer sein. Das Anlegen SHALL über eine `+ Hinzufügen`-Aktion auf der Schläger-Seite erfolgen; das Formular ist nicht dauerhaft offen, sondern erscheint erst nach `+ Hinzufügen` mit dem Titel „Schläger hinzufügen“ und der Aktion „Hinzufügen“.
+The app SHALL allow creating a club with a name and a distance range (minimum and maximum distance in the active display unit). The range MUST be validated: both values greater than 0 and minimum distance less than maximum distance. The name MUST not be empty. Creation SHALL happen via a `+ Hinzufügen` action on the club page; the form is not permanently open but appears only after `+ Hinzufügen` with the title „Schläger hinzufügen“ and the action „Hinzufügen“.
 
-#### Scenario: Erfolgreiches Anlegen
+#### Scenario: Successful creation
 
-- **WHEN** der Nutzer einen Schläger mit Name "SW", Mindestdistanz 60 und Maximaldistanz 110 anlegt
-- **THEN** erscheint der Schläger in der Schlägerliste und steht im Spielflow zur Auswahl
+- **WHEN** the user creates a club with the name "SW", minimum distance 60 and maximum distance 110
+- **THEN** the club appears in the club list and is available for selection in the play flow
 
-#### Scenario: Ungültige Range wird abgewiesen
+#### Scenario: Invalid range is rejected
 
-- **WHEN** der Nutzer eine Range eingibt, bei der die Mindestdistanz größer oder gleich der Maximaldistanz ist
-- **THEN** zeigt die App eine Fehlermeldung und speichert den Schläger nicht
+- **WHEN** the user enters a range where the minimum distance is greater than or equal to the maximum distance
+- **THEN** the app shows an error message and does not save the club
 
-#### Scenario: Anlegen hinter Hinzufügen
+#### Scenario: Creation behind Hinzufügen
 
-- **WHEN** der Nutzer die Schläger-Seite öffnet
-- **THEN** ist das Formular nicht dauerhaft offen; erst `+ Hinzufügen` öffnet es mit der Aktion „Hinzufügen“
+- **WHEN** the user opens the club page
+- **THEN** the form is not permanently open; only `+ Hinzufügen` opens it with the action „Hinzufügen“
 
-#### Scenario: Leerer Name wird abgewiesen
+#### Scenario: Empty name is rejected
 
-- **WHEN** der Nutzer einen Schläger ohne Namen (oder nur Leerzeichen) anlegt
-- **THEN** zeigt die App eine Fehlermeldung und speichert den Schläger nicht
+- **WHEN** the user creates a club without a name (or with only whitespace)
+- **THEN** the app shows an error message and does not save the club
 
-### Requirement: Schläger bearbeiten und löschen
+### Requirement: Edit and delete clubs
 
-Die App SHALL das Bearbeiten von Name und Range eines Schlägers sowie das Löschen eines Schlägers ermöglichen. Bereits aufgezeichnete Sessions und Schläge eines gelöschten Schlägers MUST erhalten bleiben.
+The app SHALL allow editing the name and range of a club as well as deleting a club. Already recorded sessions and shots of a deleted club MUST be retained.
 
-Bearbeiten SHALL ein sichtbarer Modus sein: ein Tippen auf die Zeile öffnet ein Panel mit dem Titel „Schläger bearbeiten – <Name>“, hervorgehobener Zeile, Scroll zur Zeile, Fokus im Namensfeld und den Aktionen „Abbrechen“ und „Änderungen speichern“. Löschen SHALL eine ruhige Zeilenaktion sein (kein roter Pillen-Button); die In-App-Bestätigung nennt den Schläger und bietet Löschen/Abbrechen. Danach SHALL eine Rückgängig-Snackbar (etwa 5 s, nur im Speicher) den Schläger mit seiner ursprünglichen ID wiederherstellen, sodass Historie und Session-Bezüge erhalten bleiben.
+Editing SHALL be a visible mode: tapping the row opens a panel titled „Schläger bearbeiten – <Name>“, a highlighted row, a scroll to the row, focus in the name field and the actions „Abbrechen“ and „Änderungen speichern“. Deleting SHALL be a quiet row action (no red pill button); the in-app confirmation names the club and offers delete/cancel. Afterwards an undo snackbar (about 5 s, in memory only) SHALL restore the club with its original ID so that history and session references remain intact.
 
-**Bearbeiten erhält die gespeicherte Einheit.** Beim Speichern eines bearbeiteten Schlägers SHALL die Distanz in der Einheit gespeichert werden, in der sie eingegeben wurde; die gespeicherten Werte eines unveränderten Schlägers MUST unverändert bleiben.
+**Editing preserves the saved unit.** When saving an edited club, the distance SHALL be stored in the unit in which it was entered; the stored values of an unchanged club MUST remain unchanged.
 
-#### Scenario: Range nachträglich anpassen
+#### Scenario: Adjust the range afterwards
 
-- **WHEN** der Nutzer die Maximaldistanz eines vorhandenen Schlägers ändert und speichert
-- **THEN** verwendet der nächste Session-Start die neue Range
+- **WHEN** the user changes the maximum distance of an existing club and saves
+- **THEN** the next session start uses the new range
 
-#### Scenario: Schläger mit Historie löschen
+#### Scenario: Delete a club with history
 
-- **WHEN** der Nutzer einen Schläger löscht, zu dem bereits Schläge aufgezeichnet wurden
-- **THEN** verschwindet der Schläger aus der Auswahl, die aufgezeichneten Schläge bleiben unverändert gespeichert
+- **WHEN** the user deletes a club for which shots have already been recorded
+- **THEN** the club disappears from the selection, the recorded shots remain stored unchanged
 
-#### Scenario: Unveränderten Schläger in Meter-Anzeige speichern
+#### Scenario: Save an unchanged club in meters display
 
-- **WHEN** die Anzeige-Einheit Meter ist und der Nutzer einen Schläger (100–135 yd) öffnet und ohne Änderung speichert
-- **THEN** bleiben minDistance/maxDistance/unit unverändert (100/135/yd) und die Anzeige bleibt bei 91–123 m
+- **WHEN** the display unit is meters and the user opens a club (100–135 yd) and saves without changes
+- **THEN** minDistance/maxDistance/unit remain unchanged (100/135/yd) and the display stays at 91–123 m
 
-#### Scenario: Neuen Schläger in Meter-Anzeige anlegen
+#### Scenario: Create a new club in meters display
 
-- **WHEN** die Anzeige-Einheit Meter ist und der Nutzer einen neuen Schläger 60–110 eingibt
-- **THEN** wird er mit unit m und 60/110 gespeichert
+- **WHEN** the display unit is meters and the user enters a new club 60–110
+- **THEN** it is saved with unit m and 60/110
 
-#### Scenario: Geänderten Wert zurückrechnen
+#### Scenario: Convert a changed value back
 
-- **WHEN** der Nutzer einen Schläger in der Nicht-Standard-Einheit bearbeitet und dabei einen Wert ändert
-- **THEN** wird der neue Wert in die gespeicherte Einheit zurückgerechnet, gerundet wie displayValue
+- **WHEN** the user edits a club in the non-default unit and changes a value in the process
+- **THEN** the new value is converted back into the stored unit, rounded like displayValue
 
-#### Scenario: Bearbeitungsmodus ist sichtbar
+#### Scenario: Edit mode is visible
 
-- **WHEN** der Nutzer eine Schlägerzeile antippt
-- **THEN** erscheint ein Panel mit Titel „Schläger bearbeiten – <Name>“, hervorgehobener Zeile, Fokus im Namensfeld und den Aktionen „Abbrechen“ und „Änderungen speichern“
+- **WHEN** the user taps a club row
+- **THEN** a panel appears titled „Schläger bearbeiten – <Name>“, with a highlighted row, focus in the name field and the actions „Abbrechen“ and „Änderungen speichern“
 
-#### Scenario: Rückgängig nach Löschen
+#### Scenario: Undo after deletion
 
-- **WHEN** der Nutzer einen Schläger löscht und innerhalb des Undo-Fensters Rückgängig tippt
-- **THEN** ist der Schläger mit ursprünglicher ID wieder in der Liste; aufgezeichnete Schläge bleiben erhalten
+- **WHEN** the user deletes a club and taps undo within the undo window
+- **THEN** the club is back in the list with its original ID; recorded shots are retained
 
 ## ADDED Requirements
 
-### Requirement: Schlägerliste sortiert und lesbar
+### Requirement: Club list sorted and legible
 
-Die App SHALL die Schlägerliste aufsteigend nach minDistance (in die aktive Anzeige-Einheit umgerechnet) sortieren, bei Gleichstand nach Maxdistanz und Name. Distanzangaben SHALL tabellarische Ziffern (`tabular-nums`) nutzen. Lange Namen SHALL mit Ellipse gekürzt werden, sodass kein horizontaler Scroll entsteht.
+The app SHALL sort the club list ascending by minDistance (converted into the active display unit), on a tie by max distance and name. Distance figures SHALL use tabular digits (`tabular-nums`). Long names SHALL be truncated with an ellipsis so that no horizontal scroll arises.
 
-#### Scenario: Aufsteigende Reihenfolge
+#### Scenario: Ascending order
 
-- **WHEN** der Nutzer Schläger mit unterschiedlichen Mindestdistanzen anlegt
-- **THEN** erscheint die Liste aufsteigend nach Mindestdistanz, nicht in zufälliger UUID-Reihenfolge
+- **WHEN** the user creates clubs with different minimum distances
+- **THEN** the list appears ascending by minimum distance, not in random UUID order
 
-#### Scenario: Lange Namen werden gekürzt
+#### Scenario: Long names are truncated
 
-- **WHEN** ein Schläger einen sehr langen Namen hat
-- **THEN** wird der Name mit Ellipse gekürzt und die Seite scrollt nicht horizontal
+- **WHEN** a club has a very long name
+- **THEN** the name is truncated with an ellipsis and the page does not scroll horizontally
 
-### Requirement: Leerer Bag-Zustand
+### Requirement: Empty bag state
 
-Die App SHALL einen Leerzustand mit Erklärung und CTA anzeigen, wenn keine Schläger vorhanden sind, statt einer leeren Liste neben einem offenen Formular.
+The app SHALL show an empty state with an explanation and CTA when no clubs exist, instead of an empty list next to an open form.
 
-#### Scenario: Leere Schlägerliste
+#### Scenario: Empty club list
 
-- **WHEN** der Nutzer die Schläger-Seite ohne angelegte Schläger öffnet
-- **THEN** erscheint eine Erklärung (z. B. „Noch keine Schläger“) und eine CTA zum Anlegen
+- **WHEN** the user opens the club page without any created clubs
+- **THEN** an explanation appears (e.g. „Noch keine Schläger“) and a CTA for creating one
 
-### Requirement: Trefferflächen und zugängliche Namen der Schlägerzeilen
+### Requirement: Hit areas and accessible names of the club rows
 
-Die App SHALL für Schlägerzeilen Trefferflächen von mindestens 44×44 px mit mindestens 12 px Abstand bereitstellen. Der zugängliche Name jedes Zeilen-Buttons (Bearbeiten und Löschen) SHALL den Schlägernamen enthalten.
+The app SHALL provide hit areas of at least 44×44 px with at least 12 px spacing for club rows. The accessible name of every row button (edit and delete) SHALL contain the club name.
 
-#### Scenario: Trefferflächen groß genug
+#### Scenario: Hit areas big enough
 
-- **WHEN** die Schlägerzeilen bei 390 px Breite gerendert werden
-- **THEN** sind die Zeilen-Buttons mindestens 44×44 px groß und mindestens 12 px voneinander entfernt
+- **WHEN** the club rows are rendered at 390 px width
+- **THEN** the row buttons are at least 44×44 px in size and at least 12 px apart from each other
 
-#### Scenario: Zugängliche Namen enthalten den Schläger
+#### Scenario: Accessible names contain the club
 
-- **WHEN** ein Screenreader die Zeilen-Buttons liest
-- **THEN** enthält jeder zugängliche Name den Schlägernamen (z. B. „SW bearbeiten“, „SW löschen“)
+- **WHEN** a screen reader reads the row buttons
+- **THEN** every accessible name contains the club name (e.g. „SW bearbeiten“, „SW löschen“)
