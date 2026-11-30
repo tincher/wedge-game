@@ -1,30 +1,30 @@
 ## ADDED Requirements
 
-### Requirement: E2E-Suite beweist, dass gespeicherter Markup-Payload nicht ausgeführt wird
+### Requirement: E2E suite proves that a stored markup payload is not executed
 
-Die Playwright-Suite SHALL eine eigene Sicherheits-Regression in `app/e2e/security.spec.js` führen. Sie SHALL einen Schläger mit Markup-Payload direkt in IndexedDB anlegen (über die vorhandenen Helfer in `app/e2e/helpers/`), die App neu laden und alle Ansichten öffnen, die den Schlägernamen rendern: Setup (`/`), laufende Session (`#/session/<id>`), Sessions-Liste (`#/sessions`) und Session-Statistik (`#/statistik/<id>`). Der Spec MUST ohne echtes Mikrofon und ohne TTS laufen und `app/e2e/helpers/voiceMocks.js` verwenden, wenn eine Session mit Spracheingabe nötig ist. Er SHALL auf `window.__xss`-Marker prüfen, die ein injizierter `onerror`- oder `onfocus`-Handler setzen würde.
+The Playwright suite SHALL carry its own security regression in `app/e2e/security.spec.js`. It SHALL create a club with a markup payload directly in IndexedDB (via the existing helpers in `app/e2e/helpers/`), reload the app and open all views that render the club name: setup (`/`), running session (`#/session/<id>`), sessions list (`#/sessions`) and session statistics (`#/statistik/<id>`). The spec MUST run without a real microphone and without TTS and use `app/e2e/helpers/voiceMocks.js` when a session with voice input is needed. It SHALL check for `window.__xss` markers that an injected `onerror` or `onfocus` handler would set.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `app/e2e/security.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `app/e2e/security.spec.js`
 
-#### Scenario: Payload-Schläger wird auf keiner Ansicht ausgeführt
+#### Scenario: Payload club is not executed on any view
 
-- **WHEN** `app/e2e/security.spec.js` einen Schläger mit `<img src=x onerror="window.__xss=1">` anlegt und Setup, Session, Sessions-Liste und Statistik öffnet
-- **THEN** bleibt `window.__xss` auf jeder Ansicht undefiniert, und keine Ansicht meldet einen Seitenfehler
+- **WHEN** `app/e2e/security.spec.js` creates a club with `<img src=x onerror="window.__xss=1">` and opens setup, session, sessions list and statistics
+- **THEN** `window.__xss` remains undefined on every view, and no view reports a page error
 
-#### Scenario: Literal bleibt sichtbar
+#### Scenario: Literal stays visible
 
-- **WHEN** die Sessions-Liste den Payload-Schläger rendert
-- **THEN** enthält die Zeile den vollständigen Namen als Text und kein zusätzliches `img`- oder `svg`-Element
+- **WHEN** the sessions list renders the payload club
+- **THEN** the row contains the complete name as text and no additional `img` or `svg` element
 
-#### Scenario: Attribute halten den Namen
+#### Scenario: Attributes hold the name
 
-- **WHEN** ein Schlägername Anführungszeichen und `onfocus=` enthält
-- **THEN** bleibt `window.__xss` undefiniert und der zugängliche Name des Zeilen-Buttons enthält den vollständigen Namen
+- **WHEN** a club name contains quotation marks and `onfocus=`
+- **THEN** `window.__xss` remains undefined and the accessible name of the row button contains the complete name
 
-#### Scenario: CSP blockiert Inline-Handler
+#### Scenario: CSP blocks inline handlers
 
-- **WHEN** der Test ein `<img onerror>`-Element in die Seite einschleust
-- **THEN** erscheint eine CSP-Verletzung in der Konsole und kein Handler läuft
+- **WHEN** the test injects an `<img onerror>` element into the page
+- **THEN** a CSP violation appears in the console and no handler runs
