@@ -25,7 +25,7 @@ No new capabilities – the change hardens existing offline behavior.
 
 ### Modified Capabilities
 
-- `practice-session` (spec: „Spielen im Flugmodus", „iOS erfordert HTTPS für Service-Worker"): specifies that the app shell MUST be loaded from the precache after cold start of the home-screen PWA (app killed, device restarted, airplane mode).
+- `practice-session` (spec: „Playing in airplane mode“, „iOS requires HTTPS for service workers“): specifies that the app shell MUST be loaded from the precache after cold start of the home-screen PWA (app killed, device restarted, airplane mode).
 
 ## Impact
 

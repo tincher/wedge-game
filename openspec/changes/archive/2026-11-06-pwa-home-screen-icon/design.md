@@ -10,17 +10,17 @@ Starting point of the icon pipeline:
 Measurement of the source image (tolerance: a pixel with minimum channel < 240 counts as content; re-measured with Pillow 12.3.0):
 
 ```
-Quellbild 1254x1254
+Source image 1254x1254
 +--------------------------------------------------+
-|  heller Rand, verrauscht (253-254), NICHT exakt 255|
+|  light border, noisy (253-254), NOT exactly 255  |
 |    +--------------------------------------------+  |
-|    |  Motiv-Bounding-Box                        |  |
-|    |  x: 55..1199   (Breite 1145)              |  |
-|    |  y: 61..1190   (Höhe   1130)              |  |
-|    |  Zentrum (627.0, 625.5) ≈ Bildzentrum     |  |
-|    |  Ecken squircle-artig abgerundet           |  |
+|    |  motif bounding box                        |  |
+|    |  x: 55..1199   (width  1145)               |  |
+|    |  y: 61..1190   (height 1130)               |  |
+|    |  center (627.0, 625.5) ≈ image center      |  |
+|    |  corners squircle-rounded                  |  |
 |    +--------------------------------------------+  |
-|  heller Rand (unten 63 px, sonst 54-61 px)        |
+|  light border (bottom 63 px, otherwise 54-61 px) |
 +--------------------------------------------------+
 ```
 
