@@ -2,32 +2,32 @@
 
 ## Why
 
-Die Einstellungen beantworten heute drei unrelated Jobs auf einer 1.677 px langen Seite: Schläger-CRUD, App-Einstellungen und Sync. Die Impeccable-Kritik (18/40, `.impeccable/critique/2026-11-28T11-05-50Z__app-src-ui-configview-js.md`) zeigt sechs Probleme: unsichtbarer Bearbeitungsmodus, acht rote Löschen-Pillen als Blickfang, Einstellungen unterhalb der Falz, zwei Speichermodelle mit stillem Entwurfsverlust, native Validierungsblasen und Kontraste unter AA. Der Nutzer soll die Einstellungen öffnen und sofort die richtige Gruppe sehen – nicht erst scrollen.
+Today the settings answer three unrelated jobs on a 1.677 px long page: club CRUD, app settings and sync. The Impeccable critique (18/40, `.impeccable/critique/2026-11-28T11-05-50Z__app-src-ui-configview-js.md`) shows six problems: invisible edit mode, eight red delete pills as an eye-catcher, settings below the fold, two save models with silent draft loss, native validation bubbles and contrasts below AA. The user should open the settings and see the right group immediately – not scroll first.
 
 ## What Changes
 
-- **Einstellungs-Index** mit Gruppenzeilen (Schläger, Einheit und Schwelle, Spracheingabe, Daten, Sync), Wert-Zusammenfassung und Chevron, ohne Speichern-Button. Eine 480-px-Spalte, kein neuer Breakpoint. Footer-Platzhalter `#settings-footer`.
-- **Eigene Unterseiten** je Gruppe mit `← Zurück` zum Index; der Index springt zum Ausgangspunkt zurück (Statistik oder Setup).
-- **Schläger-Seite**: aufsteigend nach minDistance sortiert, tabellarische Ziffern, Anlegen hinter `+ Hinzufügen`, expliziter Bearbeitungsmodus (Titel, hervorgehobene Zeile, Abbrechen, „Änderungen speichern"), ruhiges Löschen mit In-App-Bestätigung und Rückgängig-Snackbar (~5 s), Leerzustand, gekürzte lange Namen, Trefferflächen ≥44 px.
-- **Autosave** für Einheit, Schwelle und Spracheingabe (Debounce ~400 ms) mit „Gespeichert“-Rückmeldung (aria-live polite); Schwellen-Validierung pro Modus als Tor vor `settingsRepo`, deutscher Inline-Fehler mit `aria-invalid` und Fokus.
-- **Sync und Daten** behalten ihre IDs und explizites Speichern (Sync) bzw. Export-Buttons (Daten); die In-Place-Updater für `#sync-test-result`/`#sync-status`/`#voice-status` bleiben ohne Full-Render-Fallback.
-- **Kontrast auf Token-Ebene**: Feldrahmen ≥3:1, Platzhalter ≥4.5:1, Weiß auf Primär und Gefahr ≥4.5:1.
-- **Kein stiller Entwurfsverlust**: Entwürfe überleben Render und Seitenwechsel; Löschen nur nach erfolgreichem Speichern. `configDraft.js` bleibt unverändert.
+- **Settings index** with group rows (clubs, units and tolerance, voice input, data, sync), value summary and chevron, without a save button. A 480-px column, no new breakpoint. Footer placeholder `#settings-footer`.
+- **Own subpages** per group with `← Zurück` to the index; the index jumps back to the point of origin (statistics or setup).
+- **Club page**: sorted ascending by minDistance, tabular digits, creation behind `+ Hinzufügen`, explicit edit mode (title, highlighted row, cancel, „Änderungen speichern“), quiet deletion with in-app confirmation and undo snackbar (~5 s), empty state, truncated long names, hit areas ≥44 px.
+- **Autosave** for unit, threshold and voice input (debounce ~400 ms) with a „Gespeichert“ confirmation (aria-live polite); threshold validation per mode as a gate before `settingsRepo`, German inline error with `aria-invalid` and focus.
+- **Sync and data** keep their IDs and explicit saving (sync) or export buttons (data) respectively; the in-place updaters for `#sync-test-result`/`#sync-status`/`#voice-status` stay without a full-render fallback.
+- **Contrast at token level**: field border ≥3:1, placeholder ≥4.5:1, white on primary and danger ≥4.5:1.
+- **No silent draft loss**: drafts survive render and page changes; deletion only after a successful save. `configDraft.js` stays unchanged.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `settings-screen`: Index mit Gruppenzeilen, Navigation/Zurück-Ziel, Autosave mit Validierungstor, Spracheingabe-Status, explizites Sync-Speichern, Daten-Export und Entwurfssicherheit.
-- `e2e-tests`: Browser-Regression für Index, Schläger-Seite und Speicherpfade (`app/e2e/settings-index.spec.js`, `bag-screen.spec.js`, `settings-saves.spec.js`) plus Migration der bestehenden Settings-Specs.
+- `settings-screen`: index with group rows, navigation/back target, autosave with validation gate, voice input status, explicit sync saving, data export and draft safety.
+- `e2e-tests`: browser regression for the index, the club page and the save paths (`app/e2e/settings-index.spec.js`, `bag-screen.spec.js`, `settings-saves.spec.js`) plus migration of the existing settings specs.
 
 ### Modified Capabilities
 
-- `club-configuration`: sortierte Liste, expliziter Bearbeitungsmodus, ruhiges Löschen mit Rückgängig, Leerzustand, Kürzung, Trefferflächen und zugängliche Namen; einheiten-sicheres Bearbeiten bleibt erhalten.
+- `club-configuration`: sorted list, explicit edit mode, quiet deletion with undo, empty state, truncation, hit areas and accessible names; unit-safe editing is retained.
 
 ## Impact
 
-- **App:** `app/src/ui/configView.js` (Dispatcher + Unterseiten), `app/src/ui/app.js` (Navigation, Autosave, Undo, Entwurfsspeicher), `app/src/style.css` (Tokens + Layout), `app/src/repos/clubsRepo.js` (Restore für Undo).
-- **Tests:** neue E2E-Specs + Helper `app/e2e/helpers/settings.js`; Migration von `settings`, `clubs`, `offline`, `sync`, `session-tolerance`, `csv-export`, `server-csv-export`, `settings-model-download`, `voice-settings`, `voice-input`, `voice-session`, `session-flow`, `session-input`, `club-units`; Vitest `configView.test.js`, `app.test.js`, `configDraft.test.js`.
-- **Design:** `DESIGN.md` nur für neue Tokens (Feldrahmen, Platzhalter, Gefahr-Text, dunklere Akzent-/Gefahr-Fläche).
-- **Out of scope:** Standard-Bag-Presets (P3), ML-Zielansagen, Schwellen-Semantik (gehört `session-tolerance`, bereits archiviert – wird nicht geändert), Sync-/Export-Semantik (gehört `shot-sync`/`session-export`/`server-export`).
+- **App:** `app/src/ui/configView.js` (dispatcher + subpages), `app/src/ui/app.js` (navigation, autosave, undo, draft storage), `app/src/style.css` (tokens + layout), `app/src/repos/clubsRepo.js` (restore for undo).
+- **Tests:** new E2E specs + helper `app/e2e/helpers/settings.js`; migration of `settings`, `clubs`, `offline`, `sync`, `session-tolerance`, `csv-export`, `server-csv-export`, `settings-model-download`, `voice-settings`, `voice-input`, `voice-session`, `session-flow`, `session-input`, `club-units`; Vitest `configView.test.js`, `app.test.js`, `configDraft.test.js`.
+- **Design:** `DESIGN.md` only for new tokens (field border, placeholder, danger text, darker accent/danger surface).
+- **Out of scope:** default bag presets (P3), ML target announcements, threshold semantics (belongs to `session-tolerance`, already archived – is not changed), sync/export semantics (belongs to `shot-sync`/`session-export`/`server-export`).

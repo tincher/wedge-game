@@ -1,56 +1,56 @@
 # Tasks
 
-## Gruppe 1 — Scaffold & Re-home (Index + Unterseiten, Navigation, Specs migriert)
+## Group 1 — Scaffold & re-home (index + subpages, navigation, specs migrated)
 
-- [x] 1.1 `app.js`: Navigationszustand (`configScreen`, `configBackTarget`, `bagUi`, `undoClub`, persistenter `configDraft`-Store), `openConfig(from)`, `onNavigate`/`onBack`-Handler, Autosave-Handler (`onAutosaveSettings`, kein Render), Undo-Handler; `render()` captured/restored den Entwurf über Seitenwechsel hinweg und leert nur nach erfolgreichem Speichern.
-- [x] 1.2 `configView.js`: Dispatcher über `screen` + Index (`settingsIndexView`) mit Gruppenzeilen/Zusammenfassungen/Chevron und `#settings-footer`; Unterseiten Einheit und Schwelle (Autosave + Validierungstor + Gespeichert), Spracheingabe, Daten, Sync (explizites Speichern, `#sync-test-result`/`#sync-status` unbedingt gerendert) und Schläger (Basis-CRUD). `getVoiceStatusText`/`getSyncTestResultText`/`getSyncStatusText` bleiben exportiert.
-- [x] 1.3 `clubsRepo.restoreClub` für Undo (gleiche ID); `configDraft.js` unverändert.
-- [x] 1.4 Helper `app/e2e/helpers/settings.js` (`openSettings`, `openBag`, `addClub`, `readClubRows`); `voiceMocks.js`-Importe bleiben funktionsfähig (Re-Export).
-- [x] 1.5 Alle Settings-Specs auf Index + Unterseiten migrieren (settings, clubs, offline, sync, session-tolerance, csv-export, server-csv-export, settings-model-download, voice-settings, voice-input, voice-session, session-flow, session-input, club-units), Assertions nicht abschwächen; die drei Sync-Draft-Szenarien wortgleich lassen.
-- [x] 1.6 Vitest kohärent halten (`configView.test.js`, `app.test.js`, `configDraft.test.js`): neue Struktur, Validierungstor, Autosave-Debounce, Undo, Zurück-Ziel, Sortierung.
-- [x] 1.7 Gate: Build + E2E grün (`npm run build && npm run test:e2e && npm test`).
+- [x] 1.1 `app.js`: navigation state (`configScreen`, `configBackTarget`, `bagUi`, `undoClub`, persistent `configDraft` store), `openConfig(from)`, `onNavigate`/`onBack` handlers, autosave handler (`onAutosaveSettings`, no render), undo handler; `render()` captures/restores the draft across page changes and empties it only after a successful save.
+- [x] 1.2 `configView.js`: dispatcher via `screen` + index (`settingsIndexView`) with group rows/summaries/chevron and `#settings-footer`; subpages units and tolerance (autosave + validation gate + saved), voice input, data, sync (explicit saving, `#sync-test-result`/`#sync-status` always rendered) and clubs (basic CRUD). `getVoiceStatusText`/`getSyncTestResultText`/`getSyncStatusText` stay exported.
+- [x] 1.3 `clubsRepo.restoreClub` for undo (same ID); `configDraft.js` unchanged.
+- [x] 1.4 Helper `app/e2e/helpers/settings.js` (`openSettings`, `openBag`, `addClub`, `readClubRows`); `voiceMocks.js` imports keep working (re-export).
+- [x] 1.5 Migrate all settings specs to index + subpages (settings, clubs, offline, sync, session-tolerance, csv-export, server-csv-export, settings-model-download, voice-settings, voice-input, voice-session, session-flow, session-input, club-units), do not weaken assertions; leave the three sync draft scenarios word-for-word.
+- [x] 1.6 Keep Vitest coherent (`configView.test.js`, `app.test.js`, `configDraft.test.js`): new structure, validation gate, autosave debounce, undo, back target, sorting.
+- [x] 1.7 Gate: build + E2E green (`npm run build && npm run test:e2e && npm test`).
 
-## Gruppe 2 — Schläger-Seite (volle UX) + bag-screen.spec.js
+## Group 2 — Club page (full UX) + bag-screen.spec.js
 
-- [x] 2.1 Sortierung aufsteigend nach minDistance (Anzeige-Einheit), tabellarische Ziffern, lange Namen mit Ellipse, kein horizontaler Scroll.
-- [x] 2.2 Expliziter Bearbeitungsmodus: Titel „Schläger bearbeiten – <Name>“, hervorgehobene Zeile, Scroll, Fokus Namensfeld, Abbrechen + „Änderungen speichern“; Anlegen hinter `+ Hinzufügen` („Hinzufügen“).
-- [x] 2.3 Ruhiges Löschen (sekundär, nicht rot) + In-App-Bestätigung mit Namen + Rückgängig-Snackbar (~5 s); Leerzustand mit Erklärung + CTA.
-- [x] 2.4 Trefferflächen ≥44×44 px, ≥12 px Abstand; zugängliche Namen enthalten Schlägernamen.
-- [x] 2.5 `app/e2e/bag-screen.spec.js`: Reihenfolge, Anlegen, Bearbeitungsmodus, Löschen+Undo, Leerzustand, Kürzung (`scrollWidth === clientWidth`), Trefferflächen per `boundingBox()`, zugängliche Namen, ein Kontrast-Paar ≥4.5:1.
-- [x] 2.6 Gate: Build + E2E grün.
+- [x] 2.1 Sorting ascending by minDistance (display unit), tabular digits, long names with ellipsis, no horizontal scroll.
+- [x] 2.2 Explicit edit mode: title „Schläger bearbeiten – <Name>“, highlighted row, scroll, focus on the name field, cancel + „Änderungen speichern“; creation behind `+ Hinzufügen` („Hinzufügen“).
+- [x] 2.3 Quiet deletion (secondary, not red) + in-app confirmation with name + undo snackbar (~5 s); empty state with explanation + CTA.
+- [x] 2.4 Hit areas ≥44×44 px, ≥12 px spacing; accessible names contain club names.
+- [x] 2.5 `app/e2e/bag-screen.spec.js`: order, creation, edit mode, deletion+undo, empty state, truncation (`scrollWidth === clientWidth`), hit areas via `boundingBox()`, accessible names, one contrast pair ≥4.5:1.
+- [x] 2.6 Gate: build + E2E green.
 
-## Gruppe 3 — Autosave, Validierungstor, Gespeichert, kein Entwurfsverlust + Specs
+## Group 3 — Autosave, validation gate, saved, no draft loss + specs
 
-- [x] 3.1 Autosave-Debounce (~400 ms) für Einheit/Schwelle/Sprache finalisieren; „Gespeichert“ (aria-live polite); Einheit schreibt nur `settings.unit` (Sessions/Toleranzen unverändert).
-- [x] 3.2 Validierungstor pro Modus (absolut ganze Zahl, prozentual Dezimal; leer/0/ungültig nie persistiert), deutscher Inline-Fehler + `aria-invalid` + Fokus; kein Autosave bei ungültig.
-- [x] 3.3 Kein stiller Entwurfsverlust: Schläger-Speichern behält Schwellen-Entwurf, Einheitwechsel behält Schläger-Entwurf, Zurück behält Änderung; Store nur nach erfolgreichem Speichern leeren.
-- [x] 3.4 `app/e2e/settings-index.spec.js` (Gruppen/Zusammenfassungen, Navigation, Zurück-Ziel, Autosave-Rückmeldung, ungültige Schwelle behält Eingabe) und `app/e2e/settings-saves.spec.js` (die drei Verlustfrei-Pfade + Einheit schreibt nur Einheit).
-- [x] 3.5 Gate: Build + E2E grün.
+- [x] 3.1 Finalize autosave debounce (~400 ms) for unit/threshold/language; „Gespeichert“ (aria-live polite); unit writes only `settings.unit` (sessions/tolerances unchanged).
+- [x] 3.2 Validation gate per mode (absolute integer, percentage decimal; empty/0/invalid never persisted), German inline error + `aria-invalid` + focus; no autosave when invalid.
+- [x] 3.3 No silent draft loss: saving a club keeps the threshold draft, changing the unit keeps the club draft, back keeps the change; empty the store only after a successful save.
+- [x] 3.4 `app/e2e/settings-index.spec.js` (groups/summaries, navigation, back target, autosave confirmation, invalid threshold keeps input) and `app/e2e/settings-saves.spec.js` (the three loss-free paths + unit writes only the unit).
+- [x] 3.5 Gate: build + E2E green.
 
-## Gruppe 4 — Sync/Daten-Feinschliff, Spracheingabe-Status, Kontrast-Tokens
+## Group 4 — Sync/data finishing touches, voice input status, contrast tokens
 
-- [x] 4.1 Spracheingabe-Status: „Deaktiviert“ wenn aus (nie „Bereit“); Download bleibt In-Place (kein Full-Render-Fallback); Toggle-Row rechtsbündig.
-- [x] 4.2 Kontrast auf Token-Ebene: `--accent`/`--danger` dunkler (Weiß ≥4.5:1), `--danger-text`, `--field-border` (≥3:1), `--placeholder` (≥4.5:1); Erfolg-Text `--accent-text`.
-- [x] 4.3 `DESIGN.md` nur für neue Tokens aktualisieren; Kontrast-Paar in `bag-screen.spec.js` asserten.
-- [x] 4.4 Sync/Daten: IDs und explizites Speichern bzw. Export-Hinweise unverändert; `#sync-test-result`/`#sync-status` unbedingt gerendert.
-- [x] 4.5 Gate: Build + E2E grün.
+- [x] 4.1 Voice input status: „Deaktiviert“ when off (never „Bereit“); download stays in place (no full-render fallback); toggle row right-aligned.
+- [x] 4.2 Contrast at token level: `--accent`/`--danger` darker (white ≥4.5:1), `--danger-text`, `--field-border` (≥3:1), `--placeholder` (≥4.5:1); success text `--accent-text`.
+- [x] 4.3 Update `DESIGN.md` only for new tokens; assert the contrast pair in `bag-screen.spec.js`.
+- [x] 4.4 Sync/data: IDs and explicit saving or export notices unchanged; `#sync-test-result`/`#sync-status` always rendered.
+- [x] 4.5 Gate: build + E2E green.
 
-## Gruppe 5 — Specs finalisieren
+## Group 5 — Finalize specs
 
-- [x] 5.1 Helper `settings.js` vollständig; alle Importeure bewusst aktualisiert; `voiceMocks.js`-Re-Export funktioniert.
-- [x] 5.2 Die drei Sync-Szenarien wortgleich und grün auf den neuen Seiten; keine Assertion abgeschwächt.
-- [x] 5.3 Gate: Build + E2E grün.
+- [x] 5.1 Helper `settings.js` complete; all importers deliberately updated; `voiceMocks.js` re-export works.
+- [x] 5.2 The three sync scenarios word-for-word and green on the new pages; no assertion weakened.
+- [x] 5.3 Gate: build + E2E green.
 
-## Gruppe 6 — Verifikation
+## Group 6 — Verification
 
-- [x] 6.1 Alle Specs grün, keine von mir übersprungenen Tests; `git status` frei von Scratch-Dateien.
-- [x] 6.2 Gate (exakt): `export PATH="$HOME/.cache/varlock/bin:$PATH" XDG_CONFIG_HOME="$HOME/.cache/varlock/xdg" UV_NO_CONFIG=1; cd app && npm run build && npm run test:e2e && npm test` — Build exit 0; E2E 0 failures; Vitest grün. Spezifikationen: `app/e2e/settings-index.spec.js`, `app/e2e/bag-screen.spec.js`, `app/e2e/settings-saves.spec.js`, `app/e2e/settings.spec.js`, `app/e2e/clubs.spec.js`, `app/e2e/offline.spec.js`, `app/e2e/sync.spec.js`, `app/e2e/session-tolerance.spec.js`, `app/e2e/csv-export.spec.js`, `app/e2e/server-csv-export.spec.js`, `app/e2e/settings-model-download.spec.js`, `app/e2e/voice-settings.spec.js`, `app/e2e/voice-input.spec.js`, `app/e2e/voice-session.spec.js`, `app/e2e/session-flow.spec.js`, `app/e2e/session-input.spec.js`, `app/e2e/club-units.spec.js`.
-- [x] 6.3 `openspec validate settings-redesign --strict` erfolgreich.
+- [x] 6.1 All specs green, no tests skipped by me; `git status` free of scratch files.
+- [x] 6.2 Gate (exact): `export PATH="$HOME/.cache/varlock/bin:$PATH" XDG_CONFIG_HOME="$HOME/.cache/varlock/xdg" UV_NO_CONFIG=1; cd app && npm run build && npm run test:e2e && npm test` — build exit 0; E2E 0 failures; Vitest green. Specifications: `app/e2e/settings-index.spec.js`, `app/e2e/bag-screen.spec.js`, `app/e2e/settings-saves.spec.js`, `app/e2e/settings.spec.js`, `app/e2e/clubs.spec.js`, `app/e2e/offline.spec.js`, `app/e2e/sync.spec.js`, `app/e2e/session-tolerance.spec.js`, `app/e2e/csv-export.spec.js`, `app/e2e/server-csv-export.spec.js`, `app/e2e/settings-model-download.spec.js`, `app/e2e/voice-settings.spec.js`, `app/e2e/voice-input.spec.js`, `app/e2e/voice-session.spec.js`, `app/e2e/session-flow.spec.js`, `app/e2e/session-input.spec.js`, `app/e2e/club-units.spec.js`.
+- [x] 6.3 `openspec validate settings-redesign --strict` successful.
 
-## Gruppe 7 — Port Gerätefix (Build-Stempel + Reload-Entwürfe)
+## Group 7 — Port the device fix (build stamp + reload drafts)
 
-- [x] 7.1 Build-Stempel aus master übernehmen: `app/src/buildInfo.js` (`getBuildStamp()`), `__WEDGE_BUILD__`-Define in `app/vite.config.js`, `#build-stamp` im `#settings-footer` des Index („Build: <HEAD> <UTC>“), Konsolen-Log in `main.js`, Unit-Test.
-- [x] 7.2 `app/src/ui/settingsDraftStorage.js` mit API, `DRAFT_KEY_PREFIX` und SECURITY RULE übernehmen und an die neue IA verdrahten: Debounce-Spiegel über alle Unterseiten (id-keyed, gemerged), Reload-Seed in den In-Memory-Entwurf, gezieltes Leeren nach explizitem Speichern/Autosave, vollständiges Leeren beim Verlassen des Einstellungsbereichs; Secret nie persistiert; `configDraft.js` unverändert.
-- [x] 7.3 `app/e2e/settings-build-stamp.spec.js` und `app/e2e/settings-reload-drafts.spec.js` mit gleichen Titeln/Intents auf die neue Navigation portieren (`helpers/settings.js`, 390×844); Secret-, Clear-on-Save- und Clear-on-Leave-Assertions erhalten.
-- [x] 7.4 Delta-Specs ergänzt: `settings-screen` (Build-Stempel, Entwürfe über Reload, Secret nie persistiert) und `e2e-tests` (beide Spec-Dateien).
-- [x] 7.5 Gate: Build + E2E + Vitest grün; `openspec validate settings-redesign --strict` erfolgreich.
+- [x] 7.1 Take over the build stamp from master: `app/src/buildInfo.js` (`getBuildStamp()`), `__WEDGE_BUILD__` define in `app/vite.config.js`, `#build-stamp` in the `#settings-footer` of the index („Build: <HEAD> <UTC>“), console log in `main.js`, unit test.
+- [x] 7.2 Take over `app/src/ui/settingsDraftStorage.js` with API, `DRAFT_KEY_PREFIX` and SECURITY RULE and wire it to the new IA: debounce mirror across all subpages (id-keyed, merged), reload seed into the in-memory draft, targeted clearing after explicit saving/autosave, complete clearing when leaving the settings area; secret never persisted; `configDraft.js` unchanged.
+- [x] 7.3 Port `app/e2e/settings-build-stamp.spec.js` and `app/e2e/settings-reload-drafts.spec.js` to the new navigation with the same titles/intents (`helpers/settings.js`, 390×844); keep the secret, clear-on-save and clear-on-leave assertions.
+- [x] 7.4 Delta specs added: `settings-screen` (build stamp, drafts across reload, secret never persisted) and `e2e-tests` (both spec files).
+- [x] 7.5 Gate: build + E2E + Vitest green; `openspec validate settings-redesign --strict` successful.
