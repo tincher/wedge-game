@@ -336,7 +336,7 @@ The status SHALL carry a second, not purely color-based hint (`.voice-dot`, dot 
 
 ### Requirement: Every stored shot is assessable and undoable
 
-After every automatically or manually stored shot, the app SHALL show in the `.shot-feedback` block below the large number a verdict for exactly this shot: on a hit `✓ Innerhalb · <Abweichung> <Einheit>` (with deviation 0: `✓ Innerhalb · genau`), otherwise `– <Abweichung> <Einheit> daneben`. The deviation is `|Ist − Ziel|` in the session unit, commercially rounded; the hit decision MUST follow the session threshold exactly (capability `session-tolerance`, no rounding of the decision). The verdict (`.shot-verdict`) SHALL be a `role="status"` live region.
+After every automatically or manually stored shot, the app SHALL show in the `.shot-feedback` block below the large number a verdict for exactly this shot: on a hit `✓ Innerhalb · <Abweichung> <Einheit>` (with deviation 0: `✓ Innerhalb · genau`), otherwise `– <Abweichung> <Einheit> daneben`. The deviation is `|Ist − Ziel|` in the session unit, rounded half up; the hit decision MUST follow the session threshold exactly (capability `session-tolerance`, no rounding of the decision). The verdict (`.shot-verdict`) SHALL be a `role="status"` live region.
 
 Together with the verdict, a secondary action `Rückgängig` (`#undo-shot`, at least 44 px high, accessible name `Letzten Schlag rückgängig machen`) SHALL offer the last stored shot. In `awaiting-result`, the verdict SHALL stay visible until the next shot is stored or the session ended; it MUST NOT disappear after a fixed time. In the confirmation countdown as well as before the first stored shot, `#undo-shot` MUST not be visible.
 

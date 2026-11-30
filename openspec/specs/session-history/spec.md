@@ -38,7 +38,7 @@ The app SHALL show an overview of all locally stored sessions. Every entry shows
 #### Scenario: No sessions present
 
 - **WHEN** the user opens the sessions overview and no session has been stored yet
-- **THEN** the instructive empty state according to Requirement `Leerzustand mit nächstem Schritt` appears instead of a list
+- **THEN** the instructive empty state according to Requirement `Empty state with next step` appears instead of a list
 
 #### Scenario: Retention removes old synced sessions
 

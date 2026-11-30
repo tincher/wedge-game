@@ -882,7 +882,7 @@ The idle state „Sprache bereit“ is not reachable via the interface in the ru
 
 ### Requirement: E2E suite covers history hub, navigation paths and the stored shot
 
-This requirement replaces the removed requirement „E2E-Suite deckt Verlauf-Hub und Navigationswege ab“; all scenarios are retained, only the earlier guarantee „no undo“ is dropped, because `session-target-context` introduces an undo bound to the last stored shot (behavior checked by `app/e2e/session-target.spec.js`).
+This requirement replaces the removed requirement „E2E suite covers history hub and navigation paths“; all scenarios are retained, only the earlier guarantee „no undo“ is dropped, because `session-target-context` introduces an undo bound to the last stored shot (behavior checked by `app/e2e/session-target.spec.js`).
 
 This requirement deliberately does not check the card labels of the key figure row: the capability `session-history` defines them and its own E2E requirement measures them. Only the values count here, so that the renaming of the cards does not set two changes against each other.
 
