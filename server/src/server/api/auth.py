@@ -1,9 +1,9 @@
-"""Shared-Secret-Prüfung für den Sync-Endpunkt.
+"""Shared-secret check for the sync endpoints.
 
-Fail closed: Ist serverseitig kein ``WEDGE_SYNC_SECRET`` konfiguriert, wird
-jeder Sync abgelehnt. Der Health-Endpunkt bleibt offen. Dev und Prod nutzen
-unterschiedliche Secrets; gesetzt werden sie über ``.env.local`` (Dev) bzw.
-plain Umgebungsvariablen (Container).
+Fail closed: if no ``WEDGE_SYNC_SECRET`` is configured on the server, every
+sync is rejected. The health endpoint stays open. Development and production
+use different secrets, set via ``.env.local`` (dev) or plain environment
+variables (container).
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from server.env import ENV
 
 def get_sync_secret() -> str | None:
     """Return the configured shared secret (``None`` when unset/empty)."""
+
     secret = ENV.WEDGE_SYNC_SECRET
     return secret or None
 
@@ -26,23 +27,23 @@ def require_sync_secret(authorization: str | None = Header(default=None)) -> Non
 
     configured = get_sync_secret()
     if not configured:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Sync ist auf diesem Server nicht konfiguriert (WEDGE_SYNC_SECRET fehlt).",
-            headers={"WWW-Authenticate": "Bearer"},
+        raise _unauthorized(
+            "Sync ist auf diesem Server nicht konfiguriert (WEDGE_SYNC_SECRET fehlt)."
         )
 
     scheme, _, token = (authorization or "").partition(" ")
     if scheme.lower() != "bearer" or not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Sync nicht autorisiert: Bearer-Secret fehlt.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise _unauthorized("Sync nicht autorisiert: Bearer-Secret fehlt.")
 
     if not hmac.compare_digest(token.encode("utf-8"), configured.encode("utf-8")):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Sync nicht autorisiert: Secret ist falsch.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise _unauthorized("Sync nicht autorisiert: Secret ist falsch.")
+
+
+def _unauthorized(detail: str) -> HTTPException:
+    """Build a 401 response that advertises the Bearer scheme."""
+
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail=detail,
+        headers={"WWW-Authenticate": "Bearer"},
+    )

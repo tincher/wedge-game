@@ -1,3 +1,5 @@
+"""Access to the varlock-generated server configuration."""
+
 from pathlib import Path
 
 from server.env import ENV
@@ -12,4 +14,5 @@ def get_db_path() -> Path:
     process started without ``varlock run`` fails with varlock's explicit
     message instead of silently falling back to a default.
     """
+
     return Path(ENV.WEDGE_DB_PATH)
