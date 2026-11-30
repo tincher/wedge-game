@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { renderSessionView, formatCountdownText } from './sessionView.js'
 import { states } from '../state/sessionMachine.js'
 import { VOICE_STATES } from '../voice/voiceStates.js'
+import { changeLanguage } from '../i18n/index.js'
 
 function render(props) {
   return renderSessionView({
@@ -304,5 +305,26 @@ describe('sessionView club name (untrusted)', () => {
     expect(meta.textContent).toContain(payload)
     expect(el.querySelector('img')).toBeNull()
     expect(window.__xss).toBeUndefined()
+  })
+})
+
+describe('sessionView in English', () => {
+  it('renders the input screen and its actions without a German string', async () => {
+    await changeLanguage('en')
+    const el = render()
+
+    expect(el.textContent).toContain('Actual')
+    expect(el.textContent).toContain('Next')
+    expect(el.querySelector('#end-session').textContent).toBe('End')
+    expect(el.querySelector('.prefill-hint').textContent).toBe('Target applied')
+    expect(el.textContent).not.toContain('Weiter')
+  })
+
+  it('pluralizes the shot counter and countdown in English', async () => {
+    await changeLanguage('en')
+    const awaiting = render({ sessionShots: [{ id: 'a' }, { id: 'b' }] })
+    expect(awaiting.querySelectorAll('.session-meta')[1].textContent).toBe('2 shots')
+    expect(formatCountdownText(1500)).toBe('Saving in 2 seconds …')
+    expect(formatCountdownText(0)).toBe('Announcement running …')
   })
 })

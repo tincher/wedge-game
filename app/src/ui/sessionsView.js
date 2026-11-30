@@ -1,12 +1,13 @@
 import { renderViewHeader } from './viewHeader.js'
 import { escapeHtml } from './escapeHtml.js'
 import { pluralShots } from '../logic/historyStats.js'
+import { formatDate } from '../i18n/format.js'
+import { t } from '../i18n/index.js'
 
 export function formatSessionDate(isoString) {
-  if (!isoString) return 'Unbekanntes Datum'
-  const date = new Date(isoString)
-  if (Number.isNaN(date.getTime())) return 'Unbekanntes Datum'
-  return date.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+  if (!isoString) return t('sessions.unknownDate')
+  const formatted = formatDate(isoString)
+  return formatted || t('sessions.unknownDate')
 }
 
 /** Local `HH:MM`, two digits each (the live banner names the start time). */
@@ -17,14 +18,9 @@ export function formatClock(isoString) {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
-const DAY_GROUPS = [
-  { key: 'today', title: 'Heute' },
-  { key: 'yesterday', title: 'Gestern' },
-  { key: 'week', title: 'Diese Woche' },
-  { key: 'older', title: 'Älter' },
-]
+const DAY_GROUPS = ['today', 'yesterday', 'week', 'older']
 
-const UNKNOWN_CLUB = 'Unbekannter Schläger'
+const UNKNOWN_CLUB = 'unknown-club'
 
 /** Local calendar days between `startedAt` and `now`; future dates are today. */
 function daysAgo(startedAt, now) {
@@ -46,6 +42,11 @@ function dayGroupKey(startedAt, now) {
 
 function clubGroupKey(session) {
   return session.clubName ? String(session.clubName) : UNKNOWN_CLUB
+}
+
+/** The visible title of a day group, resolved in the active language. */
+function dayGroupTitle(key) {
+  return t(`sessions.groups.${key}`)
 }
 
 /** Newest first; the app already sorts, this keeps the view self-contained. */
@@ -71,12 +72,16 @@ export function groupSessions(sessions, grouping = 'recent', now = Date.now()) {
       if (!groups.has(key)) groups.set(key, [])
       groups.get(key).push(session)
     }
-    return Array.from(groups, ([title, rows]) => ({ key: title, title, sessions: rows }))
+    return Array.from(groups, ([key, rows]) => ({
+      key,
+      title: key === UNKNOWN_CLUB ? t('common.unknownClub') : key,
+      sessions: rows,
+    }))
   }
 
-  return DAY_GROUPS.map(({ key, title }) => ({
+  return DAY_GROUPS.map((key) => ({
     key,
-    title,
+    title: dayGroupTitle(key),
     sessions: sorted.filter((session) => dayGroupKey(session.startedAt, now) === key),
   })).filter((group) => group.sessions.length > 0)
 }
@@ -84,18 +89,21 @@ export function groupSessions(sessions, grouping = 'recent', now = Date.now()) {
 function sessionRow(session) {
   const unit = session.unit ?? 'yd'
   const isLive = !session.endedAt
+  const unknownClub = t('common.unknownClub')
+  const clubName = session.clubName ?? unknownClub
   const resultLabel = isLive
-    ? `Läuft · ${pluralShots(session.shotCount ?? 0)}`
-    : (session.result?.label ?? 'keine Schläge')
+    ? t('sessions.live', { shots: pluralShots(session.shotCount ?? 0) })
+    : (session.result?.label ?? t('sessions.noShots'))
   const resultClass = isLive ? 'session-item-result session-item-live' : 'session-item-result'
+  const mode = session.mode === 'carry' ? t('common.mode.carry') : t('common.mode.total')
 
   return `
     <li>
       <button type="button" class="session-item${isLive ? ' session-item-is-live' : ''}" data-session-id="${escapeHtml(session.id)}">
         <span class="session-item-main">
-          <span class="session-item-title">${escapeHtml(session.clubName ?? UNKNOWN_CLUB)}</span>
+          <span class="session-item-title">${escapeHtml(clubName)}</span>
           <span class="session-item-meta">
-            ${formatSessionDate(session.startedAt)} · ${session.mode === 'carry' ? 'Carry' : 'Total'} · ${session.rangeMin}–${session.rangeMax} ${unit}
+            ${formatSessionDate(session.startedAt)} · ${mode} · ${session.rangeMin}–${session.rangeMax} ${unit}
           </span>
         </span>
         <span class="${resultClass}">${escapeHtml(resultLabel)}</span>
@@ -149,14 +157,17 @@ export function renderSessionsView({
   const liveBanner = newestOpen
     ? `
       <button type="button" class="history-live-banner" id="history-live-banner">
-        Session läuft seit ${formatClock(newestOpen.startedAt)} · Fortsetzen
+        ${t('sessions.liveBanner', { time: formatClock(newestOpen.startedAt) })}
       </button>
     `
     : ''
 
   const scope =
     stats && stats.openSessionCount > 0
-      ? `<p class="history-scope">${stats.sessionCount} abgeschlossen · ${stats.openSessionCount} offen</p>`
+      ? `<p class="history-scope">${t('sessions.scope', {
+          done: stats.sessionCount,
+          open: stats.openSessionCount,
+        })}</p>`
       : ''
 
   const historyStatsHtml = stats
@@ -165,24 +176,28 @@ export function renderSessionsView({
         ${scope}
         <div class="stats-cards history-stats">
           <div class="stat-card">
-            <div class="stat-label">Abgeschlossen</div>
+            <div class="stat-label">${t('sessions.completed')}</div>
             <div class="stat-value">${stats.sessionCount}</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Schläge</div>
+            <div class="stat-label">${t('sessions.shots')}</div>
             <div class="stat-value">${stats.shotCount}</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Trefferquote</div>
+            <div class="stat-label">${t('sessions.hitrate')}</div>
             <div class="stat-value">${stats.withinThresholdPercent === null ? '–' : `${stats.withinThresholdPercent} %`}</div>
             ${stats.scorableShotCount > 0
-              ? `<div class="stat-basis">${stats.withinCount} von ${stats.scorableShotCount} ${stats.scorableShotCount === 1 ? 'Schlag' : 'Schlägen'}</div>
-                 <div class="stat-threshold">${stats.hasUniformTolerance && stats.toleranceLabel ? escapeHtml(stats.toleranceLabel) : 'Schwellen je Session'}</div>`
-              : '<div class="stat-basis">keine bewertbaren Schläge</div>'}
+              ? `<div class="stat-basis">${t('sessions.basis', {
+                  within: stats.withinCount,
+                  scorable: stats.scorableShotCount,
+                  count: stats.scorableShotCount,
+                })}</div>
+                 <div class="stat-threshold">${stats.hasUniformTolerance && stats.toleranceLabel ? escapeHtml(stats.toleranceLabel) : t('sessions.mixedThresholds')}</div>`
+              : `<div class="stat-basis">${t('sessions.noScorableShots')}</div>`}
           </div>
         </div>
         ${stats.unscoredShotCount > 0
-          ? '<p class="hint history-note">Altdaten ohne Schwelle zählen nur bei den Schlägen.</p>'
+          ? `<p class="hint history-note">${t('sessions.legacyNote')}</p>`
           : ''}
       </div>
     `
@@ -191,30 +206,30 @@ export function renderSessionsView({
   const emptyHtml = hasClubs
     ? `
       <div class="empty-session history-empty">
-        <h2 class="history-empty-title">Noch keine Sessions</h2>
-        <p>Eine Session trainiert die Ziel-Distanzen eines Schlägers. Danach siehst du hier Trefferquote und Verlauf.</p>
-        <p>Starte deine erste Session – die App sagt die Distanz an.</p>
+        <h2 class="history-empty-title">${t('sessions.emptyTitle')}</h2>
+        <p>${t('sessions.emptyText')}</p>
+        <p>${t('sessions.emptyStart')}</p>
       </div>
     `
     : `
       <div class="empty-session history-empty">
-        <p>Lege zuerst einen Schläger an. Ohne Schläger kann keine Session starten.</p>
+        <p>${t('sessions.noClubs')}</p>
       </div>
     `
 
   const hasSessions = sessions.length > 0
 
   el.innerHTML = `
-    ${renderViewHeader({ title: 'Deine Sessions', backId: 'back-to-setup' })}
+    ${renderViewHeader({ title: t('sessions.title'), backId: 'back-to-setup' })}
 
     ${liveBanner}
     ${historyStatsHtml}
 
     ${hasSessions
       ? `
-        <div class="history-grouping" role="group" aria-label="Gruppierung">
-          <button type="button" class="history-group-btn" data-grouping="recent" aria-pressed="true">Neueste</button>
-          <button type="button" class="history-group-btn" data-grouping="club" aria-pressed="false">Schläger</button>
+        <div class="history-grouping" role="group" aria-label="${t('sessions.groupingAria')}">
+          <button type="button" class="history-group-btn" data-grouping="recent" aria-pressed="true">${t('sessions.recent')}</button>
+          <button type="button" class="history-group-btn" data-grouping="club" aria-pressed="false">${t('sessions.byClub')}</button>
         </div>
         <div class="session-groups" id="history-list"></div>
       `
@@ -223,10 +238,10 @@ export function renderSessionsView({
 
     <div class="stats-actions">
       ${hasClubs
-        ? '<button type="button" class="btn btn-primary btn-large" id="new-session">Neue Session</button>'
-        : '<button type="button" class="btn btn-primary btn-large" id="create-first-club">Ersten Schläger anlegen</button>'
+        ? `<button type="button" class="btn btn-primary btn-large" id="new-session">${t('sessions.newSession')}</button>`
+        : `<button type="button" class="btn btn-primary btn-large" id="create-first-club">${t('sessions.createFirstClub')}</button>`
       }
-      <button type="button" class="btn btn-secondary" id="open-config">Einstellungen</button>
+      <button type="button" class="btn btn-secondary" id="open-config">${t('sessions.settings')}</button>
     </div>
   `
 

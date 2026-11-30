@@ -151,7 +151,7 @@ describe('shotVerdict', () => {
     expect(shotVerdict(makeShot({ targetDistance: 75, actualDistance: 73 }), options)).toEqual({
       within: true,
       amount: '2',
-      direction: 'zu kurz',
+      direction: 'short',
     })
   })
 
@@ -159,7 +159,7 @@ describe('shotVerdict', () => {
     expect(shotVerdict(makeShot({ targetDistance: 75, actualDistance: 83 }), options)).toEqual({
       within: false,
       amount: '8',
-      direction: 'zu weit',
+      direction: 'far',
     })
   })
 
@@ -175,7 +175,7 @@ describe('shotVerdict', () => {
     // 110.9 - 100 = 10.9, shown as 111 - 100 = 11.
     expect(shotVerdict(makeShot({ targetDistance: 100, actualDistance: 110.9 }), options)).toMatchObject({
       amount: '11',
-      direction: 'zu weit',
+      direction: 'far',
     })
   })
 
@@ -185,7 +185,7 @@ describe('shotVerdict', () => {
       tolerance: 0.2,
     })
 
-    expect(verdict).toEqual({ within: false, amount: '0,4', direction: 'zu weit' })
+    expect(verdict).toEqual({ within: false, amount: '0,4', direction: 'far' })
   })
 
   it('names no direction for an exact hit', () => {

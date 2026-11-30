@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { HITRATE_EXPLANATION, renderStatsView } from './statsView.js'
+import { hitrateExplanation, renderStatsView } from './statsView.js'
 import { HITRATE_EXPLANATION_KEY } from './firstRunHints.js'
+import { changeLanguage } from '../i18n/index.js'
 
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial))
@@ -202,7 +203,7 @@ describe('statsView', () => {
     expect(card.getAttribute('role')).toBe('group')
     expect(card.getAttribute('aria-labelledby')).toBe('hitrate-label')
     expect(card.getAttribute('aria-describedby')).toBe('hitrate-explanation')
-    expect(explanation.textContent).toBe(HITRATE_EXPLANATION)
+    expect(explanation.textContent).toBe(hitrateExplanation())
     expect(explanation.classList.contains('sr-only')).toBe(false)
     expect(storage.getItem(HITRATE_EXPLANATION_KEY)).toBe('1')
   })
@@ -214,7 +215,7 @@ describe('statsView', () => {
     const explanation = card.querySelector('.stat-explanation')
 
     expect(card.getAttribute('aria-describedby')).toBe('hitrate-explanation')
-    expect(explanation.textContent).toBe(HITRATE_EXPLANATION)
+    expect(explanation.textContent).toBe(hitrateExplanation())
     expect(explanation.classList.contains('sr-only')).toBe(true)
   })
 
@@ -606,5 +607,21 @@ describe('statsView untrusted data', () => {
     expect(inputs[0].getAttribute('value')).toBe(valuePayload)
     expect(el.querySelector('.shot-actual img')).toBeNull()
     expect(window.__xss).toBeUndefined()
+  })
+})
+
+describe('statsView in English', () => {
+  it('renders table, verdicts and the identity date in English', async () => {
+    await changeLanguage('en')
+    const storage = memoryStorage({ [HITRATE_EXPLANATION_KEY]: '1' })
+    const el = render({ session: makeSession(), hintStorage: storage })
+
+    expect(el.querySelector('h1').textContent).toBe('Session summary')
+    expect(el.querySelector('.summary-identity-date').textContent).toMatch(/Nov 28/)
+    expect(el.querySelector('.stat-label').textContent).toBe('Total shots')
+    expect(el.querySelector('.stats-unit').textContent).toBe('Distances in yards')
+    expect(el.querySelector('.verdict-text').textContent).toBe('2 yd too short')
+    expect(el.querySelector('#new-session').textContent).toBe('New session')
+    expect(el.textContent).not.toContain('Schläge gesamt')
   })
 })

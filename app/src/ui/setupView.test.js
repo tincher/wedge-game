@@ -10,6 +10,7 @@ import {
   toleranceDisplayText,
   validateSetupValues,
 } from './setupView.js'
+import { changeLanguage } from '../i18n/index.js'
 
 const club = { id: 'club-1', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd' }
 const secondClub = { id: 'club-2', name: 'Eisen 7', minDistance: 130, maxDistance: 145, unit: 'yd' }
@@ -546,5 +547,25 @@ describe('renderSetupView club options (untrusted names)', () => {
     start(el)
     expect(onStartSession).toHaveBeenCalledWith(expect.objectContaining({ clubId: 'club-1' }))
     expect(window.__xss).toBeUndefined()
+  })
+})
+
+describe('setupView in English', () => {
+  it('renders labels, the start action and decimal distances in English', async () => {
+    await changeLanguage('en')
+    const el = render({ settings: { ...settings, threshold: 5.5, thresholdUnit: 'yd' } })
+
+    expect(el.querySelector('h1').textContent).toBe('New session')
+    expect(el.querySelector('#start-session').textContent).toBe('Start session')
+    expect(el.querySelector('#open-sessions').textContent).toBe('Sessions')
+    expect(el.querySelector('#open-config').textContent).toBe('Settings')
+    expect(el.querySelector('#setup-facts').textContent).toContain('±5.5 yd')
+    expect(el.textContent).not.toContain('Neue Session')
+  })
+
+  it('renders the range error in English', async () => {
+    await changeLanguage('en')
+    const result = validateSetupValues({ rangeMinRaw: '0', rangeMaxRaw: '100' })
+    expect(result.message).toBe('Min must be greater than 0.')
   })
 })

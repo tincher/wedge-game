@@ -1,10 +1,12 @@
+import { t } from '../i18n/index.js'
+
 /**
- * Tiny, dependency-free voice constants.
+ * Tiny voice constants and their status labels.
  *
  * They are imported by the always-loaded views (`app.js`, `configView.js`,
  * `sessionView.js`), so they must never pull in the speech stack: the ASR
  * bundle (`vosk-browser`) is only imported on demand (see voiceRuntime.js and
- * asr.js). Keep this module free of runtime imports.
+ * asr.js). Keep this module free of speech runtime imports.
  */
 
 export const VOICE_STATES = {
@@ -22,20 +24,20 @@ export const ASR_MODELS = {
 export const DEFAULT_MODEL = 'vosk'
 
 /**
- * Returns a human-readable status label for the current voice state.
+ * Returns the localized status label for the current voice state.
  * @param {string} state
  * @returns {string}
  */
 export function getVoiceStateLabel(state) {
   switch (state) {
     case VOICE_STATES.LOADING:
-      return 'Modell wird geladen …'
+      return t('voiceState.loading')
     case VOICE_STATES.LISTENING:
-      return 'Hört zu …'
+      return t('voiceState.listening')
     case VOICE_STATES.RECOGNIZING:
-      return 'Erkennt …'
+      return t('voiceState.recognizing')
     case VOICE_STATES.ERROR:
-      return 'Fehler'
+      return t('voiceState.error')
     default:
       return ''
   }

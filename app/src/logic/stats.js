@@ -48,7 +48,8 @@ export function shotVerdict(shot, { toleranceMode, tolerance, toleranceUnit, dis
   const exactDifference =
     convert(actual, shot.unit, displayUnit) - convert(target, shot.unit, displayUnit)
 
-  const direction = exactDifference > 0 ? 'zu weit' : exactDifference < 0 ? 'zu kurz' : null
+  // Semantic, not a sentence: the view renders it in the active language.
+  const direction = exactDifference > 0 ? 'far' : exactDifference < 0 ? 'short' : null
 
   let amount
   if (exactDeviation === 0) {

@@ -2,25 +2,17 @@ import { computeStats, shotVerdict } from '../logic/stats.js'
 import { convert, displayValue, formatDistance } from '../logic/units.js'
 import { renderViewHeader } from './viewHeader.js'
 import { escapeHtml } from './escapeHtml.js'
+import { formatDate } from '../i18n/format.js'
+import { t } from '../i18n/index.js'
 import {
   rememberHitrateExplanation,
   wasHitrateExplanationShown,
 } from './firstRunHints.js'
 
 /** The one sentence that explains the hit rate to a beginner. */
-export const HITRATE_EXPLANATION =
-  'Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.'
-
-const IDENTITY_DATE = new Intl.DateTimeFormat('de-DE', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-})
-const IDENTITY_DATE_LABEL = new Intl.DateTimeFormat('de-DE', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-})
+export function hitrateExplanation() {
+  return t('stats.hitrateExplanation')
+}
 
 // The separator is decorative; the non-breaking space keeps the dot on the
 // previous line when the identity line wraps.
@@ -28,10 +20,11 @@ const IDENTITY_SEPARATOR =
   '<span class="summary-identity-sep" aria-hidden="true">\u00A0·</span> '
 
 /**
- * Local, compact date for the summary's identity line: "Sa, 28. Nov".
+ * Local, compact date for the summary's identity line: "Sa, 28. Nov" (German)
+ * or "Sat, Nov 28" (English).
  *
- * `formatToParts` strips the trailing periods de-DE puts on abbreviated
- * weekdays and months. The full-word form is the accessible label of the same
+ * The visible form is the active language's abbreviated `Intl` render without
+ * abbreviation periods; the full-word form is the accessible label of the same
  * date, so screenreaders never hear the abbreviations twice.
  */
 function identityDate(isoString) {
@@ -39,17 +32,13 @@ function identityDate(isoString) {
   const date = new Date(isoString)
   if (Number.isNaN(date.getTime())) return null
 
-  const parts = IDENTITY_DATE.formatToParts(date)
-  const value = (type) => parts.find((part) => part.type === type)?.value ?? ''
-  const weekday = value('weekday').replace(/\.$/, '')
-  const day = value('day')
-  const month = value('month').replace(/\.$/, '')
-  if (!weekday || !day || !month) return null
+  const visible = formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' })
+    .replace(/(\p{L})\./gu, '$1')
+    .replace(/\.$/, '')
+  const label = formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })
+  if (!visible || !label) return null
 
-  return {
-    visible: `${weekday}, ${day}. ${month}`,
-    label: IDENTITY_DATE_LABEL.format(date),
-  }
+  return { visible, label }
 }
 
 /**
@@ -66,9 +55,17 @@ function identityDuration(session) {
   if (!Number.isFinite(started) || !Number.isFinite(ended) || ended < started) return null
 
   const elapsed = ended - started
-  if (elapsed < 60000) return { visible: 'unter 1 min', label: 'unter 1 Minute' }
+  if (elapsed < 60000) {
+    return {
+      visible: t('stats.durationUnderMinute'),
+      label: t('stats.durationUnderMinuteLabel'),
+    }
+  }
   const minutes = Math.round(elapsed / 60000)
-  return { visible: `${minutes} min`, label: `${minutes} Minuten` }
+  return {
+    visible: t('stats.durationMinutes', { count: minutes }),
+    label: t('stats.durationMinutesLabel', { count: minutes }),
+  }
 }
 
 /**
@@ -79,7 +76,7 @@ function identityDuration(session) {
  * estimated, and missing data simply removes its segment.
  */
 export function sessionIdentity(session) {
-  const clubName = String(session?.clubName ?? '').trim() || 'Unbekannter Schläger'
+  const clubName = String(session?.clubName ?? '').trim() || t('common.unknownClub')
   const date = identityDate(session?.startedAt)
   const duration = identityDuration(session)
 
@@ -138,22 +135,28 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
     displayUnit: unit,
   })
 
-  const unitName = unit === 'm' ? 'Metern' : 'Yards'
+  const unitName = t(unit === 'm' ? 'common.units.mDative' : 'common.units.ydDative')
 
   // The stored threshold stays visible with its own unit; the converted value
   // is added only when the display unit differs. Percent keeps no unit.
   let toleranceLabel
   if (!hasTolerance) {
-    toleranceLabel = 'nicht gespeichert'
+    toleranceLabel = t('stats.toleranceNotStored')
   } else if (toleranceMode === 'percent') {
     // Same-unit formatting: the percent value never converts.
-    toleranceLabel = `${formatDistance(tolerance, toleranceUnit, toleranceUnit)} % der Ziel-Distanz`
+    toleranceLabel = t('stats.tolerancePercent', {
+      value: formatDistance(tolerance, toleranceUnit, toleranceUnit),
+    })
   } else {
     const stored = `${formatDistance(tolerance, toleranceUnit, toleranceUnit)} ${toleranceUnit}`
     toleranceLabel =
       toleranceUnit === unit
-        ? `±${stored}`
-        : `±${stored} · ${formatDistance(tolerance, toleranceUnit, unit)} ${unit}`
+        ? t('stats.toleranceAbsolute', { stored })
+        : t('stats.toleranceAbsoluteConverted', {
+            stored,
+            converted: formatDistance(tolerance, toleranceUnit, unit),
+            unit,
+          })
   }
 
   // The card names the same threshold the shots were scored against, in the
@@ -161,11 +164,16 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
   // a 0 % hit rate.
   let hitrateThreshold
   if (!hasTolerance) {
-    hitrateThreshold = 'ohne Schwelle'
+    hitrateThreshold = t('stats.hitrateNoThreshold')
   } else if (toleranceMode === 'percent') {
-    hitrateThreshold = `innerhalb ${formatDistance(tolerance, toleranceUnit, toleranceUnit)} % der Ziel-Distanz`
+    hitrateThreshold = t('stats.hitrateWithinPercent', {
+      value: formatDistance(tolerance, toleranceUnit, toleranceUnit),
+    })
   } else {
-    hitrateThreshold = `innerhalb ${formatDistance(tolerance, toleranceUnit, unit)} ${unit}`
+    hitrateThreshold = t('stats.hitrateWithinAbsolute', {
+      distance: formatDistance(tolerance, toleranceUnit, unit),
+      unit,
+    })
   }
 
   // Explain the number once per device. The marker is local-only; without a
@@ -177,7 +185,7 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
     .map(
       (c) => `
         <tr>
-          <td>${escapeHtml(c.clubName ?? 'Unbekannter Schläger')}</td>
+          <td>${escapeHtml(c.clubName ?? t('common.unknownClub'))}</td>
           <td>${c.count}</td>
           <td>${c.withinThresholdPercent} %</td>
           <td>${c.averageDeviation} ${unit}</td>
@@ -194,14 +202,17 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
     if (!verdict) {
       return `
         <span class="verdict-mark is-unknown" aria-hidden="true">–</span>
-        <span class="sr-only">Keine Schwelle gespeichert</span>
+        <span class="sr-only">${t('stats.noThresholdSaved')}</span>
       `
     }
 
     const mark = verdict.within ? '✓' : '×'
-    const judgement = verdict.within ? 'Innerhalb der Schwelle' : 'Außerhalb der Schwelle'
+    const judgement = verdict.within ? t('stats.within') : t('stats.outside')
     const amount = `${verdict.amount} ${unit}`
-    const text = verdict.direction ? `${amount} ${verdict.direction}` : amount
+    const direction = verdict.direction
+      ? t(verdict.direction === 'far' ? 'stats.directionFar' : 'stats.directionShort')
+      : ''
+    const text = direction ? `${amount} ${direction}` : amount
 
     return `
       <span class="verdict-mark ${verdict.within ? 'is-within' : 'is-outside'}" aria-hidden="true">${mark}</span>
@@ -218,7 +229,7 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
           <td class="shot-actual"><span class="shot-arrow" aria-hidden="true">→ </span>${distanceCell(shot.actualDistance, shot.unit, unit)}</td>
           <td class="shot-verdict">${verdictCell(shot)}</td>
           <td class="shot-actions">
-            <button type="button" class="btn btn-secondary btn-small" data-action="edit" aria-label="Schlag ${index + 1} bearbeiten">Bearbeiten</button>
+            <button type="button" class="btn btn-secondary btn-small" data-action="edit" aria-label="${t('stats.editShotAria', { count: index + 1 })}">${t('common.edit')}</button>
           </td>
         </tr>
       `
@@ -228,38 +239,38 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
   const identity = sessionIdentity(session)
 
   el.innerHTML = `
-    ${renderViewHeader({ title: 'Session-Zusammenfassung', backId: 'stats-back' })}
+    ${renderViewHeader({ title: t('stats.title'), backId: 'stats-back' })}
 
     <p class="summary-identity" id="summary-identity" role="group" aria-label="${escapeHtml(identity.label)}">${identity.html}</p>
-    <p class="stats-unit">Entfernungen in ${unitName}</p>
-    <p class="session-tolerance">Toleranz: ${toleranceLabel}</p>
+    <p class="stats-unit">${t('stats.distancesIn', { unit: unitName })}</p>
+    <p class="session-tolerance">${t('stats.toleranceLine', { value: toleranceLabel })}</p>
 
     ${undoShot ? `
       <div class="undo-snackbar" role="status" aria-live="polite">
-        <span>„Schlag ${escapeHtml(undoShot.position)}“ gelöscht.</span>
-        <button type="button" class="btn btn-secondary" id="undo-delete-shot">Rückgängig</button>
+        <span>${t('stats.deletedShot', { count: undoShot.position })}</span>
+        <button type="button" class="btn btn-secondary" id="undo-delete-shot">${t('common.undo')}</button>
       </div>
     ` : ''}
 
     ${shots.length === 0
-      ? '<p class="empty-session">Keine Schläge aufgezeichnet.</p>'
+      ? `<p class="empty-session">${t('stats.noShots')}</p>`
       : `
         <div class="stats-cards-wrap">
           <div class="stats-cards">
             <div class="stat-card">
-              <div class="stat-label">Schläge gesamt</div>
+              <div class="stat-label">${t('stats.totalShots')}</div>
               <div class="stat-value">${stats.total.count}</div>
             </div>
             <div class="stat-card stat-card-hitrate" role="group" aria-labelledby="hitrate-label"${hasTolerance ? ' aria-describedby="hitrate-explanation"' : ''}>
-              <div class="stat-label" id="hitrate-label">Trefferquote</div>
+              <div class="stat-label" id="hitrate-label">${t('stats.hitrate')}</div>
               <div class="stat-value">${hasTolerance ? `${stats.total.withinThresholdPercent} %` : '–'}</div>
               <div class="stat-threshold">${escapeHtml(hitrateThreshold)}</div>
               ${hasTolerance
-                ? `<p class="stat-explanation${showExplanation ? '' : ' sr-only'}" id="hitrate-explanation">${HITRATE_EXPLANATION}</p>`
+                ? `<p class="stat-explanation${showExplanation ? '' : ' sr-only'}" id="hitrate-explanation">${escapeHtml(hitrateExplanation())}</p>`
                 : ''}
             </div>
             <div class="stat-card">
-              <div class="stat-label">Ø Abweichung</div>
+              <div class="stat-label">${t('stats.averageDeviation')}</div>
               <div class="stat-value">${stats.total.averageDeviation} ${unit}</div>
             </div>
           </div>
@@ -269,10 +280,10 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
           <table class="stats-table">
             <thead>
               <tr>
-                <th>Schläger</th>
-                <th>Schläge</th>
-                <th>Innerhalb</th>
-                <th>Ø Abweichung</th>
+                <th>${t('stats.tableClub')}</th>
+                <th>${t('stats.tableShots')}</th>
+                <th>${t('stats.tableWithin')}</th>
+                <th>${t('stats.averageDeviation')}</th>
               </tr>
             </thead>
             <tbody>
@@ -281,15 +292,15 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
           </table>
         </div>
 
-        <h2 class="shots-heading">Schläge</h2>
+        <h2 class="shots-heading">${t('stats.shotsHeading')}</h2>
         <div class="shots-table-wrap">
           <table class="shots-table">
             <thead>
               <tr>
-                <th>Ziel</th>
-                <th>Ist</th>
-                <th>Ergebnis</th>
-                <th>Aktion</th>
+                <th>${t('stats.tableTarget')}</th>
+                <th>${t('stats.tableActual')}</th>
+                <th>${t('stats.tableResult')}</th>
+                <th>${t('stats.tableAction')}</th>
               </tr>
             </thead>
             <tbody>
@@ -301,9 +312,9 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
     }
 
     <div class="stats-actions">
-      <button type="button" class="btn btn-primary btn-large" id="new-session">Neue Session</button>
-      <button type="button" class="btn btn-secondary" id="export-session-csv">CSV exportieren</button>
-      <button type="button" class="btn btn-secondary" id="open-config">Einstellungen</button>
+      <button type="button" class="btn btn-primary btn-large" id="new-session">${t('stats.newSession')}</button>
+      <button type="button" class="btn btn-secondary" id="export-session-csv">${t('stats.exportCsv')}</button>
+      <button type="button" class="btn btn-secondary" id="open-config">${t('stats.settings')}</button>
     </div>
   `
 
@@ -346,16 +357,16 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
       editRow.innerHTML = `
         <td colspan="4" class="shot-edit-cell">
           <div class="shot-edit">
-            <label class="sr-only" for="${editorId}">Ist-Distanz für Schlag ${position} in ${unit}</label>
+            <label class="sr-only" for="${editorId}">${t('stats.editDistanceAria', { count: position, unit })}</label>
             <div class="shot-edit-field">
               <input id="${editorId}" class="shot-edit-input" type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(shot.actualDistance)}" />
               <span class="shot-edit-unit" aria-hidden="true">${unit}</span>
             </div>
             <p class="shot-edit-error error" role="alert"></p>
             <div class="shot-edit-actions">
-              <button type="button" class="btn btn-primary" data-action="save">Speichern</button>
-              <button type="button" class="btn btn-secondary" data-action="cancel">Abbrechen</button>
-              <button type="button" class="btn btn-danger" data-action="delete">Löschen</button>
+              <button type="button" class="btn btn-primary" data-action="save">${t('common.save')}</button>
+              <button type="button" class="btn btn-secondary" data-action="cancel">${t('common.cancel')}</button>
+              <button type="button" class="btn btn-danger" data-action="delete">${t('common.delete')}</button>
             </div>
           </div>
         </td>
@@ -377,7 +388,7 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
         const entered = Number(String(input.value).trim().replace(',', '.'))
         if (!Number.isFinite(entered) || entered <= 0) {
           input.setAttribute('aria-invalid', 'true')
-          error.textContent = 'Bitte eine Distanz größer als 0 eingeben.'
+          error.textContent = t('stats.distanceError')
           input.focus()
           return
         }

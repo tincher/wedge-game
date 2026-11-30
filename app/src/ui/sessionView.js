@@ -1,6 +1,7 @@
 import { states } from '../state/sessionMachine.js'
 import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceStates.js'
 import { escapeHtml } from './escapeHtml.js'
+import { t } from '../i18n/index.js'
 
 /**
  * Text of the confirm countdown. Exported so the running session can update
@@ -11,8 +12,8 @@ import { escapeHtml } from './escapeHtml.js'
 export function formatCountdownText(countdownRemaining) {
   const seconds = Math.ceil(countdownRemaining / 1000)
   return countdownRemaining > 0
-    ? `Wird in ${seconds} Sekunde${seconds === 1 ? '' : 'n'} gespeichert …`
-    : 'Ansage läuft …'
+    ? t('session.countdownSaving', { count: seconds })
+    : t('session.announcing')
 }
 
 /**
@@ -20,7 +21,7 @@ export function formatCountdownText(countdownRemaining) {
  * bereit") and must be distinguishable from disabled (no line at all).
  */
 function voiceStatusLabel(voiceState) {
-  return getVoiceStateLabel(voiceState) || 'Sprache bereit'
+  return getVoiceStateLabel(voiceState) || t('voiceState.ready')
 }
 
 /**
@@ -46,7 +47,11 @@ function renderVoiceStatus(voiceEnabled, voiceState) {
  * when a new target is announced, and a state change must not re-read it.
  */
 function renderTargetLine(targetDistance, unit) {
-  return `<p class="target-line" aria-label="Ziel-Distanz ${escapeHtml(String(targetDistance))} ${escapeHtml(unit)}">Ziel <span class="target-line-value">${escapeHtml(String(targetDistance))}</span> <span class="target-line-unit">${escapeHtml(unit)}</span></p>`
+  const aria = t('session.targetLineAria', {
+    distance: String(targetDistance),
+    unit,
+  })
+  return `<p class="target-line" aria-label="${escapeHtml(aria)}">${t('session.targetLine')} <span class="target-line-value">${escapeHtml(String(targetDistance))}</span> <span class="target-line-unit">${escapeHtml(unit)}</span></p>`
 }
 
 export function renderSessionView({
@@ -76,9 +81,14 @@ export function renderSessionView({
 
   const header = `
     <header class="view-header session-header">
-      <span class="session-meta">${escapeHtml(session.clubName)} · ${session.mode === 'carry' ? 'Carry' : 'Total'}</span>
-      <span class="session-meta">${sessionShots.length} Schläge</span>
-      <button type="button" class="btn btn-secondary" id="end-session">Beenden</button>
+      <span class="session-meta">${escapeHtml(
+        t('session.clubAndMode', {
+          club: session.clubName,
+          mode: session.mode === 'carry' ? t('common.mode.carry') : t('common.mode.total'),
+        })
+      )}</span>
+      <span class="session-meta">${t('session.shotCount', { count: sessionShots.length })}</span>
+      <button type="button" class="btn btn-secondary" id="end-session">${t('session.end')}</button>
     </header>
   `
 
@@ -86,12 +96,12 @@ export function renderSessionView({
     el.innerHTML = `
       ${header}
       <div class="target-display">
-        <div class="target-label">Ziel-Distanz</div>
+        <div class="target-label">${t('session.target')}</div>
         <div class="target-value">${targetDistance} <span class="target-unit">${unit}</span></div>
         ${renderVoiceStatus(voiceEnabled, voiceState)}
       </div>
       <div class="session-actions">
-        <button type="button" class="btn btn-primary btn-large" id="begin-input">Eingeben</button>
+        <button type="button" class="btn btn-primary btn-large" id="begin-input">${t('session.enter')}</button>
       </div>
     `
     el.querySelector('#begin-input')?.addEventListener('click', onBeginInput)
@@ -110,7 +120,7 @@ export function renderSessionView({
         ? `
           <div class="shot-feedback">
             <p class="shot-verdict${lastShotVerdict.within ? ' within' : ' outside'}" role="status">${escapeHtml(lastShotVerdict.text)}</p>
-            <button type="button" class="btn btn-secondary" id="undo-shot" aria-label="Letzten Schlag rückgängig machen">Rückgängig</button>
+            <button type="button" class="btn btn-secondary" id="undo-shot" aria-label="${t('session.undoAria')}">${t('common.undo')}</button>
           </div>
         `
         : ''
@@ -119,9 +129,11 @@ export function renderSessionView({
       ${header}
       <div class="session-display">
         ${renderTargetLine(targetDistance, unit)}
-        <div class="display-label">Ist</div>
-        <div class="input-display" aria-label="Ist-Distanz ${escapeHtml(String(currentInput || '0'))} ${escapeHtml(unit)}">${currentInput || '0'} <span class="target-unit">${unit}</span></div>
-        <p class="prefill-hint"${prefilled ? '' : ' hidden'}>Ziel übernommen</p>
+        <div class="display-label">${t('session.actual')}</div>
+        <div class="input-display" aria-label="${escapeHtml(
+          t('session.actualAria', { distance: String(currentInput || '0'), unit })
+        )}">${currentInput || '0'} <span class="target-unit">${unit}</span></div>
+        <p class="prefill-hint"${prefilled ? '' : ' hidden'}>${t('session.prefill')}</p>
         ${renderVoiceStatus(voiceEnabled, voiceState)}
         ${feedback}
       </div>
@@ -140,7 +152,7 @@ export function renderSessionView({
         </div>
       </div>
       <div class="session-submit">
-        <button type="button" class="btn btn-primary btn-large" id="submit-input">Weiter</button>
+        <button type="button" class="btn btn-primary btn-large" id="submit-input">${t('session.next')}</button>
       </div>
     `
 
@@ -152,7 +164,7 @@ export function renderSessionView({
       display.innerHTML = `${currentInput || '0'} <span class="target-unit">${unit}</span>`
       display.setAttribute(
         'aria-label',
-        `Ist-Distanz ${currentInput || '0'} ${unit}`
+        t('session.actualAria', { distance: currentInput || '0', unit })
       )
       submitBtn.disabled = !currentInput || Number(currentInput) <= 0
       // "Ziel übernommen" is only true while the value still equals the target.
@@ -214,14 +226,14 @@ export function renderSessionView({
       ${header}
       <div class="confirm-display">
         ${renderTargetLine(targetDistance, unit)}
-        <div class="confirm-label">Erkannte Distanz</div>
+        <div class="confirm-label">${t('session.recognized')}</div>
         <div class="confirm-value"><span class="confirm-value-number">${inputValue}</span> <span class="target-unit">${unit}</span></div>
         <div class="countdown" id="confirm-countdown">${formatCountdownText(countdownRemaining)}</div>
         ${renderVoiceStatus(voiceEnabled, voiceState)}
       </div>
       <div class="confirm-actions">
-        <button type="button" class="btn btn-primary btn-large" id="confirm-shot">Bestätigen</button>
-        <button type="button" class="btn btn-secondary btn-large" id="correct-shot">Korrigieren</button>
+        <button type="button" class="btn btn-primary btn-large" id="confirm-shot">${t('session.confirm')}</button>
+        <button type="button" class="btn btn-secondary btn-large" id="correct-shot">${t('session.correct')}</button>
       </div>
     `
     el.querySelector('#confirm-shot')?.addEventListener('click', onConfirmShot)
@@ -235,13 +247,13 @@ export function renderSessionView({
       ${header}
       <div class="confirm-display">
         ${renderTargetLine(targetDistance, unit)}
-        <div class="confirm-label">Eingegebene Distanz</div>
+        <div class="confirm-label">${t('session.entered')}</div>
         <div class="confirm-value"><span class="confirm-value-number">${inputValue}</span> <span class="target-unit">${unit}</span></div>
         ${renderVoiceStatus(voiceEnabled, voiceState)}
       </div>
       <div class="confirm-actions">
-        <button type="button" class="btn btn-primary btn-large" id="confirm-shot">Bestätigen</button>
-        <button type="button" class="btn btn-secondary btn-large" id="correct-shot">Korrigieren</button>
+        <button type="button" class="btn btn-primary btn-large" id="confirm-shot">${t('session.confirm')}</button>
+        <button type="button" class="btn btn-secondary btn-large" id="correct-shot">${t('session.correct')}</button>
       </div>
     `
     el.querySelector('#confirm-shot')?.addEventListener('click', onConfirmShot)
@@ -253,13 +265,13 @@ export function renderSessionView({
   if (machine.state === states.SESSION_ENDED) {
     el.innerHTML = `
       ${header}
-      <p class="session-ended">Session beendet.</p>
+      <p class="session-ended">${t('session.ended')}</p>
     `
     el.querySelector('#end-session')?.addEventListener('click', onEndSession)
     return el
   }
 
   // Fallback for unexpected states
-  el.innerHTML = header + '<p>Unbekannter Zustand</p>'
+  el.innerHTML = header + `<p>${t('session.unknownState')}</p>`
   return el
 }

@@ -1,3 +1,5 @@
+import { formatNumber } from '../i18n/format.js'
+
 const YD_TO_M = 0.9144
 
 export function ydToM(yd) {
@@ -25,25 +27,12 @@ export function displayValue(distance, fromUnit, displayUnit) {
   return Math.round(convert(distance, fromUnit, displayUnit))
 }
 
-const decimalFormatters = new Map()
-
-function decimalFormatter(maxFractionDigits) {
-  let formatter = decimalFormatters.get(maxFractionDigits)
-  if (!formatter) {
-    formatter = new Intl.NumberFormat('de-DE', {
-      maximumFractionDigits: maxFractionDigits,
-      minimumFractionDigits: 0,
-    })
-    decimalFormatters.set(maxFractionDigits, formatter)
-  }
-  return formatter
-}
-
 /**
- * Formats a distance for display with a German decimal comma and at most
- * `maxFractionDigits` decimal places (no trailing ",0"). Only the shown value
- * is converted; the stored record keeps its own unit and magnitude.
+ * Formats a distance for display with the active language's decimal separator
+ * and at most `maxFractionDigits` decimal places (no trailing zero fraction).
+ * Only the shown value is converted; the stored record keeps its own unit and
+ * magnitude.
  */
 export function formatDistance(value, fromUnit, toUnit, { maxFractionDigits = 1 } = {}) {
-  return decimalFormatter(maxFractionDigits).format(convert(value, fromUnit, toUnit))
+  return formatNumber(convert(value, fromUnit, toUnit), { maximumFractionDigits: maxFractionDigits })
 }

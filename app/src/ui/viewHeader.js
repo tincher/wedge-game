@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js'
+
 /**
  * Shared header for every sub-screen (Sessions, Session-Zusammenfassung and all
  * settings screens). The settings header is the reference: a 44x44 chevron on
@@ -21,9 +23,10 @@
  */
 export function renderViewHeader({ title, backId, actionHtml }) {
   const action = actionHtml ?? '<span class="settings-header-spacer" aria-hidden="true"></span>'
+  const back = t('common.back')
   return `
     <header class="view-header settings-header">
-      <button type="button" class="btn btn-secondary settings-back" id="${backId}" aria-label="Zurück" title="Zurück">←</button>
+      <button type="button" class="btn btn-secondary settings-back" id="${backId}" aria-label="${back}" title="${back}">←</button>
       <h1 tabindex="-1">${title}</h1>
       ${action}
     </header>

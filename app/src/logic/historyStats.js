@@ -1,5 +1,6 @@
 import { isWithinTolerance } from './stats.js'
 import { formatDistance } from './units.js'
+import { t } from '../i18n/index.js'
 
 /**
  * The tolerance a session was played with, or `null` when it is missing or
@@ -16,9 +17,9 @@ export function sessionTolerance(session) {
   return { toleranceMode, tolerance, toleranceUnit }
 }
 
-/** `1 Schlag`, `2 Schläge`, `0 Schläge`. */
+/** `1 Schlag`, `2 Schläge`, `0 Schläge` in the active language. */
 export function pluralShots(count) {
-  return `${count} ${count === 1 ? 'Schlag' : 'Schläge'}`
+  return t('common.shots', { count })
 }
 
 /** The identity of a threshold, used to decide whether it is uniform. */
@@ -191,7 +192,7 @@ export function computeSessionResult(session, shots, displayUnit) {
   if (sessionShots.length === 0) {
     return {
       kind: 'empty',
-      label: 'keine Schläge',
+      label: t('sessions.noShots'),
       shotCount: 0,
       scorableShotCount: 0,
       withinCount: 0,
@@ -202,7 +203,7 @@ export function computeSessionResult(session, shots, displayUnit) {
   if (!score.tolerance) {
     return {
       kind: 'legacy',
-      label: `${pluralShots(sessionShots.length)} · ohne Schwelle`,
+      label: `${pluralShots(sessionShots.length)} · ${t('stats.hitrateNoThreshold')}`,
       shotCount: sessionShots.length,
       scorableShotCount: 0,
       withinCount: 0,
@@ -211,7 +212,10 @@ export function computeSessionResult(session, shots, displayUnit) {
 
   return {
     kind: 'scored',
-    label: `${score.withinCount} von ${score.scorableShotCount} in Schwelle`,
+    label: t('sessions.resultScored', {
+      within: score.withinCount,
+      scorable: score.scorableShotCount,
+    }),
     shotCount: sessionShots.length,
     scorableShotCount: score.scorableShotCount,
     withinCount: score.withinCount,

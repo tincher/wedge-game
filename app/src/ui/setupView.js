@@ -1,4 +1,6 @@
 import { convert, displayValue } from '../logic/units.js'
+import { formatNumber } from '../i18n/format.js'
+import { t } from '../i18n/index.js'
 
 // The speech grammar only knows 1–250 (see voice-shot-entry): with voice input
 // enabled a target outside that range could neither be announced nor
@@ -26,7 +28,7 @@ export function formatToleranceValue(value, unit) {
 export function formatToleranceNumber(value) {
   const number = Number(value)
   if (!Number.isFinite(number)) return ''
-  return new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(number)
+  return formatNumber(number, { maximumFractionDigits: 1 })
 }
 
 /**
@@ -199,14 +201,17 @@ export function validateSetupValues({
     return {
       valid: false,
       field: 'range-min',
-      message: min.reason === 'empty' ? 'Bitte Min und Max eingeben.' : 'Min muss eine ganze Zahl sein.',
+      message:
+        min.reason === 'empty'
+          ? t('setup.errors.minMaxEmpty')
+          : t('setup.errors.minInteger'),
     }
   }
   if (!Number.isInteger(min.value)) {
-    return { valid: false, field: 'range-min', message: 'Min muss eine ganze Zahl sein.' }
+    return { valid: false, field: 'range-min', message: t('setup.errors.minInteger') }
   }
   if (min.value <= 0) {
-    return { valid: false, field: 'range-min', message: 'Min muss größer als 0 sein.' }
+    return { valid: false, field: 'range-min', message: t('setup.errors.minPositive') }
   }
 
   const max = parseNumberInput(rangeMaxRaw)
@@ -214,25 +219,29 @@ export function validateSetupValues({
     return {
       valid: false,
       field: 'range-max',
-      message: max.reason === 'empty' ? 'Bitte Min und Max eingeben.' : 'Max muss eine ganze Zahl sein.',
+      message:
+        max.reason === 'empty'
+          ? t('setup.errors.minMaxEmpty')
+          : t('setup.errors.maxInteger'),
     }
   }
   if (!Number.isInteger(max.value)) {
-    return { valid: false, field: 'range-max', message: 'Max muss eine ganze Zahl sein.' }
+    return { valid: false, field: 'range-max', message: t('setup.errors.maxInteger') }
   }
   if (max.value <= 0) {
-    return { valid: false, field: 'range-max', message: 'Max muss größer als 0 sein.' }
+    return { valid: false, field: 'range-max', message: t('setup.errors.maxPositive') }
   }
   if (min.value >= max.value) {
-    return { valid: false, field: 'range-max', message: 'Min muss kleiner als Max sein.' }
+    return { valid: false, field: 'range-max', message: t('setup.errors.minBelowMax') }
   }
   if (max.value > maxRange) {
     return {
       valid: false,
       field: 'range-max',
-      message: `Max darf höchstens ${maxRange} ${unit} sein${
-        voiceEnabled ? ' (Grenze der Spracheingabe)' : ''
-      }.`,
+      message: t(
+        voiceEnabled ? 'setup.errors.maxAboveRangeVoice' : 'setup.errors.maxAboveRange',
+        { max: maxRange, unit }
+      ),
     }
   }
 
@@ -243,14 +252,17 @@ export function validateSetupValues({
     return {
       valid: false,
       field: 'tolerance',
-      message: tolerance.reason === 'empty' ? 'Bitte eine Toleranz eingeben.' : 'Bitte eine Zahl eingeben.',
+      message:
+        tolerance.reason === 'empty'
+          ? t('setup.errors.toleranceEmpty')
+          : t('setup.errors.toleranceNumber'),
     }
   }
   if (tolerance.value <= 0) {
-    return { valid: false, field: 'tolerance', message: 'Die Toleranz muss größer als 0 sein.' }
+    return { valid: false, field: 'tolerance', message: t('setup.errors.tolerancePositive') }
   }
   if (toleranceMode === 'absolute' && !Number.isInteger(tolerance.value)) {
-    return { valid: false, field: 'tolerance', message: 'Die Toleranz muss eine ganze Zahl sein.' }
+    return { valid: false, field: 'tolerance', message: t('setup.errors.toleranceInteger') }
   }
   return { valid: true, field: null, message: '' }
 }
@@ -298,14 +310,14 @@ export function renderSetupView({
 
   const header = () => `
     <header class="view-header setup-header">
-      <h1 tabindex="-1">Neue Session</h1>
+      <h1 tabindex="-1">${t('setup.title')}</h1>
     </header>
   `
 
   const footer = () => `
     <div class="setup-footer">
-      <button type="button" class="btn btn-secondary" id="open-sessions">Sessions</button>
-      <button type="button" class="btn btn-secondary" id="open-config">Einstellungen</button>
+      <button type="button" class="btn btn-secondary" id="open-sessions">${t('common.sessions')}</button>
+      <button type="button" class="btn btn-secondary" id="open-config">${t('config.index.title')}</button>
     </div>
   `
 
@@ -313,10 +325,10 @@ export function renderSetupView({
     el.innerHTML = `
       ${header()}
       <section class="pre-shot pre-shot-empty">
-        <p class="setup-empty-title">Noch kein Schläger</p>
+        <p class="setup-empty-title">${t('setup.emptyTitle')}</p>
         <div class="pre-shot-actions">
-          <button type="button" class="btn btn-primary btn-large" id="start-session">Ersten Schläger anlegen</button>
-          <p class="hint">Ohne Schläger kann keine Session starten.</p>
+          <button type="button" class="btn btn-primary btn-large" id="start-session">${t('setup.emptyAction')}</button>
+          <p class="hint">${t('setup.emptyHint')}</p>
           ${footer()}
         </div>
       </section>
@@ -326,14 +338,14 @@ export function renderSetupView({
     el.innerHTML = `
       ${header()}
       <section class="pre-shot">
-        <p class="setup-origin" id="setup-origin" hidden>Wie letzte Session</p>
+        <p class="setup-origin" id="setup-origin" hidden>${t('setup.originLastSession')}</p>
 
         <div class="setup-club">
           <span class="setup-club-name" id="setup-club-name"></span>
-          <button type="button" class="btn btn-secondary setup-change" id="club-disclosure" aria-expanded="${model.clubOpened ? 'true' : 'false'}" aria-controls="club-select-row">Schläger ändern</button>
+          <button type="button" class="btn btn-secondary setup-change" id="club-disclosure" aria-expanded="${model.clubOpened ? 'true' : 'false'}" aria-controls="club-select-row">${t('setup.changeClub')}</button>
         </div>
         <div class="setup-field-group" id="club-select-row" ${model.clubOpened ? '' : 'hidden'}>
-          <label class="field-label" for="club-select">Schläger</label>
+          <label class="field-label" for="club-select">${t('setup.clubLabel')}</label>
           <select id="club-select"></select>
         </div>
 
@@ -343,55 +355,53 @@ export function renderSetupView({
         </div>
         <p class="setup-facts" id="setup-facts"></p>
         <div class="setup-adjusts">
-          <p class="setup-adjust" id="range-adjust" hidden>Range angepasst · <button type="button" class="setup-reset" id="range-reset">zurücksetzen</button></p>
-          <p class="setup-adjust" id="tolerance-adjust" hidden>Toleranz angepasst · <button type="button" class="setup-reset" id="tolerance-reset">zurücksetzen</button></p>
+          <p class="setup-adjust" id="range-adjust" hidden>${t('setup.rangeAdjusted')} · <button type="button" class="setup-reset" id="range-reset">${t('setup.reset')}</button></p>
+          <p class="setup-adjust" id="tolerance-adjust" hidden>${t('setup.toleranceAdjusted')} · <button type="button" class="setup-reset" id="tolerance-reset">${t('setup.reset')}</button></p>
         </div>
 
         <div class="segment-group" role="radiogroup" aria-labelledby="mode-label">
-          <span class="segment-label" id="mode-label">Modus</span>
+          <span class="segment-label" id="mode-label">${t('setup.modeLabel')}</span>
           <label class="segment">
             <input type="radio" name="mode" value="carry">
-            <span class="segment-face">Carry</span>
+            <span class="segment-face">${t('common.mode.carry')}</span>
           </label>
           <label class="segment">
             <input type="radio" name="mode" value="total">
-            <span class="segment-face">Total</span>
+            <span class="segment-face">${t('common.mode.total')}</span>
           </label>
         </div>
 
-        <button type="button" class="setup-disclosure" id="range-disclosure" aria-expanded="${model.rangeOpened ? 'true' : 'false'}" aria-controls="range-fields">Range anpassen</button>
+        <button type="button" class="setup-disclosure" id="range-disclosure" aria-expanded="${model.rangeOpened ? 'true' : 'false'}" aria-controls="range-fields">${t('setup.rangeDisclosure')}</button>
         <fieldset class="setup-fields" id="range-fields" ${model.rangeOpened ? '' : 'hidden'}>
-          <legend>Range</legend>
+          <legend>${t('setup.rangeLegend')}</legend>
           <div class="field-row">
             <div>
-              <label class="field-label" for="range-min">Min</label>
+              <label class="field-label" for="range-min">${t('setup.min')}</label>
               <input id="range-min" type="number" inputmode="numeric" min="1" max="${maxRange}" step="1" aria-describedby="range-unit-hint range-error">
             </div>
             <div>
-              <label class="field-label" for="range-max">Max</label>
+              <label class="field-label" for="range-max">${t('setup.max')}</label>
               <input id="range-max" type="number" inputmode="numeric" min="1" max="${maxRange}" step="1" aria-describedby="range-unit-hint range-error">
             </div>
           </div>
-          <p class="hint" id="range-unit-hint">Werte von 1 bis ${maxRange} ${unit}${
-            voiceEnabled ? ' (Grenze der Spracheingabe)' : ''
-          }.</p>
+          <p class="hint" id="range-unit-hint">${t(voiceEnabled ? 'setup.rangeHintVoice' : 'setup.rangeHint', { max: maxRange, unit })}</p>
           <p class="error" id="range-error" role="alert" hidden></p>
         </fieldset>
 
         <div class="tolerance-row">
-          <p class="tolerance-readonly" id="tolerance-readonly">Toleranz <span id="tolerance-display"></span></p>
-          <button type="button" class="btn btn-secondary setup-change" id="tolerance-disclosure" aria-expanded="${model.toleranceOpened ? 'true' : 'false'}" aria-controls="tolerance-fields" aria-label="Toleranz ändern">ändern</button>
+          <p class="tolerance-readonly" id="tolerance-readonly">${t('setup.toleranceLabel')} <span id="tolerance-display"></span></p>
+          <button type="button" class="btn btn-secondary setup-change" id="tolerance-disclosure" aria-expanded="${model.toleranceOpened ? 'true' : 'false'}" aria-controls="tolerance-fields" aria-label="${t('setup.toleranceChangeAria')}">${t('setup.change')}</button>
         </div>
         <fieldset class="setup-fields" id="tolerance-fields" ${model.toleranceOpened ? '' : 'hidden'}>
-          <legend>Toleranz</legend>
-          <label class="field-label" for="tolerance-mode">Modus</label>
+          <legend>${t('setup.toleranceLegend')}</legend>
+          <label class="field-label" for="tolerance-mode">${t('setup.modeLabel')}</label>
           <select id="tolerance-mode">
-            <option value="absolute">Absolut</option>
-            <option value="percent">Prozentual vom Ziel</option>
+            <option value="absolute">${t('setup.absolute')}</option>
+            <option value="percent">${t('setup.percentOfTarget')}</option>
           </select>
           <div class="field-row">
             <div>
-              <label class="field-label" for="tolerance-value">Wert</label>
+              <label class="field-label" for="tolerance-value">${t('setup.value')}</label>
               <input id="tolerance-value" type="text" inputmode="decimal" autocomplete="off" aria-describedby="tolerance-unit-hint tolerance-error">
             </div>
             <span class="unit-label" id="tolerance-unit" aria-hidden="true"></span>
@@ -402,7 +412,7 @@ export function renderSetupView({
 
         <div class="pre-shot-actions">
           <p class="sr-only" id="start-reason"></p>
-          <button type="button" class="btn btn-primary btn-large" id="start-session" aria-describedby="start-reason">Session starten</button>
+          <button type="button" class="btn btn-primary btn-large" id="start-session" aria-describedby="start-reason">${t('setup.start')}</button>
           ${footer()}
         </div>
       </section>
@@ -517,10 +527,15 @@ export function renderSetupView({
       value: model.tolerance,
       unit,
     })
-    factsEl.textContent = `${model.mode === 'total' ? 'Total' : 'Carry'} · Toleranz ${
-      toleranceText ? `±${toleranceText}` : '–'
-    }`
-    toleranceDisplayEl.textContent = toleranceText || 'nicht gesetzt'
+    factsEl.textContent = toleranceText
+      ? t('setup.facts', {
+          mode: model.mode === 'total' ? t('common.mode.total') : t('common.mode.carry'),
+          tolerance: `±${toleranceText}`,
+        })
+      : t('setup.factsNoTolerance', {
+          mode: model.mode === 'total' ? t('common.mode.total') : t('common.mode.carry'),
+        })
+    toleranceDisplayEl.textContent = toleranceText || t('setup.toleranceUnset')
 
     rangeAdjustEl.hidden = !diffs.range
     toleranceAdjustEl.hidden = !diffs.tolerance
@@ -528,14 +543,14 @@ export function renderSetupView({
     toleranceModeSelect.value = model.toleranceMode
     toleranceUnitEl.textContent = isPercent() ? '%' : unit
     toleranceUnitHint.textContent = isPercent()
-      ? 'Anteil der Ziel-Distanz in Prozent.'
-      : `Werte in ${unit}.`
+      ? t('setup.toleranceHintPercent')
+      : t('setup.toleranceHintUnit', { unit })
     toleranceValueInput.inputMode = isPercent() ? 'decimal' : 'numeric'
 
     for (const input of modeInputs) input.checked = input.value === model.mode
 
     const validity = currentValidity()
-    startButton.textContent = starting ? 'Startet …' : 'Session starten'
+    startButton.textContent = starting ? t('setup.starting') : t('setup.start')
     startButton.disabled = starting
     if (starting) startButton.setAttribute('aria-busy', 'true')
     else startButton.removeAttribute('aria-busy')

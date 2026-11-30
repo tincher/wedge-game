@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderSessionsView, formatSessionDate, formatClock, groupSessions } from './sessionsView.js'
+import { changeLanguage } from '../i18n/index.js'
 
 function makeSession(overrides = {}) {
   return {
@@ -474,5 +475,26 @@ describe('sessionsView club name (untrusted)', () => {
     expect(button.dataset.sessionId).toBe(id)
     expect(button.getAttribute('data-x')).toBeNull()
     expect(window.__xss).toBeUndefined()
+  })
+})
+
+describe('sessionsView in English', () => {
+  it('renders headings, day groups and dates in English', async () => {
+    await changeLanguage('en')
+    const el = render({})
+
+    expect(el.querySelector('h1').textContent).toBe('Your sessions')
+    expect(el.querySelector('[data-grouping="recent"]').textContent).toBe('Newest')
+    expect(el.querySelector('[data-grouping="club"]').textContent).toBe('Club')
+    expect(el.querySelector('.history-stats .stat-label').textContent).toBe('Completed')
+    expect(formatSessionDate('2026-10-31T10:30:00.000Z')).toMatch(/Oct 3[01], 2026/)
+    expect(formatSessionDate(null)).toBe('Unknown date')
+    expect(el.textContent).not.toContain('Deine Sessions')
+  })
+
+  it('localizes the clubs group title for a session without a club name', async () => {
+    await changeLanguage('en')
+    const groups = groupSessions([makeSession({ clubName: null })], 'club')
+    expect(groups[0].title).toBe('Unknown club')
   })
 })
