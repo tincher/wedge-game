@@ -9,6 +9,14 @@ import { readEventDetail } from './asrEvents.js'
 
 const TIMEOUT_MS = 6000
 
+function logInference(startedAt, floatData, sampleRate, text) {
+  const ms = Math.round(performance.now() - startedAt)
+  if (typeof console === 'undefined') return
+  console.info(
+    `[asr] vosk inference: ${ms} ms for ${floatData.length} samples (${(floatData.length / sampleRate).toFixed(2)} s audio) → "${text}"`
+  )
+}
+
 /**
  * @param {Object} recognizer Vosk KaldiRecognizer
  * @param {Float32Array} floatData 16 kHz mono samples
@@ -18,42 +26,35 @@ const TIMEOUT_MS = 6000
 export function recognizeOnce(recognizer, floatData, sampleRate) {
   return new Promise((resolve, reject) => {
     const startedAt = performance.now()
+    const handlers = {}
     let timeoutId = null
 
     function finish() {
       if (timeoutId) clearTimeout(timeoutId)
+      recognizer.removeEventListener('result', handlers.onResult)
+      recognizer.removeEventListener('error', handlers.onError)
     }
 
-    const onResult = (event) => {
+    handlers.onResult = (event) => {
       const detail = readEventDetail(event)
       if (detail?.event !== 'result') return
       finish()
-      recognizer.removeEventListener('result', onResult)
-      recognizer.removeEventListener('error', onError)
       const text = (detail.result?.text ?? '').trim()
-      const ms = Math.round(performance.now() - startedAt)
-      if (typeof console !== 'undefined') {
-        console.info(
-          `[asr] vosk inference: ${ms} ms for ${floatData.length} samples (${(floatData.length / sampleRate).toFixed(2)} s audio) → "${text}"`
-        )
-      }
+      logInference(startedAt, floatData, sampleRate, text)
       resolve(text)
     }
 
-    const onError = (event) => {
+    handlers.onError = (event) => {
       const detail = readEventDetail(event)
       finish()
-      recognizer.removeEventListener('result', onResult)
-      recognizer.removeEventListener('error', onError)
       reject(new Error(detail?.error || 'Erkennung fehlgeschlagen'))
     }
 
-    recognizer.addEventListener('result', onResult)
-    recognizer.addEventListener('error', onError)
+    recognizer.addEventListener('result', handlers.onResult)
+    recognizer.addEventListener('error', handlers.onError)
 
     timeoutId = setTimeout(() => {
-      recognizer.removeEventListener('result', onResult)
-      recognizer.removeEventListener('error', onError)
+      finish()
       reject(new Error(`Erkennung hat nicht geantwortet (Timeout nach ${TIMEOUT_MS} ms)`))
     }, TIMEOUT_MS)
 

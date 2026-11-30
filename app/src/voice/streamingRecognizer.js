@@ -9,6 +9,26 @@ import { readEventDetail } from './asrEvents.js'
 
 const EVENTS = ['partialresult', 'result', 'error']
 
+function forward(listeners, eventName, expectedType, event) {
+  const detail = readEventDetail(event)
+  if (detail?.event !== expectedType) return
+  listeners[eventName].forEach((cb) => cb(detail))
+}
+
+function bindEvents(instance, listeners) {
+  const handlers = {
+    partialresult: (event) => forward(listeners, 'partialresult', 'partial', event),
+    result: (event) => forward(listeners, 'result', 'result', event),
+    error: (event) => forward(listeners, 'error', 'error', event),
+  }
+  EVENTS.forEach((event) => instance.addEventListener(event, handlers[event]))
+  return handlers
+}
+
+function unbindEvents(instance, handlers) {
+  EVENTS.forEach((event) => instance.removeEventListener(event, handlers[event]))
+}
+
 /**
  * Wraps a Vosk KaldiRecognizer instance.
  * @param {Object} instance recognizer with `addEventListener`, `removeEventListener` and `acceptWaveformFloat`
@@ -21,41 +41,7 @@ const EVENTS = ['partialresult', 'result', 'error']
  */
 export function attachStreamingRecognizer(instance) {
   const listeners = { partialresult: [], result: [], error: [] }
-
-  function emit(event, detail) {
-    listeners[event].forEach((cb) => cb(detail))
-  }
-
-  function onPartialResult(event) {
-    const detail = readEventDetail(event)
-    if (detail?.event !== 'partial') return
-    emit('partialresult', detail)
-  }
-
-  function onResult(event) {
-    const detail = readEventDetail(event)
-    if (detail?.event !== 'result') return
-    emit('result', detail)
-  }
-
-  function onError(event) {
-    const detail = readEventDetail(event)
-    if (detail?.event !== 'error') return
-    emit('error', detail)
-  }
-
-  instance.addEventListener('partialresult', onPartialResult)
-  instance.addEventListener('result', onResult)
-  instance.addEventListener('error', onError)
-
-  function detach() {
-    instance.removeEventListener('partialresult', onPartialResult)
-    instance.removeEventListener('result', onResult)
-    instance.removeEventListener('error', onError)
-    EVENTS.forEach((event) => {
-      listeners[event] = []
-    })
-  }
+  const handlers = bindEvents(instance, listeners)
 
   return {
     acceptChunk({ audioData, sampleRate = 16000 }) {
@@ -70,7 +56,10 @@ export function attachStreamingRecognizer(instance) {
       return this
     },
     close() {
-      detach()
+      unbindEvents(instance, handlers)
+      EVENTS.forEach((event) => {
+        listeners[event] = []
+      })
     },
   }
 }
