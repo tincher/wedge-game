@@ -51,7 +51,8 @@ Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) �
 - **Training:** Session mit Schläger, Distanz-Range, Modus Carry/Total und Fehlschlag-Schwelle; zufällige Ziel-Distanz per Sprachansage, Erfassung per Sprache oder Numpad, 3-Sekunden-Korrekturfenster und Session-Zusammenfassung mit Trefferquote und Ø-Abweichung (gesamt und pro Schläger). „Beenden“ steht in jedem Zustand im Session-Kopf, getrennt von der primären Aktion; Schläge lassen sich in der Zusammenfassung nachträglich bearbeiten oder löschen.
 - **Verlauf:** Die Sessions-Liste ist der Hub mit Kennzahlenzeile („Sessions“, „Schläge“, „Innerhalb Schwelle“ – nur abgeschlossene Sessions, jeder Schlag gegen die Schwelle seiner eigenen Session), Einstellungen als sekundäre Fußaktion und einem Zurück-Chevron zum Setup. Offene Sessions, deren letzte Aktivität mehr als 24 Stunden zurückliegt, werden beim Start und beim Öffnen des Verlaufs lokal geschlossen; ein bereits als offen synchronisiertes Session-Ende reicht der nächste Sync per Session-Upsert nach.
 - **Spracheingabe:** Deutsches Vosk-Modell läuft on-device über WebAssembly; das Modell wird einmal geladen, vom Service Worker vorgehalten und funktioniert danach offline. Audio verlässt das Gerät nicht.
-- **Einstellungen:** Index mit fünf Gruppen (Schläger, Einheit und Schwelle, Spracheingabe, Daten, Sync), je eine Unterseite mit Wert-Zusammenfassung; Einheit, Schwelle und Sprache speichern per Autosave, Sync nur explizit, Schläger mit sichtbarem Bearbeiten-Modus und Löschen samt Rückgängig.
+- **Einstellungen:** Index mit fünf Gruppen (Schläger, Einheit und Schwelle, Spracheingabe, Daten, Sync), je eine Unterseite mit Wert-Zusammenfassung; Einheit, Schwelle, Anzeigesprache und Spracheingabe speichern per Autosave, Sync nur explizit, Schläger mit sichtbarem Bearbeiten-Modus und Löschen samt Rückgängig.
+- **Zweisprachige Oberfläche (Deutsch/Englisch):** Alle sichtbaren Texte kommen aus mitgelieferten Sprachkatalogen, folgen beim ersten Start der Browsersprache und lassen sich in den Einstellungen umschalten – offline und ohne Neuladen. Datums-, Zahlen- und Sortierformate wechseln mit; Nutzerdaten bleiben unübersetzt.
 - **Sync (optional, standardmäßig aus):** Auto-Sync beim App-Öffnen und am Session-Ende, manueller Sync, Verbindungstest, Keep-and-Mark und zwei Speichermodi mit Aufbewahrungsfrist. Die App bleibt ohne Sync vollständig lokal.
 - **CSV-Export:** Einzelne Session in der Zusammenfassung oder alle lokal gespeicherten Sessions in den Einstellungen – vollständig offline, ein einheitliches 16-Spalten-Schema. Zusätzlich kann die App den Server-Bestand exportieren.
 - **Offline-first PWA:** App-Shell und Sprachmodell werden precached; alle Trainingsfunktionen laufen nach dem ersten Laden auch im Flugmodus.
@@ -77,7 +78,9 @@ Browser Back/Forward stellen den vorherigen Screen samt URL wieder her; Back auf
 
 Die Einstellungen sind über den Button im Session-Setup, in der Sessions-Liste und in der Statistik erreichbar und öffnen als Index fünf Gruppenzeilen mit Wert-Zusammenfassung: **Schläger**, **Einheit und Schwelle**, **Spracheingabe**, **Daten** und **Sync**. Jede Zeile führt zu ihrer Unterseite; Zurück geht zum Index, aus dem Index zum Ausgangspunkt. Der Index hat keinen Speichern-Button.
 
-**Autosave.** Einheit, Fehlschlag-Schwelle und Spracheingabe speichern nach kurzer Eingabepause automatisch; eine „Gespeichert“-Zeile bestätigt es. Eine ungültige Schwelle bleibt im Feld stehen und blockiert nur ihr eigenes Speichern. **Sync** speichert weiterhin nur über seinen Speichern-Button; ein ungespeicherter Sync-Entwurf ist auf der Unterseite und in der Index-Zeile markiert. Nicht gespeicherte Entwürfe überleben Neu-Renders, Reloads und iOS-Tab-Restores; das Sync-Secret wird nie persistiert. Unten im Index steht der Build-Stempel.
+**Autosave.** Einheit, Fehlschlag-Schwelle, Anzeigesprache und Spracheingabe speichern nach kurzer Eingabepause automatisch; eine „Gespeichert“-Zeile bestätigt es. Eine ungültige Schwelle bleibt im Feld stehen und blockiert nur ihr eigenes Speichern. **Sync** speichert weiterhin nur über seinen Speichern-Button; ein ungespeicherter Sync-Entwurf ist auf der Unterseite und in der Index-Zeile markiert. Nicht gespeicherte Entwürfe überleben Neu-Renders, Reloads und iOS-Tab-Restores; das Sync-Secret wird nie persistiert. Unten im Index steht der Build-Stempel.
+
+**Anzeigesprache.** Auf „Einheit und Schwelle“ steht unter der Anzeige-Einheit die Auswahl **Anzeigesprache** mit den nativen Optionen „Deutsch“ und „English“. Ein Wechsel wirkt sofort auf den aktuellen Screen und alle folgenden, ohne Neuladen; die Auswahl wird dauerhaft gespeichert und die Index-Zusammenfassung nennt sie. Beim ersten Start ohne gespeicherte Auswahl folgt die App der Browsersprache (`de*` → Deutsch, sonst Englisch) und merkt sich das Ergebnis.
 
 **Schläger.** `+ Hinzufügen` öffnet das Formular „Schläger hinzufügen“ mit der Aktion „Hinzufügen“. Ein Tippen auf eine Zeile öffnet den sichtbaren Bearbeiten-Modus „Schläger bearbeiten – <Name>“ mit „Abbrechen“ und „Änderungen speichern“; die Distanz wird in der Einheit gespeichert, in der sie eingegeben wurde. Löschen ist eine ruhige Zeilenaktion mit Bestätigung (Escape bricht ab) und einer Rückgängig-Snackbar, die den Schläger samt Historie wiederherstellt.
 
@@ -160,6 +163,27 @@ cd app
 npm test            # Unit-Tests für Logik, Repos und State Machine
 npm run test:e2e    # Playwright-E2E-Tests für kritische UI-Flows
 ```
+
+### Sprache (i18n)
+
+Die Oberfläche ist vollständig zweisprachig (Deutsch/Englisch). Alle sichtbaren Texte – Screens, Buttons, Hinweise, Fehler, Aria-Labels und die Boot-Shell – stammen aus Katalogen, die mit dem App-Bundle ausgeliefert werden (kein Netzwerkabruf; fehlende Schlüssel fallen auf Englisch zurück):
+
+- `app/src/i18n/index.js` – i18next-Instanz (`language`, `t()`), Sprachauflösung (gespeicherte Wahl → Browsersprache → Englisch) und `changeLanguage()` (setzt auch `<html lang>`).
+- `app/src/i18n/locales/de.json`, `app/src/i18n/locales/en.json` – die Kataloge, hierarchisch nach Screen (`setup.*`, `session.*`, `config.unit.*`, …).
+- `app/src/i18n/format.js` – `formatDate`/`formatNumber` mit der aktiven Sprache; feste `de-DE`-Literale gibt es nicht mehr.
+- `app/public/boot.js` – eigene, eingebettete Kopie der Boot-Texte (klassisches Skript ohne Imports); ein Unit-Test hält sie mit den Katalogen synchron.
+
+**Neuen String hinzufügen:** Schlüssel in **beide** Kataloge eintragen (gleiche Struktur, Pluralformen als `_one`/`_other`), im Code `t('bereich.schluessel', { … })` verwenden. Der Paritäts-Test vergleicht die Schlüsselmengen rekursiv und schlägt bei einer Lücke fehl:
+
+```bash
+cd app && npx vitest run src/i18n/index.test.js
+# bzw. alle Unit-Tests inkl. Parität:
+cd app && npm test
+```
+
+**Neue Sprache:** JSON-Katalog unter `app/src/i18n/locales/` anlegen, in `app/src/i18n/index.js` als Ressource registrieren und in `SUPPORTED_LANGUAGES` aufnehmen (Sprachauswahl und `lang`-Attribut folgen automatisch). Die E2E-Suite pinnt Deutsch über `app/e2e/helpers/lang.js`; `app/e2e/i18n.spec.js` prüft Umschaltung und Formate.
+
+**Bewusst nicht übersetzt:** Der CSV-Export bleibt englisch (einheitliches Spalten-Schema), Server-Meldungen bleiben Aufgabe des Changes `server-message-localization`, und Voice-Grammatik/Sprachmodell folgen `voice-multilingual-models`. Nutzerdaten (Clubnamen, Session-Titel, Werte) werden nie übersetzt.
 
 ### iPhone-Offline-Test
 
@@ -281,6 +305,7 @@ Erwartet wird der aktuelle `git rev-parse --short HEAD` mit UTC-Build-Zeit; `pre
 
 - `.env.schema` – deklarierte Projektkonfiguration (Typen, Defaults, Sensitivität; keine Secrets)
 - `app/` – Vite-PWA mit Service-Worker und Manifest
+- `app/src/i18n/` – i18next-Instanz, Sprachkataloge (`locales/de.json`, `locales/en.json`) und Format-Helfer
 - `server/src/server/api/` – FastAPI-App-Factory und Endpunkte
 - `server/src/server/env.py` – generiertes, typisiertes Env-Modul (aus `.env.schema`)
 - `server/src/server/training/` – Platzhalter für die ML-Trainings-Pipeline
