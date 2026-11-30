@@ -733,6 +733,24 @@ describe('app', () => {
     expect(continuousCaptureActive).toBe(true)
   })
 
+  it('shows a voice start failure as a banner and never as listening', async () => {
+    await initApp(container)
+    await startSession()
+
+    const message =
+      'Spracheingabe nicht verfügbar: Das Sprachmodell wurde nicht gestartet. Bitte die Seite neu laden; wenn das nicht hilft, die App aktualisieren. Die Zifferntastatur funktioniert weiter.'
+    continuousCaptureOptions[0].onError(new Error(message))
+
+    await vi.waitFor(() => expect(errorBanners().length).toBeGreaterThan(0))
+    const banner = errorBanners().at(-1)
+    expect(banner.textContent).toBe(message)
+    expect(hasRoleAlert(banner)).toBe(true)
+
+    // The session view was re-rendered with the error state, never listening.
+    expect(capturedSessionViewProps.voiceState).toBe('error')
+    expect(capturedSessionViewProps.voiceEnabled).toBe(true)
+  })
+
   it('does not load the speech runtime while voice is disabled', async () => {
     settingsRepo.getSettings.mockResolvedValue({
       unit: 'yd',
