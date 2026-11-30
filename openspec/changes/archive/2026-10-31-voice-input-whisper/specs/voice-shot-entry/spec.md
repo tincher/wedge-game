@@ -2,80 +2,80 @@
 
 ## Purpose
 
-Ermöglicht die Erfassung der tatsächlich geschlagenen Distanz per Sprache – vollständig offline auf dem Gerät, ohne dass Audio jemals das Gerät verlässt, ohne Kosten und mit verbindlicher Bestätigung des erkannten Werts.
+Enables recording the actually played distance by voice – completely offline on the device, without audio ever leaving the device, without costs and with binding confirmation of the recognized value.
 
 ## ADDED Requirements
 
-### Requirement: Sprachaufnahme per Push-to-Talk
+### Requirement: Voice recording via push-to-talk
 
-Im Ergebnis-Schritt des Spielflows SHALL die App eine Sprachaufnahme per Mikrofon-Button ermöglichen (Start/Stopp per Tipp, automatischer Stopp nach spätestens 6 Sekunden). Die Mikrofon-Berechtigung wird beim ersten Zugriff angefragt.
+In the result step of the game flow, the app SHALL enable voice recording via a microphone button (start/stop by tap, automatic stop after at most 6 seconds). The microphone permission is requested on first access.
 
-#### Scenario: Aufnahme starten und stoppen
+#### Scenario: Start and stop recording
 
-- **WHEN** der Nutzer im Ergebnis-Schritt den Mikrofon-Button tippt und "dreiundsiebzig" sagt
-- **THEN** stoppt die Aufnahme per erneutem Tipp oder automatisch und die Erkennung beginnt
+- **WHEN** the user taps the microphone button in the result step and says "dreiundsiebzig"
+- **THEN** recording stops on another tap or automatically and recognition begins
 
-#### Scenario: Verweigerte Mikrofon-Berechtigung
+#### Scenario: Denied microphone permission
 
-- **WHEN** der Nutzer die Mikrofon-Berechtigung verweigert
-- **THEN** zeigt die App einen verständlichen Hinweis und die manuelle Eingabe bleibt vollumfänglich nutzbar
+- **WHEN** the user denies the microphone permission
+- **THEN** the app shows an understandable note and manual entry remains fully usable
 
-### Requirement: Vollständig lokale Erkennung
+### Requirement: Fully local recognition
 
-Die Spracherkennung SHALL ausschließlich auf dem Gerät stattfinden. Während Aufnahme und Erkennung MUST keine Netzwerkverbindung erforderlich sein und Audio MUST das Gerät nicht verlassen. Der einmalige Download der Modell-Dateien ist der einzige erlaubte Netzwerkzugriff dieser Funktion.
+Speech recognition SHALL take place exclusively on the device. During recording and recognition no network connection MUST be required and audio MUST not leave the device. The one-time download of the model files is the only permitted network access of this feature.
 
-#### Scenario: Erkennung im Flugmodus
+#### Scenario: Recognition in airplane mode
 
-- **WHEN** das Sprachmodell einmal geladen wurde und das Gerät im Flugmodus ist
-- **THEN** funktioniert Aufnahme und Erkennung einer Distanz ohne Einschränkung
+- **WHEN** the speech model has been loaded once and the device is in airplane mode
+- **THEN** recording and recognition of a distance work without restriction
 
-### Requirement: Deutsches Zahlen-Parsing
+### Requirement: German number parsing
 
-Die App SHALL aus dem Transkript die gesprochene Distanz als Zahl extrahieren – sowohl aus deutschen Zahlenwörtern (z. B. "dreiundsiebzig", "hundertfünf") als auch aus Ziffern. Erkannte Werte außerhalb der plausiblen Range werden nicht übernommen.
+The app SHALL extract the spoken distance as a number from the transcript – both from German number words (e.g. "dreiundsiebzig", "hundertfünf") and from digits. Recognized values outside the plausible range are not adopted.
 
-#### Scenario: Zahlenwort wird erkannt
+#### Scenario: Number word is recognized
 
-- **WHEN** das Transkript "dreiundsiebzig" enthält und die aktive Range 60–110 ist
-- **THEN** wird der Wert 73 im Bestätigungsdialog angezeigt
+- **WHEN** the transcript contains "dreiundsiebzig" and the active range is 60–110
+- **THEN** the value 73 is shown in the confirmation dialog
 
-#### Scenario: Unverständliche Eingabe
+#### Scenario: Incomprehensible input
 
-- **WHEN** aus dem Transkript keine plausible Zahl extrahiert werden kann
-- **THEN** zeigt die App eine Meldung und bietet erneute Spracheingabe oder manuelle Eingabe an
+- **WHEN** no plausible number can be extracted from the transcript
+- **THEN** the app shows a message and offers renewed voice input or manual input
 
-### Requirement: Bestätigungspflicht
+### Requirement: Mandatory confirmation
 
-Der erkannte Wert SHALL niemals ohne explizite Bestätigung gespeichert werden. Die App zeigt den Wert groß an, spricht ihn per TTS aus und speichert erst nach Knopfdruck auf "Bestätigen".
+The recognized value SHALL never be stored without explicit confirmation. The app shows the value in large type, speaks it via TTS and stores only after the button press on "Bestätigen".
 
-#### Scenario: Erkannten Wert bestätigen
+#### Scenario: Confirm recognized value
 
-- **WHEN** der Wert 73 erkannt, angezeigt und angesagt wurde und der Nutzer "Bestätigen" tippt
-- **THEN** wird der Schlag mit dem Wert 73 gespeichert
+- **WHEN** the value 73 has been recognized, shown and announced and the user taps "Bestätigen"
+- **THEN** the shot is stored with the value 73
 
-#### Scenario: Erkannten Wert verwerfen
+#### Scenario: Discard recognized value
 
-- **WHEN** der Nutzer im Bestätigungsdialog "Korrigieren" wählt
-- **THEN** wird nichts gespeichert und eine erneute Sprach- oder manuelle Eingabe ist möglich
+- **WHEN** the user chooses "Korrigieren" in the confirmation dialog
+- **THEN** nothing is stored and a renewed voice or manual entry is possible
 
-### Requirement: Modell-Management
+### Requirement: Model management
 
-Beim ersten Start der Sprachfunktion SHALL die App die Modell-Dateien herunterladen, den Fortschritt anzeigen und die Dateien so cachen, dass sie danach offline verfügbar sind. Der Download erfolgt nur auf ausdrücklichen Nutzerwunsch.
+On the first start of the voice feature, the app SHALL download the model files, show the progress and cache the files so that they are available offline afterwards. The download happens only on explicit user request.
 
-#### Scenario: Erstmaliger Modell-Download
+#### Scenario: First model download
 
-- **WHEN** der Nutzer die Sprachfunktion zum ersten Mal aktiviert und dem Download zustimmt
-- **THEN** lädt die App die Modell-Dateien mit sichtbarem Fortschritt und meldet die Bereitschaft danach
+- **WHEN** the user activates the voice feature for the first time and agrees to the download
+- **THEN** the app downloads the model files with visible progress and reports readiness afterwards
 
-#### Scenario: Modell ist gecacht
+#### Scenario: Model is cached
 
-- **WHEN** der Nutzer die Sprachfunktion nach erfolgreichem Download erneut nutzt
-- **THEN** steht die Erkennung ohne erneuten Download bereit
+- **WHEN** the user uses the voice feature again after a successful download
+- **THEN** recognition is ready without a renewed download
 
-### Requirement: Manueller Fallback
+### Requirement: Manual fallback
 
-Die manuelle Zahleneingabe SHALL jederzeit gleichwertig neben der Spracheingabe erreichbar sein.
+Manual number entry SHALL remain reachable and equivalent next to voice input at all times.
 
-#### Scenario: Wechsel zur manuellen Eingabe
+#### Scenario: Switch to manual entry
 
-- **WHEN** der Nutzer im Ergebnis-Schritt statt des Mikrofon-Buttons die Zifferntastatur nutzt
-- **THEN** funktioniert die Erfassung exakt wie ohne Sprachfunktion
+- **WHEN** the user uses the numeric keypad in the result step instead of the microphone button
+- **THEN** the recording works exactly as without the voice feature
