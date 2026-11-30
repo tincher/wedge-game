@@ -1,30 +1,30 @@
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt Start und Startgewicht ab
+### Requirement: E2E suite covers start and startup weight
 
-Die Playwright-Suite SHALL eine eigene Regression in `app/e2e/startup.spec.js` führen, die den sichtbaren Start und das Startgewicht prüft. Sie SHALL ohne echtes Mikrofon, TTS und Modell laufen und bei Bedarf `app/e2e/helpers/voiceMocks.js` verwenden. Sie SHALL prüfen: die Ladezeile erscheint vor bzw. mit dem ersten Render und verschwindet danach, der Wachhund ersetzt sie nach Ablauf der Wartezeit durch die Fehlermeldung mit „Erneut laden“, ein abgelehnter `initApp`-Start rendert die Fehlerfläche, der `pending`-Status lautet „Wird vorbereitet …“, und das Setup mit deaktivierter Sprache löst keine Anfrage an das `vosk-browser`-Bündel oder die Modell-Datei aus.
+The Playwright suite SHALL run its own regression in `app/e2e/startup.spec.js` that checks the visible start and the startup weight. It SHALL run without a real microphone, TTS and model and use `app/e2e/helpers/voiceMocks.js` where needed. It SHALL check: the loading line appears before or with the first render and disappears afterwards, the watchdog replaces it with the error message including „Erneut laden“ after the wait expires, a rejected `initApp` start renders the error surface, the `pending` status reads „Wird vorbereitet …“, and the setup with voice disabled triggers no request to the `vosk-browser` bundle or the model file.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `app/e2e/startup.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `app/e2e/startup.spec.js`
 
-#### Scenario: Ladezeile und erster Screen
+#### Scenario: Loading line and first screen
 
-- **WHEN** der Test die App öffnet und den ersten Screen abwartet
-- **THEN** war die Ladezeile vor dem ersten Render sichtbar (`#boot`) und ist danach nicht mehr im DOM
+- **WHEN** the test opens the app and waits for the first screen
+- **THEN** the loading line was visible before the first render (`#boot`) and is no longer in the DOM afterwards
 
-#### Scenario: Wachhund zeigt Wiederholen
+#### Scenario: Watchdog shows retry
 
-- **WHEN** der Test das App-Modul blockiert und die Wartezeit verstreichen lässt
-- **THEN** zeigt `#boot` „Die App konnte nicht geladen werden.“ und eine Aktion „Erneut laden“
+- **WHEN** the test blocks the app module and lets the wait expire
+- **THEN** `#boot` shows „Die App konnte nicht geladen werden.“ and an action „Erneut laden“
 
-#### Scenario: Setup lädt kein Vosk
+#### Scenario: Setup loads no Vosk
 
-- **WHEN** der Test das Setup mit deaktivierter Sprache öffnet und alle Anfragen mitschreibt
-- **THEN** enthält die Liste keine Anfrage, deren URL `vosk-browser` oder die Modell-Datei enthält
+- **WHEN** the test opens the setup with voice disabled and records all requests
+- **THEN** the list contains no request whose URL contains `vosk-browser` or the model file
 
-#### Scenario: Statuszeile nennt keinen technischen Zustand
+#### Scenario: Status line names no technical state
 
-- **WHEN** der Test das Setup vor der Service-Worker-Bereitschaft öffnet
-- **THEN** lautet der Statustext „Wird vorbereitet …“
+- **WHEN** the test opens the setup before the service worker is ready
+- **THEN** the status text reads „Wird vorbereitet …“

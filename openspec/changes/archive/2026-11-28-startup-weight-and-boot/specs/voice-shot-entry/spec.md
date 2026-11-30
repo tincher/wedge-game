@@ -1,25 +1,25 @@
 ## MODIFIED Requirements
 
-### Requirement: Modell-Management
+### Requirement: Model management
 
-Beim ersten Start der Sprachfunktion SHALL die App die Modell-Dateien (Vosk-Sprachmodell, ~45 MB, plus WebAssembly-Binaries) vom eigenen App-Host herunterladen, den Fortschritt anzeigen und die Dateien so cachen, dass sie danach offline verfügbar sind. Der Download erfolgt nur auf ausdrücklichen Nutzerwunsch. Davon getrennt SHALL der ausführbare ASR-Code (das `vosk-browser`-Bündel) erst geladen werden, wenn die Sprachfunktion aktiviert ist oder eine Session mit aktivierter Sprache startet; ein bloßer Aufruf des Setups mit deaktivierter Sprache MUST diesen Code nicht anfordern. Nach dem ersten Laden SHALL der Code wie die übrigen App-Assets aus dem Service-Worker-Precache kommen, damit die Erkennung im Flugmodus ohne Netzwerk startet. Das Laden des Codes MUST die TTS-Ansage beim Session-Start nicht verzögern.
+On the first start of the voice feature, the app SHALL download the model files (Vosk language model, ~45 MB, plus WebAssembly binaries) from its own app host, show the progress and cache the files so that they are available offline afterwards. The download happens only on explicit user request. Separately from this, the executable ASR code (the `vosk-browser` bundle) SHALL only be loaded when the voice feature is enabled or a session with enabled voice starts; a mere opening of the setup with voice disabled MUST not request this code. After the first load, the code SHALL come from the service worker precache like the other app assets, so that recognition starts in airplane mode without a network. Loading the code MUST not delay the TTS announcement at session start.
 
-#### Scenario: Erstmaliger Modell-Download
+#### Scenario: First model download
 
-- **WHEN** der Nutzer die Sprachfunktion zum ersten Mal aktiviert und dem Download zustimmt
-- **THEN** lädt die App die Modell-Dateien mit sichtbarem Fortschritt und meldet die Bereitschaft danach
+- **WHEN** the user enables the voice feature for the first time and consents to the download
+- **THEN** the app downloads the model files with visible progress and reports readiness afterwards
 
-#### Scenario: Modell ist gecacht
+#### Scenario: Model is cached
 
-- **WHEN** der Nutzer die Sprachfunktion nach erfolgreichem Download erneut nutzt
-- **THEN** steht die Erkennung ohne erneuten Download bereit
+- **WHEN** the user uses the voice feature again after a successful download
+- **THEN** recognition is ready without a new download
 
-#### Scenario: Setup ohne Sprache lädt keinen ASR-Code
+#### Scenario: Setup without voice loads no ASR code
 
-- **WHEN** die App mit deaktivierter Spracheingabe geöffnet wird
-- **THEN** wird das `vosk-browser`-Bündel nicht angefordert
+- **WHEN** the app is opened with voice input disabled
+- **THEN** the `vosk-browser` bundle is not requested
 
-#### Scenario: ASR-Code kommt aus dem Precache
+#### Scenario: ASR code comes from the precache
 
-- **WHEN** die installierte PWA im Flugmodus eine Session mit aktivierter Sprache startet
-- **THEN** lädt der ASR-Code aus dem Service-Worker-Precache und die Erkennung startet ohne Netzwerk
+- **WHEN** the installed PWA starts a session with enabled voice in airplane mode
+- **THEN** the ASR code loads from the service worker precache and recognition starts without a network
