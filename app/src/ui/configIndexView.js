@@ -67,6 +67,7 @@ function indexRowsHtml(rows) {
     .join('')
 }
 
+/** Renders the settings index with its group summaries and navigation rows. */
 export function renderIndexView({ clubs, settings, unsavedDrafts = {}, onNavigate, onBack }) {
   const el = document.createElement('section')
   el.className = 'view config-view settings-index-view'

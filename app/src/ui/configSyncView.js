@@ -7,11 +7,8 @@ import { getStoredSyncValues, syncValuesDiffer } from './configSyncDraft.js'
 import { getSyncStatusText, getSyncTestResultText } from './configLabels.js'
 import { settingsHeader, wireBack } from './configDomHelpers.js'
 
-function syncFormHtml({ values, syncing, testText, syncStatusText, syncTestResult, syncResult }) {
-  const { syncEnabled, serverUrl, syncSecret, storageMode, retentionDays } = values
+function syncValueFieldsHtml({ syncEnabled, serverUrl, syncSecret, storageMode, retentionDays }) {
   return `
-    ${settingsHeader('Sync')}
-    <form class="settings-form sync-form" id="settings-form" novalidate>
       <label class="toggle-row" for="settings-sync-enabled">
         <span>Sync aktivieren</span>
         <input id="settings-sync-enabled" type="checkbox" role="switch" aria-checked="${syncEnabled ? 'true' : 'false'}" ${syncEnabled ? 'checked' : ''}>
@@ -33,7 +30,13 @@ function syncFormHtml({ values, syncing, testText, syncStatusText, syncTestResul
       <label for="settings-retention-days">Aufbewahrungsfrist (Tage)</label>
       <input id="settings-retention-days" type="number" inputmode="numeric" min="0" step="1" value="${retentionDays}">
       <p class="error hidden" id="settings-retention-error">Die Aufbewahrungsfrist muss eine ganze Zahl ab 0 sein.</p>
+  `
+}
 
+function syncActionsHtml({
+  syncEnabled, syncing, testText, syncStatusText, syncTestResult, syncResult,
+}) {
+  return `
       <div class="sync-actions">
         <button type="button" class="btn btn-secondary" id="test-connection">Verbindung testen</button>
         <button type="button" class="btn btn-secondary" id="sync-now" ${syncing || !syncEnabled ? 'disabled' : ''}>
@@ -59,6 +62,15 @@ function syncFormHtml({ values, syncing, testText, syncStatusText, syncTestResul
         <p class="saved-feedback" id="sync-saved" role="status" aria-live="polite" tabindex="-1"></p>
         <button type="submit" class="btn btn-primary" id="save-sync">Speichern</button>
       </div>
+  `
+}
+
+function syncFormHtml({ values, ...status }) {
+  return `
+    ${settingsHeader('Sync')}
+    <form class="settings-form sync-form" id="settings-form" novalidate>
+${syncValueFieldsHtml(values)}
+${syncActionsHtml({ syncEnabled: values.syncEnabled, ...status })}
     </form>
   `
 }
@@ -187,6 +199,7 @@ function bindSyncControls(ctx) {
   refs.syncNowButton?.addEventListener('click', () => ctx.onSyncNow?.())
 }
 
+/** Renders the sync screen with its stored values and live status lines. */
 export function renderSyncSettingsView({
   settings, pendingCount = 0, syncTestResult = null, syncResult = null, syncing = false,
   onUpdateSettings, onTestSyncConnection, onSyncNow, onBack,

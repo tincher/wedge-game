@@ -184,10 +184,10 @@ function bindThresholdControls(ctx) {
   // app.js calls this after restoring a draft so an invalid restored value
   // shows its error again without scheduling a save.
   ctx.el.revalidateThreshold = () => revalidateThreshold(ctx)
-  // Initial copy (label and display-unit hint).
   refreshThresholdCopy(ctx)
 }
 
+/** Renders the unit/threshold screen and binds its autosave handlers. */
 export function renderUnitThresholdView({ settings, onAutosaveSettings, onBack }) {
   const el = document.createElement('section')
   el.className = 'view config-view unit-view'

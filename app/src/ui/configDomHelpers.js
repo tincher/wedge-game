@@ -9,6 +9,7 @@ export function settingsHeader(title, rightHtml) {
   return renderViewHeader({ title, backId: 'config-back', actionHtml: rightHtml })
 }
 
+/** Wires the header's back chevron to the navigation callback. */
 export function wireBack(el, onBack) {
   el.querySelector('#config-back')?.addEventListener('click', onBack)
 }

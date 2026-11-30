@@ -70,6 +70,7 @@ async function runServerExport(ctx) {
   }
 }
 
+/** Renders the data screen; the server export only exists once sync is configured. */
 export function renderDataExportView({ settings, onExportAll, onExportServer, onBack }) {
   const el = document.createElement('section')
   el.className = 'view config-view data-view'

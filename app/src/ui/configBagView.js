@@ -101,9 +101,18 @@ function undoSnackbarHtml(undoClub) {
   `
 }
 
-function bagHtml({ sorted, unit, bagUi, editingClub, confirmClub, undoClub }) {
+function deriveBagState({ clubs, unit, bagUi }) {
   const isEdit = bagUi.form === 'edit'
-  const formOpen = bagUi.form === 'add' || isEdit
+  return {
+    sorted: sortClubs(clubs, unit),
+    editingClub: clubs.find((c) => c.id === bagUi.editingId) ?? null,
+    confirmClub: clubs.find((c) => c.id === bagUi.confirmDeleteId) ?? null,
+    formOpen: bagUi.form === 'add' || isEdit,
+    isEdit,
+  }
+}
+
+function bagHtml({ sorted, unit, bagUi, editingClub, confirmClub, undoClub, isEdit, formOpen }) {
   return `
     ${settingsHeader('Schläger', '<button type="button" class="btn btn-secondary" id="add-club">+ Hinzufügen</button>')}
     ${clubListHtml(sorted, { unit, editingId: bagUi.editingId, isEdit })}
@@ -340,6 +349,7 @@ function bindBagControls(ctx, props) {
   }
 }
 
+/** Renders the bag screen with its open form/confirmation state restored. */
 export function renderBagView({
   clubs,
   settings,
@@ -355,13 +365,8 @@ export function renderBagView({
   const el = document.createElement('section')
   el.className = 'view config-view bag-view'
   const unit = settings?.unit ?? 'yd'
-  const sorted = sortClubs(clubs, unit)
-  const editingClub = clubs.find((c) => c.id === bagUi.editingId) ?? null
-  const confirmClub = clubs.find((c) => c.id === bagUi.confirmDeleteId) ?? null
-  const formOpen = bagUi.form === 'add' || bagUi.form === 'edit'
-  const isEdit = bagUi.form === 'edit'
-
-  el.innerHTML = bagHtml({ sorted, unit, bagUi, editingClub, confirmClub, undoClub })
+  const derived = deriveBagState({ clubs, unit, bagUi })
+  el.innerHTML = bagHtml({ ...derived, unit, bagUi, undoClub })
 
   const ctx = createBagContext({
     el,
@@ -376,7 +381,7 @@ export function renderBagView({
       onClubDraftChange,
     },
   })
-  bindBagControls(ctx, { formOpen, isEdit })
+  bindBagControls(ctx, derived)
   wireBack(el, onBack)
   return el
 }

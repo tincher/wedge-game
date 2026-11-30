@@ -29,7 +29,12 @@ export function renderConfigView(props) {
   }
 }
 
-export { getVoiceStatusText, getSyncTestResultText, getSyncStatusText, thresholdHintText } from './configLabels.js'
+export {
+  getVoiceStatusText,
+  getSyncTestResultText,
+  getSyncStatusText,
+  thresholdHintText,
+} from './configLabels.js'
 export {
   SYNC_FIELD_IDS,
   getStoredSyncValues,
