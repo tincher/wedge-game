@@ -68,6 +68,22 @@ export function createInPlaceUpdates({ state, container, render }) {
   }
 
   /**
+   * Patches only the session's voice line. Switching from "starting" to
+   * "listening" must not touch the countdown or the buttons – a full session
+   * patch here would overwrite the announcement placeholder of a running
+   * countdown with the next value.
+   */
+  function updateSessionVoiceStatusInPlace() {
+    const voiceEl = container.querySelector?.('.session-view .voice-status')
+    if (!voiceEl) return
+    const voiceText = getVoiceStateLabel(state.voiceState) || 'Sprache bereit'
+    const textEl = voiceEl.querySelector('.voice-status-text') ?? voiceEl
+    if (textEl.textContent !== voiceText) textEl.textContent = voiceText
+    voiceEl.classList.toggle('is-listening', state.voiceState === VOICE_STATES.LISTENING)
+    voiceEl.classList.toggle('error', state.voiceState === VOICE_STATES.ERROR)
+  }
+
+  /**
    * Updates the running session view in place. The recognized/corrected value,
    * the countdown line, the shot counter and the voice status are all plain
    * text; rebuilding the view for them replaced the "Bestätigen" and
@@ -95,18 +111,12 @@ export function createInPlaceUpdates({ state, container, render }) {
       const text = `${state.sessionShots.length} Schläge`
       if (metas[1].textContent !== text) metas[1].textContent = text
     }
-    const voiceEl = view.querySelector('.voice-status')
-    if (voiceEl) {
-      const voiceText = getVoiceStateLabel(state.voiceState) || 'Sprache bereit'
-      const textEl = voiceEl.querySelector('.voice-status-text') ?? voiceEl
-      if (textEl.textContent !== voiceText) textEl.textContent = voiceText
-      voiceEl.classList.toggle('is-listening', state.voiceState === VOICE_STATES.LISTENING)
-      voiceEl.classList.toggle('error', state.voiceState === VOICE_STATES.ERROR)
-    }
+    updateSessionVoiceStatusInPlace()
   }
 
   return {
     updateVoiceStatusInPlace,
+    updateSessionVoiceStatusInPlace,
     updateSyncTestResultInPlace,
     updateSyncStatusInPlace,
     updateSessionViewInPlace,

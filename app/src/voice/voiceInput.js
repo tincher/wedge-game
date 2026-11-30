@@ -145,6 +145,7 @@ export function stopVoiceCapture() {
  * @param {(result: { transcript: string }) => void} [options.onPartialResult]
  * @param {(result: { value: number, transcript: string }) => void} options.onResult
  * @param {(error: Error) => void} options.onError
+ * @param {() => void} [options.onListening] called when the recorder actually runs
  */
 export function startContinuousVoiceCapture(options) {
   startContinuousCapture(options, { onRecognition: recordRecognition })

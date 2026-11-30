@@ -29,6 +29,19 @@ export { ASR_MODELS, DEFAULT_MODEL }
 // bundle. Only actually loading a model needs the code.
 let voskPromise = null
 
+// vosk-browser builds the recognizer worker from a `blob:` URL at model init.
+// A worker that cannot run (e.g. a document Content-Security-Policy that
+// forbids the code the worker generates) dies before it ever posts its 'load'
+// message – and vosk-browser's createModel() only listens for that message,
+// never for the worker's 'error' event. Without a bound, the promise stays
+// pending forever and the app looks like it is listening while the microphone
+// is never opened. The wait is therefore bounded, and the failure is reported
+// as an actionable message instead of silent deafness.
+const MODEL_INIT_TIMEOUT_MS = 20000
+
+export const MODEL_LOAD_FAILED_MESSAGE =
+  'Spracheingabe nicht verfügbar: Das Sprachmodell wurde nicht gestartet. Bitte die Seite neu laden; wenn das nicht hilft, die App aktualisieren. Die Zifferntastatur funktioniert weiter.'
+
 const MODEL_BASE_PATH = '/models/'
 // vosk-browser's worker expects a single archive URL: it downloads the URL
 // as "downloaded.tar.gz" into its in-memory FS and extracts it. We therefore
@@ -66,6 +79,20 @@ function updateStatus(updates) {
   Object.assign(status, updates)
 }
 
+/**
+ * Rejects with `message` when `promise` does not settle within `timeoutMs`.
+ * The timer is cleared when the promise wins, so a fast load leaves none.
+ */
+function withTimeout(promise, timeoutMs, message) {
+  let timer = null
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), timeoutMs)
+  })
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer)
+  })
+}
+
 function createModelRecognizer() {
   const grammar = JSON.stringify(buildNumberGrammar())
   return new model.KaldiRecognizer(16000, grammar)
@@ -82,15 +109,17 @@ function resetRecognizerState() {
  * extract it and build the recognizer.
  * @param {string} modelKey resolved key of ASR_MODELS
  * @param {(progress: number) => void} [onProgress]
+ * @param {{ timeoutMs?: number }} [options] overrides the bounded worker wait
  */
-async function buildModel(modelKey, onProgress) {
+async function buildModel(modelKey, onProgress, options = {}) {
+  const timeoutMs = options.timeoutMs ?? MODEL_INIT_TIMEOUT_MS
   await preloadModelArchive(MODEL_ARCHIVE, (progress) => {
     updateStatus({ progress })
     if (typeof onProgress === 'function') onProgress(progress)
   })
 
   const vosk = await loadVosk()
-  model = await vosk.createModel(MODEL_ARCHIVE)
+  model = await withTimeout(vosk.createModel(MODEL_ARCHIVE), timeoutMs, MODEL_LOAD_FAILED_MESSAGE)
   recognizer = createModelRecognizer()
   currentModel = modelKey
 }
@@ -124,9 +153,10 @@ export function resetAsrForTests() {
  * Loads the Vosk model and creates a reusable grammar-restricted recognizer.
  * @param {string} modelKey - key of ASR_MODELS (only 'vosk')
  * @param {(progress: number) => void} [onProgress]
+ * @param {{ timeoutMs?: number }} [options] overrides the bounded worker wait (tests)
  * @returns {Promise<{ success: boolean, model?: string, error?: string }>}
  */
-export async function loadAsrModel(modelKey = DEFAULT_MODEL, onProgress) {
+export async function loadAsrModel(modelKey = DEFAULT_MODEL, onProgress, options = {}) {
   const resolvedKey = ASR_MODELS[modelKey] ? modelKey : DEFAULT_MODEL
 
   if (model && currentModel === resolvedKey) {
@@ -136,11 +166,15 @@ export async function loadAsrModel(modelKey = DEFAULT_MODEL, onProgress) {
   updateStatus({ state: 'loading', progress: 0, model: resolvedKey, error: null })
 
   try {
-    await buildModel(resolvedKey, onProgress)
+    await buildModel(resolvedKey, onProgress, options)
     updateStatus({ state: 'ready', progress: 1, model: resolvedKey, error: null })
     return { success: true, model: resolvedKey }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    // vosk-browser rejects createModel() without a reason when the worker
+    // reports a failed load. Fall back to the actionable message rather than
+    // leaking "undefined" into the settings status line.
+    const message =
+      error instanceof Error && error.message ? error.message : MODEL_LOAD_FAILED_MESSAGE
     updateStatus({ state: 'error', progress: 0, model: resolvedKey, error: message })
     resetRecognizerState()
     return { success: false, error: message }

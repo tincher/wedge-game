@@ -49,6 +49,7 @@ cd app && npm run preview:https       # HTTPS preview for iPhone offline tests
 # App tests
 cd app && npm test                 # unit tests (vitest + jsdom + fake-indexeddb)
 cd app && npm run test:e2e         # end-to-end tests (Playwright)
+cd app && npm run test:e2e:voice-model  # opt-in: real Vosk model + spoken fixture (builds first)
 
 # Server (from the repo root)
 uv sync --project server

@@ -15,7 +15,7 @@ const fetchMock = vi.fn()
 vi.stubGlobal('fetch', (...args) => fetchMock(...args))
 
 // Re-import after mocking so the module uses the mocks.
-const { loadAsrModel, transcribe, createStreamingRecognizer, getAsrStatus, resetAsrForTests, DEFAULT_MODEL, ASR_MODELS } = await import('./asr.js')
+const { loadAsrModel, transcribe, createStreamingRecognizer, getAsrStatus, resetAsrForTests, DEFAULT_MODEL, ASR_MODELS, MODEL_LOAD_FAILED_MESSAGE } = await import('./asr.js')
 
 function makeFakeRecognizer(resultText = 'dreiundsiebzig') {
   const listeners = { result: [], error: [], partialresult: [] }
@@ -43,7 +43,9 @@ function makeFakeRecognizer(resultText = 'dreiundsiebzig') {
       listeners.error.forEach((cb) => cb({ detail: { event: 'error', error } }))
     },
     _emitPartialResult(partial) {
-      listeners.partialresult.forEach((cb) => cb({ detail: { event: 'partial', result: { partial } } }))
+      // Real wire shape: the Vosk worker emits `event: "partialresult"` (the
+      // recognizer's DOM event name), not "partial".
+      listeners.partialresult.forEach((cb) => cb({ detail: { event: 'partialresult', result: { partial } } }))
     },
     _emitResult(text) {
       listeners.result.forEach((cb) => cb({ detail: { event: 'result', result: { text } } }))
@@ -187,6 +189,34 @@ describe('asr (vosk)', () => {
     expect(result.error).toContain('404')
   })
 
+  it('fails a model init that never settles instead of hanging forever', async () => {
+    // A recognizer worker that cannot start (e.g. blocked by the document CSP)
+    // never posts 'load'. vosk-browser ignores 'error', so createModel() never
+    // settles – the bounded wait must surface that as an error.
+    createModelMock.mockReturnValue(new Promise(() => {}))
+    mockModelArchiveFetch()
+
+    const result = await loadAsrModel(DEFAULT_MODEL, undefined, { timeoutMs: 5 })
+
+    expect(result.success).toBe(false)
+    expect(getAsrStatus().state).toBe('error')
+    expect(result.error).toBe(MODEL_LOAD_FAILED_MESSAGE)
+  })
+
+  it('surfaces the model init failure as an actionable message, not a stack trace', async () => {
+    createModelMock.mockReturnValue(new Promise(() => {}))
+    mockModelArchiveFetch()
+
+    const result = await loadAsrModel(DEFAULT_MODEL, undefined, { timeoutMs: 5 })
+
+    // Names what happened, what the user can do, and that manual entry stays.
+    expect(result.error).toContain('Sprachmodell wurde nicht gestartet')
+    expect(result.error).toContain('neu laden')
+    expect(result.error).toContain('Zifferntastatur')
+    expect(result.error).not.toMatch(/EvalError|unsafe-eval|Content Security|at \w/)
+    expect(getAsrStatus().error).toBe(result.error)
+  })
+
   it('preloads the model archive zip via fetch before createModel', async () => {
     const recognizer = makeFakeRecognizer()
     mockSuccessfulModelLoad(recognizer)
@@ -286,7 +316,7 @@ describe('asr (vosk)', () => {
     queueMicrotask(() => streamingRecognizer._emitPartialResult('dreiund'))
 
     await vi.waitFor(() => expect(onPartial).toHaveBeenCalledTimes(1))
-    expect(onPartial.mock.calls[0][0]).toMatchObject({ event: 'partial', result: { partial: 'dreiund' } })
+    expect(onPartial.mock.calls[0][0]).toMatchObject({ event: 'partialresult', result: { partial: 'dreiund' } })
 
     // Emit a final result event.
     queueMicrotask(() => streamingRecognizer._emitResult('fünfundachtzig'))
@@ -295,6 +325,36 @@ describe('asr (vosk)', () => {
     expect(onResult.mock.calls[0][0]).toMatchObject({ event: 'result', result: { text: 'fünfundachtzig' } })
 
     expect(onError).not.toHaveBeenCalled()
+
+    recognizer.close()
+  })
+
+  it('does not forward the legacy "partial" event name', async () => {
+    const baseRecognizer = makeFakeRecognizer('dreiundsiebzig')
+    const streamingRecognizer = makeFakeRecognizer('fünfundachtzig')
+    let created = 0
+    createModelMock.mockResolvedValue({
+      KaldiRecognizer: vi.fn(() => {
+        created += 1
+        return created === 1 ? baseRecognizer : streamingRecognizer
+      }),
+    })
+    mockModelArchiveFetch()
+
+    await loadAsrModel(DEFAULT_MODEL)
+
+    const onPartial = vi.fn()
+    const recognizer = createStreamingRecognizer()
+    recognizer.on('partialresult', onPartial)
+
+    // The wrong shape that shipped before: the listener must stay silent.
+    streamingRecognizer._listeners.partialresult.forEach((cb) =>
+      cb({ detail: { event: 'partial', result: { partial: 'dreiund' } } })
+    )
+    expect(onPartial).not.toHaveBeenCalled()
+
+    streamingRecognizer._emitPartialResult('dreiundsiebzig')
+    expect(onPartial).toHaveBeenCalledTimes(1)
 
     recognizer.close()
   })

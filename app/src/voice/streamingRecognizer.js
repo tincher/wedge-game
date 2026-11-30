@@ -17,7 +17,9 @@ function forward(listeners, eventName, expectedType, event) {
 
 function bindEvents(instance, listeners) {
   const handlers = {
-    partialresult: (event) => forward(listeners, 'partialresult', 'partial', event),
+    // The worker posts `event: "partialresult"` (vosk-browser's ServerMessage
+    // and the inlined worker use the DOM event name, not "partial").
+    partialresult: (event) => forward(listeners, 'partialresult', 'partialresult', event),
     result: (event) => forward(listeners, 'result', 'result', event),
     error: (event) => forward(listeners, 'error', 'error', event),
   }

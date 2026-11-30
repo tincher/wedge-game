@@ -35,6 +35,7 @@ const SPEAK_HARD_CAP_MS = 15000
  *   render: () => void,
  *   setError: (message: string) => void,
  *   updateSessionViewInPlace: () => void,
+ *   updateSessionVoiceStatusInPlace: () => void,
  *   updateVoiceStatusInPlace: () => void,
  *   countdown: { startCountdownAfterAnnouncement: Function, clearConfirmCountdown: Function },
  *   clearShotFeedback: () => void,
@@ -45,6 +46,7 @@ export function createVoiceController({
   render,
   setError,
   updateSessionViewInPlace,
+  updateSessionVoiceStatusInPlace,
   updateVoiceStatusInPlace,
   countdown,
   clearShotFeedback,
@@ -291,7 +293,10 @@ export function createVoiceController({
     const rangeMax = session?.rangeMax ?? 999
 
     state.voiceStarting = true
-    state.voiceState = VOICE_STATES.LISTENING
+    // Loading the stack and asking for the microphone are not listening. The
+    // recorder reports back through onListening once it actually runs.
+    state.voiceState = VOICE_STATES.STARTING
+    updateVoiceStatusInPlace()
 
     // The speech stack is imported lazily. Waiting for it here is safe for
     // iOS: the announcement already ran inside the user gesture (see
@@ -309,6 +314,12 @@ export function createVoiceController({
           onPartialResult: handlePartialResult,
           onResult: handleRecognition,
           onError: handleCaptureError,
+          onListening: () => {
+            if (!isAwaitingOrConfirming()) return
+            state.voiceState = VOICE_STATES.LISTENING
+            // Patch only the voice line: the countdown must keep its own text.
+            updateSessionVoiceStatusInPlace()
+          },
         })
       })
       .catch((error) => {
