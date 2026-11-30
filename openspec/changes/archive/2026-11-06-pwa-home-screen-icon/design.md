@@ -1,13 +1,13 @@
 ## Context
 
-Ausgangslage des Icon-Pipelines:
+Starting point of the icon pipeline:
 
-- `app/public/icon-192.png` (192x192, 4,3 KB) und `app/public/icon-512.png` (512x512, 12 KB) sind derzeit Platzhalter: dunkler Hintergrund `#1a1a1a` mit grünem Kreis und weißem "W".
-- `app/index.html` referenziert `<link rel="apple-touch-icon" href="/icon-192.png" />`. Dieser Tag ist der Pfad, über den iOS Safari das Home-Screen-Icon bestimmt.
-- `app/vite.config.js` deklariert im `manifest`-Block die beiden Icons unter `icons`, ohne `purpose`-Angabe. `theme_color` und `background_color` stehen auf `#1a1a1a`.
-- Das Quellmotiv `Polished Golf Wedge on Lush Fairway.png` liegt im Projekt-Root: 1254x1254 px, 1,8 MB, RGB (kein Alpha). Es ist derzeit nicht versioniert (untracked) und wird mit diesem Change ins Repo committed, damit das Ableitungsskript auf einem frischen Clone lauffähig ist.
+- `app/public/icon-192.png` (192x192, 4,3 KB) and `app/public/icon-512.png` (512x512, 12 KB) are currently placeholders: dark background `#1a1a1a` with green circle and white "W".
+- `app/index.html` references `<link rel="apple-touch-icon" href="/icon-192.png" />`. This tag is the path through which iOS Safari determines the home-screen icon.
+- `app/vite.config.js` declares the two icons under `icons` in the `manifest` block, without a `purpose` specification. `theme_color` and `background_color` are set to `#1a1a1a`.
+- The source motif `Polished Golf Wedge on Lush Fairway.png` lies in the project root: 1254x1254 px, 1,8 MB, RGB (no alpha). It is currently not versioned (untracked) and is committed to the repo with this change so that the derivation script runs on a fresh clone.
 
-Vermessung des Quellbilds (Toleranz: Pixel mit Minimumskanal < 240 gilt als Inhalt; nachgemessen mit Pillow 12.3.0):
+Measurement of the source image (tolerance: a pixel with minimum channel < 240 counts as content; re-measured with Pillow 12.3.0):
 
 ```
 Quellbild 1254x1254
@@ -24,91 +24,91 @@ Quellbild 1254x1254
 +--------------------------------------------------+
 ```
 
-Wichtig: Zeile y=1191 ist zu 100 % heller Rand (Rauschen), Zeile y=1190 noch zu ~38 % Motiv — die Unterkante der Box liegt bei **y=1190**, nicht y=1192. Die Ecken des Motivs sind deutlich abgerundet: in Zeile y=61 belegt der Inhalt nur 633 px der 1145 px Breite, in y=191 bereits 1060 px.
+Important: row y=1191 is 100 % light border (noise), row y=1190 still ~38 % motif — the bottom edge of the box lies at **y=1190**, not y=1192. The corners of the motif are clearly rounded: in row y=61 the content occupies only 633 px of the 1145 px width, in y=191 already 1060 px.
 
-**Zusatzbefund für die Randprüfung:** An den Kanten der Bounding-Box selbst sind 25-99 % der Pixel „hell" (Minimumskanal >= 240) — das ist die motiv-eigene Eckenrundung und helle Wolken, kein weisser Rahmen. Eine Prüfung „Anteil heller Pixel an den Kanten < 1 %" würde am korrekten Ergebnis scheitern. Die Prüfung muss stattdessen auf **einfarbigen weissen Rand** testen (siehe D1/Risks).
+**Additional finding for the border check:** At the edges of the bounding box itself, 25-99 % of the pixels are "light" (minimum channel >= 240) — that is the motif's own corner rounding and light clouds, not a white frame. A check "share of light pixels at the edges < 1 %" would fail on the correct result. The check must instead test for a **solid white border** (see D1/Risks).
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Das Motiv erscheint randlos als Home-Screen-Icon, ohne hellen Rahmen und ohne doppelte Eckenrundung.
-- Icon-Dateien in den von iOS geforderten Größen, verifizierbar und reproduzierbar erzeugt.
-- Die Ableitung ist nachvollziehbar dokumentiert, damit das Icon bei Änderungen am Quellbild erneut erzeugt werden kann.
+- The motif appears edge-to-edge as home-screen icon, without light frame and without double corner rounding.
+- Icon files in the sizes required by iOS, generated verifiably and reproducibly.
+- The derivation is documented comprehensibly so that the icon can be regenerated when the source image changes.
 
 **Non-Goals:**
-- Keine Änderung am App-UI, kein Hintergrundbild in den Views (das Motiv ist ausschliesslich Icon, kein Screen-Background).
-- Kein Wechsel des Farbschemas (`theme_color`, `background_color` bleiben `#1a1a1a`).
-- Keine neue Build-Abhängigkeit: Die Ableitung nutzt die bereits vorhandenen Werkzeuge des Projekts (ImageMagick / Pillow im Umfeld), keine npm-Paket-Neuzugänge.
-- Kein Android-Launcher-Icon und keine `maskable`-Icon-Variante: Die App wird ausschliesslich auf iOS verwendet.
-- Keine Anpassung der Schrift-/Logo-Assets (`favicon.svg`, `icon.svg` bleiben unverändert).
+- No change to the app UI, no background image in the views (the motif is exclusively icon, not screen background).
+- No change of the color scheme (`theme_color`, `background_color` remain `#1a1a1a`).
+- No new build dependency: the derivation uses the project's existing tools (ImageMagick / Pillow in the environment), no new npm packages.
+- No Android launcher icon and no `maskable` icon variant: the app is used exclusively on iOS.
+- No adjustment of the font/logo assets (`favicon.svg`, `icon.svg` remain unchanged).
 
 ## Decisions
 
-### D1: Randentfernung per Bounding-Box-Crop statt Hintergrund-Keying
+### D1: Border removal via bounding-box crop instead of background keying
 
-**Entscheidung:** Das Motiv wird per geometrischem Crop auf die gemessene Bounding-Box (x 55..1199, y 61..1190) beschnitten. Die Koordinaten werden im Skript als Konstanten hinterlegt, zusätzlich verifiziert das Skript die Box dynamisch (siehe Risks).
+**Decision:** The motif is trimmed via a geometric crop to the measured bounding box (x 55..1199, y 61..1190). The coordinates are stored in the script as constants, and the script additionally verifies the box dynamically (see Risks).
 
-**Begründung:** Der Rand ist ein flaches, nahezu weisses Feld mit lediglich Kompressionsrauschen (253-254 statt 255). Ein Keying über Farbabstand wäre fehleranfällig, weil die hellen Wolken im oberen Bildbereich ähnliche Helligkeitswerte haben und Teile des Motivs mit entfernt würden. Der geometrische Crop ist deterministisch und exakt reproduzierbar.
+**Justification:** The border is a flat, almost white field with only compression noise (253-254 instead of 255). Keying via color distance would be error-prone because the light clouds in the upper image area have similar brightness values and parts of the motif would be removed as well. The geometric crop is deterministic and exactly reproducible.
 
-**Alternativen verworfen:**
-- *Farbkeying (Threshold/Remove-Weiss):* würde Wolken und helle Grasflächen mitreißen und weiche, ausgefranste Kanten erzeugen.
-- *Manuelles Zuschneiden mit gerundeten Ecken (Variante B):* hätte den weissen Rahmen sichtbar im Icon belassen – vom Nutzer ausdrücklich abgelehnt.
+**Alternatives rejected:**
+- *Color keying (threshold/remove white):* would drag clouds and light grass areas along and produce soft, frayed edges.
+- *Manual cropping with rounded corners (variant B):* would have left the white frame visible in the icon – explicitly rejected by the user.
 
-### D2: Ecken nicht abrunden, Motiv randlos bis zum Icon-Rand
+### D2: Do not round the corners, motif edge-to-edge up to the icon edge
 
-**Entscheidung:** Die im Motiv enthaltene Eckenrundung wird nicht nachgebildet. Der Crop liefert ein rechteckiges Motiv; die Ecken bleiben quadratisch und werden erst durch die Icon-Maske des Betriebssystems gerundet.
+**Decision:** The corner rounding contained in the motif is not reproduced. The crop delivers a rectangular motif; the corners remain square and are rounded only by the operating system's icon mask.
 
-**Begründung:** iOS legt eine eigene Squircle-Maske über das Icon. Eine zweite, bereits im Bild enthaltene Rundung erzeugt in den Ecken doppelte Rundungen – dort wäre Motiv wegmaskiert und die weisse Fläche des Ausgangsbilds sichtbar. Ohne die eingebaute Rundung greift die Systemmaske sauber bis an den Motivrand.
+**Justification:** iOS places its own squircle mask over the icon. A second rounding already contained in the image creates double roundings in the corners – there the motif would be masked away and the white area of the source image visible. Without the built-in rounding the system mask fits cleanly up to the motif edge.
 
-**Konkret:** Der Crop-Bereich (1145 x 1130 px) ist minimal nicht quadratisch. Damit das Motiv die Icon-Fläche vollständig füllt, wird er auf 1145 x 1145 resampelt (vertikales Strecken um 15 px = 1,3 %, visuell nicht wahrnehmbar — derselbe Trade-off wie im Risks-Kapitel). **Kein Padding aus dem weissen Rand einbeziehen:** ein Crop über y 61..1206 würde ~14 px hellen Rand unten ins Icon ziehen (~1,2 % der Kantenlänge) und die Randprüfung verletzen. Anschliessend Resampling auf die Zielgrösse (192 bzw. 512).
+**Concretely:** The crop area (1145 x 1130 px) is minimally not square. So that the motif fills the icon area completely, it is resampled to 1145 x 1145 (vertical stretch by 15 px = 1,3 %, visually imperceptible — the same trade-off as in the Risks chapter). **Do not include padding from the white border:** a crop over y 61..1206 would pull ~14 px of light border at the bottom into the icon (~1,2 % of the edge length) and violate the border check. Then resampling to the target size (192 or 512).
 
-**Alternativen verworfen:**
-- *Motiv quadratisch zentrieren, weissen Rest unten belassen:* erzeugt einen weissen Streifen am Icon-Unterrand.
-- *Ecken selbst abrunden:* doppelte Rundung, siehe oben.
+**Alternatives rejected:**
+- *Center the motif squarely, leave the white remainder at the bottom:* produces a white stripe at the icon's bottom edge.
+- *Round the corners themselves:* double rounding, see above.
 
-### D3: Zwei Icon-Dateien – Standard und Large
+### D3: Two icon files – standard and large
 
-**Entscheidung:**
+**Decision:**
 
-| Datei | Grösse | Verwendung |
+| File | Size | Use |
 |---|---|---|
-| `app/public/icon-192.png` | 192x192 | `apple-touch-icon` (iOS) + Manifest (`any`) |
-| `app/public/icon-512.png` | 512x512 | Manifest (`any`) + Splash/Fallback |
+| `app/public/icon-192.png` | 192x192 | `apple-touch-icon` (iOS) + manifest (`any`) |
+| `app/public/icon-512.png` | 512x512 | manifest (`any`) + splash/fallback |
 
-**Begründung:** iOS Safari liest für das Home-Screen-Icon den `apple-touch-icon`-Tag; das Manifest liefert die Icon-Einträge für die Installation und den Splash-Screen. Zwei Grössen decken beide Wege ab: die 192er-Datei ist die von iOS bevorzugte Quelle für das Home-Screen-Icon (iOS skaliert 180er/192er intern), die 512er-Datei sorgt für scharfe Darstellung auf grösseren Displays und als Fallback.
+**Justification:** For the home-screen icon iOS Safari reads the `apple-touch-icon` tag; the manifest delivers the icon entries for installation and the splash screen. Two sizes cover both paths: the 192 file is the source preferred by iOS for the home-screen icon (iOS scales 180/192 internally), the 512 file ensures sharp display on larger displays and as a fallback.
 
-**Ausdrücklich keine `maskable`-Variante:** Die App wird ausschliesslich auf iOS verwendet. Eine maskierbare Variante würde das Motiv auf ~72 % verkleinert in einen gefüllten Rahmen setzen – auf dem Home-Screen entstünde ein schwarzer Ring um das Foto, der eher wie ein Fehler wirkt. Für iOS wird das randlose Motiv gewünscht.
+**Explicitly no `maskable` variant:** The app is used exclusively on iOS. A maskable variant would place the motif shrunk to ~72 % inside a filled frame – on the home screen this would create a black ring around the photo that looks more like an error. For iOS the edge-to-edge motif is wanted.
 
-**Alternativen verworfen:**
-- *Nur eine Datei für alle Zwecke:* entweder zu klein für scharfe Grossdarstellung oder unnötig gross für den Precache.
-- *`maskable`-Variante zusätzlich:* siehe oben; der gefüllte Rahmen verschlechtert das Home-Screen-Icon, der Nutzen beschränkt sich auf Android-Launcher und Spotlight-Randfälle.
+**Alternatives rejected:**
+- *Only one file for all purposes:* either too small for sharp large display or unnecessarily large for the precache.
+- *`maskable` variant additionally:* see above; the filled frame worsens the home-screen icon, the benefit is limited to Android launcher and Spotlight edge cases.
 
-### D4: Ableitung als dokumentiertes, ausführbares Skript
+### D4: Derivation as a documented, executable script
 
-**Entscheidung:** Die Ableitung wird als Skript (`app/scripts/generate-icons.sh` oder `.py`) im Repo abgelegt, das die gemessenen Crop-Koordinaten als Konstanten enthält und beide PNGs reproduzierbar erzeugt.
+**Decision:** The derivation is stored as a script (`app/scripts/generate-icons.sh` or `.py`) in the repo that contains the measured crop coordinates as constants and reproducibly generates both PNGs.
 
-**Begründung:** Das Quellbild liegt ausserhalb von `app/` im Projekt-Root und ist kein Build-Input. Ohne Skript ist nicht nachvollziehbar, wie die Icon-Dateien entstanden sind, und bei einer Änderung am Motiv müssten die Koordinaten erneut vermessen werden. Das Skript dokumentiert die Messung aus D1 und macht die Ableitung reproduzierbar. Damit das Skript auf einem frischen Clone läuft, wird das Quellmotiv mit diesem Change ins Repo committed (1,8 MB Binär, nicht gitignored) und das Skript referenziert es über einen relativen Pfad mit korrektem Quoting des Leerzeichens im Dateinamen.
+**Justification:** The source image lies outside `app/` in the project root and is not a build input. Without a script it is not comprehensible how the icon files came about, and on a change to the motif the coordinates would have to be re-measured. The script documents the measurement from D1 and makes the derivation reproducible. So that the script runs on a fresh clone, the source motif is committed to the repo with this change (1,8 MB binary, not gitignored) and the script references it via a relative path with correct quoting of the space in the file name.
 
-**Hinweis:** Das Skript wird bewusst NICHT in den Vite-Build-Hook eingehängt. Der Build soll nicht von ImageMagick/Pillow abhängen; die Icons sind versionierte Artefakte im Repo. Der Build bricht also auch auf einem Rechner ohne Bildwerkzeuge nicht ab.
+**Note:** The script is deliberately NOT hooked into the Vite build. The build should not depend on ImageMagick/Pillow; the icons are versioned artifacts in the repo. The build therefore also does not abort on a machine without image tools.
 
-### D5: Kompression mit Qualitätsziel statt Fix-Grösse
+### D5: Compression with a quality target instead of a fixed size
 
-**Entscheidung:** Die PNGs werden mit `pngquant`/`optipng`-artiger Verlustbegrenzung bzw. via Pillow mit `optimize=True` und reduzierter Palette erzeugt, mit Zielkorridor:
+**Decision:** The PNGs are generated with `pngquant`/`optipng`-like loss limitation or via Pillow with `optimize=True` and a reduced palette, with the target corridor:
 
 - `icon-512.png` ≤ 150 KB
 - `icon-192.png` ≤ 60 KB
 
-**Begründung:** Workbox precacht alle `**/*.png` (via `globPatterns` in `app/vite.config.js`, inklusive `app/src/assets/hero.png`) — die Icons landen also im Offline-Precache und dürfen `maximumFileSizeToCacheInBytes` (8 MB **pro Datei**) nicht überschreiten. Das Vosk-Modell unter `app/public/models/` ist ein 46-MB-`.zip`, fällt nicht unter `globPatterns` und wird ausschliesslich über `runtimeCaching` (`/models/.*`, CacheFirst) bedient — es belastet weder Precache noch das 8-MB-Limit. Das unoptimierte 1254er-Quellbild (1,8 MB) darf nicht als Icon durchgehen. Der Korridor bleibt deutlich unter der Grenze und ist per Messung verifizierbar.
+**Justification:** Workbox precaches all `**/*.png` (via `globPatterns` in `app/vite.config.js`, including `app/src/assets/hero.png`) — the icons therefore land in the offline precache and must not exceed `maximumFileSizeToCacheInBytes` (8 MB **per file**). The Vosk model under `app/public/models/` is a 46-MB `.zip`, does not fall under `globPatterns` and is served exclusively via `runtimeCaching` (`/models/.*`, CacheFirst) — it burdens neither the precache nor the 8-MB limit. The unoptimized 1254 source image (1,8 MB) must not pass as an icon. The corridor stays well below the limit and is verifiable by measurement.
 
-**Alternativen verworfen:**
-- *Verlustfreies PNG ohne Optimierung:* 512er aus dem Foto liegt bei ~400-600 KB – unnötig ballast für ein Icon.
-- *JPEG statt PNG:* PNG ist der für Icons etablierte Standard und unterstützt Alpha, falls das Motiv später in einem Overlay-Kontext verwendet wird.
+**Alternatives rejected:**
+- *Lossless PNG without optimization:* 512 from the photo is at ~400-600 KB – unnecessary ballast for an icon.
+- *JPEG instead of PNG:* PNG is the established standard for icons and supports alpha in case the motif is later used in an overlay context.
 
 ## Risks / Trade-offs
 
-- **[Messung des Randes ist toleranzabhängig]** → Die Crop-Koordinaten werden als feste, dokumentierte Konstanten im Skript hinterlegt (x 55..1199, y 61..1190). Zusätzlich verifiziert das Skript die Box dynamisch gegen das Quellbild (jede Kante der Box muss mindestens 50 % „Inhalt" nach Toleranz 240 enthalten, jede Kante 10 px ausserhalb der Box höchstens 5 %) und bricht bei Abweichung > 5 px ab. Nach dem Crop prüft das Skript, dass kein **einfarbiger weisser Rand** mehr enthalten ist: Ein Pixel gilt als einfarbig-weiss, wenn alle Kanäle >= 252 UND die Kanal-Streubreite (max-min) <= 3. Massgebend ist nur der Anteil einfarbig-weisser Pixel — „helle" Motivpixel (Wolken, Eckenrundung, min-Kanal >= 240) sind erlaubt und machen an den Kanten 25-99 % aus. Schwellenwert: Anteil einfarbig-weisser Pixel an jeder Kante < 1 %, sonst Abbruch.
-- **[Leichtes Vertikalstretching des Motivs (1130 → 1145 px Höhe)]** → 15 px auf 1130 entsprechen ~1,3 % und sind visuell nicht wahrnehmbar. Alternative wäre ein nicht-quadratisches Motiv mit transparenten Rändern, was am Icon-Rand sichtbare Kanten erzeugt.
-- **[Icon-Dateien sind versionierte Binär-Artefakte]** → Kein automatischer Rebuild bei Änderung des Quellbilds. Das ist beabsichtigt (kein Build-Input), bedeutet aber, dass das Skript bei einer Motiv-Änderung manuell ausgeführt werden muss. Im Task-Plan dokumentiert. Das Quellmotiv selbst wird mit diesem Change committed, damit das Skript auf einem frischen Clone lauffähig bleibt.
-- **[iOS übernimmt das Icon erst nach erneuter Installation]** → iOS cacht das Home-Screen-Icon an der URL. Nach dem Deployment muss die App auf dem Gerät entfernt und neu hinzugefügt werden, sonst bleibt das alte Icon sichtbar. Wird im Task-Plan als manueller Verifikationsschritt aufgenommen.
-- **[PWA-Icon-Cache im Browser]** → Manche Browser cachen `manifest.webmanifest` länger als die Icon-Dateien. Ein Hard-Reload bzw. das Entfernen der App vom Home-Screen und erneutes Hinzufügen ist im Verifikationsschritt vorgesehen.
-- **[Kein `maskable`-Icon für iOS 16+ Spotlight]** → In der Spotlight-Suche kann das Motiv vom runden Spotlight-Icon-Motiv überlagert werden. Bewusst in Kauf genommen: Das Ziel ist das Home-Screen-Icon, und die maskierbare Variante würde dort durch ihren gefüllten Rahmen schlechter aussehen.
+- **[Measurement of the border is tolerance-dependent]** → The crop coordinates are stored as fixed, documented constants in the script (x 55..1199, y 61..1190). In addition, the script verifies the box dynamically against the source image (every edge of the box must contain at least 50 % "content" at tolerance 240, every edge 10 px outside the box at most 5 %) and aborts on deviation > 5 px. After the crop the script checks that no **solid white border** is still contained: a pixel counts as solid white if all channels >= 252 AND the channel spread (max-min) <= 3. Only the share of solid-white pixels is decisive — "light" motif pixels (clouds, corner rounding, min channel >= 240) are allowed and account for 25-99 % at the edges. Threshold: share of solid-white pixels at every edge < 1 %, otherwise abort.
+- **[Slight vertical stretching of the motif (1130 → 1145 px height)]** → 15 px on 1130 corresponds to ~1,3 % and is visually imperceptible. The alternative would be a non-square motif with transparent edges, which creates visible edges at the icon border.
+- **[Icon files are versioned binary artifacts]** → No automatic rebuild when the source image changes. This is intended (no build input), but means that the script must be run manually on a motif change. Documented in the task plan. The source motif itself is committed with this change so that the script remains runnable on a fresh clone.
+- **[iOS only adopts the icon after reinstallation]** → iOS caches the home-screen icon at the URL. After deployment the app must be removed from the device and added again, otherwise the old icon remains visible. Is included in the task plan as a manual verification step.
+- **[PWA icon cache in the browser]** → Some browsers cache `manifest.webmanifest` longer than the icon files. A hard reload or removing the app from the home screen and adding it again is provided for in the verification step.
+- **[No `maskable` icon for iOS 16+ Spotlight]** → In Spotlight search the motif can be overlaid by the round Spotlight icon motif. Deliberately accepted: the goal is the home-screen icon, and the maskable variant would look worse there because of its filled frame.
