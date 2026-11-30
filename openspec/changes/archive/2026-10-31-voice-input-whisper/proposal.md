@@ -2,29 +2,29 @@
 
 ## Why
 
-Die Hauptinteraktion mit der App soll Sprache sein: Der Nutzer sagt die geschlagene Distanz an, statt sie einzutippen. Auf dem iPhone erfüllt nur On-Device-Erkennung die Anforderungen: komplett offline nutzbar, Audio verlässt niemals das Gerät, keine Kosten, keine Abhängigkeit von Apple-/Google-Servern.
+The main interaction with the app is meant to be speech: the user announces the distance played instead of typing it. On the iPhone only on-device recognition fulfills the requirements: usable completely offline, audio never leaves the device, no costs, no dependency on Apple/Google servers.
 
 ## What Changes
 
-- **On-Device-ASR** im Browser auf Basis von Whisper (multilingual, tiny als Default) via transformers.js; Inferenz lokal (WebGPU wenn verfügbar, sonst WASM)
-- **Push-to-Talk-Aufnahme** im Ergebnis-Schritt des Spielflows (Mikrofon-Button, maximale Aufnahmedauer mit Auto-Stop)
-- **Deutsches Zahlen-Parsing**: Extraktion der gesprochenen Distanz aus dem Transkript (Zahlenwörter und Ziffern), Plausibilitätscheck gegen die aktive Range
-- **Bestätigungspflicht**: Der erkannte Wert fließt in den bestehenden Bestätigungsflow aus `practice-session` ein (Anzeige + TTS-Rückfrage, Speichern nur nach Bestätigung); Korrektur per erneuter Spracheingabe oder manueller Eingabe
-- **Modell-Management**: Einmaliger Download der Modell-Dateien (~40–80 MB) mit Fortschrittsanzeige, danach gecacht und offline verfügbar
-- **Fallback**: Die manuelle Eingabe bleibt jederzeit gleichwertig erreichbar
+- **On-device ASR** in the browser based on Whisper (multilingual, tiny as default) via transformers.js; inference local (WebGPU if available, otherwise WASM)
+- **Push-to-talk recording** in the result step of the game flow (microphone button, maximum recording duration with auto-stop)
+- **German number parsing**: extraction of the spoken distance from the transcript (number words and digits), plausibility check against the active range
+- **Mandatory confirmation**: the recognized value flows into the existing confirmation flow from `practice-session` (display + TTS query, saving only after confirmation); correction via renewed voice input or manual input
+- **Model management**: one-time download of the model files (~40–80 MB) with progress display, afterwards cached and available offline
+- **Fallback**: manual entry remains reachable and equivalent at all times
 
 ## Capabilities
 
 ### New Capabilities
 
-- `voice-shot-entry`: Sprachbasierte Erfassung der Ist-Distanz – offline, privat, mit Bestätigungspflicht und manuellem Fallback
+- `voice-shot-entry`: voice-based recording of the actual distance – offline, private, with mandatory confirmation and manual fallback
 
 ### Modified Capabilities
 
-Keine – die Spracheingabe nutzt den in `practice-session` definierten Bestätigungsflow, ändert ihn aber nicht.
+None – voice input uses the confirmation flow defined in `practice-session` but does not change it.
 
 ## Impact
 
-- `app/`: neue Dependency `@huggingface/transformers`, ASR-/Aufnahme-/Parsing-Module, UI-Erweiterung im Ergebnis-Schritt, Service-Worker-Runtime-Caching für Modell-Dateien
-- Keine Server-Änderungen
-- Baut auf `app-core-game` auf (Bestätigungsflow, State Machine, Einstellungen)
+- `app/`: new dependency `@huggingface/transformers`, ASR/recording/parsing modules, UI extension in the result step, service-worker runtime caching for model files
+- No server changes
+- Builds on `app-core-game` (confirmation flow, state machine, settings)

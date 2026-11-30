@@ -2,43 +2,43 @@
 
 ## Context
 
-Baut auf `setup-project` auf (Vite + Vanilla JS, vite-plugin-pwa). Zielgerät ist Safari auf dem iPhone; die App muss komplett offline laufen. Siehe proposal.md – Why.
+Builds on `setup-project` (Vite + vanilla JS, vite-plugin-pwa). The target device is Safari on the iPhone; the app must run completely offline. See proposal.md – Why.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Ein einfacher, robuster State-Machine-basierter Spielflow, bedienbar mit einer Hand auf dem Platz
-- Verlustfreie lokale Persistenz als alleinige Wahrheit bis zum Sync (Change `server-sync`)
-- Testbare Logik-Module (Zufallsziehung, Statistik, Umrechnung) getrennt von der UI
+- A simple, robust state-machine-based game flow, operable with one hand on the course
+- Lossless local persistence as the sole truth until sync (change `server-sync`)
+- Testable logic modules (random draw, statistics, conversion) separated from the UI
 
 **Non-Goals:**
-- Spracheingabe (kommt in `voice-input-whisper`, nutzt aber den hier gebauten Bestätigungsflow)
-- Sync/Upload (kommt in `server-sync`); der Sync-Status wird hier nur als Datenfeld geführt
-- Mehrbenutzer, Historie über Session-Grenzen hinaus, Trend-Auswertung
+- Voice input (comes in `voice-input-whisper`, but uses the confirmation flow built here)
+- Sync/upload (comes in `server-sync`); the sync status is only kept here as a data field
+- Multi-user, history beyond session boundaries, trend evaluation
 
 ## Decisions
 
-1. **State Machine für den Spielflow.** Zustände: `setup` (Schläger/Range/Modus) → `announcing` (Ziel ansagen) → `awaiting-result` (Eingabe) → `confirming` (Bestätigung) → zurück zu `announcing`; dazu `session-ended` (Statistik) und Undo aus `confirming`/`announcing`. Explizite Zustände statt verstreuter Event-Handler, damit der Bestätigungsflow in `voice-input-whisper` sauber wiederverwendet werden kann. Alternative: komponentenfreies Event-Wirrwarr – verworfen.
+1. **State machine for the game flow.** States: `setup` (club/range/mode) → `announcing` (announce target) → `awaiting-result` (entry) → `confirming` (confirmation) → back to `announcing`; plus `session-ended` (statistics) and undo from `confirming`/`announcing`. Explicit states instead of scattered event handlers so that the confirmation flow can be reused cleanly in `voice-input-whisper`. Alternative: component-free event tangle – rejected.
 
-2. **IndexedDB über die Mini-Bibliothek `idb`.** Native IndexedDB ist das Ziel, aber deren Callback/API-Boilerplate fehleranfällig; `idb` (~1 kB) ist ein dünner Promise-Wrapper und ändert nichts am Speichermodell. Alternative Dexie: verworfen (mehr Magie als nötig).
-   Schema (Object Stores):
+2. **IndexedDB via the mini library `idb`.** Native IndexedDB is the goal, but its callback/API boilerplate is error-prone; `idb` (~1 kB) is a thin promise wrapper and changes nothing about the storage model. Alternative Dexie: rejected (more magic than needed).
+   Schema (object stores):
    - `clubs`: `{ id, name, minDistance, maxDistance, unit }`
    - `settings`: `{ id: "global", unit: "yd"|"m", threshold: 5, thresholdUnit, ttsLang: "de-DE", serverUrl }`
    - `sessions`: `{ id, clubId, clubName, mode, rangeMin, rangeMax, unit, startedAt, endedAt, syncStatus }`
-   - `shots`: `{ id, sessionId, clubId, targetDistance, actualDistance, unit, mode, createdAt, syncStatus: "pending" }` (Indizes: `bySession`, `bySyncStatus`)
-   `clubName` wird denormalisiert mitgespeichert, damit gelöschte Schläger in Stats/Upload lesbar bleiben.
+   - `shots`: `{ id, sessionId, clubId, targetDistance, actualDistance, unit, mode, createdAt, syncStatus: "pending" }` (indices: `bySession`, `bySyncStatus`)
+   `clubName` is stored denormalized as well so that deleted clubs remain readable in stats/upload.
 
-3. **Einheitentreue nach außen, Umrechnung nur im View-Layer.** Faktor 0,9144 m/yd; Anzeige ganzzahlig gerundet. Statistik rechnet Schwelle und Abweichungen in die aktive Einheit um; innerhalb einer Session ist die Einheit ohnehin konstant.
+3. **Unit fidelity toward the outside, conversion only in the view layer.** Factor 0,9144 m/yd; display rounded to whole numbers. Statistics converts threshold and deviations into the active unit; within a session the unit is constant anyway.
 
-4. **Zufallsziehung mit `crypto.getRandomValues`** (uniformer Integer in [min, max] via Rejection Sampling gegen Modulo-Bias). `Math.random` wäre ausreichend, aber crypto ist genauso einfach und sauberer.
+4. **Random draw with `crypto.getRandomValues`** (uniform integer in [min, max] via rejection sampling against modulo bias). `Math.random` would suffice, but crypto is just as simple and cleaner.
 
-5. **TTS über `speechSynthesis`, deutsche Stimme bevorzugen, visuelle Ansage ist Primärquelle.** iOS erfordert eine User-Geste vor der ersten Audio-/TTS-Ausgabe → der "Session starten"-Knopf initialisiert den TTS-Kontext (leere/stille Ansage). Vor jeder neuen Ansage laufende Ansagen abbrechen (`cancel()`), damit keine Schlange entsteht.
+5. **TTS via `speechSynthesis`, prefer German voice, visual announcement is the primary source.** iOS requires a user gesture before the first audio/TTS output → the "Session starten" button initializes the TTS context (empty/silent announcement). Before each new announcement, cancel running announcements (`cancel()`) so that no queue builds up.
 
-6. **Eingabe-UI:** große on-screen Zifferntastatur (Touch-tauglich), Schnell-Buttons ±1/±5 auf den zuletzt eingegebenen Wert, Bestätigungs-View mit großer Zahl + "Bestätigen"/"Korrigieren". Dieser View ist die spätere Anlaufstelle für spracherkannte Werte.
+6. **Entry UI:** large on-screen numeric keypad (touch-friendly), quick buttons ±1/±5 on the last entered value, confirmation view with large number + "Bestätigen"/"Korrigieren". This view is the later entry point for speech-recognized values.
 
 ## Risks / Trade-offs
 
-- iOS kann IndexedDB bei langem Nicht-Gebrauch der PWA evicten → Hinweis in den Einstellungen anzeigen ("regelmäßig synchronisieren"); echte Mitigation kommt mit `server-sync`.
-- TTS-Stimmen und -Verfügbarkeit variieren auf iOS → Sprachausgabe ist Best-Effort, visuelle Anzeige führt; kein harter Abhängigkeitsfehler.
-- `clubName`-Denormalisierung kann bei Schläger-Umbenennung divergieren → akzeptiert (Historie soll den damaligen Namen zeigen); Umbenennung aktualisiert optional offene, nicht beendete Sessions nicht.
-- Undo ist auf den letzten Schlag der laufenden Session begrenzt → bewusst simpel; tiefere Editier-Historie bewusst nicht vorgesehen.
+- iOS can evict IndexedDB after long non-use of the PWA → show a note in the settings ("regelmäßig synchronisieren"); real mitigation comes with `server-sync`.
+- TTS voices and availability vary on iOS → speech output is best effort, visual display leads; no hard dependency failure.
+- `clubName` denormalization can diverge when a club is renamed → accepted (history should show the then-current name); renaming optionally does not update open, not yet ended sessions.
+- Undo is limited to the last shot of the running session → deliberately simple; deeper edit history deliberately not planned.

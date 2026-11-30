@@ -2,21 +2,21 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Ergebniserfassung mit Bestätigung
+### Requirement: Result entry with confirmation
 
-Die App SHALL die Eingabe der tatsächlichen Distanz über eine numerische Eingabe ermöglichen. Zusätzlich SHALL die App während der gesamten Session kontinuierlich auf gesprochene Distanzen hören. Nach Erkennung eines Werts oder nach einer manuellen Eingabe wartet die App 3 Sekunden auf eine Korrektur; bei Stille wird der Schlag mit Ziel-Distanz, Ist-Distanz, Einheit, Modus und Zeitpunkt automatisch gespeichert.
+The app SHALL enable entering the actual distance via a numeric input. In addition, the app SHALL continuously listen for spoken distances during the entire session. After recognizing a value or after a manual entry, the app waits 3 seconds for a correction; on silence the shot is stored automatically with target distance, actual distance, unit, mode and timestamp.
 
-#### Scenario: Eingabe bestätigen speichert den Schlag
+#### Scenario: Confirming the entry saves the shot
 
-- **WHEN** die App das Ziel 80 ansagt, der Nutzer "dreiundsiebzig" sagt und 3 Sekunden still bleibt
-- **THEN** wird der Schlag mit Ziel-Distanz 80 und Ist-Distanz 73 gespeichert
+- **WHEN** the app announces the target 80, the user says "dreiundsiebzig" and stays silent for 3 seconds
+- **THEN** the shot is stored with target distance 80 and actual distance 73
 
-#### Scenario: Eingabe korrigieren verwirft den Entwurf
+#### Scenario: Correcting the entry discards the draft
 
-- **WHEN** die App den Wert 73 angesagt hat und der Nutzer während der Korrektur-Phase auf "Korrigieren" tippt
-- **THEN** wird der aktuelle Entwurf verworfen und eine neue Eingabe ist möglich
+- **WHEN** the app has announced the value 73 and the user taps "Korrigieren" during the correction phase
+- **THEN** the current draft is discarded and a new entry is possible
 
-#### Scenario: Manuelle Eingabe speichert Schlag
+#### Scenario: Manual entry saves shot
 
-- **WHEN** der Nutzer im Ergebnis-Schritt 73 über das Numpad eingibt und 3 Sekunden keine weitere Eingabe erfolgt
-- **THEN** wird der Schlag mit Ist-Distanz 73 gespeichert
+- **WHEN** the user enters 73 via the numpad in the result step and no further input occurs for 3 seconds
+- **THEN** the shot is stored with actual distance 73

@@ -2,29 +2,29 @@
 
 ## Why
 
-Der Change `hands-free-voice-input` (archiviert unter `openspec/changes/archive/2026-11-06-hands-free-voice-input/`) hat den Sprach-Input von Push-to-Talk auf kontinuierliches, hands-free Listening umgestellt: Auto-Listen nach der Ziel-Ansage, `confirming-countdown`-State mit 3-Sekunden-Auto-Bestätigung, manuelle Eingabe überschreibt Sprache, "Beenden" in allen States. Die Playwright-E2E-Suite in `app/e2e/` wurde dabei nicht angepasst: 8 von 14 Tests schlagen fehl, weil sie noch das alte UI erwarten (`#voice-input`-Button, Klick auf "Eingeben" nach Session-Start, `confirming`- statt `confirming-countdown`-State). Der neue Flow ist derzeit nur per Unit-Tests abgedeckt – die E2E-Suite als Regression-Schutz für den hands-free Flow auf dem iPhone fehlt.
+The change `hands-free-voice-input` (archived under `openspec/changes/archive/2026-11-06-hands-free-voice-input/`) switched voice input from push-to-talk to continuous, hands-free listening: auto-listen after the target announcement, `confirming-countdown` state with 3-second auto-confirmation, manual entry overrides speech, "Beenden" in all states. The Playwright E2E suite in `app/e2e/` was not adapted: 8 of 14 tests fail because they still expect the old UI (`#voice-input` button, click on "Eingeben" after session start, `confirming` instead of `confirming-countdown` state). The new flow is currently covered only by unit tests – the E2E suite as regression protection for the hands-free flow on the iPhone is missing.
 
 ## What Changes
 
-- **Nur Testcode wird geändert** – kein Produktivcode (`app/src/`) wird angefasst.
-- Die betroffenen Specs (`voice-input.spec.js`, `voice-session.spec.js`, `session-flow.spec.js`, `session-input.spec.js`) werden auf den neuen Hands-Free-Flow umgestellt: Session-Start landet direkt im Eingabe-Modus (`awaiting-result`, Numpad sichtbar, Zuhören aktiv), erkannter Sprachwert erscheint im `confirming-countdown`-State (`.confirm-value`, Label "Erkannte Distanz", `.countdown`), Auto-Bestätigung nach 3 s oder manuelles "Bestätigen", "Beenden" in jedem State.
-- Die Voice-Mock-Hilfsfunktion (`installVoiceMocks`) wird in eine gemeinsame Datei (z. B. `app/e2e/helpers/voiceMocks.js`) ausgelagert und für den Streaming-Betrieb erweitert: `MediaRecorder`-Mock mit `start(timeslice)`/`requestData()`, wachsende Audio-Chunks, `speechSynthesis`/`SpeechSynthesisUtterance`-Mock, damit TTS-Ansagen im Test sofort enden und der Countdown deterministisch läuft. `window.__e2eTranscribe` soll eine Transkript-Warteschlange unterstützen, damit mehrere Spracherkennungen pro Session simuliert werden können.
-- Neue/aktualisierte E2E-Szenarien: Auto-Listen nach Session-Start, Sprache wird ohne Button-Druck erkannt und nach Countdown auto-bestätigt, Korrektur per Sprache während des Countdowns, manuelle Eingabe überschreibt Sprachwert, "Beenden" während des Countdowns, Voice deaktiviert (kein Zuhören, Numpad funktioniert).
-- Akzeptanz: `cd app && npm run test:e2e` läuft vollständig grün (14/14 bzw. entsprechend mehr Tests).
+- **Only test code is changed** – no production code (`app/src/`) is touched.
+- The affected specs (`voice-input.spec.js`, `voice-session.spec.js`, `session-flow.spec.js`, `session-input.spec.js`) are switched to the new hands-free flow: session start lands directly in input mode (`awaiting-result`, numpad visible, listening active), a recognized voice value appears in the `confirming-countdown` state (`.confirm-value`, label "Erkannte Distanz", `.countdown`), auto-confirmation after 3 s or manual "Bestätigen", "Beenden" in every state.
+- The voice mock helper function (`installVoiceMocks`) is moved into a shared file (e.g. `app/e2e/helpers/voiceMocks.js`) and extended for streaming operation: `MediaRecorder` mock with `start(timeslice)`/`requestData()`, growing audio chunks, `speechSynthesis`/`SpeechSynthesisUtterance` mock so that TTS announcements end immediately in the test and the countdown runs deterministically. `window.__e2eTranscribe` should support a transcript queue so that several speech recognitions per session can be simulated.
+- New/updated E2E scenarios: auto-listen after session start, speech recognized without button press and auto-confirmed after countdown, correction by voice during the countdown, manual entry overrides voice value, "Beenden" during the countdown, voice disabled (no listening, numpad works).
+- Acceptance: `cd app && npm run test:e2e` runs fully green (14/14 or correspondingly more tests).
 
 ## Capabilities
 
 ### New Capabilities
 
-- `e2e-tests`: Die Playwright-E2E-Suite als eigenes Test-Artefakt: Sie SHALL den hands-free Session-Flow (Auto-Listen, `confirming-countdown`, Auto-Bestätigung, manuelle Übersteuerung, Beenden in allen States) reproduzierbar und ohne echtes Mikrofon/TTS-Modell testen, mit definierter Mocking-Strategie für MediaRecorder/ASR/speechSynthesis.
+- `e2e-tests`: The Playwright E2E suite as its own test artifact: it SHALL test the hands-free session flow (auto-listen, `confirming-countdown`, auto-confirmation, manual override, ending in all states) reproducibly and without a real microphone/TTS model, with a defined mocking strategy for MediaRecorder/ASR/speechSynthesis.
 
 ### Modified Capabilities
 
-- (keine – das Produktverhalten ändert sich nicht; `voice-shot-entry` und `practice-session` bleiben wie archiviert)
+- (none – the product behavior does not change; `voice-shot-entry` and `practice-session` remain as archived)
 
 ## Impact
 
-- `app/e2e/voice-input.spec.js`, `app/e2e/voice-session.spec.js`, `app/e2e/session-flow.spec.js`, `app/e2e/session-input.spec.js`: Umstellung auf den neuen Flow.
-- Neu: `app/e2e/helpers/` (o. ä.) mit der gemeinsamen Voice-Mock-Hilfe, von allen Voice-Specs importiert.
-- `app/playwright.config.js`: ggf. nur kleine Anpassungen (z. B. Timeout für Countdown-Tests); `webServer` auf `vite preview` bleibt.
-- Kein Produktivcode, keine Server-Änderung, keine neuen Dependencies.
+- `app/e2e/voice-input.spec.js`, `app/e2e/voice-session.spec.js`, `app/e2e/session-flow.spec.js`, `app/e2e/session-input.spec.js`: switch to the new flow.
+- New: `app/e2e/helpers/` (or similar) with the shared voice mock helper, imported by all voice specs.
+- `app/playwright.config.js`: possibly only small adjustments (e.g. timeout for countdown tests); `webServer` on `vite preview` remains.
+- No production code, no server change, no new dependencies.

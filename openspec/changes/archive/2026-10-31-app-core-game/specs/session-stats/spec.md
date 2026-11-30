@@ -2,42 +2,42 @@
 
 ## Purpose
 
-Zeigt am Ende einer Übungseinheit die Treffergüte des Tages: Anteil der Schläge innerhalb der Fehlschlag-Schwelle und durchschnittliche absolute Abweichung – jeweils über alle Schläge und aufgeschlüsselt pro Schläger.
+Shows at the end of a practice session the hit quality of the day: share of shots within the miss threshold and average absolute deviation – each across all shots and broken down per club.
 
 ## ADDED Requirements
 
-### Requirement: Statistik nach Session-Ende
+### Requirement: Statistics after session end
 
-Nach dem Beenden einer Session SHALL die App automatisch die Zusammenfassung dieser Session anzeigen.
+After ending a session, the app SHALL automatically show the summary of this session.
 
-#### Scenario: Zusammenfassung erscheint
+#### Scenario: Summary appears
 
-- **WHEN** der Nutzer eine laufende Session beendet
-- **THEN** wird ohne weiteren Nutzerschritt die Statistik-Ansicht der Session gezeigt
+- **WHEN** the user ends a running session
+- **THEN** the statistics view of the session is shown without a further user step
 
-### Requirement: Treffergüte-Metriken
+### Requirement: Hit-quality metrics
 
-Die Statistik SHALL für alle Schläge der Session und getrennt pro verwendetem Schläger anzeigen: (a) Anteil der Schläge mit absoluter Abweichung ≤ Fehlschlag-Schwelle in Prozent, (b) durchschnittliche absolute Abweichung. Vergleich und Anzeige erfolgen in der aktiven Anzeige-Einheit.
+The statistics SHALL show for all shots of the session and separately per used club: (a) share of shots with absolute deviation ≤ miss threshold in percent, (b) average absolute deviation. Comparison and display happen in the active display unit.
 
-#### Scenario: Metriken gesamt und pro Schläger
+#### Scenario: Metrics overall and per club
 
-- **WHEN** eine Session mit 10 Schlägen (Schläger SW: 6, Schläger GW: 4) beendet wird, davon 5 innerhalb der Schwelle
-- **THEN** zeigt die Statistik gesamt 50 % innerhalb der Schwelle plus die Ø-Abweichung, sowie die entsprechenden beiden Werte separat für SW und für GW
+- **WHEN** a session with 10 shots (club SW: 6, club GW: 4) is ended, 5 of them within the threshold
+- **THEN** the statistics show 50 % within the threshold overall plus the Ø deviation, as well as the corresponding two values separately for SW and for GW
 
-### Requirement: Leere Session
+### Requirement: Empty session
 
-Bei einer Session ohne Schläge SHALL die Statistik einen verständlichen Hinweis statt der Metriken anzeigen.
+For a session without shots, the statistics SHALL show an understandable note instead of the metrics.
 
-#### Scenario: Session ohne Schläge beendet
+#### Scenario: Session ended without shots
 
-- **WHEN** eine Session ohne einen einzigen gespeicherten Schlag beendet wird
-- **THEN** erscheint ein Hinweis wie "Keine Schläge aufgezeichnet" statt Prozentwerten
+- **WHEN** a session is ended without a single stored shot
+- **THEN** a note such as "Keine Schläge aufgezeichnet" appears instead of percentage values
 
-### Requirement: Offline-Verfügbarkeit
+### Requirement: Offline availability
 
-Die Statistik MUST vollständig lokal aus den gespeicherten Daten berechnet werden, ohne Netzwerkzugriff.
+The statistics MUST be calculated entirely locally from the stored data, without network access.
 
-#### Scenario: Statistik im Flugmodus
+#### Scenario: Statistics in airplane mode
 
-- **WHEN** eine Session im Flugmodus beendet wird
-- **THEN** wird die vollständige Statistik korrekt angezeigt
+- **WHEN** a session is ended in airplane mode
+- **THEN** the complete statistics are shown correctly

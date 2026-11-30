@@ -2,33 +2,33 @@
 
 ## Why
 
-Die umgesetzte Spracherkennung mit Whisper (transformers.js) direkt im Browser wurde auf einem echten iPhone getestet und lieferte **unzuverlässige Ergebnisse und inakzeptable Latenz** (Inferenz lief in WASM statt WebGPU). Die Web Speech API steht in der installierten Home-Screen-PWA nicht zur Verfügung (WebKit-Bug 225298), und eine native App/Capacitor-Hülle ist unerwünscht (Apple Developer Account, 7-Tage-Signatur). Gesucht ist eine Lösung, die **in der bestehenden PWA bleibt, vollständig offline/on-device arbeitet und für den engen Use Case (deutsche Zahlen 1–250) zuverlässig ist**.
+The implemented speech recognition with Whisper (transformers.js) directly in the browser was tested on a real iPhone and delivered **unreliable results and unacceptable latency** (inference ran in WASM instead of WebGPU). The Web Speech API is not available in the installed home-screen PWA (WebKit bug 225298), and a native app/Capacitor shell is unwanted (Apple Developer account, 7-day signature). What is needed is a solution that **stays within the existing PWA, works fully offline/on-device and is reliable for the narrow use case (German numbers 1–250)**.
 
 ## What Changes
 
-- **ASR-Backend-Wechsel:** Von Whisper (transformers.js) zu **Vosk** (`vosk-browser`, WebAssembly im Web Worker) in `app/src/voice/` – gleiche Modul-Schnittstelle (`loadAsrModel` / `transcribe` / `getAsrStatus`), `voiceInput.js`, `recorder.js` und UI bleiben unverändert.
-- **Grammatik-beschränkte Erkennung:** `Recognizer.setGrammar()` mit der Phrasenliste aller deutschen Zahlenwörter **1–250** plus `[unk]` – dadurch praktisch fehlerfreie Erkennung im engen Vokabular statt freier (fehleranfälliger) Transkription.
-- **Zahlenbereich 1–250:** `numberParser.js` wird konsistent von 1–999 auf 1–250 eingeschränkt (Parser + Tests), passend zu den Golf-Distanzen.
-- **Modell-Hosting:** Deutsches Vosk-Modell (`vosk-model-small-de-0.15`, ~45 MB) wird aus `app/public/models/` vom eigenen App-Host ausgeliefert und über Service-Worker-Cache offline verfügbar gemacht (statt Download von huggingface.co).
-- **Entfallender Whisper-Download:** Die Runtime-Cache-Regel für `huggingface.co` und die transformers.js-Dependency werden entfernt; `@huggingface/transformers` fliegt aus `package.json` raus, `vosk-browser` kommt rein.
-- **Fallback-Kette:** Vosk+Grammatik als Default; manuelle Eingabe bleibt gleichwertig. Whisper wird nicht mehr als zweites ASR-Backend geführt.
+- **ASR backend switch:** From Whisper (transformers.js) to **Vosk** (`vosk-browser`, WebAssembly in a Web Worker) in `app/src/voice/` – same module interface (`loadAsrModel` / `transcribe` / `getAsrStatus`), `voiceInput.js`, `recorder.js` and UI stay unchanged.
+- **Grammar-restricted recognition:** `Recognizer.setGrammar()` with the phrase list of all German number words **1–250** plus `[unk]` – thereby practically error-free recognition within the narrow vocabulary instead of free (error-prone) transcription.
+- **Number range 1–250:** `numberParser.js` is consistently restricted from 1–999 to 1–250 (parser + tests), matching the golf distances.
+- **Model hosting:** German Vosk model (`vosk-model-small-de-0.15`, ~45 MB) is served from `app/public/models/` by the own app host and made available offline via service-worker cache (instead of downloading from huggingface.co).
+- **Removed Whisper download:** The runtime cache rule for `huggingface.co` and the transformers.js dependency are removed; `@huggingface/transformers` is dropped from `package.json`, `vosk-browser` is added.
+- **Fallback chain:** Vosk+grammar as default; manual entry remains equivalent. Whisper is no longer kept as a second ASR backend.
 
 ## Capabilities
 
 ### New Capabilities
 
-Keine – die bestehende Capability wird modifiziert.
+None – the existing capability is modified.
 
 ### Modified Capabilities
 
-- `voice-shot-entry`: Die Erkennung wechselt das Backend (Whisper → Vosk WASM) und nutzt eine grammatik-beschränkte Phrasenliste (Zahlenwörter 1–250); der Zahlenbereich des Parsers wird von 1–999 auf 1–250 geändert; das Modell wird statt von huggingface.co vom eigenen App-Host gecacht. Aufnahme, Offline-/Privacy-Anforderung, Bestätigungsflow und manueller Fallback bleiben unverändert.
+- `voice-shot-entry`: Recognition switches the backend (Whisper → Vosk WASM) and uses a grammar-restricted phrase list (number words 1–250); the parser's number range changes from 1–999 to 1–250; the model is cached from the own app host instead of huggingface.co. Recording, the offline/privacy requirement, the confirmation flow and the manual fallback remain unchanged.
 
 ## Impact
 
 - `app/package.json`: `- @huggingface/transformers`, `+ vosk-browser`
-- `app/src/voice/asr.js` → Umbau auf Vosk (oder neues `voskAsr.js` mit gleicher Schnittstelle); `recorder.js`, `voiceInput.js`, `numberParser.js` (Bereich 1–250), UI unverändert bzw. minimal angepasst
-- `app/vite.config.js`: Runtime-Cache-Regel für `/models/*` statt `huggingface.co`
-- `app/public/models/`: Vosk-Modell (~45 MB) – Lizenz des small-de-Modells vor Commit klären (Apache 2.0 bevorzugt)
-- Tests: `asr.test.js` an Vosk-Mocks anpassen, `numberParser.test.js` auf 1–250, Playwright-E2E mit bestehendem `__E2E_VOICE_MOCK__`
-- `openspec/changes/voice-input-whisper/` bleibt als archivierte Historie; `SPRACHERKENNUNG-RECHERCHE-ERGEBNISSE.md` dokumentiert die Entscheidung
-- Keine Server-Änderungen
+- `app/src/voice/asr.js` → rebuild on Vosk (or new `voskAsr.js` with the same interface); `recorder.js`, `voiceInput.js`, `numberParser.js` (range 1–250), UI unchanged or minimally adjusted
+- `app/vite.config.js`: runtime cache rule for `/models/*` instead of `huggingface.co`
+- `app/public/models/`: Vosk model (~45 MB) – clarify the license of the small-de model before commit (Apache 2.0 preferred)
+- Tests: adapt `asr.test.js` to Vosk mocks, `numberParser.test.js` to 1–250, Playwright E2E with existing `__E2E_VOICE_MOCK__`
+- `openspec/changes/voice-input-whisper/` remains as archived history; `SPRACHERKENNUNG-RECHERCHE-ERGEBNISSE.md` documents the decision
+- No server changes
