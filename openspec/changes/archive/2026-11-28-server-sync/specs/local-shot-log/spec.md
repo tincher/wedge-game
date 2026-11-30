@@ -2,16 +2,16 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Sync-Status-Lebenszyklus
+### Requirement: Sync status lifecycle
 
-Neue Datensätze erhalten den Sync-Status `pending`. Der Übergang auf `synced` erfolgt ausschließlich nach erfolgreichem Sync mit Server-ACK (Capability `shot-sync`). Eine lokale Entfernung erfolgt ausschließlich durch die Aufbewahrungs-Logik derselben Capability (nur synced Sessions jenseits der Frist, nur im Modus "minimal local", nur nach erfolgreichem Server-Kontakt). Diese Capability SHALL niemals selbstständig Daten löschen oder den Sync-Status ändern.
+New records receive the sync status `pending`. The transition to `synced` happens exclusively after a successful sync with server ACK (capability `shot-sync`). A local removal happens exclusively through the retention logic of the same capability (only synced sessions beyond the period, only in the mode "minimal local", only after successful server contact). This capability SHALL never delete data or change the sync status on its own.
 
-#### Scenario: Neue Schläge sind ausstehend
+#### Scenario: New shots are pending
 
-- **WHEN** ein Schlag gespeichert wird
-- **THEN** trägt er den Sync-Status `pending` und zählt als ausstehender Datensatz
+- **WHEN** a shot is stored
+- **THEN** it carries the sync status `pending` and counts as a pending record
 
-#### Scenario: Markierung statt Löschung nach ACK
+#### Scenario: Marking instead of deletion after ACK
 
-- **WHEN** der Server den Empfang eines Schlags bestätigt
-- **THEN** wird der Schlag lokal als `synced` markiert und bleibt gespeichert; eine Entfernung ist nur über die Aufbewahrungs-Regeln von `shot-sync` möglich
+- **WHEN** the server confirms receipt of a shot
+- **THEN** the shot is marked locally as `synced` and stays stored; a removal is possible only via the retention rules of `shot-sync`

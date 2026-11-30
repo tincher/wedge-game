@@ -2,38 +2,38 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt den App-seitigen Sync-Flow ab
+### Requirement: E2E suite covers the app-side sync flow
 
-Die Playwright-E2E-Suite (`app/e2e/sync.spec.js`) SHALL den Sync gegen einen gemockten Server testen: `page.route('**/api/health', …)` und `page.route('**/api/sync', …)` liefern kontrollierte Antworten (200 + ACK-Listen bzw. 401), sodass kein echter Server nötig ist. Geprüft werden Auto-Sync beim Session-Ende, Keep-and-Mark (keine Löschung), Fehlerpfade und die Aufbewahrung.
+The Playwright E2E suite (`app/e2e/sync.spec.js`) SHALL test the sync against a mocked server: `page.route('**/api/health', …)` and `page.route('**/api/sync', …)` deliver controlled responses (200 + ACK lists or 401), so that no real server is needed. Checked are auto-sync at session end, keep-and-mark (no deletion), error paths and retention.
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `sync.spec.js`
+#### Scenario: All E2E tests run green
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `sync.spec.js`
 
-#### Scenario: Auto-Sync am Session-Ende mit ACK-Markierung
-- **WHEN** Sync in den Einstellungen aktiviert ist (URL + Secret), `POST /api/sync` mit 200 und ACK-Listen antwortet, 2 Schläge aufgezeichnet und die Session beendet wird
-- **THEN** wird genau ein `POST /api/sync` mit `Authorization: Bearer <secret>` und dem Batch (Clubs, Sessions, Schläge) gesendet; danach sind die Schläge lokal als `synced` markiert und weiterhin in der Historie sichtbar (nichts gelöscht); die Statusanzeige zeigt den letzten erfolgreichen Sync
+#### Scenario: Auto-sync at session end with ACK marking
+- **WHEN** sync is enabled in the settings (URL + secret), `POST /api/sync` answers with 200 and ACK lists, 2 shots are recorded and the session is ended
+- **THEN** exactly one `POST /api/sync` with `Authorization: Bearer <secret>` and the batch (clubs, sessions, shots) is sent; afterwards the shots are marked locally as `synced` and still visible in the history (nothing deleted); the status display shows the last successful sync
 
-#### Scenario: Kein Sync wenn deaktiviert oder offline
-- **WHEN** Sync deaktiviert ist oder `context.setOffline(true)` aktiv ist und eine Session beendet wird
-- **THEN** wird kein Request an `/api/sync` gesendet; die Schläge bleiben `pending`
+#### Scenario: No sync when deactivated or offline
+- **WHEN** sync is deactivated or `context.setOffline(true)` is active and a session is ended
+- **THEN** no request to `/api/sync` is sent; the shots stay `pending`
 
-#### Scenario: 401 lässt alle Daten unverändert
-- **WHEN** `/api/sync` mit 401 antwortet
-- **THEN** erscheint eine verständliche Fehlermeldung; alle Schläge bleiben lokal `pending` und sichtbar; keine Löschung
+#### Scenario: 401 leaves all data unchanged
+- **WHEN** `/api/sync` answers with 401
+- **THEN** an understandable error message appears; all shots stay locally `pending` and visible; no deletion
 
-#### Scenario: Server nicht erreichbar lässt Daten unverändert
-- **WHEN** `/api/sync` nicht antwortet (Route aborted / offline)
-- **THEN** erscheint eine Fehlermeldung; der lokale Datenbestand ist unverändert
+#### Scenario: Server unreachable leaves data unchanged
+- **WHEN** `/api/sync` does not answer (route aborted / offline)
+- **THEN** an error message appears; the local data set is unchanged
 
-#### Scenario: Verbindungstest in den Einstellungen
-- **WHEN** in den Sync-Einstellungen auf "Verbindung testen" geklickt wird und `/api/health` `{"status":"ok"}` liefert bzw. nicht erreichbar ist
-- **THEN** zeigt die UI "erreichbar" bzw. eine Fehlermeldung
+#### Scenario: Connection test in the settings
+- **WHEN** "Verbindung testen" is clicked in the sync settings and `/api/health` delivers `{"status":"ok"}` or is unreachable
+- **THEN** the UI shows "erreichbar" or an error message
 
-#### Scenario: "minimal local" entfernt alte synced Sessions nach erfolgreichem Sync
-- **WHEN** Speichermodus "minimal-local" mit Frist 0 Tagen eingestellt ist, eine Session gesynct wurde und danach ein erfolgreicher Sync läuft
-- **THEN** ist die gesyncte Session (inkl. ihrer Schläge) aus der lokalen Historie entfernt; bei "local first" oder offline bleibt sie erhalten
+#### Scenario: "minimal local" removes old synced sessions after a successful sync
+- **WHEN** the storage mode "minimal-local" with a period of 0 days is set, a session was synced and a successful sync runs afterwards
+- **THEN** the synced session (incl. its shots) is removed from the local history; with "local first" or offline it is preserved
 
-#### Scenario: Manueller Sync-Button
-- **WHEN** trotz aktiviertem Sync der manuelle Button "Jetzt synchronisieren" geklickt wird
-- **THEN** wird ein Sync ausgelöst (gleiche Request-/ACK-Prüfung wie beim Auto-Sync)
+#### Scenario: Manual sync button
+- **WHEN** the manual button "Jetzt synchronisieren" is clicked despite enabled sync
+- **THEN** a sync is triggered (same request/ACK check as with auto-sync)

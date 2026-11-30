@@ -2,100 +2,100 @@
 
 ## Purpose
 
-Überträgt die lokal aufgezeichneten Übungsdaten automatisch oder manuell zum konfigurierten Server und markiert sie erst nach gesicherter Bestätigung als synced – Datenverlust ist ausgeschlossen; eine optionale Aufbewahrung entfernt nur bestätigte, alte Sessions und nur bei erreichbarem Server.
+Transfers the locally recorded practice data automatically or manually to the configured server and marks it as synced only after secured confirmation – data loss is excluded; an optional retention removes only confirmed, old sessions and only when the server is reachable.
 
 ## ADDED Requirements
 
-### Requirement: Sync-Konfiguration, standardmäßig aus
+### Requirement: Sync configuration, off by default
 
-Sync SHALL in den Einstellungen konfigurierbar und standardmäßig **aus** sein. Zum Aktivieren SHALL der Nutzer eine Server-URL (Default: vorgefüllt mit der öffentlichen Cloudflare-URL des eigenen Deployments; Self-Hoster tragen ihre eigene URL ein; Entwicklung: `tincher.de`) und das Shared Secret eingeben; die App bietet einen Verbindungstest (Health-Endpunkt). Ist Sync nicht konfiguriert oder aus, findet kein Sync statt und die App verhält sich vollständig lokal. Eine leere URL gilt als "nicht konfiguriert" – die URL muss immer explizit gesetzt sein (kein same-origin-Fallback auf `/api`).
+Sync SHALL be configurable in the settings and **off** by default. To enable it, the user SHALL enter a server URL (default: prefilled with the public Cloudflare URL of their own deployment; self-hosters enter their own URL; development: `tincher.de`) and the shared secret; the app offers a connection test (health endpoint). If sync is not configured or off, no sync takes place and the app behaves fully locally. An empty URL counts as "not configured" – the URL must always be set explicitly (no same-origin fallback to `/api`).
 
-#### Scenario: Frische Installation ist offline-first
+#### Scenario: Fresh installation is offline-first
 
-- **WHEN** die App frisch installiert ist
-- **THEN** ist Sync aus, es werden keine Netzwerkzugriffe für Sync unternommen, und alle Funktionen arbeiten lokal
+- **WHEN** the app is freshly installed
+- **THEN** sync is off, no network accesses are made for sync, and all functions work locally
 
-#### Scenario: Sync aktivieren
+#### Scenario: Enable sync
 
-- **WHEN** der Nutzer Sync aktiviert, eine Server-URL und das Secret eingibt und den Verbindungstest auslöst
-- **THEN** zeigt die App das Ergebnis des Tests (erreichbar/Fehler), ohne lokale Daten zu verändern
+- **WHEN** the user enables sync, enters a server URL and the secret and triggers the connection test
+- **THEN** the app shows the result of the test (reachable/error) without changing local data
 
-### Requirement: Automatische Sync-Auslöser
+### Requirement: Automatic sync triggers
 
-Bei konfiguriertem, aktiviertem Sync SHALL die App automatisch synchronisieren: (a) beim Öffnen der App, wenn das Gerät online ist, und (b) am Ende jeder Session, wenn das Gerät online ist. Zusätzlich SHALL ein manueller Upload-Button mit Anzeige der ausstehenden Datensätze bestehen. Während eines Uploads ist kein zweiter gleichzeitig möglich (Inflight-Guard).
+With configured, enabled sync, the app SHALL synchronise automatically: (a) when the app is opened, if the device is online, and (b) at the end of every session, if the device is online. In addition, a manual upload button with a display of the pending records SHALL exist. During an upload no second one is possible at the same time (inflight guard).
 
-#### Scenario: Sync beim App-Öffnen
+#### Scenario: Sync on app open
 
-- **WHEN** die App mit aktiviertem Sync und bestehender Netzwerkverbindung geöffnet wird und pending-Datensätze existieren
-- **THEN** startet automatisch ein Upload der pending-Datensätze
+- **WHEN** the app is opened with enabled sync and an existing network connection and pending records exist
+- **THEN** an upload of the pending records starts automatically
 
-#### Scenario: Sync am Session-Ende
+#### Scenario: Sync at session end
 
-- **WHEN** der Nutzer eine Session beendet und das Gerät online ist (Sync aktiviert)
-- **THEN** startet automatisch ein Upload der pending-Datensätze
+- **WHEN** the user ends a session and the device is online (sync enabled)
+- **THEN** an upload of the pending records starts automatically
 
-#### Scenario: Offline bleibt alles lokal
+#### Scenario: Offline everything stays local
 
-- **WHEN** die App offline geöffnet oder eine Session offline beendet wird
-- **THEN** findet kein Sync statt, alle Daten bleiben lokal pending, und der Spielflow ist uneingeschränkt nutzbar
+- **WHEN** the app is opened offline or a session is ended offline
+- **THEN** no sync takes place, all data stays locally pending, and the playing flow is usable without restriction
 
-### Requirement: Bestätigungsbasierte Markierung statt Löschung
+### Requirement: Confirmation-based marking instead of deletion
 
-Nach erfolgreicher Antwort (HTTP 200 mit ACK-Listen) SHALL die App lokal exakt die Datensätze als `synced` markieren, deren IDs in den ACK-Listen enthalten sind – und niemals andere. Der Sync-Vorgang selbst löscht keine lokalen Daten.
+After a successful response (HTTP 200 with ACK lists), the app SHALL mark locally exactly the records as `synced` whose IDs are contained in the ACK lists – and never others. The sync process itself deletes no local data.
 
-#### Scenario: Nur bestätigte Datensätze werden markiert
+#### Scenario: Only confirmed records are marked
 
-- **WHEN** der Server 10 von 15 gesendeten Schlag-IDs bestätigt
-- **THEN** markiert die App genau diese 10 Schläge als `synced`; die übrigen 5 bleiben `pending`
+- **WHEN** the server confirms 10 of 15 sent shot IDs
+- **THEN** the app marks exactly these 10 shots as `synced`; the remaining 5 stay `pending`
 
-#### Scenario: Voll-Upload lässt Historie intakt
+#### Scenario: Full upload leaves the history intact
 
-- **WHEN** alle gesendeten IDs bestätigt wurden
-- **THEN** sind keine `pending`-Datensätze mehr vorhanden, alle bleiben lokal gespeichert und die App zeigt eine Erfolgsmeldung mit Zeitpunkt und Anzahl
+- **WHEN** all sent IDs were confirmed
+- **THEN** no `pending` records are left, all remain stored locally and the app shows a success message with time and count
 
-### Requirement: Kein Datenverlust bei Fehlern
+### Requirement: No data loss on errors
 
-Bei Netzwerkfehlern, Timeouts, HTTP-Fehlerstatus (inkl. 401), ungültigen oder unvollständigen Antworten MUST die App alle lokalen Daten unverändert behalten (Status `pending`) und eine verständliche Fehlermeldung anzeigen; ein erneuter Sync bleibt möglich.
+On network errors, timeouts, HTTP error status (incl. 401), invalid or incomplete responses, the app MUST keep all local data unchanged (status `pending`) and show an understandable error message; a renewed sync remains possible.
 
-#### Scenario: Sync im Flugmodus schlägt fehl
+#### Scenario: Sync in airplane mode fails
 
-- **WHEN** ein Sync bei ausgeschaltetem Netzwerk ausgelöst wird
-- **THEN** zeigt die App eine Fehlermeldung und alle Datensätze bleiben lokal als `pending` erhalten
+- **WHEN** a sync is triggered with the network switched off
+- **THEN** the app shows an error message and all records remain locally as `pending`
 
-#### Scenario: Falsches Secret
+#### Scenario: Wrong secret
 
-- **WHEN** der Server den Sync mit 401 ablehnt
-- **THEN** bleiben alle Daten lokal unverändert und die App zeigt eine verständliche Fehlermeldung (Hinweis auf URL/Secret)
+- **WHEN** the server rejects the sync with 401
+- **THEN** all data remains locally unchanged and the app shows an understandable error message (hint on URL/secret)
 
-### Requirement: Speichermodus und Aufbewahrung
+### Requirement: Storage mode and retention
 
-Die App SHALL einen Speichermodus anbieten: "local first" (Default) behält alle Daten dauerhaft lokal; "minimal local" entfernt synced Sessions, die älter als die Aufbewahrungsfrist sind. Die Frist SHALL konfigurierbar sein (Default 30 Tage), bemessen ab dem Startzeitpunkt der Session. Entfernt SHALL ausschließlich werden: (a) nur Sessions mit Status `synced` (inkl. ihrer Schläge), (b) nur nach erfolgreichem Server-Kontakt (Sync/Verbindungstest), (c) nur im Modus "minimal local". Ist Sync aus oder der Server nicht erreichbar, wird nichts entfernt; unsynced Daten werden nie automatisch entfernt.
+The app SHALL offer a storage mode: "local first" (default) keeps all data locally permanently; "minimal local" removes synced sessions that are older than the retention period. The period SHALL be configurable (default 30 days), measured from the start time of the session. Exclusively SHALL be removed: (a) only sessions with status `synced` (incl. their shots), (b) only after successful server contact (sync/connection test), (c) only in the mode "minimal local". If sync is off or the server unreachable, nothing is removed; unsynced data is never removed automatically.
 
-#### Scenario: Local first behält alles
+#### Scenario: Local first keeps everything
 
-- **WHEN** der Speichermodus "local first" ist und Sessions synced sind
-- **THEN** bleiben alle Sessions und Schläge dauerhaft lokal gespeichert
+- **WHEN** the storage mode is "local first" and sessions are synced
+- **THEN** all sessions and shots remain stored locally permanently
 
-#### Scenario: Minimal local räumt nach erfolgreichem Sync auf
+#### Scenario: Minimal local clears up after a successful sync
 
-- **WHEN** der Modus "minimal local" mit Frist 30 Tage ist, eine synced Session 40 Tage alt ist und ein Sync erfolgreich war
-- **THEN** wird diese Session mit ihren Schlägen lokal entfernt; neuere und unsynced Sessions bleiben
+- **WHEN** the mode is "minimal local" with a period of 30 days, a synced session is 40 days old and a sync was successful
+- **THEN** this session with its shots is removed locally; newer and unsynced sessions remain
 
-#### Scenario: Server nicht erreichbar – keine Entfernung
+#### Scenario: Server unreachable – no removal
 
-- **WHEN** der Modus "minimal local" ist, aber der Server nicht erreichbar ist
-- **THEN** wird nichts lokal entfernt, auch keine alten synced Sessions
+- **WHEN** the mode is "minimal local", but the server is unreachable
+- **THEN** nothing is removed locally, not even old synced sessions
 
-#### Scenario: Frist konfigurieren
+#### Scenario: Configure the period
 
-- **WHEN** der Nutzer die Aufbewahrungsfrist auf 60 Tage setzt
-- **THEN** werden im Modus "minimal local" erst synced Sessions entfernt, die älter als 60 Tage sind
+- **WHEN** the user sets the retention period to 60 days
+- **THEN** in the mode "minimal local" only synced sessions older than 60 days are removed
 
-### Requirement: Sync-Status-Anzeige
+### Requirement: Sync status display
 
-Die App SHALL den Zeitpunkt und die Anzahl der Datensätze des letzten erfolgreichen Syncs dauerhaft anzeigen, sowie die Anzahl ausstehender Datensätze.
+The app SHALL permanently display the time and the number of records of the last successful sync, as well as the number of pending records.
 
-#### Scenario: Letzter Sync sichtbar
+#### Scenario: Last sync visible
 
-- **WHEN** der Nutzer den Sync-Bereich nach einem erfolgreichen Sync öffnet
-- **THEN** sieht er Zeitpunkt und Anzahl der zuletzt übertragenen Datensätze, auch nach einem App-Neustart
+- **WHEN** the user opens the sync section after a successful sync
+- **THEN** they see the time and number of the last transferred records, also after an app restart
