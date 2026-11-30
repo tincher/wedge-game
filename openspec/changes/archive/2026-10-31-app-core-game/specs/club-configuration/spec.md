@@ -2,61 +2,61 @@
 
 ## Purpose
 
-Ermöglicht dem Nutzer, seine Schläger samt individueller Distanz-Ranges und zentrale Spieleinstellungen (Anzeige-Einheit, Fehlschlag-Schwelle) dauerhaft lokal auf dem Gerät zu verwalten.
+Enables the user to manage their clubs including individual distance ranges and the central game settings (display unit, miss threshold) permanently and locally on the device.
 
 ## ADDED Requirements
 
-### Requirement: Schläger anlegen
+### Requirement: Create club
 
-Die App SHALL das Anlegen eines Schlägers mit Name und Distanz-Range (Mindest- und Maximaldistanz in der aktiven Anzeige-Einheit) ermöglichen. Die Range MUSS validiert werden: beide Werte größer als 0 und Mindestdistanz kleiner als Maximaldistanz.
+The app SHALL enable creating a club with name and distance range (minimum and maximum distance in the active display unit). The range MUST be validated: both values greater than 0 and minimum distance less than maximum distance.
 
-#### Scenario: Erfolgreiches Anlegen
+#### Scenario: Successful creation
 
-- **WHEN** der Nutzer einen Schläger mit Name "SW", Mindestdistanz 60 und Maximaldistanz 110 anlegt
-- **THEN** erscheint der Schläger in der Schlägerliste und steht im Spielflow zur Auswahl
+- **WHEN** the user creates a club with name "SW", minimum distance 60 and maximum distance 110
+- **THEN** the club appears in the club list and is available for selection in the game flow
 
-#### Scenario: Ungültige Range wird abgewiesen
+#### Scenario: Invalid range is rejected
 
-- **WHEN** der Nutzer eine Range eingibt, bei der die Mindestdistanz größer oder gleich der Maximaldistanz ist
-- **THEN** zeigt die App eine Fehlermeldung und speichert den Schläger nicht
+- **WHEN** the user enters a range where the minimum distance is greater than or equal to the maximum distance
+- **THEN** the app shows an error message and does not save the club
 
-### Requirement: Schläger bearbeiten und löschen
+### Requirement: Edit and delete club
 
-Die App SHALL das Bearbeiten von Name und Range eines Schlägers sowie das Löschen eines Schlägers ermöglichen. Bereits aufgezeichnete Sessions und Schläge eines gelöschten Schlägers MUST erhalten bleiben.
+The app SHALL enable editing the name and range of a club as well as deleting a club. Already recorded sessions and shots of a deleted club MUST be preserved.
 
-#### Scenario: Range nachträglich anpassen
+#### Scenario: Adjust range afterwards
 
-- **WHEN** der Nutzer die Maximaldistanz eines vorhandenen Schlägers ändert und speichert
-- **THEN** verwendet der nächste Session-Start die neue Range
+- **WHEN** the user changes the maximum distance of an existing club and saves
+- **THEN** the next session start uses the new range
 
-#### Scenario: Schläger mit Historie löschen
+#### Scenario: Delete club with history
 
-- **WHEN** der Nutzer einen Schläger löscht, zu dem bereits Schläge aufgezeichnet wurden
-- **THEN** verschwindet der Schläger aus der Auswahl, die aufgezeichneten Schläge bleiben unverändert gespeichert
+- **WHEN** the user deletes a club for which shots have already been recorded
+- **THEN** the club disappears from the selection, the recorded shots remain stored unchanged
 
-### Requirement: Anzeige-Einheit umschalten
+### Requirement: Switch display unit
 
-Die App SHALL eine umschaltbare Anzeige-Einheit (Yards oder Meter, Default Yards) bereitstellen. Gespeicherte Werte MUST in ihrer Eingabeeinheit unverändert bleiben; die Umrechnung (1 Yard = 0,9144 m) erfolgt nur zur Anzeige, gerundet auf ganze Zahlen.
+The app SHALL provide a switchable display unit (yards or meters, default yards). Stored values MUST remain unchanged in their input unit; the conversion (1 yard = 0,9144 m) happens only for display, rounded to whole numbers.
 
-#### Scenario: Wechsel von Yards auf Meter
+#### Scenario: Switch from yards to meters
 
-- **WHEN** die Anzeige-Einheit von Yards auf Meter umgeschaltet wird
-- **THEN** zeigt die App alle Distanzangaben umgerechnet in Metern an, ohne die gespeicherten Werte zu verändern
+- **WHEN** the display unit is switched from yards to meters
+- **THEN** the app shows all distance values converted to meters without changing the stored values
 
-### Requirement: Fehlschlag-Schwelle konfigurieren
+### Requirement: Configure miss threshold
 
-Die App SHALL eine feste (nicht relative) Fehlschlag-Schwelle in der aktiven Anzeige-Einheit konfigurierbar machen (Default 5 m). Die Schwelle dient der Statistik-Auswertung und später der Fehlschlag-Definition im Training.
+The app SHALL make a fixed (not relative) miss threshold in the active display unit configurable (default 5 m). The threshold serves the statistics evaluation and later the miss definition in training.
 
-#### Scenario: Schwelle ändern
+#### Scenario: Change threshold
 
-- **WHEN** der Nutzer die Fehlschlag-Schwelle auf einen neuen Wert setzt
-- **THEN** verwendet die Session-Statistik ab sofort die neue Schwelle
+- **WHEN** the user sets the miss threshold to a new value
+- **THEN** the session statistics use the new threshold from then on
 
-### Requirement: Lokale Persistenz der Konfiguration
+### Requirement: Local persistence of the configuration
 
-Schläger und Einstellungen MUST lokal und dauerhaft auf dem Gerät gespeichert werden, ohne Netzwerkverbindung.
+Clubs and settings MUST be stored locally and permanently on the device, without a network connection.
 
-#### Scenario: Konfiguration überlebt App-Neustart
+#### Scenario: Configuration survives app restart
 
-- **WHEN** die App nach dem Anlegen von Schlägern und dem Ändern von Einstellungen vollständig geschlossen und offline wieder geöffnet wird
-- **THEN** sind alle Schläger und Einstellungen unverändert verfügbar
+- **WHEN** the app is fully closed after creating clubs and changing settings and reopened offline
+- **THEN** all clubs and settings are available unchanged
