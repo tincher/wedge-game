@@ -28,10 +28,10 @@ opt-in real-model spec still green; `'self'` alone breaks voice input.
 stored or synced text still cannot become script; the render-boundary escaping
 remains the primary defence.
 
-A unit test that runs with `npm test` SHALL read `app/index.html` and fail when
-either eval source disappears from `script-src` (or when
-`'unsafe-inline'`/remote sources appear there), so the regression is caught
-without the slow real-model run.
+A unit test that runs with `npm test` (`app/src/csp.test.js`) SHALL read
+`app/index.html` and fail when either eval source disappears from `script-src`
+(or when `'unsafe-inline'`/remote sources appear there), so the regression is
+caught without the slow real-model run.
 
 #### Scenario: Inline handler is blocked
 
