@@ -2,40 +2,40 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Build-Smoke prüft den Stempel im gebauten Bundle
+### Requirement: Build smoke checks the stamp in the built bundle
 
-Da `docker-build-stamp-guard` nur Build-Konfiguration ändert (kein neues browser-sichtbares Verhalten), erfolgt die Abdeckung als CI-/Smoke-Schritt statt als neue Playwright-Spec.
+Since `docker-build-stamp-guard` only changes build configuration (no new browser-visible behaviour), coverage happens as a CI/smoke step instead of a new Playwright spec.
 
-Der dokumentierte Smoke-Check SHALL beweisen, dass `WEDGE_BUILD_STAMP` im gebauten Bundle ankommt: Build mit gesetztem Stempel, danach Grep nach dem Stempel in `app/dist/assets/*.js`; zusätzlich ein Build ohne Env-Wert, dessen Stempel dem kurzen Git-HEAD entspricht. Zusätzlich SHALL derselbe Smoke-Check die Build-Ablehnung ohne Stempel prüfen, indem `scripts/check-build-stamp.sh` (die vom Dockerfile aufgerufene Guard-Logik, kein Duplikat der Meldung) direkt mit POSIX `sh` ausgeführt wird: ohne Stempel Exit 1 mit der Meldung, mit Stempel Exit 0, mit leerem Stempel und `WEDGE_ALLOW_UNSTAMPED=1` Exit 0 mit Warnung. Wo Docker verfügbar ist, MUST ein `docker compose build` ohne `WEDGE_BUILD_STAMP` ebenfalls scheitern; in Umgebungen ohne Docker ersetzt der direkte Guard-Lauf diesen Nachweis.
+The documented smoke check SHALL prove that `WEDGE_BUILD_STAMP` arrives in the built bundle: build with a set stamp, then grep for the stamp in `app/dist/assets/*.js`; additionally a build without an env value whose stamp matches the short git HEAD. In addition, the same smoke check SHALL check the build rejection without a stamp by running `scripts/check-build-stamp.sh` (the guard logic called by the Dockerfile, not a duplicate of the message) directly with POSIX `sh`: without a stamp exit 1 with the message, with a stamp exit 0, with an empty stamp and `WEDGE_ALLOW_UNSTAMPED=1` exit 0 with warning. Where Docker is available, a `docker compose build` without `WEDGE_BUILD_STAMP` MUST also fail; in environments without Docker the direct guard run replaces this proof.
 
-Die bestehende Playwright-Spec `app/e2e/settings-build-stamp.spec.js` (nutzt `app/e2e/helpers/settings.js`, Viewport 390×844) deckt unverändert die Anzeige im Footer und die einmalige Konsolenzeile ab; die Voice-Mocks aus `app/e2e/helpers/voiceMocks.js` bleiben unberührt. Es wird keine neue Playwright-Spec benötigt, weil kein Browser-Verhalten hinzukommt.
+The existing Playwright spec `app/e2e/settings-build-stamp.spec.js` (uses `app/e2e/helpers/settings.js`, viewport 390×844) covers the display in the footer and the one-time console line unchanged; the voice mocks from `app/e2e/helpers/voiceMocks.js` remain untouched. No new Playwright spec is needed, because no browser behaviour is added.
 
-#### Scenario: Build-Stempel landet im Bundle
+#### Scenario: Build stamp lands in the bundle
 
-- **WHEN** `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z" npm run build` ausgeführt und `app/dist/assets/*.js` nach `deadbeef` durchsucht wird
-- **THEN** ist der Stempel im Bundle vorhanden
+- **WHEN** `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z" npm run build` is executed and `app/dist/assets/*.js` is searched for `deadbeef`
+- **THEN** the stamp is present in the bundle
 
-#### Scenario: Build ohne Env-Wert stempelt den Checkout
+#### Scenario: Build without env value stamps the checkout
 
-- **WHEN** `npm run build` ohne `WEDGE_BUILD_STAMP` ausgeführt wird
-- **THEN** enthält das Bundle den kurzen HEAD des aktuellen Checkouts (`git rev-parse --short HEAD`)
+- **WHEN** `npm run build` is executed without `WEDGE_BUILD_STAMP`
+- **THEN** the bundle contains the short HEAD of the current checkout (`git rev-parse --short HEAD`)
 
-#### Scenario: Guard lehnt einen Build ohne Stempel ab
+#### Scenario: Guard rejects a build without a stamp
 
-- **WHEN** `sh scripts/check-build-stamp.sh` ohne `WEDGE_BUILD_STAMP` und ohne `WEDGE_ALLOW_UNSTAMPED=1` ausgeführt wird
-- **THEN** endet der Lauf mit Exit 1, und die Meldung nennt `sh scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED=1` sowie „Build: unknown“ und die nicht mehr unterscheidbaren veralteten precaches
+- **WHEN** `sh scripts/check-build-stamp.sh` is executed without `WEDGE_BUILD_STAMP` and without `WEDGE_ALLOW_UNSTAMPED=1`
+- **THEN** the run ends with exit 1, and the message names `sh scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED=1` as well as „Build: unknown“ and the stale precaches that can no longer be distinguished
 
-#### Scenario: Guard akzeptiert einen gestempelten Build
+#### Scenario: Guard accepts a stamped build
 
-- **WHEN** `WEDGE_BUILD_STAMP="e1c4be2 2026-11-28T00:00:00Z" sh scripts/check-build-stamp.sh` ausgeführt wird
-- **THEN** endet der Lauf mit Exit 0 ohne Warnung
+- **WHEN** `WEDGE_BUILD_STAMP="e1c4be2 2026-11-28T00:00:00Z" sh scripts/check-build-stamp.sh` is executed
+- **THEN** the run ends with exit 0 without warning
 
-#### Scenario: Guard erlaubt den bewusst ungestempelten Build
+#### Scenario: Guard allows the deliberately unstamped build
 
-- **WHEN** `WEDGE_BUILD_STAMP="" WEDGE_ALLOW_UNSTAMPED=1 sh scripts/check-build-stamp.sh` ausgeführt wird
-- **THEN** endet der Lauf mit Exit 0 und einer Warnung, dass der Footer „Build: unknown“ zeigt
+- **WHEN** `WEDGE_BUILD_STAMP="" WEDGE_ALLOW_UNSTAMPED=1 sh scripts/check-build-stamp.sh` is executed
+- **THEN** the run ends with exit 0 and a warning that the footer shows „Build: unknown“
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures, 79 passed/3 skipped), inklusive `settings-build-stamp.spec.js`, ohne dass eine Spec angepasst werden musste
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures, 79 passed/3 skipped), including `settings-build-stamp.spec.js`, without any spec having needed adjustment
