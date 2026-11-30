@@ -2,205 +2,205 @@
 
 ## Purpose
 
-Jeder Screen der App ist über eine lesbare URL adressierbar; der Browser-Verlauf wird zum Navigationsmodell, sodass Back/Forward, Deep-Links und Reloads – auch offline – den richtigen Screen samt Session-Zustand wiederherstellen.
+Every screen of the app is addressable via a readable URL; the browser history becomes the navigation model, so that back/forward, deep links and reloads – even offline – restore the right screen including session state.
 
 ## Requirements
 
-### Requirement: Einheitliche Kopfzeile mit einzeiligem Titel
+### Requirement: Uniform header with a single-line title
 
-Jede Ansicht SHALL eine Kopfzeile mit einzeiligem Titel führen; bei normaler Textgröße ist sie 57 px (±1 px) hoch. Unterseiten (Sessions, Session-Zusammenfassung, Einstellungen, Einstellungs-Unterseiten) nutzen den gemeinsamen Kopf mit einem 44×44-px-Chevron links und einem zentrierten Titel. Das Setup ist die Wurzel und führt im Kopf **ausschließlich den Titel** „Neue Session“; „Sessions“ und „Einstellungen“ sind sekundäre Fußaktionen unter der primären Aktion (je ≥44 px hoch), nicht Teil des Kopfs. Der Titel MUST bei jeder Breite ab 320 px und bei 200 % Textgröße ohne Überlappung mit dem Zurück-Chevron und ohne horizontales Scrollen rendern, einzeilig bleiben und darf nicht auf eine unlesbare Breite schrumpfen. Auf Unterseiten SHALL der Titel die 44×44-px-Zurück-Spalte bei jeder Textgröße respektieren: bei 390 px Breite und 200 % Textgröße (Wurzel 32 px) darf der Titel den Chevron nicht überlappen; die Kopfzeile darf dabei auf Inhaltshöhe wachsen. Passt ein Titel in die reservierte Mitte (z. B. „Deine Sessions“ bei 390 px und 200 % Textgröße), MUST er vollständig sichtbar sein; reicht der Platz physisch nicht, endet er einzeilig mit Ellipse statt unter dem Chevron zu verschwinden. Die laufende Session führt statt eines Titels die Metazeile, die Trefferzahl und die Aktion „Beenden“.
+Every view SHALL carry a header with a single-line title; at normal text size it is 57 px (±1 px) high. Subpages (sessions, session summary, settings, settings subpages) use the shared header with a 44×44-px chevron on the left and a centered title. The setup is the root and carries **exclusively the title** „Neue Session“ in the header; „Sessions“ and „Einstellungen“ are secondary footer actions below the primary action (each ≥44 px high), not part of the header. At every width from 320 px and at 200 % text size, the title MUST render without overlapping the back chevron and without horizontal scrolling, stay single-line and must not shrink to an unreadable width. On subpages, the title SHALL respect the 44×44-px back column at every text size: at 390 px width and 200 % text size (root 32 px) the title must not overlap the chevron; the header may grow to content height in doing so. If a title fits into the reserved center (e.g. „Deine Sessions“ at 390 px and 200 % text size), it MUST be fully visible; if the space is physically insufficient, it ends single-line with an ellipsis instead of disappearing under the chevron. Instead of a title, the running session carries the meta line, the hit count and the action „Beenden“.
 
-#### Scenario: Setup-Kopf bei 390 px
+#### Scenario: Setup header at 390 px
 
-- **WHEN** der Test das Setup bei 390×844 öffnet
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel „Neue Session“ steht einzeilig und vollständig sichtbar im Kopf, und der Kopf enthält keine Aktionsbuttons
+- **WHEN** the test opens the setup at 390×844
+- **THEN** the header is 57 px (±1 px) high, the title „Neue Session“ stands single-line and fully visible in the header, and the header contains no action buttons
 
-#### Scenario: Setup-Kopf bleibt bei 320 px einzeilig
+#### Scenario: Setup header stays single-line at 320 px
 
-- **WHEN** der Test das Setup bei 320×700 öffnet
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel „Neue Session“ ist vollständig lesbar und einzeilig, und die Seite hat keinen horizontalen Überlauf
+- **WHEN** the test opens the setup at 320×700
+- **THEN** the header is 57 px (±1 px) high, the title „Neue Session“ is fully readable and single-line, and the page has no horizontal overflow
 
-#### Scenario: Setup-Kopf bei 200 % Textgröße
+#### Scenario: Setup header at 200 % text size
 
-- **WHEN** der Test das Setup bei 390 px Breite mit 32 px Wurzel-Schriftgröße öffnet
-- **THEN** bleibt der Titel vollständig lesbar (kein 8-px-Sliver), die Kopfzeile wächst höchstens auf die Höhe ihres Inhalts, und es entsteht kein horizontaler Überlauf
+- **WHEN** the test opens the setup at 390 px width with a 32 px root font size
+- **THEN** the title stays fully readable (no 8-px sliver), the header grows at most to the height of its content, and no horizontal overflow arises
 
-#### Scenario: Navigation liegt im Fuß
+#### Scenario: Navigation lies in the footer
 
-- **WHEN** der Test das Setup öffnet
-- **THEN** sind „Sessions“ (`#open-sessions`) und „Einstellungen“ (`#open-config`) unterhalb der primären Aktion sichtbar, jeweils mindestens 44 px hoch, und lösen die Navigation aus
+- **WHEN** the test opens the setup
+- **THEN** „Sessions“ (`#open-sessions`) and „Einstellungen“ (`#open-config`) are visible below the primary action, each at least 44 px high, and trigger the navigation
 
-#### Scenario: Unterseiten bleiben einzeilig
+#### Scenario: Subpages stay single-line
 
-- **WHEN** der Test Sessions, eine Zusammenfassung und die Einstellungen bei 390×844 öffnet
-- **THEN** sind alle Kopfzeilen 57 px (±1 px) hoch, ihre Titel einzeilig und die Chevron-Spalten unverändert
+- **WHEN** the test opens sessions, a summary and the settings at 390×844
+- **THEN** all headers are 57 px (±1 px) high, their titles single-line and the chevron columns unchanged
 
-#### Scenario: Unterseiten-Kopf bei 200 % Textgröße
+#### Scenario: Subpage header at 200 % text size
 
-- **WHEN** der Test die Sessions-Übersicht bei 390 px Breite und 32 px Wurzel-Schriftgröße öffnet
-- **THEN** überlappt der Titel „Deine Sessions“ den 44×44-px-Zurück-Chevron nicht, ist vollständig sichtbar, bleibt einzeilig, und die Seite hat keinen horizontalen Überlauf
+- **WHEN** the test opens the sessions overview at 390 px width and 32 px root font size
+- **THEN** the title „Deine Sessions“ does not overlap the 44×44-px back chevron, is fully visible, stays single-line, and the page has no horizontal overflow
 
-### Requirement: Jeder Screen ist über eine lesbare URL adressierbar
+### Requirement: Every screen is addressable via a readable URL
 
-Die App SHALL ihren sichtbaren Screen aus dem URL-Fragment ableiten und bei jedem Screen-Wechsel das Fragment aktualisieren. Das Schema ist:
+The app SHALL derive its visible screen from the URL fragment and update the fragment on every screen change. The scheme is:
 
 | Screen | Route |
 | --- | --- |
-| Setup / Onboarding | `/` (kein Fragment) |
-| Laufende Session | `#/session/<sessionId>` |
-| Session-Zusammenfassung | `#/statistik/<sessionId>` |
-| Sessions-Liste | `#/sessions` |
-| Einstellungen (Index) | `#/einstellungen` |
-| Schläger | `#/einstellungen/schlaeger` |
-| Einheit und Schwelle | `#/einstellungen/einheit` |
-| Spracheingabe | `#/einstellungen/sprache` |
-| Daten | `#/einstellungen/daten` |
+| Setup / Onboarding | `/` (no fragment) |
+| Running session | `#/session/<sessionId>` |
+| Session summary | `#/statistik/<sessionId>` |
+| Sessions list | `#/sessions` |
+| Settings (index) | `#/einstellungen` |
+| Clubs | `#/einstellungen/schlaeger` |
+| Unit and threshold | `#/einstellungen/einheit` |
+| Voice input | `#/einstellungen/sprache` |
+| Data | `#/einstellungen/daten` |
 | Sync | `#/einstellungen/sync` |
 
-Geroutet wird über das Fragment (Hash), damit die App-Shell unter `/` precacht bleibt und Deep-Links offline ohne Server-Rewrite funktionieren. Unbekannte Fragmente SHALL kanonisch auf `/` ersetzt werden, ohne einen zusätzlichen History-Eintrag zu erzeugen.
+Routing happens via the fragment (hash), so that the app shell stays precached under `/` and deep links work offline without a server rewrite. Unknown fragments SHALL be canonically replaced by `/`, without creating an additional history entry.
 
-#### Scenario: Setup bleibt die Start-URL
+#### Scenario: Setup stays the start URL
 
-- **WHEN** die App ohne Fragment geöffnet wird
-- **THEN** zeigt sie das Setup und die URL bleibt `/` (kein `#/`)
+- **WHEN** the app is opened without a fragment
+- **THEN** it shows the setup and the URL stays `/` (no `#/`)
 
-#### Scenario: Einstellungen erhalten eine URL
+#### Scenario: Settings receive a URL
 
-- **WHEN** der Test in der App auf „Einstellungen“ tippt
-- **THEN** lautet das Fragment `#/einstellungen` und die URL ändert sich sichtbar, ohne die Seite neu zu laden
+- **WHEN** the test taps „Einstellungen“ in the app
+- **THEN** the fragment reads `#/einstellungen` and the URL changes visibly, without reloading the page
 
-#### Scenario: Einstellungs-Unterseite erhält eine URL
+#### Scenario: Settings subpage receives a URL
 
-- **WHEN** der Test im Einstellungs-Index die Gruppe „Schläger“, „Einheit und Schwelle“, „Spracheingabe“, „Daten“ oder „Sync“ öffnet
-- **THEN** lautet das Fragment `#/einstellungen/<slug>` mit `schlaeger`, `einheit`, `sprache`, `daten` bzw. `sync`
+- **WHEN** the test opens the group „Schläger“, „Einheit und Schwelle“, „Spracheingabe“, „Daten“ or „Sync“ in the settings index
+- **THEN** the fragment reads `#/einstellungen/<slug>` with `schlaeger`, `einheit`, `sprache`, `daten` or `sync`
 
-#### Scenario: Sessions und Statistik erhalten eine URL
+#### Scenario: Sessions and statistics receive a URL
 
-- **WHEN** der Test die Sessions-Liste öffnet bzw. eine Session startet oder beendet
-- **THEN** lautet das Fragment `#/sessions`, `#/session/<sessionId>` bzw. `#/statistik/<sessionId>`
+- **WHEN** the test opens the sessions list or starts or ends a session
+- **THEN** the fragment reads `#/sessions`, `#/session/<sessionId>` or `#/statistik/<sessionId>`
 
-#### Scenario: Unbekannte Route fällt auf Setup zurück
+#### Scenario: Unknown route falls back to setup
 
-- **WHEN** die App mit einem unbekannten Fragment (z. B. `#/gibt-es-nicht`) geöffnet wird
-- **THEN** zeigt sie das Setup, und das Fragment wird per Replace auf `/` gesetzt (kein zusätzlicher Eintrag)
+- **WHEN** the app is opened with an unknown fragment (e.g. `#/gibt-es-nicht`)
+- **THEN** it shows the setup, and the fragment is set to `/` via replace (no additional entry)
 
-### Requirement: Browser Back und Forward stellen Screens wieder her
+### Requirement: Browser back and forward restore screens
 
-Ein Screen-Wechsel SHALL genau einen History-Eintrag anlegen. Browser Back SHALL den vorherigen Screen samt URL wiederherstellen, Forward den nächsten. Back auf dem ersten Screen der App SHALL die App verlassen (kein History-Trap); die App darf keinen künstlichen Eintrag vor dem Einstieg anlegen.
+A screen change SHALL create exactly one history entry. Browser back SHALL restore the previous screen including URL, forward the next. Back on the app's first screen SHALL leave the app (no history trap); the app may not create an artificial entry before the entry point.
 
-#### Scenario: Back von den Einstellungen
+#### Scenario: Back from the settings
 
-- **WHEN** der Test vom Setup die Einstellungen öffnet und die Browser-Zurück-Taste drückt
-- **THEN** ist wieder das Setup sichtbar und das Fragment ist leer
+- **WHEN** the test opens the settings from the setup and presses the browser back button
+- **THEN** the setup is visible again and the fragment is empty
 
-#### Scenario: Back von der Sessions-Liste
+#### Scenario: Back from the sessions list
 
-- **WHEN** der Test vom Setup die Sessions-Liste öffnet und die Browser-Zurück-Taste drückt
-- **THEN** ist wieder das Setup sichtbar
+- **WHEN** the test opens the sessions list from the setup and presses the browser back button
+- **THEN** the setup is visible again
 
-#### Scenario: Forward stellt den Screen wieder her
+#### Scenario: Forward restores the screen
 
-- **WHEN** der Test nach einem Back die Browser-Vorwärts-Taste drückt
-- **THEN** ist wieder der zuvor verlassene Screen samt Fragment sichtbar
+- **WHEN** the test presses the browser forward button after a back
+- **THEN** the previously left screen including fragment is visible again
 
-#### Scenario: Back auf dem ersten Screen verlässt die App
+#### Scenario: Back on the first screen leaves the app
 
-- **WHEN** die App auf ihrem ersten Screen (`/`) geöffnet ist und der Browser Back ausführt
-- **THEN** bleibt kein zusätzlicher App-Eintrag übrig; der Browser geht zum Dokument vor dem App-Einstieg bzw. verlässt die App
+- **WHEN** the app is open on its first screen (`/`) and the browser executes back
+- **THEN** no additional app entry remains; the browser goes to the document before the app entry or leaves the app
 
-#### Scenario: Einstellungs-Unterseite liegt im Verlauf
+#### Scenario: Settings subpage lies in the history
 
-- **WHEN** der Test vom Index die Unterseite „Einheit und Schwelle“ öffnet, Back drückt und erneut Back drückt
-- **THEN** landet er zuerst auf `#/einstellungen` (Index) und danach auf `/` (Setup)
+- **WHEN** the test opens the subpage „Einheit und Schwelle“ from the index, presses back and presses back again
+- **THEN** it lands first on `#/einstellungen` (index) and then on `/` (setup)
 
-### Requirement: Reload und Deep-Link stellen den Screen wieder her, auch offline
+### Requirement: Reload and deep link restore the screen, even offline
 
-Die App SHALL beim Start die Route aus der URL anwenden, statt immer das Setup zu rendern. Deep-Links auf Einstellungen, Unterseiten und die Sessions-Liste SHALL ohne Netzwerk aus IndexedDB bzw. dem sessionStorage-Entwurf wiederhergestellt werden. Statistik- und Session-Routen SHALL ihre Session-ID aus der URL laden; eine beendete Session wird auf ihre Zusammenfassung umgeleitet, eine offene Session wird mit ihren Schlägen fortgesetzt.
+The app SHALL apply the route from the URL at startup, instead of always rendering the setup. Deep links to settings, subpages and the sessions list SHALL be restored from IndexedDB or the sessionStorage draft without a network. Statistics and session routes SHALL load their session ID from the URL; an ended session is redirected to its summary, an open session is continued with its shots.
 
-#### Scenario: Reload einer Einstellungs-Unterseite
+#### Scenario: Reload of a settings subpage
 
-- **WHEN** der Test `#/einstellungen/sync` direkt öffnet und die Seite neu lädt
-- **THEN** ist weiterhin die Sync-Unterseite sichtbar und das Fragment unverändert
+- **WHEN** the test opens `#/einstellungen/sync` directly and reloads the page
+- **THEN** the sync subpage is still visible and the fragment unchanged
 
-#### Scenario: Deep-Link offline
+#### Scenario: Deep link offline
 
-- **WHEN** der Service Worker aktiv ist, der Test offline geht und `/#/sessions` neu lädt
-- **THEN** ist die Sessions-Liste aus dem Precache sichtbar (kein Netzwerkzugriff)
+- **WHEN** the service worker is active, the test goes offline and reloads `/#/sessions`
+- **THEN** the sessions list is visible from the precache (no network access)
 
-#### Scenario: Statistik-Reload lädt aus IndexedDB
+#### Scenario: Statistics reload loads from IndexedDB
 
-- **WHEN** der Test eine Session beendet (URL `#/statistik/<id>`) und die Seite neu lädt
-- **THEN** zeigt die Statistik dieselbe Session mit denselben Schlägen
+- **WHEN** the test ends a session (URL `#/statistik/<id>`) and reloads the page
+- **THEN** the statistics shows the same session with the same shots
 
-#### Scenario: Laufende Session überlebt einen Reload
+#### Scenario: A running session survives a reload
 
-- **WHEN** der Test mitten in einer Session `#/session/<id>` neu lädt
-- **THEN** ist die Session-Ansicht mit dem Numpad sichtbar, die Session ist weiterhin offen und die bisherigen Schläge bleiben erhalten
+- **WHEN** the test reloads `#/session/<id>` in the middle of a session
+- **THEN** the session view with the numpad is visible, the session is still open and the previous shots are retained
 
-#### Scenario: Beendete Session leitet auf die Statistik um
+#### Scenario: An ended session redirects to the statistics
 
-- **WHEN** der Test `#/session/<id>` einer bereits beendeten Session öffnet
-- **THEN** zeigt die App `#/statistik/<id>` mit der Zusammenfassung statt einer toten Session-Ansicht
+- **WHEN** the test opens `#/session/<id>` of an already ended session
+- **THEN** the app shows `#/statistik/<id>` with the summary instead of a dead session view
 
-### Requirement: In-App-Zurück nutzt den Verlauf ohne Doppel-Einträge
+### Requirement: In-app back uses the history without double entries
 
-Die In-App-Zurück-Affordances (`#config-back` in den Einstellungen, `#back-to-setup` in der Sessions-Liste, `#stats-back` in der Session-Zusammenfassung) SHALL einen vorhandenen internen Verlaufseintrag zurückgehen, statt einen neuen anzulegen. Bei einem Deep-Link ohne internen Vorgänger SHALL das aktuelle Ziel sinnvoll ersetzt werden (Einstellungs-Unterseite → Index, Einstellungs-Index → Ursprung Setup, Statistik oder Sessions, Sessions → Setup, Zusammenfassung → Setup), sodass Back die App anschließend verlässt. In-Place-Renders (Sync-Status, Countdown, Autosave) dürfen keinen History-Eintrag erzeugen.
+The in-app back affordances (`#config-back` in the settings, `#back-to-setup` in the sessions list, `#stats-back` in the session summary) SHALL go back to an existing internal history entry instead of creating a new one. With a deep link without an internal predecessor, the current target SHALL be sensibly replaced (settings subpage → index, settings index → origin setup, statistics or sessions, sessions → setup, summary → setup), so that back subsequently leaves the app. In-place renders (sync status, countdown, autosave) may not create a history entry.
 
-#### Scenario: Zurück aus einer Unterseite
+#### Scenario: Back from a subpage
 
-- **WHEN** der Test vom Index „Spracheingabe“ öffnet und `#config-back` tippt
-- **THEN** ist der Index sichtbar, das Fragment ist `#/einstellungen`, und die History-Länge ist um genau einen Eintrag gegenüber dem Öffnen der Unterseite gewachsen (kein weiterer Eintrag durch Zurück)
+- **WHEN** the test opens „Spracheingabe“ from the index and taps `#config-back`
+- **THEN** the index is visible, the fragment is `#/einstellungen`, and the history length has grown by exactly one entry compared to opening the subpage (no further entry through back)
 
-#### Scenario: Zurück aus dem Index zum Ursprung
+#### Scenario: Back from the index to the origin
 
-- **WHEN** der Test die Einstellungen aus der Statistik öffnet und im Index `#config-back` tippt
-- **THEN** ist wieder die Statistik sichtbar (Ursprung), nicht das Setup
+- **WHEN** the test opens the settings from the statistics and taps `#config-back` in the index
+- **THEN** the statistics is visible again (origin), not the setup
 
-#### Scenario: Zurück aus dem Index in die Sessions-Liste
+#### Scenario: Back from the index into the sessions list
 
-- **WHEN** der Test die Einstellungen aus der Sessions-Liste öffnet und im Index `#config-back` tippt
-- **THEN** ist wieder die Sessions-Liste sichtbar (Ursprung), nicht das Setup
+- **WHEN** the test opens the settings from the sessions list and taps `#config-back` in the index
+- **THEN** the sessions list is visible again (origin), not the setup
 
-#### Scenario: Zurück in die Sessions-Liste ohne neuen Eintrag
+#### Scenario: Back into the sessions list without a new entry
 
-- **WHEN** der Test aus der Sessions-Liste eine Session öffnet, die History-Länge liest und `#stats-back` tippt
-- **THEN** ist wieder die Sessions-Liste sichtbar und die History-Länge unverändert
+- **WHEN** the test opens a session from the sessions list, reads the history length and taps `#stats-back`
+- **THEN** the sessions list is visible again and the history length unchanged
 
-#### Scenario: Zurück aus der Zusammenfassung zum Setup
+#### Scenario: Back from the summary to the setup
 
-- **WHEN** der Test eine Session beendet und in der Zusammenfassung `#stats-back` tippt
-- **THEN** ist wieder das Setup sichtbar
+- **WHEN** the test ends a session and taps `#stats-back` in the summary
+- **THEN** the setup is visible again
 
-#### Scenario: Deep-Link-Zurück ersetzt statt zu stapeln
+#### Scenario: Deep-link back replaces instead of stacking
 
-- **WHEN** der Test `#/einstellungen/sync`, `#/sessions` oder `#/statistik/<id>` direkt öffnet und den jeweiligen Zurück-Chevron tippt
-- **THEN** ist der Einstellungs-Index, das Setup bzw. das Setup sichtbar und die History-Länge unverändert (Replace statt Push)
+- **WHEN** the test opens `#/einstellungen/sync`, `#/sessions` or `#/statistik/<id>` directly and taps the respective back chevron
+- **THEN** the settings index, the setup or the setup is visible and the history length unchanged (replace instead of push)
 
-#### Scenario: In-Place-Render erzeugt keinen Eintrag
+#### Scenario: In-place render creates no entry
 
-- **WHEN** der Test auf der Sync-Unterseite speichert oder einen Verbindungstest ausführt (Render ohne Screen-Wechsel)
-- **THEN** bleibt die History-Länge unverändert und das Fragment gleich
+- **WHEN** the test saves on the sync subpage or runs a connection test (render without screen change)
+- **THEN** the history length stays unchanged and the fragment the same
 
-#### Scenario: Entwurf überlebt Index und Unterseite
+#### Scenario: Draft survives index and subpage
 
-- **WHEN** der Test auf einer Unterseite tippt, zum Index zurückgeht und die Unterseite erneut öffnet
-- **THEN** ist der Entwurf weiterhin im Feld
+- **WHEN** the test taps on a subpage, goes back to the index and opens the subpage again
+- **THEN** the draft is still in the field
 
-#### Scenario: Verlassen der Einstellungen verwirft den Entwurf
+#### Scenario: Leaving the settings discards the draft
 
-- **WHEN** der Test die Einstellungen über `#config-back` oder Browser Back verlässt
-- **THEN** ist der sessionStorage-Spiegel geleert und ein erneutes Öffnen zeigt die gespeicherten Werte
+- **WHEN** the test leaves the settings via `#config-back` or browser back
+- **THEN** the sessionStorage mirror is cleared and opening again shows the stored values
 
-### Requirement: Keine visuellen Änderungen und keine neue Abhängigkeit
+### Requirement: No visual changes and no new dependency
 
-Das Routing SHALL ausschließlich URL, History und den bestehenden Zustandsfluss ändern. Markup, Styles, Server, Service Worker, Manifest und die Semantik von Sessions, Sync und Export bleiben unverändert. Es wird keine neue Laufzeit- oder Build-Abhängigkeit eingeführt.
+Routing SHALL change exclusively URL, history and the existing state flow. Markup, styles, server, service worker, manifest and the semantics of sessions, sync and export stay unchanged. No new runtime or build dependency is introduced.
 
-#### Scenario: Bundle ohne neue Abhängigkeit
+#### Scenario: Bundle without a new dependency
 
-- **WHEN** `cd app && npm run build` ausgeführt wird
-- **THEN** ist der Build erfolgreich, und `app/package.json` enthält keine neuen `dependencies`/`devDependencies` gegenüber dem Stand vor dem Change
+- **WHEN** `cd app && npm run build` is executed
+- **THEN** the build is successful, and `app/package.json` contains no new `dependencies`/`devDependencies` compared to the state before the change
 
-#### Scenario: Bestehende Flows unverändert
+#### Scenario: Existing flows unchanged
 
-- **WHEN** der Test eine Session startet, Schläge eingibt, beendet und die Statistik sowie die Schläger-Seite nutzt
-- **THEN** verhalten sich alle Screens wie zuvor; nur URL und History sind neu
+- **WHEN** the test starts a session, enters shots, ends it and uses the statistics as well as the clubs page
+- **THEN** all screens behave as before; only URL and history are new
