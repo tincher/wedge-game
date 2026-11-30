@@ -1,75 +1,75 @@
 # container-deployment Specification
 
 ## Purpose
-Stellt App und Server als reproduzierbares Zwei-Container-Deployment bereit: ein öffentlicher Hostname mit same-origin-API-Routing, persistente Datenhaltung und Konfiguration über Umgebungsvariablen – optional mit varlock abgesichert.
+Provides app and server as a reproducible two-container deployment: one public hostname with same-origin API routing, persistent data storage and configuration via environment variables – optionally secured with varlock.
 
 ## Requirements
 
-### Requirement: Deployment als Zwei-Container-Stack
+### Requirement: Deployment as a two-container stack
 
-Das Deployment SHALL aus zwei Containern bestehen: einem Static-Container, der den Produktions-Build der PWA ausliefert, und einem Server-Container mit der FastAPI-Anwendung. Ein einziger Compose-Befehl SHALL beide Container starten. Der Dev-Workflow (`npm run dev`, `uv run uvicorn`) bleibt davon unberührt.
+The deployment SHALL consist of two containers: a static container that serves the production build of the PWA, and a server container with the FastAPI application. A single compose command SHALL start both containers. The dev workflow (`npm run dev`, `uv run uvicorn`) remains unaffected by this.
 
-#### Scenario: Stack startet mit einem Befehl
+#### Scenario: Stack starts with one command
 
-- **WHEN** `docker compose up -d` im Repo-Root ausgeführt wird
-- **THEN** laufen beide Container, und die App ist über den konfigurierten Port im Browser erreichbar
+- **WHEN** `docker compose up -d` is executed in the repo root
+- **THEN** both containers run, and the app is reachable via the configured port in the browser
 
-### Requirement: Same-Origin-API-Routing
+### Requirement: Same-origin API routing
 
-Der Static-Container SHALL die PWA (inkl. Service Worker und Sprachmodelle) ausliefern und Anfragen unter `/api/*` an den Server-Container weiterleiten. App und API SHALL damit unter derselben Origin erreichbar sein; CORS-Konfiguration ist nicht erforderlich.
+The static container SHALL serve the PWA (incl. service worker and language models) and forward requests under `/api/*` to the server container. App and API SHALL thus be reachable under the same origin; CORS configuration is not required.
 
-#### Scenario: Health-Check über die App-Origin
+#### Scenario: Health check via the app origin
 
-- **WHEN** `GET /api/health` auf dem Port des Static-Containers aufgerufen wird
-- **THEN** antwortet der Server mit HTTP 200 und `{"status": "ok"}`, ohne dass eine zweite Origin oder ein CORS-Header nötig ist
+- **WHEN** `GET /api/health` is called on the port of the static container
+- **THEN** the server answers with HTTP 200 and `{"status": "ok"}`, without a second origin or a CORS header being needed
 
-#### Scenario: PWA-Auslieferung inklusive Offline-Assets
+#### Scenario: PWA delivery including offline assets
 
-- **WHEN** die App über den Static-Container geladen wird
-- **THEN** werden App-Shell, Service Worker und die geprecachten Sprachmodelle ausgeliefert, sodass die PWA offlinefähig bleibt
+- **WHEN** the app is loaded via the static container
+- **THEN** app shell, service worker and the precached language models are served, so that the PWA stays offline-capable
 
-### Requirement: Persistente Datenhaltung
+### Requirement: Persistent data storage
 
-Die SQLite-Datenbank SHALL in einem Docker-Volume liegen, auf das `WEDGE_DB_PATH` zeigt. Daten MUST Container-Neustarts und Container-Neuerstellung überstehen. Der Datenbankpfad bleibt über die Umgebungsvariable konfigurierbar.
+The SQLite database SHALL lie in a Docker volume that `WEDGE_DB_PATH` points to. Data MUST survive container restarts and container recreation. The database path remains configurable via the environment variable.
 
-#### Scenario: Daten überleben Container-Neuerstellung
+#### Scenario: Data survives container recreation
 
-- **WHEN** Daten in der Datenbank gespeichert werden und der Server-Container danach neu erstellt wird (`docker compose up -d --force-recreate`)
-- **THEN** sind die gespeicherten Daten weiterhin vorhanden
+- **WHEN** data is stored in the database and the server container is recreated afterwards (`docker compose up -d --force-recreate`)
+- **THEN** the stored data is still present
 
-### Requirement: Konfiguration über Umgebungsvariablen ohne Secrets im Image
+### Requirement: Configuration via environment variables without secrets in the image
 
-Der Stack SHALL über plain Umgebungsvariablen konfigurierbar sein (u. a. `WEDGE_DB_PATH`, `WEDGE_HOST`, `WEDGE_PORT`). Im Image und in den Compose-Dateien MUST keine geheimen Werte enthalten sein; Self-Hoster SHALL den Stack ohne varlock betreiben können.
+The stack SHALL be configurable via plain environment variables (among others `WEDGE_DB_PATH`, `WEDGE_HOST`, `WEDGE_PORT`). The image and the compose files MUST NOT contain secret values; self-hosters SHALL be able to operate the stack without varlock.
 
-#### Scenario: Self-Hosting ohne varlock
+#### Scenario: Self-hosting without varlock
 
-- **WHEN** ein Self-Hoster die Umgebungsvariablen über die Compose-Umgebung setzt und `docker compose up -d` ausführt
-- **THEN** startet der Stack ohne varlock-Installation und nutzt die gesetzten Werte
+- **WHEN** a self-hoster sets the environment variables via the compose environment and executes `docker compose up -d`
+- **THEN** the stack starts without a varlock installation and uses the set values
 
-#### Scenario: Kein Secret im Image
+#### Scenario: No secret in the image
 
-- **WHEN** die gebauten Images inspiziert werden (Layers, Historie, Dateisystem)
-- **THEN** ist kein aufgelöster Secret-Wert enthalten
+- **WHEN** the built images are inspected (layers, history, file system)
+- **THEN** no resolved secret value is contained
 
-### Requirement: Optionaler varlock-Modus
+### Requirement: Optional varlock mode
 
-Ein Compose-Override SHALL den Server-Container optional über `varlock run --` starten, sodass die Konfiguration beim Start gegen die `.env.schema` validiert und als sensitiv deklarierte Werte in Logs redigiert werden. Ohne Override SHALL der Stack im plain-env-Modus laufen. Das varlock-Binary wird aus einem versionierten offiziellen Image in das Server-Image kopiert; die App-Images enthalten kein varlock.
+A compose override SHALL optionally start the server container via `varlock run --`, so that the configuration is validated against the `.env.schema` at startup and values declared as sensitive are redacted in logs. Without the override, the stack SHALL run in plain-env mode. The varlock binary is copied from a versioned official image into the server image; the app images contain no varlock.
 
-#### Scenario: Varlock-Modus validiert beim Start
+#### Scenario: Varlock mode validates at startup
 
-- **WHEN** der Stack mit dem varlock-Override und einer ungültigen Konfiguration gestartet wird
-- **THEN** scheitert der Start des Server-Containers mit einer benannten Fehlermeldung, statt mit ungültigen Werten zu laufen
+- **WHEN** the stack is started with the varlock override and an invalid configuration
+- **THEN** the start of the server container fails with a named error message, instead of running with invalid values
 
-#### Scenario: Redaktion im Varlock-Modus
+#### Scenario: Redaction in varlock mode
 
-- **WHEN** der Server im varlock-Modus läuft und einen als sensitiv deklarierten Wert in seine Standardausgabe schreibt
-- **THEN** erscheint der Wert redigiert in den Container-Logs
+- **WHEN** the server runs in varlock mode and writes a value declared as sensitive to its standard output
+- **THEN** the value appears redacted in the container logs
 
-### Requirement: Cloudflare-ready ohne eigene TLS-Konfiguration
+### Requirement: Cloudflare-ready without own TLS configuration
 
-Der Stack SHALL genau einen öffentlichen HTTP-Port bereitstellen, hinter dem ein externer TLS-Terminierer (z. B. Cloudflare Tunnel) betrieben werden kann. Der Static-Container SHALL plain HTTP ausliefern und keine automatischen HTTPS-Weiterleitungen erzwingen, damit hinter einem TLS-Terminierer keine Redirect-Loops entstehen. Die TLS-/Tunnel-Konfiguration selbst ist nicht Teil dieses Changes.
+The stack SHALL provide exactly one public HTTP port, behind which an external TLS terminator (e.g. Cloudflare Tunnel) can be operated. The static container SHALL serve plain HTTP and enforce no automatic HTTPS redirects, so that no redirect loops arise behind a TLS terminator. The TLS/tunnel configuration itself is not part of this change.
 
-#### Scenario: Betrieb hinter einem TLS-Terminierer
+#### Scenario: Operation behind a TLS terminator
 
-- **WHEN** ein externer Proxy TLS terminiert und Anfragen per HTTP an den Static-Container weiterleitet
-- **THEN** wird die App ohne HTTPS-Weiterleitung des Containers ausgeliefert, und es entsteht kein Redirect-Loop
+- **WHEN** an external proxy terminates TLS and forwards requests via HTTP to the static container
+- **THEN** the app is served without the container's HTTPS redirect, and no redirect loop arises
