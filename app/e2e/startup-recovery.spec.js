@@ -18,14 +18,15 @@ import { openSettings, addClub, openSync, readSettings, readStore } from './help
 const SERVER_URL = 'https://sync.example.test'
 const SECRET = 's3cret'
 
-const STORAGE_CAUSE = 'Der Speicher der App ist nicht verfügbar.'
-const STORAGE_HINT = 'Schließe den Privatmodus oder gib Speicher frei und lade die App neu.'
-const QUOTA_CAUSE = 'Der Gerätespeicher ist voll.'
-const QUOTA_HINT = 'Gib Speicher frei und lade die App neu.'
-const BOOT_CAUSE = 'Die App wurde nicht rechtzeitig geladen. Prüfe deine Verbindung und lade neu.'
+// Error and diagnostic copy is English in the German UI (user rule).
+const STORAGE_CAUSE = "The app's storage is not available."
+const STORAGE_HINT = 'Leave private mode or free up storage, then reload the app.'
+const QUOTA_CAUSE = 'The device storage is full.'
+const QUOTA_HINT = 'Free up storage and reload the app.'
+const BOOT_CAUSE = 'The app did not load in time. Check your connection and reload.'
 const ESCALATED_CAUSE =
-  'Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.'
-const SYNC_MESSAGE = 'Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.'
+  'The app still did not load after reloading. Open it with an internet connection so it can cache itself, then reload.'
+const SYNC_MESSAGE = 'Sync refused: check server URL and secret. Data stays local.'
 const DANGER_RGB = 'rgb(220, 38, 38)'
 
 const SAFE_AREA_STYLE = ':root { --safe-bottom: 34px !important; }'

@@ -9,9 +9,9 @@ vi.mock('./ui/app.js', () => ({
   initApp,
 }))
 
-const UNKNOWN_CAUSE = 'Ein unerwarteter Fehler ist aufgetreten.'
-const STORAGE_CAUSE = 'Der Speicher der App ist nicht verfügbar.'
-const QUOTA_CAUSE = 'Der Gerätespeicher ist voll.'
+const UNKNOWN_CAUSE = 'An unexpected error occurred.'
+const STORAGE_CAUSE = "The app's storage is not available."
+const QUOTA_CAUSE = 'The device storage is full.'
 
 describe('main startup', () => {
   beforeEach(() => {
@@ -36,7 +36,7 @@ describe('main startup', () => {
         expect(classified.kind).toBe('storage')
         expect(classified.message).toBe(STORAGE_CAUSE)
         expect(classified.hint).toBe(
-          'Schließe den Privatmodus oder gib Speicher frei und lade die App neu.'
+          'Leave private mode or free up storage, then reload the app.'
         )
       } finally {
         globalThis.indexedDB = original
@@ -61,7 +61,7 @@ describe('main startup', () => {
       )
       expect(classified.kind).toBe('quota')
       expect(classified.message).toBe(QUOTA_CAUSE)
-      expect(classified.hint).toBe('Gib Speicher frei und lade die App neu.')
+      expect(classified.hint).toBe('Free up storage and reload the app.')
     })
 
     it('keeps every other error in the unexpected class', async () => {
@@ -70,7 +70,7 @@ describe('main startup', () => {
       const classified = classifyStartError(new Error('module exploded'))
       expect(classified.kind).toBe('unknown')
       expect(classified.message).toBe(UNKNOWN_CAUSE)
-      expect(classified.hint).toContain('Lade die App neu.')
+      expect(classified.hint).toContain('Reload the app.')
     })
 
     it('renders the start error copy in English after a language switch', async () => {
@@ -99,14 +99,14 @@ describe('main startup', () => {
     const section = app.querySelector('section.boot-error')
     expect(section).not.toBeNull()
     expect(section.querySelector('.boot-error-title').textContent).toContain(
-      'Die App konnte nicht gestartet werden.'
+      'The app could not be started.'
     )
-    // The primary line is German; the raw engine text is never the lead.
+    // The primary line is English (error copy); the raw engine text is never the lead.
     const message = section.querySelector('.boot-error-message')
     expect(message.textContent).toBe(UNKNOWN_CAUSE)
     expect(message.textContent).not.toContain(payload)
     expect(section.querySelector('.boot-error-hint').textContent).toContain(
-      'Lade die App neu.'
+      'Reload the app.'
     )
     expect(section.querySelector('button').textContent).toContain('Erneut laden')
 
@@ -134,7 +134,7 @@ describe('main startup', () => {
       const section = document.querySelector('section.boot-error')
       expect(section.querySelector('.boot-error-message').textContent).toBe(STORAGE_CAUSE)
       expect(section.querySelector('.boot-error-hint').textContent).toBe(
-        'Schließe den Privatmodus oder gib Speicher frei und lade die App neu.'
+        'Leave private mode or free up storage, then reload the app.'
       )
     } finally {
       globalThis.indexedDB = original
@@ -150,7 +150,7 @@ describe('main startup', () => {
     const section = document.querySelector('section.boot-error')
     expect(section.querySelector('.boot-error-message').textContent).toBe(QUOTA_CAUSE)
     expect(section.querySelector('.boot-error-hint').textContent).toBe(
-      'Gib Speicher frei und lade die App neu.'
+      'Free up storage and reload the app.'
     )
     expect(section.querySelector('.boot-error-details-text').textContent).toBe('voll')
   })

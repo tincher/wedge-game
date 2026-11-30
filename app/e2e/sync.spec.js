@@ -190,9 +190,9 @@ test('401 shows a message and leaves all data pending and visible', async ({ pag
   await endSession(page)
 
   await expect.poll(() => requests.length, { timeout: 10000 }).toBe(1)
-  await expect(page.locator('.error-banner')).toContainText('Sync abgelehnt')
-  await expect(page.locator('.error-banner')).toContainText('Secret')
-  await expect(page.locator('.error-banner')).toContainText('Daten bleiben lokal')
+  await expect(page.locator('.error-banner')).toContainText('Sync refused')
+  await expect(page.locator('.error-banner')).toContainText('secret')
+  await expect(page.locator('.error-banner')).toContainText('Data stays local')
   await expect(page.locator('.error-banner')).not.toContainText('401')
 
   const shots = await readStore(page, 'shots')
@@ -215,7 +215,7 @@ test('unreachable server leaves local data unchanged', async ({ page }) => {
   await enterShot(page, 77)
   await endSession(page)
 
-  await expect(page.locator('.error-banner')).toContainText('nicht erreichbar')
+  await expect(page.locator('.error-banner')).toContainText('unreachable')
   const shots = await readStore(page, 'shots')
   expect(shots).toHaveLength(1)
   expect(shots[0].syncStatus).toBe('pending')
@@ -241,7 +241,7 @@ test('connection test reports reachable and failure', async ({ page }) => {
 
   health = 'down'
   await page.click('#test-connection')
-  await expect(page.locator('#sync-test-result')).toContainText('nicht erreichbar')
+  await expect(page.locator('#sync-test-result')).toContainText('unreachable')
 })
 
 test('failed connection test keeps the typed URL and focus for a retry', async ({ page }) => {
@@ -269,7 +269,7 @@ test('failed connection test keeps the typed URL and focus for a retry', async (
     document.querySelector('#test-connection').click()
   })
 
-  await expect(page.locator('#sync-test-result')).toContainText('nicht erreichbar')
+  await expect(page.locator('#sync-test-result')).toContainText('unreachable')
   const failed = await page.evaluate(() => ({
     value: document.querySelector('#settings-server').value,
     sameNode: document.querySelector('#settings-server') === window.__serverInputNode,
@@ -328,7 +328,7 @@ test('the first connection test on a freshly opened settings view keeps the type
 
   // A real click (not a synthetic one from inside the page).
   await page.click('#test-connection')
-  await expect(page.locator('#sync-test-result')).toContainText('nicht erreichbar')
+  await expect(page.locator('#sync-test-result')).toContainText('unreachable')
 
   const after = await page.evaluate(() => ({
     value: document.querySelector('#settings-server').value,
@@ -365,7 +365,7 @@ test.describe('touch input', () => {
 
     // A finger tap moves the focus to the button like on a phone.
     await page.tap('#test-connection')
-    await expect(page.locator('#sync-test-result')).toContainText('nicht erreichbar')
+    await expect(page.locator('#sync-test-result')).toContainText('unreachable')
 
     const after = await page.evaluate(() => ({
       value: document.querySelector('#settings-server').value,

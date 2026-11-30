@@ -244,7 +244,7 @@ describe('unit threshold screen (autosave + validation gate)', () => {
     expect(onAutosaveSettings).not.toHaveBeenCalled()
     const error = el.querySelector('#settings-threshold-error')
     expect(error.classList.contains('hidden')).toBe(false)
-    expect(error.textContent).toContain('ganze Zahl')
+    expect(error.textContent).toContain('whole number')
     expect(input.getAttribute('aria-invalid')).toBe('true')
   })
 
@@ -816,7 +816,7 @@ describe('data screen CSV export', () => {
         throw new Error('notice not rendered yet')
       }
     })
-    expect(el.querySelector('#export-all-notice').textContent).toContain('Export fehlgeschlagen')
+    expect(el.querySelector('#export-all-notice').textContent).toContain('Export failed')
   })
 })
 
@@ -887,7 +887,7 @@ describe('data screen server CSV export', () => {
     })
     const notice = el.querySelector('#export-server-notice')
     expect(notice.classList.contains('error')).toBe(true)
-    expect(notice.textContent).toContain('Export fehlgeschlagen')
+    expect(notice.textContent).toContain('Export failed')
     expect(notice.textContent).toContain('nicht autorisiert')
     expect(el.querySelector('#export-server-csv').disabled).toBe(false)
   })

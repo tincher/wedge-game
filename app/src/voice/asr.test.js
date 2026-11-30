@@ -243,7 +243,7 @@ describe('asr (vosk)', () => {
     mockSuccessfulModelLoad(recognizer)
 
     await loadAsrModel(DEFAULT_MODEL)
-    await expect(transcribe({ foo: 'bar' }, 16000)).rejects.toThrow('Ungültige Audiodaten')
+    await expect(transcribe({ foo: 'bar' }, 16000)).rejects.toThrow('Invalid audio data')
   })
 
   it('rejects when the recognizer reports an error', async () => {

@@ -97,7 +97,7 @@ function renderStartError(container, error) {
   const details = document.createElement('details')
   details.className = 'boot-error-details'
   const summary = document.createElement('summary')
-  summary.textContent = t('errors.technicalDetails')
+  summary.textContent = t('common.technicalDetails')
   const rawText = document.createElement('p')
   rawText.className = 'boot-error-details-text'
   rawText.textContent = raw
@@ -107,7 +107,7 @@ function renderStartError(container, error) {
   const retry = document.createElement('button')
   retry.type = 'button'
   retry.className = 'btn btn-primary boot-error-retry'
-  retry.textContent = t('errors.reload')
+  retry.textContent = t('common.reload')
   retry.addEventListener('click', () => {
     window.location.reload()
   })

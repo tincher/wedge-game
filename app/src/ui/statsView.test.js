@@ -420,7 +420,7 @@ describe('statsView', () => {
 
     const error = el.querySelector('.shot-edit-error')
     expect(error.getAttribute('role')).toBe('alert')
-    expect(error.textContent).toBe('Bitte eine Distanz größer als 0 eingeben.')
+    expect(error.textContent).toBe('Enter a distance greater than 0.')
     expect(input.getAttribute('aria-invalid')).toBe('true')
     expect(el.querySelector('.shot-edit-row')).not.toBeNull()
     expect(onUpdateShot).not.toHaveBeenCalled()
@@ -428,7 +428,7 @@ describe('statsView', () => {
     input.value = '0'
     el.querySelector('[data-action="save"]').click()
     expect(onUpdateShot).not.toHaveBeenCalled()
-    expect(error.textContent).toBe('Bitte eine Distanz größer als 0 eingeben.')
+    expect(error.textContent).toBe('Enter a distance greater than 0.')
   })
 
   it('accepts a German decimal comma in the editor', () => {

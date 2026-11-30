@@ -186,34 +186,34 @@ describe('validateSetupValues', () => {
     const result = validateSetupValues({ ...base, rangeMaxRaw: '0' })
     expect(result.valid).toBe(false)
     expect(result.field).toBe('range-max')
-    expect(result.message).toContain('größer als 0')
+    expect(result.message).toContain('greater than 0')
   })
 
   it('rejects Min >= Max', () => {
     const result = validateSetupValues({ ...base, rangeMinRaw: '200', rangeMaxRaw: '150' })
     expect(result.valid).toBe(false)
     expect(result.field).toBe('range-max')
-    expect(result.message).toBe('Min muss kleiner als Max sein.')
+    expect(result.message).toBe('Min must be less than Max.')
   })
 
   it('rejects a non-integer range', () => {
     const result = validateSetupValues({ ...base, rangeMinRaw: '60.5' })
     expect(result.valid).toBe(false)
-    expect(result.message).toContain('ganze Zahl')
+    expect(result.message).toContain('whole number')
   })
 
   it('rejects a comma in the absolute tolerance instead of reinterpreting it', () => {
     const result = validateSetupValues({ ...base, toleranceRaw: '5,5' })
     expect(result.valid).toBe(false)
     expect(result.field).toBe('tolerance')
-    expect(result.message).toContain('ganze Zahl')
+    expect(result.message).toContain('whole number')
   })
 
   it('rejects more than 250 with voice input and names the limit', () => {
     const result = validateSetupValues({ ...base, rangeMaxRaw: '300', maxRange: 250, voiceEnabled: true })
     expect(result.valid).toBe(false)
     expect(result.message).toContain('250')
-    expect(result.message).toContain('Spracheingabe')
+    expect(result.message).toContain('voice input')
   })
 
   it('allows up to 999 without voice input', () => {
@@ -445,11 +445,11 @@ describe('renderSetupView card', () => {
     expect(alert).not.toHaveBeenCalled()
     expect(onStartSession).not.toHaveBeenCalled()
     expect(el.querySelector('#range-error').hidden).toBe(false)
-    expect(el.querySelector('#range-error').textContent).toBe('Min muss kleiner als Max sein.')
+    expect(el.querySelector('#range-error').textContent).toBe('Min must be less than Max.')
     expect(el.querySelector('#range-max').getAttribute('aria-invalid')).toBe('true')
     expect(document.activeElement).toBe(el.querySelector('#range-max'))
     expect(el.querySelector('#start-session').getAttribute('aria-disabled')).toBe('true')
-    expect(el.querySelector('#start-reason').textContent).toContain('Min muss kleiner')
+    expect(el.querySelector('#start-reason').textContent).toContain('Min must be less')
   })
 
   it('blocks a range above 250 when voice input is enabled', () => {

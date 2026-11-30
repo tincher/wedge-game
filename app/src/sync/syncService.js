@@ -3,7 +3,7 @@ import { getAllClubs, markClubsSynced } from '../repos/clubsRepo.js'
 import { getAllSessions, markSessionsSynced } from '../repos/sessionsRepo.js'
 import { getAllShots, markShotsSynced } from '../repos/shotsRepo.js'
 import { runRetentionCleanup } from './retention.js'
-import { i18n, t } from '../i18n/index.js'
+import { t } from '../i18n/index.js'
 
 const SYNC_TIMEOUT_MS = 15000
 const HEALTH_TIMEOUT_MS = 15000
@@ -95,44 +95,15 @@ async function fetchWithTimeout(url, options, timeoutMs) {
 }
 
 /**
- * Short language tag (`en-US` → `en`, `de-DE` → `de`) as used in the
- * `Accept-Language` header. Empty input yields an empty string.
- *
- * @param {string | undefined} value
- * @returns {string}
- */
-export function shortLanguage(value) {
-  const tag = String(value ?? '')
-    .trim()
-    .toLowerCase()
-  return tag ? tag.split('-')[0] : ''
-}
-
-/**
- * `Accept-Language` sent with every server request: the active UI language
- * (set by the i18n bootstrap), falling back to the browser's short tag, then
- * to English. Only the language is transmitted – no other user data.
- *
- * @param {string} [uiLanguage] defaults to the active i18n language
- * @param {string} [browserLanguage] defaults to `navigator.language`
- * @returns {string}
- */
-export function acceptLanguage(uiLanguage = i18n?.language, browserLanguage = globalThis.navigator?.language) {
-  return shortLanguage(uiLanguage) || shortLanguage(browserLanguage) || 'en'
-}
-
-/**
- * Headers shared by every server request (sync, health, export): the active UI
- * language plus the Bearer secret when one is configured.
+ * Headers shared by every server request (sync, health, export): the Bearer
+ * secret when one is configured. There is no `Accept-Language`: server error
+ * texts are English for every request (see server-message-localization).
  *
  * @param {string} [secret]
  * @returns {Record<string, string>}
  */
 export function serverHeaders(secret) {
-  return {
-    'Accept-Language': acceptLanguage(),
-    ...(secret ? { Authorization: `Bearer ${secret}` } : {}),
-  }
+  return secret ? { Authorization: `Bearer ${secret}` } : {}
 }
 
 /**
@@ -142,7 +113,7 @@ export function serverHeaders(secret) {
 export async function testConnection({ serverUrl, syncSecret } = {}) {
   const baseUrl = normalizeServerUrl(serverUrl)
   if (!baseUrl) {
-    throw new Error(t('sync.noServerUrl'))
+    throw new Error(t('errors.sync.noServerUrl'))
   }
 
   let response
@@ -154,18 +125,18 @@ export async function testConnection({ serverUrl, syncSecret } = {}) {
     )
   } catch (error) {
     if (error?.name === 'AbortError') {
-      throw new Error(t('sync.timeout'))
+      throw new Error(t('errors.sync.timeout'))
     }
-    throw new Error(t('sync.unreachable'))
+    throw new Error(t('errors.sync.unreachable'))
   }
 
   if (!response.ok) {
-    throw new Error(t('sync.httpStatus', { status: response.status }))
+    throw new Error(t('errors.sync.httpStatus', { status: response.status }))
   }
 
   const data = await response.json().catch(() => null)
   if (data?.status !== 'ok') {
-    throw new Error(t('sync.unexpectedResponse'))
+    throw new Error(t('errors.sync.unexpectedResponse'))
   }
   return true
 }
@@ -174,21 +145,21 @@ function describeError(error, responseStatus) {
   if (responseStatus === 401 || responseStatus === 403) {
     // No HTTP code in the lead: the action is the message (app-startup,
     // "Sync-Fehler ist ein ruhiger, schließbarer Hinweis").
-    return t('sync.rejected')
+    return t('errors.sync.rejected')
   }
   if (responseStatus) {
-    return t('sync.serverError', { status: responseStatus })
+    return t('errors.sync.serverError', { status: responseStatus })
   }
   if (error?.name === 'AbortError') {
-    return t('sync.syncTimeout')
+    return t('errors.sync.syncTimeout')
   }
   if (error instanceof TypeError) {
-    return t('sync.syncUnreachable')
+    return t('errors.sync.syncUnreachable')
   }
   if (error instanceof Error && error.message) {
-    return t('sync.withDetail', { message: error.message })
+    return t('errors.sync.withDetail', { message: error.message })
   }
-  return t('sync.failed')
+  return t('errors.sync.failed')
 }
 
 function assertAckShape(ack) {
@@ -228,12 +199,12 @@ async function runSync() {
     return { status: 'disabled', message: t('sync.disabled') }
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return { status: 'offline', message: t('sync.offline') }
+    return { status: 'offline', message: t('errors.sync.offline') }
   }
 
   const baseUrl = normalizeServerUrl(settings.serverUrl)
   if (!baseUrl) {
-    return { status: 'unconfigured', message: t('sync.noServerUrl') }
+    return { status: 'unconfigured', message: t('errors.sync.noServerUrl') }
   }
 
   const batch = await buildSnapshot()
@@ -272,7 +243,7 @@ async function runSync() {
   if (!assertAckShape(ack)) {
     return {
       status: 'error',
-      message: t('sync.invalidResponse'),
+      message: t('errors.sync.invalidResponse'),
     }
   }
 

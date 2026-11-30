@@ -1,0 +1,81 @@
+{
+  "clubNotFound": "Club not found",
+  "startTitle": "The app could not be started.",
+  "start": {
+    "quota": {
+      "message": "The device storage is full.",
+      "hint": "Free up storage and reload the app."
+    },
+    "storage": {
+      "message": "The app's storage is not available.",
+      "hint": "Leave private mode or free up storage, then reload the app."
+    },
+    "unknown": {
+      "message": "An unexpected error occurred.",
+      "hint": "Reload the app. If the error persists, open Wedge Game outside private mode."
+    }
+  },
+  "boot": {
+    "title": "The app could not be loaded.",
+    "baseCause": "The app did not load in time. Check your connection and reload.",
+    "escalatedCause": "The app still did not load after reloading. Open it with an internet connection so it can cache itself, then reload.",
+    "detailsLine": "Connection: {{state}} · attempt: {{attempt}}"
+  },
+  "sync": {
+    "failed": "Sync failed. Data stays local.",
+    "httpStatus": "Server responded with HTTP {{status}}.",
+    "invalidResponse": "Invalid server response. Data stays local.",
+    "noServerUrl": "No server URL configured.",
+    "offline": "Offline – data stays local.",
+    "rejected": "Sync refused: check server URL and secret. Data stays local.",
+    "serverError": "Server error (HTTP {{status}}). Data stays local.",
+    "syncTimeout": "Sync timed out. Data stays local.",
+    "syncUnreachable": "Server unreachable. Data stays local.",
+    "timeout": "Request timed out – server unreachable.",
+    "unexpectedResponse": "Unexpected response from the server.",
+    "unreachable": "Server unreachable.",
+    "withDetail": "{{message}} Data stays local."
+  },
+  "export": {
+    "failed": "Export failed: {{message}}",
+    "serverUnconfigured": "No server URL configured – server export is not possible.",
+    "serverOffline": "Offline – server unreachable.",
+    "serverTimeout": "Request timed out – server unreachable.",
+    "serverUnreachable": "Server unreachable – export not possible.",
+    "serverUnauthorized": "Export not authorized (401) – check the shared secret.",
+    "serverNotFound": "Session not found on the server (404).",
+    "serverError": "Server error (HTTP {{status}}) – export not possible."
+  },
+  "form": {
+    "minMaxEmpty": "Enter Min and Max.",
+    "minBelowMax": "Min must be less than Max.",
+    "minPositive": "Min must be greater than 0.",
+    "minInteger": "Min must be a whole number.",
+    "maxPositive": "Max must be greater than 0.",
+    "maxInteger": "Max must be a whole number.",
+    "maxAboveRange": "Max must be at most {{max}} {{unit}}.",
+    "maxAboveRangeVoice": "Max must be at most {{max}} {{unit}} (voice input limit).",
+    "toleranceEmpty": "Enter a tolerance.",
+    "toleranceNumber": "Enter a number.",
+    "toleranceInteger": "The tolerance must be a whole number.",
+    "tolerancePositive": "The tolerance must be greater than 0.",
+    "clubNameRequired": "Enter a name.",
+    "clubRange": "Min must be less than Max and both greater than 0.",
+    "retentionInteger": "The retention period must be a whole number of 0 or more.",
+    "thresholdAbsolute": "The absolute tolerance must be a whole number greater than 0.",
+    "thresholdInteger": "The absolute tolerance must be a whole number.",
+    "thresholdPositive": "The tolerance must be greater than 0.",
+    "distancePositive": "Enter a distance greater than 0."
+  },
+  "session": {
+    "unknownState": "Unknown state"
+  },
+  "voice": {
+    "status": "Error: {{error}}",
+    "loadFailed": "Loading failed"
+  },
+  "offline": {
+    "setupFailed": "Offline mode could not be set up.",
+    "setupHint": "The app keeps working, but it is not available offline."
+  }
+}

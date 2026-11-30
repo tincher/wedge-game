@@ -203,15 +203,15 @@ export function validateSetupValues({
       field: 'range-min',
       message:
         min.reason === 'empty'
-          ? t('setup.errors.minMaxEmpty')
-          : t('setup.errors.minInteger'),
+          ? t('errors.form.minMaxEmpty')
+          : t('errors.form.minInteger'),
     }
   }
   if (!Number.isInteger(min.value)) {
-    return { valid: false, field: 'range-min', message: t('setup.errors.minInteger') }
+    return { valid: false, field: 'range-min', message: t('errors.form.minInteger') }
   }
   if (min.value <= 0) {
-    return { valid: false, field: 'range-min', message: t('setup.errors.minPositive') }
+    return { valid: false, field: 'range-min', message: t('errors.form.minPositive') }
   }
 
   const max = parseNumberInput(rangeMaxRaw)
@@ -221,25 +221,25 @@ export function validateSetupValues({
       field: 'range-max',
       message:
         max.reason === 'empty'
-          ? t('setup.errors.minMaxEmpty')
-          : t('setup.errors.maxInteger'),
+          ? t('errors.form.minMaxEmpty')
+          : t('errors.form.maxInteger'),
     }
   }
   if (!Number.isInteger(max.value)) {
-    return { valid: false, field: 'range-max', message: t('setup.errors.maxInteger') }
+    return { valid: false, field: 'range-max', message: t('errors.form.maxInteger') }
   }
   if (max.value <= 0) {
-    return { valid: false, field: 'range-max', message: t('setup.errors.maxPositive') }
+    return { valid: false, field: 'range-max', message: t('errors.form.maxPositive') }
   }
   if (min.value >= max.value) {
-    return { valid: false, field: 'range-max', message: t('setup.errors.minBelowMax') }
+    return { valid: false, field: 'range-max', message: t('errors.form.minBelowMax') }
   }
   if (max.value > maxRange) {
     return {
       valid: false,
       field: 'range-max',
       message: t(
-        voiceEnabled ? 'setup.errors.maxAboveRangeVoice' : 'setup.errors.maxAboveRange',
+        voiceEnabled ? 'errors.form.maxAboveRangeVoice' : 'errors.form.maxAboveRange',
         { max: maxRange, unit }
       ),
     }
@@ -254,15 +254,15 @@ export function validateSetupValues({
       field: 'tolerance',
       message:
         tolerance.reason === 'empty'
-          ? t('setup.errors.toleranceEmpty')
-          : t('setup.errors.toleranceNumber'),
+          ? t('errors.form.toleranceEmpty')
+          : t('errors.form.toleranceNumber'),
     }
   }
   if (tolerance.value <= 0) {
-    return { valid: false, field: 'tolerance', message: t('setup.errors.tolerancePositive') }
+    return { valid: false, field: 'tolerance', message: t('errors.form.tolerancePositive') }
   }
   if (toleranceMode === 'absolute' && !Number.isInteger(tolerance.value)) {
-    return { valid: false, field: 'tolerance', message: t('setup.errors.toleranceInteger') }
+    return { valid: false, field: 'tolerance', message: t('errors.form.toleranceInteger') }
   }
   return { valid: true, field: null, message: '' }
 }

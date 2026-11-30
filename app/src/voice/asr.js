@@ -98,12 +98,12 @@ async function preloadModelArchive(onProgress) {
     // cached archive there is no offline fallback. Explain the way out
     // instead of leaking the raw Workbox "no-response" error.
     throw new Error(
-      'Sprachmodell nicht offline verfügbar und Server nicht erreichbar. ' +
-      'App einmal im Heimnetz öffnen, damit das Modell geladen wird.'
+      'Speech model is not available offline and the server is unreachable. ' +
+      'Open the app once on the home network so the model can be downloaded.'
     )
   }
   if (!response.ok) {
-    throw new Error(`Modell-Download fehlgeschlagen (HTTP ${response.status})`)
+    throw new Error(`Model download failed (HTTP ${response.status})`)
   }
 
   const total = Number(response.headers.get('content-length')) || 0
@@ -262,7 +262,7 @@ export async function transcribe(audioData, sampleRate = 16000) {
       : audioData
 
   if (!floatData || typeof floatData.length !== 'number') {
-    throw new Error('Ungültige Audiodaten für die Erkennung')
+    throw new Error('Invalid audio data for recognition')
   }
 
   return new Promise((resolve, reject) => {
@@ -294,7 +294,7 @@ export async function transcribe(audioData, sampleRate = 16000) {
       finish()
       recognizer.removeEventListener('result', onResult)
       recognizer.removeEventListener('error', onError)
-      reject(new Error(detail?.error || 'Erkennung fehlgeschlagen'))
+      reject(new Error(detail?.error || 'Recognition failed'))
     }
     recognizer.addEventListener('result', onResult)
     recognizer.addEventListener('error', onError)
@@ -302,7 +302,7 @@ export async function transcribe(audioData, sampleRate = 16000) {
     timeoutId = setTimeout(() => {
       recognizer.removeEventListener('result', onResult)
       recognizer.removeEventListener('error', onError)
-      reject(new Error(`Erkennung hat nicht geantwortet (Timeout nach ${TIMEOUT_MS} ms)`))
+      reject(new Error(`Recognition did not respond (timeout after ${TIMEOUT_MS} ms)`))
     }, TIMEOUT_MS)
 
     // Use acceptWaveformFloat: it takes raw Float32 samples directly and does

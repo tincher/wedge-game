@@ -272,6 +272,6 @@ export function renderSessionView({
   }
 
   // Fallback for unexpected states
-  el.innerHTML = header + `<p>${t('session.unknownState')}</p>`
+  el.innerHTML = header + `<p>${t('errors.session.unknownState')}</p>`
   return el
 }

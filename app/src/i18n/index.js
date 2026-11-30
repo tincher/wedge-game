@@ -1,6 +1,7 @@
 import i18next from 'i18next'
 import de from './locales/de.json'
 import en from './locales/en.json'
+import errors from './locales/errors.json'
 
 /**
  * UI internationalization.
@@ -10,6 +11,12 @@ import en from './locales/en.json'
  * available offline and a missing key falls back to English. Only UI copy lives
  * here – user data (club names, session titles, recorded values) is never
  * translated.
+ *
+ * Error and diagnostic messages are the exception: they are English in every
+ * UI language (user decision). They live once in `locales/errors.json` and are
+ * merged under the same `errors` key into both language resources, so German
+ * and English resolve them to the identical text and there is no de/en
+ * duplication to keep in sync.
  *
  * The instance is a single global so a duplicate module instance (HMR, a test
  * that re-imports a module) can never run with a second, diverging language
@@ -49,8 +56,10 @@ function createInstance() {
   // first render, which matters for the boot shell and for Vitest.
   instance.init({
     resources: {
-      de: { translation: de },
-      en: { translation: en },
+      // `errors` is English-only by design: same source object for both UI
+      // languages, so an error can never diverge between German and English.
+      de: { translation: { ...de, errors } },
+      en: { translation: { ...en, errors } },
     },
     lng: detectLanguage(globalThis.navigator?.language),
     fallbackLng: FALLBACK_LANGUAGE,

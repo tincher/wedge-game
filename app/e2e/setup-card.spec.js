@@ -256,7 +256,7 @@ test('inline validation replaces window.alert and blocks the start', async ({ pa
   await tapBlockedStart(page)
 
   await expect(page.locator('#range-error')).toBeVisible()
-  await expect(page.locator('#range-error')).toContainText('Min muss kleiner als Max sein')
+  await expect(page.locator('#range-error')).toContainText('Min must be less than Max')
   await expect(page.locator('#range-max')).toHaveAttribute('aria-invalid', 'true')
   await expect(page.locator('#start-session')).toHaveAttribute('aria-disabled', 'true')
   expect(await page.evaluate(() => location.hash)).toBe('')

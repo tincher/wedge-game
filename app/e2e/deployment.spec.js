@@ -128,34 +128,34 @@ test('proxyt /api/health same-origin über Caddy', async ({ request }) => {
   expect(await response.json()).toEqual({ status: 'ok' })
 })
 
-// Derselbe Abweisungsfall, zwei Sprachen: Statuscode und Header bleiben
-// gleich, nur der Meldungstext folgt Accept-Language; ohne Header gilt Deutsch
-// (Default). Funktioniert mit konfiguriertem Secret (falsches Secret) und ohne
-// konfiguriertes Secret (fail closed) – beide Fälle sind katalogisiert.
-test('liefert denselben 401-Fall in der Sprache des Accept-Language-Headers', async ({ request }) => {
-  const english = await request.post('/api/sync', {
+// Derselbe Abweisungsfall mit und ohne Accept-Language: Statuscode, Header und
+// Meldungstext sind identisch und englisch (keine Sprachverhandlung). Funktioniert
+// mit konfiguriertem Secret (falsches Secret) und ohne konfiguriertes Secret
+// (fail closed) – beide Fälle sind katalogisiert.
+test('liefert den 401-Fall unabhängig von Accept-Language auf Englisch', async ({ request }) => {
+  const withHeader = await request.post('/api/sync', {
     data: {},
     headers: {
-      'Accept-Language': 'en',
+      'Accept-Language': 'de',
       Authorization: 'Bearer definitiv-falsch',
     },
   })
-  const german = await request.post('/api/sync', {
+  const withoutHeader = await request.post('/api/sync', {
     data: {},
     headers: { Authorization: 'Bearer definitiv-falsch' },
   })
 
-  expect(english.status()).toBe(401)
-  expect(german.status()).toBe(401)
-  expect(english.headers()['www-authenticate']).toBe('Bearer')
-  expect(german.headers()['www-authenticate']).toBe('Bearer')
+  expect(withHeader.status()).toBe(401)
+  expect(withoutHeader.status()).toBe(401)
+  expect(withHeader.headers()['www-authenticate']).toBe('Bearer')
+  expect(withoutHeader.headers()['www-authenticate']).toBe('Bearer')
 
-  const englishDetail = (await english.json()).detail
-  const germanDetail = (await german.json()).detail
+  const withHeaderDetail = (await withHeader.json()).detail
+  const withoutHeaderDetail = (await withoutHeader.json()).detail
 
-  expect(englishDetail).toMatch(/^Sync (is not configured on this server|not authorized)/)
-  expect(germanDetail).toMatch(/^Sync (ist auf diesem Server nicht konfiguriert|nicht autorisiert)/)
-  expect(germanDetail).not.toBe(englishDetail)
+  expect(withHeaderDetail).toBe(withoutHeaderDetail)
+  expect(withHeaderDetail).toMatch(/^Sync (is not configured on this server|not authorized)/)
+  expect(withHeaderDetail).not.toMatch(/nicht|konfiguriert|autorisiert/)
 })
 
 // Bis es eine Daten-API gibt (server-sync-Revision), schreibt der Test über

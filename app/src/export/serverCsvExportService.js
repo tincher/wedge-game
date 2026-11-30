@@ -1,4 +1,5 @@
 import { normalizeServerUrl, serverHeaders } from '../sync/syncService.js'
+import { t } from '../i18n/index.js'
 import { downloadCsv } from './download.js'
 
 const EXPORT_TIMEOUT_MS = 15000
@@ -49,14 +50,11 @@ export async function fetchServerCsv({
 } = {}) {
   const baseUrl = normalizeServerUrl(serverUrl)
   if (!baseUrl) {
-    throw new ServerExportError(
-      'Keine Server-URL konfiguriert – Server-Export nicht möglich.',
-      'unconfigured'
-    )
+    throw new ServerExportError(t('errors.export.serverUnconfigured'), 'unconfigured')
   }
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    throw new ServerExportError('Offline – Server nicht erreichbar.', 'offline')
+    throw new ServerExportError(t('errors.export.serverOffline'), 'offline')
   }
 
   const headers = serverHeaders(syncSecret)
@@ -72,27 +70,21 @@ export async function fetchServerCsv({
     })
   } catch (error) {
     if (error?.name === 'AbortError') {
-      throw new ServerExportError('Zeitüberschreitung – Server nicht erreichbar.', 'timeout')
+      throw new ServerExportError(t('errors.export.serverTimeout'), 'timeout')
     }
-    throw new ServerExportError('Server nicht erreichbar – Export nicht möglich.', 'offline')
+    throw new ServerExportError(t('errors.export.serverUnreachable'), 'offline')
   } finally {
     clearTimeout(timer)
   }
 
   if (response.status === 401 || response.status === 403) {
-    throw new ServerExportError(
-      'Export nicht autorisiert (401) – Shared Secret prüfen.',
-      'unauthorized'
-    )
+    throw new ServerExportError(t('errors.export.serverUnauthorized'), 'unauthorized')
   }
   if (response.status === 404) {
-    throw new ServerExportError('Session auf dem Server nicht gefunden (404).', 'not-found')
+    throw new ServerExportError(t('errors.export.serverNotFound'), 'not-found')
   }
   if (!response.ok) {
-    throw new ServerExportError(
-      `Serverfehler (HTTP ${response.status}) – Export nicht möglich.`,
-      'server'
-    )
+    throw new ServerExportError(t('errors.export.serverError', { status: response.status }), 'server')
   }
 
   const csv = await response.text()

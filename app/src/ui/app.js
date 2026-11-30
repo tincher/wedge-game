@@ -523,7 +523,7 @@ export async function initApp(container) {
   async function runSyncTrigger() {
     if (state.syncing) return
     if (!navigator.onLine) {
-      state.syncResult = { status: 'offline', message: t('sync.offline') }
+      state.syncResult = { status: 'offline', message: t('errors.sync.offline') }
       if (state.view === 'config') render()
       return
     }
@@ -573,7 +573,7 @@ export async function initApp(container) {
     }
     if (!navigator.onLine) {
       if (force) {
-        state.syncResult = { status: 'offline', message: t('sync.offline') }
+        state.syncResult = { status: 'offline', message: t('errors.sync.offline') }
         if (state.view === 'config') render()
       }
       return
@@ -632,8 +632,8 @@ export async function initApp(container) {
     if (state.swFailed) {
       return {
         className: 'status-bar failed',
-        text: t('status.failed'),
-        hint: t('status.failedHint'),
+        text: t('errors.offline.setupFailed'),
+        hint: t('errors.offline.setupHint'),
         retry: t('status.retry'),
       }
     }

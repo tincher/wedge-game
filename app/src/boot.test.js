@@ -5,9 +5,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const BOOT_PATH = '../public/boot.js'
 
 const RELOAD_KEY = 'wedge.bootReloads'
-const BASE_CAUSE = 'Die App wurde nicht rechtzeitig geladen. Prüfe deine Verbindung und lade neu.'
+const BASE_CAUSE = 'The app did not load in time. Check your connection and reload.'
 const ESCALATED_CAUSE =
-  'Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.'
+  'The app still did not load after reloading. Open it with an internet connection so it can cache itself, then reload.'
 
 function renderBootShell() {
   document.body.innerHTML = `
@@ -57,12 +57,12 @@ describe('boot watchdog', () => {
     expect(boot.getAttribute('aria-live')).toBe('assertive')
     expect(document.getElementById('boot-title').hidden).toBe(false)
     expect(document.getElementById('boot-title').textContent).toBe(
-      'Die App konnte nicht geladen werden.'
+      'The app could not be loaded.'
     )
     expect(document.getElementById('boot-text').textContent).toBe(BASE_CAUSE)
     expect(document.getElementById('boot-details').hidden).toBe(false)
     expect(document.getElementById('boot-details-text').textContent).toBe(
-      'Verbindung: online · Versuch: 1'
+      'Connection: online · attempt: 1'
     )
     expect(document.getElementById('boot-retry').hidden).toBe(false)
   })
@@ -73,7 +73,7 @@ describe('boot watchdog', () => {
       await import(BOOT_PATH)
       await vi.advanceTimersByTimeAsync(10000)
       expect(document.getElementById('boot-details-text').textContent).toBe(
-        'Verbindung: offline · Versuch: 1'
+        'Connection: offline · attempt: 1'
       )
     } finally {
       Object.defineProperty(globalThis.navigator, 'onLine', { value: true, configurable: true })
@@ -103,7 +103,7 @@ describe('boot watchdog', () => {
 
     expect(document.getElementById('boot-text').textContent).toBe(ESCALATED_CAUSE)
     expect(document.getElementById('boot-details-text').textContent).toBe(
-      'Verbindung: online · Versuch: 2'
+      'Connection: online · attempt: 2'
     )
   })
 

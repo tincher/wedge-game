@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import de from './locales/de.json'
 import en from './locales/en.json'
+import errors from './locales/errors.json'
 import { changeLanguage, detectLanguage, i18n, resolveLanguage, t } from './index.js'
 import { formatDate, formatNumber } from './format.js'
 
@@ -11,6 +12,10 @@ function leafKeys(value, prefix = '') {
     leafKeys(child, prefix ? `${prefix}.${key}` : key)
   )
 }
+
+/** A string that still looks German is a bug in the English-only error catalog. */
+const GERMAN_MARKERS =
+  /[äöüÄÖÜß]|\b(nicht|nichts|kein|keine|konnte|muss|müssen|Bitte|bitte|fehlgeschlagen|ungültig|Zeitüberschreitung|unbekannt|Schläger|prüfen|Daten bleiben|geladen|verfügbar|Speicher|Gerät|Aufnahme|Erkennung|Modell|wird|sind|ist|dein|deine)\b/
 
 describe('catalogs', () => {
   it('have exactly the same key set in German and English', () => {
@@ -26,6 +31,41 @@ describe('catalogs', () => {
         expect(value, `${key} has no stray placeholder`).not.toMatch(/\{\{\s*\}\}/)
       }
     }
+  })
+})
+
+describe('English-only error catalog', () => {
+  it('is the single source: the locale catalogs define no errors tree', () => {
+    expect(de.errors).toBeUndefined()
+    expect(en.errors).toBeUndefined()
+    expect(Object.keys(errors).length).toBeGreaterThan(0)
+  })
+
+  it('resolves every error key to the same English text in de and en', () => {
+    for (const key of leafKeys(errors)) {
+      const path = `errors.${key}`
+      const value = key.split('.').reduce((node, part) => node?.[part], errors)
+      expect(typeof value, `${path} is a string`).toBe('string')
+      expect(value.trim(), `${path} is not empty`).not.toBe('')
+      expect(i18n.getResource('de', 'translation', path), `${path} (de)`).toBe(value)
+      expect(i18n.getResource('en', 'translation', path), `${path} (en)`).toBe(value)
+    }
+  })
+
+  it('carries no German text', () => {
+    for (const key of leafKeys(errors)) {
+      const value = key.split('.').reduce((node, part) => node?.[part], errors)
+      expect(value, `errors.${key}`).not.toMatch(GERMAN_MARKERS)
+    }
+  })
+
+  it('renders the identical English text through t() in both languages', async () => {
+    await changeLanguage('de')
+    const germanUi = t('errors.sync.failed')
+    await changeLanguage('en')
+    const englishUi = t('errors.sync.failed')
+    expect(germanUi).toBe('Sync failed. Data stays local.')
+    expect(englishUi).toBe(germanUi)
   })
 })
 

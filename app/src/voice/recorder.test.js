@@ -98,7 +98,7 @@ describe('recorder', () => {
     await startRecording({ onComplete: vi.fn(), onError })
 
     expect(onError).toHaveBeenCalledTimes(1)
-    expect(onError.mock.calls[0][0].message).toContain('verweigert')
+    expect(onError.mock.calls[0][0].message).toContain('access denied')
     expect(isRecording()).toBe(false)
   })
 
@@ -288,7 +288,7 @@ describe('recorder', () => {
       await startStreamingRecording({ onChunk, onError })
 
       expect(onError).toHaveBeenCalledTimes(1)
-      expect(onError.mock.calls[0][0].message).toContain('verweigert')
+      expect(onError.mock.calls[0][0].message).toContain('access denied')
       expect(isStreaming()).toBe(false)
     })
   })

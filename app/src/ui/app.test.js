@@ -517,9 +517,9 @@ describe('app', () => {
 
     await vi.waitFor(() => expect(lastStatusBar().className).toContain('failed'))
     const status = lastStatusBar()
-    expect(statusText(status)).toBe('Offline-Modus konnte nicht eingerichtet werden.')
+    expect(statusText(status)).toBe('Offline mode could not be set up.')
     expect(statusHint(status).textContent).toBe(
-      'Die App funktioniert weiter, ist aber nicht offline verfügbar.'
+      'The app keeps working, but it is not available offline.'
     )
     expect(statusHint(status).hidden).toBe(false)
     expect(statusRetry(status).hidden).toBe(false)
@@ -537,7 +537,7 @@ describe('app', () => {
     await vi.advanceTimersByTimeAsync(15000)
 
     expect(lastStatusBar().className).toContain('failed')
-    expect(statusText()).toBe('Offline-Modus konnte nicht eingerichtet werden.')
+    expect(statusText()).toBe('Offline mode could not be set up.')
   })
 
   it('keeps the preparation status while an installation is running', async () => {
@@ -630,7 +630,7 @@ describe('app', () => {
     })
     syncService.syncNow.mockResolvedValueOnce({
       status: 'error',
-      message: 'Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.',
+      message: 'Sync refused: check server URL and secret. Data stays local.',
     })
 
     await initApp(container)
@@ -645,7 +645,7 @@ describe('app', () => {
     expect(hasRoleAlert(banner)).toBe(true)
     const message = banner.children.find((child) => child.className === 'error-banner-message')
     expect(message.textContent).toBe(
-      'Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.'
+      'Sync refused: check server URL and secret. Data stays local.'
     )
     const actions = banner.children.find((child) => child.className === 'error-banner-actions')
     const ids = actions.children.map((child) => child.id)
@@ -676,7 +676,7 @@ describe('app', () => {
     })
     syncService.syncNow.mockResolvedValue({
       status: 'error',
-      message: 'Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.',
+      message: 'Sync refused: check server URL and secret. Data stays local.',
     })
 
     await initApp(container)
@@ -1795,7 +1795,7 @@ describe('app', () => {
       selector === '#sync-test-result' ? testEl : selector === '#sync-status' ? statusEl : null
     )
     const rendersBefore = configView.renderConfigView.mock.calls.length
-    syncService.testConnection.mockRejectedValueOnce(new Error('Server nicht erreichbar.'))
+    syncService.testConnection.mockRejectedValueOnce(new Error('Server unreachable.'))
 
     await capturedConfigViewProps.onTestSyncConnection({
       serverUrl: 'https://typo.example.test',
@@ -1804,7 +1804,7 @@ describe('app', () => {
 
     // The failure lands on the existing result line – no view rebuild, so the
     // URL input (and everything else the user typed) stays untouched.
-    expect(testEl.textContent).toBe('Server nicht erreichbar.')
+    expect(testEl.textContent).toBe('Server unreachable.')
     expect(testEl.classList.toggle).toHaveBeenCalledWith('error', true)
     expect(statusEl.textContent).toContain('Ausstehend:')
     expect(configView.renderConfigView.mock.calls.length).toBe(rendersBefore)
@@ -1823,7 +1823,7 @@ describe('app', () => {
     // The default container mock finds no node for any selector.
     expect(container.querySelector('#sync-test-result')).toBeNull()
     const rendersBefore = configView.renderConfigView.mock.calls.length
-    syncService.testConnection.mockRejectedValueOnce(new Error('Server nicht erreichbar.'))
+    syncService.testConnection.mockRejectedValueOnce(new Error('Server unreachable.'))
 
     await capturedConfigViewProps.onTestSyncConnection({
       serverUrl: 'https://typo.example.test',

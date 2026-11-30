@@ -3,10 +3,6 @@
     "loading": "Wird geladen …",
     "details": "Details",
     "retry": "Erneut laden",
-    "title": "Die App konnte nicht geladen werden.",
-    "baseCause": "Die App wurde nicht rechtzeitig geladen. Prüfe deine Verbindung und lade neu.",
-    "escalatedCause": "Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.",
-    "detailsLine": "Verbindung: {{state}} · Versuch: {{attempt}}",
     "online": "online",
     "offline": "offline"
   },
@@ -32,7 +28,9 @@
       "m": "Meter",
       "ydDative": "Yards",
       "mDative": "Metern"
-    }
+    },
+    "reload": "Erneut laden",
+    "technicalDetails": "Technische Details"
   },
   "languages": {
     "de": "Deutsch",
@@ -49,29 +47,7 @@
     "offline": "Offline – App funktioniert lokal weiter",
     "ready": "Offline-fähig",
     "preparing": "Wird vorbereitet …",
-    "failed": "Offline-Modus konnte nicht eingerichtet werden.",
-    "failedHint": "Die App funktioniert weiter, ist aber nicht offline verfügbar.",
     "retry": "Erneut versuchen"
-  },
-  "errors": {
-    "startTitle": "Die App konnte nicht gestartet werden.",
-    "technicalDetails": "Technische Details",
-    "reload": "Erneut laden",
-    "clubNotFound": "Schläger nicht gefunden",
-    "start": {
-      "storage": {
-        "message": "Der Speicher der App ist nicht verfügbar.",
-        "hint": "Schließe den Privatmodus oder gib Speicher frei und lade die App neu."
-      },
-      "quota": {
-        "message": "Der Gerätespeicher ist voll.",
-        "hint": "Gib Speicher frei und lade die App neu."
-      },
-      "unknown": {
-        "message": "Ein unerwarteter Fehler ist aufgetreten.",
-        "hint": "Lade die App neu. Bleibt der Fehler, öffne Wedge Game außerhalb des Privatmodus."
-      }
-    }
   },
   "sync": {
     "dismiss": "Hinweis schließen",
@@ -79,19 +55,6 @@
     "testing": "Teste Verbindung …",
     "serverReachable": "Server erreichbar.",
     "disabled": "Sync ist deaktiviert.",
-    "offline": "Offline – Daten bleiben lokal.",
-    "noServerUrl": "Keine Server-URL konfiguriert.",
-    "timeout": "Zeitüberschreitung – Server nicht erreichbar.",
-    "unreachable": "Server nicht erreichbar.",
-    "httpStatus": "Server antwortet mit HTTP {{status}}.",
-    "unexpectedResponse": "Unerwartete Antwort vom Server.",
-    "rejected": "Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.",
-    "serverError": "Serverfehler (HTTP {{status}}). Daten bleiben lokal.",
-    "syncTimeout": "Zeitüberschreitung beim Sync. Daten bleiben lokal.",
-    "syncUnreachable": "Server nicht erreichbar. Daten bleiben lokal.",
-    "failed": "Sync fehlgeschlagen. Daten bleiben lokal.",
-    "withDetail": "{{message}} Daten bleiben lokal.",
-    "invalidResponse": "Ungültige Server-Antwort. Daten bleiben lokal.",
     "noPending": "Keine ausstehenden Daten – Server-Kontakt erfolgreich.",
     "synced_one": "{{count}} Datensatz synchronisiert.",
     "synced_other": "{{count}} Datensätze synchronisiert."
@@ -127,21 +90,7 @@
     "facts": "{{mode}} · Toleranz {{tolerance}}",
     "factsNoTolerance": "{{mode}} · Toleranz –",
     "start": "Session starten",
-    "starting": "Startet …",
-    "errors": {
-      "minMaxEmpty": "Bitte Min und Max eingeben.",
-      "minInteger": "Min muss eine ganze Zahl sein.",
-      "minPositive": "Min muss größer als 0 sein.",
-      "maxInteger": "Max muss eine ganze Zahl sein.",
-      "maxPositive": "Max muss größer als 0 sein.",
-      "minBelowMax": "Min muss kleiner als Max sein.",
-      "maxAboveRange": "Max darf höchstens {{max}} {{unit}} sein.",
-      "maxAboveRangeVoice": "Max darf höchstens {{max}} {{unit}} sein (Grenze der Spracheingabe).",
-      "toleranceEmpty": "Bitte eine Toleranz eingeben.",
-      "toleranceNumber": "Bitte eine Zahl eingeben.",
-      "tolerancePositive": "Die Toleranz muss größer als 0 sein.",
-      "toleranceInteger": "Die Toleranz muss eine ganze Zahl sein."
-    }
+    "starting": "Startet …"
   },
   "session": {
     "clubAndMode": "{{club}} · {{mode}}",
@@ -162,7 +111,6 @@
     "confirm": "Bestätigen",
     "correct": "Korrigieren",
     "ended": "Session beendet.",
-    "unknownState": "Unbekannter Zustand",
     "countdownSaving_one": "Wird in {{count}} Sekunde gespeichert …",
     "countdownSaving_other": "Wird in {{count}} Sekunden gespeichert …",
     "announcing": "Ansage läuft …",
@@ -242,8 +190,7 @@
     "newSession": "Neue Session",
     "exportCsv": "CSV exportieren",
     "settings": "Einstellungen",
-    "editDistanceAria": "Ist-Distanz für Schlag {{count}} in {{unit}}",
-    "distanceError": "Bitte eine Distanz größer als 0 eingeben."
+    "editDistanceAria": "Ist-Distanz für Schlag {{count}} in {{unit}}"
   },
   "config": {
     "index": {
@@ -269,9 +216,6 @@
       "absoluteDistance": "Absolut (Distanz)",
       "percentOfTarget": "Prozentual vom Ziel",
       "thresholdLabel": "Toleranz ({{unit}})",
-      "thresholdError": "Die absolute Toleranz muss eine ganze Zahl größer als 0 sein.",
-      "thresholdPositiveError": "Die Toleranz muss größer als 0 sein.",
-      "thresholdIntegerError": "Die absolute Toleranz muss eine ganze Zahl sein.",
       "hintPercent": "Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht. Gilt als Default für neue Sessions: prozentual als Anteil der Ziel-Distanz.",
       "hintAbsolute": "Ein Schlag zählt als Treffer, wenn seine Abweichung höchstens der Toleranz entspricht. Gilt als Default für neue Sessions: absolut in {{unit}} – wie deine Anzeige-Einheit.",
       "thresholdSummary": "Toleranz {{threshold}} {{unit}}",
@@ -285,8 +229,6 @@
       "statusDisabled": "Deaktiviert",
       "statusNotLoaded": "Nicht geladen",
       "statusLoading": "Wird geladen … {{percent}}%",
-      "statusError": "Fehler: {{error}}",
-      "statusLoadFailed": "Laden fehlgeschlagen",
       "statusReady": "Bereit"
     },
     "data": {
@@ -298,7 +240,6 @@
       "exported_one": "1 Zeile exportiert ({{file}}).",
       "exported_other": "{{count}} Zeilen exportiert ({{file}}).",
       "noSessions": "Keine Sessions vorhanden – es wurde keine Datei erzeugt.",
-      "exportFailed": "Export fehlgeschlagen: {{message}}",
       "serverLoading": "Lade Server-Export …",
       "serverExported": "CSV vom Server exportiert ({{file}}).",
       "serverNoFile": "Es wurde keine Datei erzeugt."
@@ -315,7 +256,6 @@
       "localFirst": "Lokal zuerst (alles behalten)",
       "minimalLocal": "Minimal lokal (alte synced Sessions entfernen)",
       "retention": "Aufbewahrungsfrist (Tage)",
-      "retentionError": "Die Aufbewahrungsfrist muss eine ganze Zahl ab 0 sein.",
       "testConnection": "Verbindung testen",
       "syncing": "Synchronisiere …",
       "syncNow": "Jetzt synchronisieren",
@@ -341,11 +281,9 @@
       "namePlaceholder": "z. B. SW",
       "minDistance": "Min-Distanz",
       "maxDistance": "Max-Distanz",
-      "error": "Min muss kleiner als Max sein und beide größer als 0.",
       "confirmTitle": "Schläger löschen?",
       "confirmText": "„{{name}}“ wirklich löschen? Aufgezeichnete Schläge bleiben erhalten.",
-      "deleted": "„{{name}}“ gelöscht.",
-      "nameRequired": "Bitte einen Namen eingeben."
+      "deleted": "„{{name}}“ gelöscht."
     }
   },
   "speech": {

@@ -3,10 +3,6 @@
     "loading": "Loading …",
     "details": "Details",
     "retry": "Reload",
-    "title": "The app could not be loaded.",
-    "baseCause": "The app did not load in time. Check your connection and reload.",
-    "escalatedCause": "The app still did not load after reloading. Open it with an internet connection so it can cache itself, then reload.",
-    "detailsLine": "Connection: {{state}} · attempt: {{attempt}}",
     "online": "online",
     "offline": "offline"
   },
@@ -32,7 +28,9 @@
       "m": "Meters",
       "ydDative": "yards",
       "mDative": "meters"
-    }
+    },
+    "reload": "Reload",
+    "technicalDetails": "Technical details"
   },
   "languages": {
     "de": "Deutsch",
@@ -49,29 +47,7 @@
     "offline": "Offline – the app keeps working locally",
     "ready": "Works offline",
     "preparing": "Getting ready …",
-    "failed": "Offline mode could not be set up.",
-    "failedHint": "The app keeps working, but it is not available offline.",
     "retry": "Try again"
-  },
-  "errors": {
-    "startTitle": "The app could not be started.",
-    "technicalDetails": "Technical details",
-    "reload": "Reload",
-    "clubNotFound": "Club not found",
-    "start": {
-      "storage": {
-        "message": "The app's storage is not available.",
-        "hint": "Leave private mode or free up storage, then reload the app."
-      },
-      "quota": {
-        "message": "The device storage is full.",
-        "hint": "Free up storage and reload the app."
-      },
-      "unknown": {
-        "message": "An unexpected error occurred.",
-        "hint": "Reload the app. If the error persists, open Wedge Game outside private mode."
-      }
-    }
   },
   "sync": {
     "dismiss": "Dismiss notice",
@@ -79,19 +55,6 @@
     "testing": "Testing connection …",
     "serverReachable": "Server reachable.",
     "disabled": "Sync is disabled.",
-    "offline": "Offline – data stays local.",
-    "noServerUrl": "No server URL configured.",
-    "timeout": "Request timed out – server unreachable.",
-    "unreachable": "Server unreachable.",
-    "httpStatus": "Server responded with HTTP {{status}}.",
-    "unexpectedResponse": "Unexpected response from the server.",
-    "rejected": "Sync refused: check server URL and secret. Data stays local.",
-    "serverError": "Server error (HTTP {{status}}). Data stays local.",
-    "syncTimeout": "Sync timed out. Data stays local.",
-    "syncUnreachable": "Server unreachable. Data stays local.",
-    "failed": "Sync failed. Data stays local.",
-    "withDetail": "{{message}} Data stays local.",
-    "invalidResponse": "Invalid server response. Data stays local.",
     "noPending": "No pending data – server contact successful.",
     "synced_one": "{{count}} record synced.",
     "synced_other": "{{count}} records synced."
@@ -127,21 +90,7 @@
     "facts": "{{mode}} · Tolerance {{tolerance}}",
     "factsNoTolerance": "{{mode}} · Tolerance –",
     "start": "Start session",
-    "starting": "Starting …",
-    "errors": {
-      "minMaxEmpty": "Enter Min and Max.",
-      "minInteger": "Min must be a whole number.",
-      "minPositive": "Min must be greater than 0.",
-      "maxInteger": "Max must be a whole number.",
-      "maxPositive": "Max must be greater than 0.",
-      "minBelowMax": "Min must be less than Max.",
-      "maxAboveRange": "Max must be at most {{max}} {{unit}}.",
-      "maxAboveRangeVoice": "Max must be at most {{max}} {{unit}} (voice input limit).",
-      "toleranceEmpty": "Enter a tolerance.",
-      "toleranceNumber": "Enter a number.",
-      "tolerancePositive": "The tolerance must be greater than 0.",
-      "toleranceInteger": "The tolerance must be a whole number."
-    }
+    "starting": "Starting …"
   },
   "session": {
     "clubAndMode": "{{club}} · {{mode}}",
@@ -162,7 +111,6 @@
     "confirm": "Confirm",
     "correct": "Correct",
     "ended": "Session ended.",
-    "unknownState": "Unknown state",
     "countdownSaving_one": "Saving in {{count}} second …",
     "countdownSaving_other": "Saving in {{count}} seconds …",
     "announcing": "Announcement running …",
@@ -242,8 +190,7 @@
     "newSession": "New session",
     "exportCsv": "Export CSV",
     "settings": "Settings",
-    "editDistanceAria": "Actual distance for shot {{count}} in {{unit}}",
-    "distanceError": "Enter a distance greater than 0."
+    "editDistanceAria": "Actual distance for shot {{count}} in {{unit}}"
   },
   "config": {
     "index": {
@@ -269,9 +216,6 @@
       "absoluteDistance": "Absolute (distance)",
       "percentOfTarget": "Percent of target",
       "thresholdLabel": "Tolerance ({{unit}})",
-      "thresholdError": "The absolute tolerance must be a whole number greater than 0.",
-      "thresholdPositiveError": "The tolerance must be greater than 0.",
-      "thresholdIntegerError": "The absolute tolerance must be a whole number.",
       "hintPercent": "A shot counts as a hit when its deviation is at most the tolerance. Used as the default for new sessions: as a share of the target distance.",
       "hintAbsolute": "A shot counts as a hit when its deviation is at most the tolerance. Used as the default for new sessions: absolute in {{unit}} – like your display unit.",
       "thresholdSummary": "Tolerance {{threshold}} {{unit}}",
@@ -285,8 +229,6 @@
       "statusDisabled": "Disabled",
       "statusNotLoaded": "Not loaded",
       "statusLoading": "Loading … {{percent}}%",
-      "statusError": "Error: {{error}}",
-      "statusLoadFailed": "Loading failed",
       "statusReady": "Ready"
     },
     "data": {
@@ -298,7 +240,6 @@
       "exported_one": "1 row exported ({{file}}).",
       "exported_other": "{{count}} rows exported ({{file}}).",
       "noSessions": "No sessions found – no file was created.",
-      "exportFailed": "Export failed: {{message}}",
       "serverLoading": "Loading server export …",
       "serverExported": "CSV exported from the server ({{file}}).",
       "serverNoFile": "No file was created."
@@ -315,7 +256,6 @@
       "localFirst": "Local first (keep everything)",
       "minimalLocal": "Minimal local (remove old synced sessions)",
       "retention": "Retention period (days)",
-      "retentionError": "The retention period must be a whole number of 0 or more.",
       "testConnection": "Test connection",
       "syncing": "Syncing …",
       "syncNow": "Sync now",
@@ -341,11 +281,9 @@
       "namePlaceholder": "e.g. SW",
       "minDistance": "Min distance",
       "maxDistance": "Max distance",
-      "error": "Min must be less than Max and both greater than 0.",
       "confirmTitle": "Delete club?",
       "confirmText": "Really delete “{{name}}”? Recorded shots are kept.",
-      "deleted": "“{{name}}” deleted.",
-      "nameRequired": "Enter a name."
+      "deleted": "“{{name}}” deleted."
     }
   },
   "speech": {

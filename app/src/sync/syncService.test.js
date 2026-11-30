@@ -6,13 +6,11 @@ import { getSettings, updateSettings } from '../repos/settingsRepo.js'
 import { getDB } from '../db/database.js'
 import { changeLanguage } from '../i18n/index.js'
 import {
-  acceptLanguage,
   buildSnapshot,
   isPending,
   isSyncInflight,
   normalizeServerUrl,
   serverHeaders,
-  shortLanguage,
   syncNow,
   testConnection,
 } from './syncService.js'
@@ -87,30 +85,14 @@ describe('syncService', () => {
     expect(normalizeServerUrl('not a url')).toBeNull()
   })
 
-  it('derives a short Accept-Language from the UI language or the browser', () => {
-    expect(shortLanguage('en-US')).toBe('en')
-    expect(shortLanguage(' DE-de ')).toBe('de')
-    expect(shortLanguage(undefined)).toBe('')
-
-    expect(acceptLanguage('en')).toBe('en')
-    expect(acceptLanguage('de')).toBe('de')
-    // No resolved UI language: the browser's short tag wins, then English.
-    expect(acceptLanguage('', 'fr-CH')).toBe('fr')
-    expect(acceptLanguage('', 'en-GB')).toBe('en')
-    expect(acceptLanguage('', '')).toBe('en')
-
-    // The header carries the language and nothing else.
-    expect(serverHeaders()).toEqual({ 'Accept-Language': 'de' })
-    expect(serverHeaders('secret')).toEqual({
-      'Accept-Language': 'de',
-      Authorization: 'Bearer secret',
-    })
+  it('builds headers without a language: only the Bearer secret is added', () => {
+    // Server error texts are English for every request, so there is no
+    // language negotiation header (see server-message-localization).
+    expect(serverHeaders()).toEqual({})
+    expect(serverHeaders('secret')).toEqual({ Authorization: 'Bearer secret' })
   })
 
-  it.each([
-    ['de', 'de'],
-    ['en', 'en'],
-  ])('sends Accept-Language %s with the sync request', async (language, expected) => {
+  it.each(['de', 'en'])('sends no Accept-Language with the sync request (%s UI)', async (language) => {
     await seed({ shots: 1 })
     await enableSync()
     await changeLanguage(language)
@@ -118,7 +100,9 @@ describe('syncService', () => {
 
     await syncNow()
 
-    expect(fetch.mock.calls[0][1].headers['Accept-Language']).toBe(expected)
+    const headers = fetch.mock.calls[0][1].headers
+    expect(headers['Accept-Language']).toBeUndefined()
+    expect(headers['Content-Type']).toBe('application/json')
   })
 
   it('builds a pending snapshot in clubs → sessions → shots order', async () => {
@@ -265,9 +249,9 @@ describe('syncService', () => {
     expect(result.code).toBe(401)
     // The HTTP code stays in `code`, not in the visible message.
     expect(result.message).not.toContain('401')
-    expect(result.message).toContain('Sync abgelehnt')
-    expect(result.message).toContain('Secret')
-    expect(result.message).toContain('Daten bleiben lokal')
+    expect(result.message).toContain('Sync refused')
+    expect(result.message).toContain('secret')
+    expect(result.message).toContain('Data stays local')
     expect((await getAllSessions())[0].syncStatus).toBe('pending')
     expect((await getAllShots()).every((shot) => shot.syncStatus === 'pending')).toBe(true)
     const settings = await getSettings()
@@ -282,7 +266,7 @@ describe('syncService', () => {
     const result = await syncNow()
 
     expect(result.status).toBe('error')
-    expect(result.message).toContain('Daten bleiben lokal')
+    expect(result.message).toContain('Data stays local')
     expect((await getAllShots())[0].syncStatus).toBe('pending')
   })
 
@@ -294,7 +278,7 @@ describe('syncService', () => {
     const result = await syncNow()
 
     expect(result.status).toBe('error')
-    expect(result.message).toContain('Ungültige Server-Antwort')
+    expect(result.message).toContain('Invalid server response')
     expect((await getAllShots())[0].syncStatus).toBe('pending')
   })
 
@@ -382,10 +366,7 @@ describe('syncService', () => {
     expect(await getAllShots()).toHaveLength(1)
   })
 
-  it.each([
-    ['de', 'de'],
-    ['en', 'en'],
-  ])('sends Accept-Language %s with the health request', async (language, expected) => {
+  it.each(['de', 'en'])('sends no Accept-Language with the health request (%s UI)', async (language) => {
     await changeLanguage(language)
     fetch.mockImplementation(async () => jsonResponse({ status: 'ok' }))
 
@@ -393,7 +374,7 @@ describe('syncService', () => {
       testConnection({ serverUrl: 'https://sync.example.test', syncSecret: 'secret' })
     ).resolves.toBe(true)
 
-    expect(fetch.mock.calls[0][1].headers['Accept-Language']).toBe(expected)
+    expect(fetch.mock.calls[0][1].headers).toEqual({ Authorization: 'Bearer secret' })
   })
 
   it('tests the health endpoint without touching local data', async () => {    fetch.mockImplementation(async (url) => {
@@ -409,11 +390,11 @@ describe('syncService', () => {
     fetch.mockImplementation(async () => jsonResponse({ status: 'nope' }))
     await expect(
       testConnection({ serverUrl: 'https://sync.example.test', syncSecret: 'secret' })
-    ).rejects.toThrow('Unerwartete Antwort')
+    ).rejects.toThrow('Unexpected response')
 
     fetch.mockRejectedValue(new TypeError('Failed to fetch'))
     await expect(
       testConnection({ serverUrl: 'https://sync.example.test', syncSecret: 'secret' })
-    ).rejects.toThrow('nicht erreichbar')
+    ).rejects.toThrow('unreachable')
   })
 })

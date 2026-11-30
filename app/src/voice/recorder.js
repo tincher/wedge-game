@@ -49,7 +49,7 @@ function resetStreaming() {
 }
 
 function createInterruptedError() {
-  const error = new Error('Aufnahme wurde unterbrochen (z. B. durch die System-Audioausgabe).')
+  const error = new Error('Recording was interrupted (e.g. by system audio output).')
   error.code = 'recording-interrupted'
   return error
 }
@@ -109,7 +109,7 @@ async function resampleTo16kMono(audioBuffer) {
   }
   const manual = resampleManually(audioBuffer, 16000)
   if (!manual) {
-    throw new Error('Resampling nicht möglich (kein Audiokanal verfügbar)')
+    throw new Error('Resampling not possible (no audio channel available)')
   }
   return manual
 }
@@ -133,7 +133,7 @@ async function finalizeRecording() {
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    onError?.(new Error(`Verarbeitung der Aufnahme fehlgeschlagen: ${message}`))
+    onError?.(new Error(`Processing the recording failed: ${message}`))
   } finally {
     if (stream) {
       stream.getTracks().forEach((track) => track.stop())
@@ -151,14 +151,14 @@ async function finalizeRecording() {
  */
 export async function startRecording({ onComplete, onError }) {
   if (isRecording() || isStreaming()) {
-    onError?.(new Error('Bereits am Aufnehmen'))
+    onError?.(new Error('Already recording'))
     return
   }
 
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true })
   } catch (error) {
-    onError?.(new Error('Mikrofon-Zugriff verweigert. Bitte erlaube den Zugriff in den Einstellungen.'))
+    onError?.(new Error('Microphone access denied. Allow access in the settings.'))
     reset()
     return
   }
@@ -169,7 +169,7 @@ export async function startRecording({ onComplete, onError }) {
   try {
     mediaRecorder = new MediaRecorder(stream)
   } catch (error) {
-    onError?.(new Error('Audio-Recorder konnte nicht erstellt werden.'))
+    onError?.(new Error('Audio recorder could not be created.'))
     stream.getTracks().forEach((track) => track.stop())
     reset()
     return
@@ -184,7 +184,7 @@ export async function startRecording({ onComplete, onError }) {
   mediaRecorder.onstop = () => finalizeRecording()
 
   mediaRecorder.onerror = () => {
-    onError?.(new Error('Aufnahme fehlgeschlagen.'))
+    onError?.(new Error('Recording failed.'))
     if (stream) stream.getTracks().forEach((track) => track.stop())
     clearTimeout(autoStopTimer)
     reset()
@@ -219,14 +219,14 @@ export function stopRecording() {
  */
 export async function startStreamingRecording({ onChunk, onError, intervalMs = DEFAULT_CHUNK_MS }) {
   if (isRecording() || isStreaming()) {
-    onError?.(new Error('Bereits am Aufnehmen'))
+    onError?.(new Error('Already recording'))
     return
   }
 
   try {
     streamingStream = await navigator.mediaDevices.getUserMedia({ audio: true })
   } catch (error) {
-    onError?.(new Error('Mikrofon-Zugriff verweigert. Bitte erlaube den Zugriff in den Einstellungen.'))
+    onError?.(new Error('Microphone access denied. Allow access in the settings.'))
     resetStreaming()
     return
   }
@@ -255,7 +255,7 @@ export async function startStreamingRecording({ onChunk, onError, intervalMs = D
     // async model load); only decoding is needed, but resume best-effort.
     streamingAudioContext.resume?.().catch(() => {})
   } catch (error) {
-    onError?.(new Error('Audio-Context konnte nicht erstellt werden.'))
+    onError?.(new Error('Audio context could not be created.'))
     streamingStream.getTracks().forEach((track) => track.stop())
     resetStreaming()
     return
@@ -264,7 +264,7 @@ export async function startStreamingRecording({ onChunk, onError, intervalMs = D
   try {
     streamingRecorder = new MediaRecorder(streamingStream)
   } catch (error) {
-    onError?.(new Error('Audio-Recorder konnte nicht erstellt werden.'))
+    onError?.(new Error('Audio recorder could not be created.'))
     streamingStream.getTracks().forEach((track) => track.stop())
     streamingAudioContext.close().catch(() => {})
     resetStreaming()
@@ -281,7 +281,7 @@ export async function startStreamingRecording({ onChunk, onError, intervalMs = D
     const callbacks = streamingCallbacks
     // Error already reported here – prevent onstop from reporting a second one.
     streamingStopRequested = true
-    callbacks?.onError?.(new Error('Streaming-Aufnahme fehlgeschlagen.'))
+    callbacks?.onError?.(new Error('Streaming recording failed.'))
     cleanupStreaming()
   }
 
@@ -329,7 +329,7 @@ async function processStreaming() {
     const totalSize = streamingBlobs.reduce((sum, blob) => sum + blob.size, 0)
     if (totalSize > 50000) {
       const message = error instanceof Error ? error.message : String(error)
-      streamingCallbacks?.onError?.(new Error(`Chunk-Verarbeitung fehlgeschlagen: ${message}`))
+      streamingCallbacks?.onError?.(new Error(`Chunk processing failed: ${message}`))
       stopStreamingRecording()
     }
   } finally {

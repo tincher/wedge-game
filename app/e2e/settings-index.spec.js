@@ -136,7 +136,7 @@ test('an invalid threshold keeps the input, shows a German error and never persi
 
   // Absolute thresholds are whole distances.
   await input.fill('7.5')
-  await expect(error).toContainText('ganze Zahl')
+  await expect(error).toContainText('whole number')
   await expect(input).toHaveAttribute('aria-invalid', 'true')
   await expect(input).toHaveValue('7.5')
 

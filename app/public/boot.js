@@ -13,6 +13,11 @@
  * guards the duplicate against drift. The browser language decides before the
  * app module runs (`de*` → German, everything else English).
  *
+ * Error and diagnostic text is English in both branches (user rule: errors are
+ * always English, only the surrounding screen text is localized). It mirrors
+ * `errors.boot.*` in `src/i18n/locales/errors.json`; the loading line and the
+ * action labels stay localized.
+ *
  * src/main.js sets `window.__wedgeBooted` and dispatches `wedge:booted` after
  * the first successful render; the timer is cleared and the attempt counter
  * dropped then. The flag is checked again inside the timeout, so a late timer
@@ -32,12 +37,11 @@
       loading: 'Wird geladen …',
       details: 'Details',
       retry: 'Erneut laden',
-      title: 'Die App konnte nicht geladen werden.',
-      baseCause:
-        'Die App wurde nicht rechtzeitig geladen. Prüfe deine Verbindung und lade neu.',
+      title: 'The app could not be loaded.',
+      baseCause: 'The app did not load in time. Check your connection and reload.',
       escalatedCause:
-        'Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.',
-      detailsLine: 'Verbindung: {state} · Versuch: {attempt}',
+        'The app still did not load after reloading. Open it with an internet connection so it can cache itself, then reload.',
+      detailsLine: 'Connection: {state} · attempt: {attempt}',
       online: 'online',
       offline: 'offline',
     },
@@ -46,8 +50,7 @@
       details: 'Details',
       retry: 'Reload',
       title: 'The app could not be loaded.',
-      baseCause:
-        'The app did not load in time. Check your connection and reload.',
+      baseCause: 'The app did not load in time. Check your connection and reload.',
       escalatedCause:
         'The app still did not load after reloading. Open it with an internet connection so it can cache itself, then reload.',
       detailsLine: 'Connection: {state} · attempt: {attempt}',

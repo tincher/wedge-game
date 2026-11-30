@@ -236,7 +236,7 @@ test('opens the editor inside the design system and rejects an empty value', asy
   await editor.locator('[data-action="save"]').click()
 
   await expect(editor.locator('.shot-edit-error')).toHaveText(
-    'Bitte eine Distanz größer als 0 eingeben.'
+    'Enter a distance greater than 0.'
   )
   await expect(editor.locator('.shot-edit-error')).toHaveAttribute('role', 'alert')
   await expect(input).toHaveAttribute('aria-invalid', 'true')

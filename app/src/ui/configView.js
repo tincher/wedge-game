@@ -29,8 +29,8 @@ export function getVoiceStatusText(status, settings) {
     return t('config.voice.statusLoading', { percent: pct })
   }
   if (status.state === VOICE_STATES.ERROR) {
-    return t('config.voice.statusError', {
-      error: status.error ?? t('config.voice.statusLoadFailed'),
+    return t('errors.voice.status', {
+      error: status.error ?? t('errors.voice.loadFailed'),
     })
   }
   if (status.state === 'ready') {
@@ -302,7 +302,7 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onChangeLanguag
 
       <label for="settings-threshold" id="settings-threshold-label">${t('config.unit.thresholdLabel', { unit: isPercent ? '%' : unitLabel(unit) })}</label>
       <input id="settings-threshold" type="number" inputmode="${isPercent ? 'decimal' : 'numeric'}" min="${isPercent ? '0.1' : '1'}" step="${isPercent ? 'any' : '1'}" value="${threshold}" aria-describedby="settings-threshold-error settings-threshold-hint">
-      <p class="error hidden" id="settings-threshold-error">${t('config.unit.thresholdError')}</p>
+      <p class="error hidden" id="settings-threshold-error">${t('errors.form.thresholdAbsolute')}</p>
       <p class="hint" id="settings-threshold-hint"></p>
       <p class="saved-feedback" id="unit-saved" role="status" aria-live="polite"></p>
     </form>
@@ -338,10 +338,10 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onChangeLanguag
     const value = Number(raw)
     const percent = mode === 'percent'
     if (raw === '' || !Number.isFinite(value) || value <= 0) {
-      return { ok: false, error: t('config.unit.thresholdPositiveError') }
+      return { ok: false, error: t('errors.form.thresholdPositive') }
     }
     if (!percent && !Number.isInteger(value)) {
-      return { ok: false, error: t('config.unit.thresholdIntegerError') }
+      return { ok: false, error: t('errors.form.thresholdInteger') }
     }
     return { ok: true, mode, value }
   }
@@ -526,7 +526,7 @@ function renderDataExportView({ settings, onExportAll, onExportServer, onBack })
       }
       exportNotice.classList.remove('hidden')
     } catch (error) {
-      exportNotice.textContent = t('config.data.exportFailed', {
+      exportNotice.textContent = t('errors.export.failed', {
         message: error instanceof Error ? error.message : String(error),
       })
       exportNotice.classList.remove('hidden')
@@ -545,7 +545,7 @@ function renderDataExportView({ settings, onExportAll, onExportServer, onBack })
         ? t('config.data.serverExported', { file: result.fileName })
         : t('config.data.serverNoFile')
     } catch (error) {
-      serverExportNotice.textContent = t('config.data.exportFailed', {
+      serverExportNotice.textContent = t('errors.export.failed', {
         message: error instanceof Error ? error.message : String(error),
       })
       serverExportNotice.classList.add('error')
@@ -602,7 +602,7 @@ function renderSyncSettingsView({
 
       <label for="settings-retention-days">${t('config.sync.retention')}</label>
       <input id="settings-retention-days" type="number" inputmode="numeric" min="0" step="1" value="${retentionDays}">
-      <p class="error hidden" id="settings-retention-error">${t('config.sync.retentionError')}</p>
+      <p class="error hidden" id="settings-retention-error">${t('errors.form.retentionInteger')}</p>
 
       <div class="sync-actions">
         <button type="button" class="btn btn-secondary" id="test-connection">${t('config.sync.testConnection')}</button>
@@ -797,7 +797,7 @@ function renderBagView({
         <span class="unit-label">${unit}</span>
       </div>
 
-      <p class="error hidden" id="club-error">${t('config.bag.error')}</p>
+      <p class="error hidden" id="club-error">${t('errors.form.clubRange')}</p>
       <div class="club-form-actions stacked">
         <button type="button" class="btn btn-secondary" id="cancel-club">${t('common.cancel')}</button>
         <button type="submit" class="btn btn-primary" id="save-club">${saveLabel}</button>
@@ -975,11 +975,11 @@ function renderBagView({
     const max = Number(clubMaxInput.value)
 
     if (!name) {
-      showClubError(t('config.bag.nameRequired'), clubNameInput)
+      showClubError(t('errors.form.clubNameRequired'), clubNameInput)
       return
     }
     if (min <= 0 || max <= 0 || min >= max) {
-      showClubError(t('config.bag.error'), clubMinInput)
+      showClubError(t('errors.form.clubRange'), clubMinInput)
       return
     }
     clearClubError()

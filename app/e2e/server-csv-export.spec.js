@@ -101,7 +101,7 @@ test('server export 401 shows a readable error and downloads nothing', async ({ 
 
   const notice = page.locator('#export-server-notice')
   await expect(notice).toBeVisible()
-  await expect(notice).toContainText('nicht autorisiert')
+  await expect(notice).toContainText('not authorized')
 
   await page.waitForTimeout(500)
   expect(downloads).toHaveLength(0)
@@ -120,7 +120,12 @@ test('server export while offline shows a readable error and downloads nothing',
 
   const notice = page.locator('#export-server-notice')
   await expect(notice).toBeVisible()
-  await expect(notice).toContainText('nicht erreichbar')
+  // The UI is German (pinned) but error copy is always English.
+  await expect(page.getByRole('button', { name: 'Vom Server exportieren' })).toBeVisible()
+  await expect(notice).toContainText('Export failed')
+  await expect(notice).toContainText('unreachable')
+  await expect(notice).not.toContainText('nicht erreichbar')
+  await expect(notice).not.toContainText('fehlgeschlagen')
 
   await page.waitForTimeout(500)
   expect(downloads).toHaveLength(0)

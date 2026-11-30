@@ -388,7 +388,7 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
         const entered = Number(String(input.value).trim().replace(',', '.'))
         if (!Number.isFinite(entered) || entered <= 0) {
           input.setAttribute('aria-invalid', 'true')
-          error.textContent = t('stats.distanceError')
+          error.textContent = t('errors.form.distancePositive')
           input.focus()
           return
         }

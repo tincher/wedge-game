@@ -56,7 +56,7 @@ export async function prepareVoiceModel(modelKey = DEFAULT_MODEL, onProgress) {
   if (status.state === 'ready' && status.model === modelKey) return
   const result = await loadAsrModel(modelKey, onProgress)
   if (!result.success) {
-    throw new Error(result.error || 'Sprachmodell konnte nicht geladen werden')
+    throw new Error(result.error || 'Speech model could not be loaded')
   }
 }
 
@@ -72,7 +72,7 @@ export async function prepareVoiceModel(modelKey = DEFAULT_MODEL, onProgress) {
  */
 export function startVoiceCapture({ rangeMin, rangeMax, onStatus, onResult, onError }) {
   if (!supportsVoice()) {
-    onError?.(new Error('Spracheingabe wird auf diesem Gerät nicht unterstützt.'))
+    onError?.(new Error('Voice input is not supported on this device.'))
     return
   }
 
@@ -93,7 +93,7 @@ export function startVoiceCapture({ rangeMin, rangeMax, onStatus, onResult, onEr
         }
         const value = extractDistance(transcript, rangeMin, rangeMax)
         if (value === null) {
-          onError?.(new Error(`Keine plausible Zahl erkannt („${transcript || 'nichts Verständliches'}“). Bitte wiederholen.`))
+          onError?.(new Error(`No plausible number recognized ("${transcript || 'nothing intelligible'}"). Please try again.`))
           onStatus?.(VOICE_STATES.IDLE)
         } else {
           onResult?.({ value, transcript, recognitionMs })
@@ -101,7 +101,7 @@ export function startVoiceCapture({ rangeMin, rangeMax, onStatus, onResult, onEr
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        onError?.(new Error(`Erkennung fehlgeschlagen: ${message}`))
+        onError?.(new Error(`Recognition failed: ${message}`))
         onStatus?.(VOICE_STATES.ERROR)
       }
     },
@@ -134,12 +134,12 @@ let activeContinuousCapture = null
  */
 export function startContinuousVoiceCapture({ rangeMin, rangeMax, onPartialResult, onResult, onError }) {
   if (activeContinuousCapture) {
-    onError?.(new Error('Spracherkennung läuft bereits'))
+    onError?.(new Error('Speech recognition is already running'))
     return
   }
 
   if (!supportsVoice()) {
-    onError?.(new Error('Spracheingabe wird auf diesem Gerät nicht unterstützt.'))
+    onError?.(new Error('Voice input is not supported on this device.'))
     return
   }
 
@@ -235,7 +235,7 @@ export function startContinuousVoiceCapture({ rangeMin, rangeMax, onPartialResul
       })
       .on('error', (detail) => {
         if (capture.stopped) return
-        onError?.(new Error(detail?.error || 'Erkennung fehlgeschlagen'))
+        onError?.(new Error(detail?.error || 'Recognition failed'))
       })
 
     await startStreamingRecording({
@@ -252,7 +252,7 @@ export function startContinuousVoiceCapture({ rangeMin, rangeMax, onPartialResul
     if (!e2eMockEnabled() && getAsrStatus().state !== 'ready') {
       const result = await loadAsrModel(DEFAULT_MODEL)
       if (!result.success) {
-        throw new Error(result.error || 'Sprachmodell konnte nicht geladen werden')
+        throw new Error(result.error || 'Speech model could not be loaded')
       }
     }
 
