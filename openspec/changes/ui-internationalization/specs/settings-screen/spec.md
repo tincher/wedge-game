@@ -1,36 +1,38 @@
+# Spec Delta
+
 ## ADDED Requirements
 
-### Requirement: Auswahl der Anzeigesprache
+### Requirement: Selection of the display language
 
-Die Einstellungsseite SHALL eine Auswahl für die Anzeigesprache anbieten mit den Optionen „Deutsch" und „English" (nativ beschriftet, unabhängig von der aktuell aktiven Sprache). Die Auswahl SHALL die active Sprache unmittelbar beim Wechseln anzeigen (ohne Neuladen, ohne Bestätigungs-Button) und dauerhaft speichern. Die Index-Zusammenfassung der Einstellungen SHALL die aktuell aktive Anzeigesprache nennen.
+The settings page SHALL offer a selection for the display language with the options "Deutsch" and "English" (labelled natively, independent of the currently active language). The selection SHALL show the active language immediately on switching (without a reload, without a confirmation button) and persist it. The index summary of the settings SHALL name the currently active display language.
 
-#### Scenario: Sprache wählen wirkt sofort
+#### Scenario: Choosing a language takes effect immediately
 
-- **WHEN** der Nutzer in den Einstellungen die Anzeigesprache von „Deutsch" auf „English" umstellt
-- **THEN** ist die Oberfläche ohne Neuladen englisch, und beim Zurückkehren auf die Einstellungs-Index zeigt die Zusammenfassung „English"
+- **WHEN** the user changes the display language from "Deutsch" to "English" in the settings
+- **THEN** the interface is English without a reload, and when returning to the settings index the summary shows "English"
 
-#### Scenario: Nativenamen bleiben konstant
+#### Scenario: Native names stay constant
 
-- **WHEN** die Oberfläche englisch ist
-- **THEN** heißen die Optionen der Sprachauswahl weiterhin „Deutsch" und „English"
+- **WHEN** the interface is English
+- **THEN** the options of the language selection are still called "Deutsch" and "English"
 
 ## MODIFIED Requirements
 
-### Requirement: Autosave für Einheit, Schwelle und Sprache
+### Requirement: Autosave for unit, threshold and voice
 
-Die App SHALL Änderungen an Anzeige-Einheit, Fehlschlag-Schwelle (Modus und Wert), Anzeigesprache und Spracheingabe automatisch nach kurzer Verzögerung (Debounce, etwa 400 ms) speichern, ohne Speichern-Button. Nach erfolgreichem Speichern SHALL eine sichtbare „Gespeichert"-Rückmeldung in einer `aria-live="polite"`-Zeile erscheinen. Die Index-Zusammenfassung SHALL die gespeicherte Änderung beim Zurücknavigieren anzeigen.
+The app SHALL save changes to the display unit, the failure threshold (mode and value), the display language and voice input automatically after a short delay (debounce, about 400 ms), without a save button. After a successful save, a visible „Gespeichert" feedback SHALL appear in an `aria-live="polite"` line. The index summary SHALL show the stored change when navigating back.
 
-#### Scenario: Einheit ändern speichert automatisch mit Rückmeldung
+#### Scenario: Changing the unit saves automatically with feedback
 
-- **WHEN** der Nutzer Einheit und Schwelle öffnet, die Einheit ändert und zurückgeht
-- **THEN** ist die Änderung gespeichert, die Zusammenfassung aktualisiert, und eine Gespeichert-Rückmeldung (aria-live polite) war sichtbar
+- **WHEN** the user opens unit and threshold, changes the unit and goes back
+- **THEN** the change is saved, the summary updated, and a saved feedback (aria-live polite) was visible
 
-#### Scenario: Schwelle ändern speichert ohne Button
+#### Scenario: Changing the threshold saves without a button
 
-- **WHEN** der Nutzer einen gültigen Schwellenwert eingibt und die Debounce-Verzögerung verstreicht
-- **THEN** ist der Wert gespeichert und die Gespeichert-Rückmeldung sichtbar, ohne dass ein Speichern-Button geklickt wurde
+- **WHEN** the user enters a valid threshold value and the debounce delay passes
+- **THEN** the value is saved and the saved feedback visible, without a save button being clicked
 
-#### Scenario: Anzeigesprache ändern speichert automatisch
+#### Scenario: Changing the display language saves automatically
 
-- **WHEN** der Nutzer die Anzeigesprache umstellt und die Debounce-Verzögerung verstreicht
-- **THEN** ist die Sprachwahl gespeichert, ohne dass ein Speichern-Button geklickt wurde, und die Gespeichert-Rückmeldung war sichtbar
+- **WHEN** the user changes the display language and the debounce delay passes
+- **THEN** the language choice is saved without a save button being clicked, and the saved feedback was visible

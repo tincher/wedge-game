@@ -1,25 +1,27 @@
+# Spec Delta
+
 ## ADDED Requirements
 
-### Requirement: Boot-Texte folgen der Browsersprache
+### Requirement: Boot texts follow the browser language
 
-Alle statischen Texte der Boot-Phase (Ladezeile, Aktions-Beschriftungen, `noscript`-Hinweis) SHALL in Deutsch oder Englisch erscheinen, bestimmt nach der Browsersprache (`de*` → Deutsch, sonst Englisch); die Entscheidung MUST ohne Netzwerkzugriff und ohne geladenes App-Modul fallen können. Fehler- und Diagnosetexte der Boot-Fehlerfläche (Überschrift, Ursache, Eskalation, Detailzeile, technische Details) SHALL dagegen unabhängig von der Browsersprache englisch sein und aus derselben englischen Quelle wie die App-Fehler stammen (siehe `internationalization`). Sobald die App gerendert hat, SHALL die Boot-Textsprache der aktiven UI-Sprache folgen. Das `lang`-Attribut des ausgelieferten HTML SHALL vor dem ersten App-Render der ermittelten Sprache entsprechen.
+All static texts of the boot phase (loading line, action labels, `noscript` hint) SHALL appear in German or English, determined by the browser language (`de*` → German, otherwise English); the decision MUST be possible without network access and without a loaded app module. Error and diagnostic texts of the boot error surface (heading, cause, escalation, detail line, technical details) SHALL, by contrast, be English regardless of the browser language and come from the same English source as the app errors (see `internationalization`). Once the app has rendered, the boot text language SHALL follow the active UI language. The `lang` attribute of the delivered HTML SHALL match the detected language before the first app render.
 
-#### Scenario: Englischer Browser zeigt englische Ladezeile
+#### Scenario: English browser shows an English loading line
 
-- **WHEN** die App mit Browsersprache `en-US` geladen wird und das App-Modul noch nicht ausgeführt wurde
-- **THEN** zeigt die Boot-Anzeige ihre Ladezeile auf Englisch, und das Dokument trägt `lang="en"`
+- **WHEN** the app is loaded with browser language `en-US` and the app module has not run yet
+- **THEN** the boot display shows its loading line in English, and the document carries `lang="en"`
 
-#### Scenario: Deutscher Browser unverändert
+#### Scenario: German browser unchanged
 
-- **WHEN** die App mit Browsersprache `de-DE` geladen wird
-- **THEN** zeigt die Boot-Anzeige „Wird geladen …" wie bisher
+- **WHEN** the app is loaded with browser language `de-DE`
+- **THEN** the boot display shows „Wird geladen …" as before
 
-#### Scenario: Ohne JavaScript bleibt die zweisprachige Erklärung
+#### Scenario: Without JavaScript the bilingual explanation remains
 
-- **WHEN** JavaScript deaktiviert ist
-- **THEN** erklärt die `noscript`-Seite in Deutsch und Englisch, dass Wedge Game JavaScript benötigt
+- **WHEN** JavaScript is disabled
+- **THEN** the `noscript` page explains in German and English that Wedge Game requires JavaScript
 
-#### Scenario: Watchdog-Fehler sind immer englisch
+#### Scenario: Watchdog errors are always English
 
-- **WHEN** der Boot-Watchdog nach Timeout die Fehlerfläche zeigt, egal ob die Browsersprache Deutsch oder Englisch ist
-- **THEN** sind Überschrift, Erklärung und Detailzeile der Fehlerfläche englisch, während die Ladezeile der Browsersprache folgt und die „Erneut laden"-Aktion lokalisiert bleibt; roher Fehlertext bleibt ausschließlich im Details-Bereich
+- **WHEN** the boot watchdog shows the error surface after a timeout, regardless of whether the browser language is German or English
+- **THEN** the heading, explanation and detail line of the error surface are English, while the loading line follows the browser language and the "Erneut laden" action stays localized; raw error text remains exclusively in the details area

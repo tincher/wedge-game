@@ -1,40 +1,41 @@
+# Spec Delta
+
 ## ADDED Requirements
 
-### Requirement: E2E-Suite ist sprachdeterministisch und deckt i18n ab
+### Requirement: E2E suite is language-deterministic and covers i18n
 
-Die E2E-Suite SHALL die Anzeigesprache deterministisch steuern: Alle bestehenden Specs laufen mit festgelegter Sprache Deutsch (etwa über eine geteilte Helper-Funktion, die vor dem ersten Render die Sprache setzt), damit ihre deutschen String-Assertionen stabil bleiben. Zusätzlich SHALL die Spec `app/e2e/i18n.spec.js` die Sprachumschaltung und die lokalen Formate gegen das gebaute Bundle prüfen: Umschalten in den Einstellungen auf Englisch mit sichtbarer Änderung ohne Neuladen, `lang`-Attribut des Dokuments, englisches Datums-/Zahlenformat und der zweisprachige Options-Titel („Deutsch" / „English"). Gemeinsame Helfer SHALL in `app/e2e/helpers/` liegen (Voice-Mocks wie `app/e2e/helpers/voiceMocks.js` bleiben unberührt; ein Sprach-Pinning-Helfer wird analog strukturiert).
+The E2E suite SHALL control the display language deterministically: all existing specs run with the language fixed to German (for example through a shared helper function that sets the language before the first render), so that their German string assertions stay stable. In addition, the spec `app/e2e/i18n.spec.js` SHALL verify language switching and the local formats against the built bundle: switching to English in the settings with a visible change without a reload, the document's `lang` attribute, the English date/number format and the bilingual option label ("Deutsch" / "English"). Shared helpers SHALL live in `app/e2e/helpers/` (voice mocks such as `app/e2e/helpers/voiceMocks.js` stay untouched; a language-pinning helper is structured the same way).
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `i18n.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `i18n.spec.js`
 
-#### Scenario: Umschalten auf Englisch ist sichtbar
+#### Scenario: Switching to English is visible
 
-- **WHEN** der i18n-Test in den Einstellungen die Sprache auf „English" stellt
-- **THEN** sind die Einstellungs-Beschriftungen ohne Seitenneuladen englisch und das Dokument trägt `lang="en"`
+- **WHEN** the i18n test sets the language to "English" in the settings
+- **THEN** the settings labels are English without a page reload and the document carries `lang="en"`
 
-#### Scenario: Bestehende Specs bleiben auf Deutsch deterministisch
+#### Scenario: Existing specs stay deterministically German
 
-- **WHEN** eine bestehende Spec (z. B. `app/e2e/sync.spec.js`) läuft, deren Browsersprache im Runner Englisch wäre
-- **THEN** erzwingt der Sprach-Pinning-Helfer Deutsch, und die deutschen String-Assertionen der Spec treffen weiterhin zu
+- **WHEN** an existing spec (e.g. `app/e2e/sync.spec.js`) runs, although its browser language in the runner would be English
+- **THEN** the language-pinning helper enforces German, and the spec's German string assertions still hold
 
-#### Scenario: Formate im Englischen
+#### Scenario: Formats in English
 
-- **WHEN** der i18n-Test nach dem Umschalten eine Sessions-Historie mit hinterlegtem Datum öffnet
-- **THEN** erscheint das Datum im englischen Intl-Format und eine Dezimaldistanz mit Punkt als Trennzeichen
+- **WHEN** the i18n test opens a session history with a stored date after switching
+- **THEN** the date appears in the English Intl format and a decimal distance uses a period as the separator
 
-### Requirement: E2E belegt englische Fehler in deutscher Oberfläche
+### Requirement: E2E proves English errors in the German interface
 
-Die Playwright-Suite SHALL in der auf Deutsch gepinnten Oberfläche belegen, dass Fehlermeldungen englisch sind: Ein fehlgeschlagener Server-Export in `app/e2e/server-csv-export.spec.js` (bzw. der bestehenden Settings-Spec) zeigt einen englischen Fehlertext und kein deutsches Fehlerfragment, während die umgebenden Beschriftungen deutsch bleiben. `app/e2e/sync.spec.js` prüft denselben Grundsatz für den fehlgeschlagenen Sync in der deutschen Oberfläche. Die bestehenden deutschen Assertions für Beschriftungen, Erfolgs- und Statusmeldungen bleiben unverändert; das Sprach-Pinning über `app/e2e/helpers/lang.js` bleibt bestehen.
+The Playwright suite SHALL prove in the interface pinned to German that error messages are English: a failed server export in `app/e2e/server-csv-export.spec.js` (or the existing settings spec) shows an English error text and no German error fragment, while the surrounding labels stay German. `app/e2e/sync.spec.js` checks the same principle for a failed sync in the German interface. The existing German assertions for labels, success and status messages stay unchanged; language pinning via `app/e2e/helpers/lang.js` remains.
 
-#### Scenario: Server-Export scheitert in deutscher Oberfläche
+#### Scenario: Server export fails in the German interface
 
-- **WHEN** die deutsch gepinnte Spec den Server-Export gegen einen nicht erreichbaren Server auslöst
-- **THEN** enthält die Export-Meldung den englischen Text (z. B. „Export failed: … unreachable …") und kein deutsches Fehlerfragment wie „nicht erreichbar", und die umgebenden Einstellungs-Texte sind weiterhin deutsch
+- **WHEN** the spec pinned to German triggers the server export against an unreachable server
+- **THEN** the export message contains the English text (e.g. "Export failed: … unreachable …") and no German error fragment such as „nicht erreichbar", and the surrounding settings texts stay German
 
-#### Scenario: Sync scheitert in deutscher Oberfläche
+#### Scenario: Sync fails in the German interface
 
-- **WHEN** die deutsch gepinnte Spec einen Sync gegen einen nicht erreichbaren Server auslöst
-- **THEN** ist der Fehlerbanner-Text englisch, während Buttons und Statuszeilen der Oberfläche deutsch bleiben
-
+- **WHEN** the spec pinned to German triggers a sync against an unreachable server
+- **THEN** the error banner text is English, while buttons and status lines of the interface stay German

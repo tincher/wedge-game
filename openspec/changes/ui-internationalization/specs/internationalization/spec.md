@@ -1,129 +1,131 @@
+# Spec Delta
+
 ## Purpose
 
-Die Fähigkeit „Internationalization" definiert, wie die App ihre Anzeigesprache bestimmt, übersetzte Texte bereitstellt und Formate an die aktive Sprache bindet. Ziel ist, dass ein Nutzer die App vollständig in Deutsch oder Englisch bedienen kann – offline, ohne Neuladen und ohne dass Nutzerdaten übersetzt werden. Fehler- und Diagnosemeldungen sind davon ausgenommen: Sie erscheinen in jeder Oberflächensprache ausschließlich auf Englisch.
+The "Internationalization" capability defines how the app determines its display language, provides translated texts and binds formats to the active language. The goal is that a user can use the app fully in German or English – offline, without a reload and without user data being translated. Error and diagnostic messages are exempt from this: they appear exclusively in English in every UI language.
 
 ## ADDED Requirements
 
-### Requirement: Alle sichtbaren UI-Texte stammen aus Sprachkatalogen
+### Requirement: All visible UI texts come from language catalogs
 
-Alle von der App angezeigten Texte – Screen-Beschriftungen, Buttons, Hinweise, Statusmeldungen, Dialoge, Aria-Labels und der `noscript`-Hinweis – SHALL aus sprachabhängigen Katalogen stammen, die in Deutsch und Englisch vollständig vorliegen. Fehler- und Diagnosemeldungen stammen aus einer eigenen, nur englischen Quelle, die in beide Sprachkataloge eingebunden wird (siehe „Fehler- und Diagnosemeldungen sind immer englisch"). Die Kataloge aller Sprachen SHALL mit dem App-Bundle ausgeliefert werden; für die Textausgabe MUST kein Netzwerkzugriff erfolgen. Fehlt ein Schlüssel in der aktiven Sprache, SHALL die App den englischen Text anzeigen, niemals aber einen Schlüsselnamen oder eine leere Fläche.
+All texts displayed by the app – screen labels, buttons, hints, status messages, dialogs, aria labels and the `noscript` hint – SHALL come from language-dependent catalogs that exist completely in German and English. Error and diagnostic messages come from a separate, English-only source that is merged into both language catalogs (see "Error and diagnostic messages are always English"). The catalogs of all languages SHALL ship with the app bundle; no network access MUST occur for the text output. If a key is missing in the active language, the app SHALL show the English text, but never a key name or an empty area.
 
-#### Scenario: Vollständig deutsches Interface
+#### Scenario: Fully German interface
 
-- **WHEN** die App mit aktiver Sprache Deutsch einen beliebigen Screen anzeigt
-- **THEN** sind alle Beschriftungen, Hinweise und Statusmeldungen deutsch, während Fehler- und Diagnosemeldungen englisch sind
+- **WHEN** the app displays any screen with the active language German
+- **THEN** all labels, hints and status messages are German, while error and diagnostic messages are English
 
-#### Scenario: Vollständig englisches Interface
+#### Scenario: Fully English interface
 
-- **WHEN** die App mit aktiver Sprache Englisch einen beliebigen Screen anzeigt
-- **THEN** sind alle Beschriftungen, Hinweise, Status- und Fehlermeldungen englisch, und es erscheint kein deutscher String
+- **WHEN** the app displays any screen with the active language English
+- **THEN** all labels, hints, status and error messages are English, and no German string appears
 
-#### Scenario: Fehlender Schlüssel fällt auf Englisch zurück
+#### Scenario: Missing key falls back to English
 
-- **WHEN** ein Text in der aktiven Sprache fehlt, aber im englischen Katalog existiert
-- **THEN** zeigt die App den englischen Text
+- **WHEN** a text is missing in the active language but exists in the English catalog
+- **THEN** the app shows the English text
 
-#### Scenario: Texte stehen offline zur Verfügung
+#### Scenario: Texts are available offline
 
-- **WHEN** die App im Flugmodus gestartet und bedient wird
-- **THEN** werden alle Texte aus dem mitgelieferten Katalog gerendert, ohne jeden Netzwerkzugriff
+- **WHEN** the app is started and used in airplane mode
+- **THEN** all texts are rendered from the shipped catalog, without any network access
 
-### Requirement: Fehler- und Diagnosemeldungen sind immer englisch
+### Requirement: Error and diagnostic messages are always English
 
-Fehler- und Diagnosemeldungen der App SHALL unabhängig von der Anzeigesprache ausschließlich auf Englisch erscheinen. Dazu zählen Fehlschläge (Sync, Server-Export, Verbindungstest, Speichern), Warnungen, Zeitüberschreitungen, Offline- und Nicht-erreichbar-Hinweise, ungültige Eingaben und Formular-Validierungen, nicht unterstützte Zustände, Boot-/Watchdog-Diagnosen, Voice-Laufzeitfehler sowie technische Detailtexte. Die Texte SHALL aus genau einer englischen Quelle (eigener `errors`-Katalog, in beide Sprachkataloge eingebunden) stammen, sodass deutsche und englische Oberfläche denselben Text zeigen. Lokalisiert bleiben alle umgebenden Texte: Beschriftungen, Buttons, Feldnamen, Dialogtitel, Leerzustände, Erfolgsbestätigungen und Status-/Fortschrittszeilen des Normalbetriebs (z. B. „Synchronisiere …", „Offline-fähig"). Nutzerdaten in Meldungen (etwa eine Session-ID oder ein empfangener Fehlertext) werden nicht übersetzt.
+Error and diagnostic messages of the app SHALL appear exclusively in English, regardless of the display language. This includes failures (sync, server export, connection test, saving), warnings, timeouts, offline and unreachable notices, invalid input and form validation, unsupported states, boot/watchdog diagnostics, voice runtime errors as well as technical detail texts. The texts SHALL come from exactly one English source (separate `errors` catalog, merged into both language catalogs), so that the German and the English interface show the same text. All surrounding texts stay localized: labels, buttons, field names, dialog titles, empty states, success confirmations and status/progress lines of normal operation (e.g. „Synchronisiere …", „Offline-fähig"). User data in messages (such as a session ID or a received error text) is not translated.
 
-#### Scenario: Fehlgeschlagener Sync in deutscher Oberfläche
+#### Scenario: Failed sync in the German interface
 
-- **WHEN** die Oberfläche Deutsch ist und ein Sync am Server scheitert
-- **THEN** zeigt der Fehlerhinweis einen englischen Text (z. B. „Sync refused: check server URL and secret. Data stays local.") ohne deutsches Fragment, während die umgebenden Einstellungs-Beschriftungen deutsch bleiben
+- **WHEN** the interface is German and a sync fails at the server
+- **THEN** the error notice shows an English text (e.g. "Sync refused: check server URL and secret. Data stays local.") without a German fragment, while the surrounding settings labels stay German
 
-#### Scenario: Fehlgeschlagener Server-Export in deutscher Oberfläche
+#### Scenario: Failed server export in the German interface
 
-- **WHEN** die Oberfläche Deutsch ist und der Server-Export fehlschlägt (nicht erreichbar, 401 oder 404)
-- **THEN** nennt die Export-Meldung den englischen Fehlertext (z. B. „Export not authorized (401) – check the shared secret.") und kein deutsches Fehlerfragment
+- **WHEN** the interface is German and the server export fails (unreachable, 401 or 404)
+- **THEN** the export message names the English error text (e.g. "Export not authorized (401) – check the shared secret.") and no German error fragment
 
-#### Scenario: Erfolgs- und Statusmeldungen bleiben lokalisiert
+#### Scenario: Success and status messages stay localized
 
-- **WHEN** die Oberfläche Deutsch ist und ein Sync erfolgreich zwei Datensätze überträgt
-- **THEN** lautet die Bestätigung deutsch („2 Datensätze synchronisiert."), und auch Fortschrittszeilen wie „Synchronisiere …" bleiben deutsch
+- **WHEN** the interface is German and a sync successfully transfers two records
+- **THEN** the confirmation is German („2 Datensätze synchronisiert."), and progress lines such as „Synchronisiere …" stay German as well
 
-#### Scenario: Gleicher Fehlertext in beiden Oberflächensprachen
+#### Scenario: Same error text in both UI languages
 
-- **WHEN** derselbe Fehler einmal bei deutscher und einmal bei englischer Oberfläche auftritt
-- **THEN** ist der angezeigte Fehlertext identisch und englisch
+- **WHEN** the same error occurs once with the German and once with the English interface
+- **THEN** the displayed error text is identical and English
 
-#### Scenario: Validierungsfehler in deutscher Oberfläche
+#### Scenario: Validation error in the German interface
 
-- **WHEN** der Nutzer bei deutscher Oberfläche eine ungültige Toleranz oder Club-Range eingibt
-- **THEN** ist die Validierungsmeldung englisch (z. B. „Min must be less than Max."), während Feldnamen und Buttons deutsch bleiben
+- **WHEN** the user enters an invalid tolerance or club range with the German interface
+- **THEN** the validation message is English (e.g. "Min must be less than Max."), while field names and buttons stay German
 
-#### Scenario: Watchdog-Diagnose in deutscher Oberfläche
+#### Scenario: Watchdog diagnosis in the German interface
 
-- **WHEN** die App mit deutscher Browsersprache nicht rechtzeitig lädt und der Watchdog die Fehlerfläche zeigt
-- **THEN** sind Überschrift, Ursache und Detailzeile der Fehlerfläche englisch, während Ladezeile und „Erneut laden"-Button deutsch bleiben
+- **WHEN** the app does not load in time with the German browser language and the watchdog shows the error surface
+- **THEN** the heading, cause and detail line of the error surface are English, while the loading line and the „Erneut laden" button stay German
 
-### Requirement: Sprachermittlung über Browsersprache und Nutzerentscheid
+### Requirement: Language detection via browser language and user decision
 
-Ohne gespeicherte explizite Sprachauswahl SHALL die App die Anzeigesprache beim Start aus der Browsersprache ermitteln: `de*` bedeutet Deutsch, alles andere Englisch. Eine getroffene Auswahl in den Einstellungen SHALL dauerhaft gespeichert werden und jede Ermittlung außer Kraft setzen; bei einer Bestandsinstallation ohne bisherige Auswahl SHALL die Ermittlung genau einmal beim nächsten Start angewandt werden. Die Sprache SHALL als Teil der App-Einstellungen persistiert und beim Settings-Sync mit dem übrigen Payload an den Server gesendet werden; eingehende Serverdaten MUST die Geräteauswahl nie überschreiben.
+Without a stored explicit language choice, the app SHALL determine the display language from the browser language at start: `de*` means German, everything else English. A choice made in the settings SHALL be persisted and override every detection; for an existing installation without a previous choice, detection SHALL be applied exactly once at the next start. The language SHALL be persisted as part of the app settings and sent to the server with the rest of the settings payload during settings sync; incoming server data MUST never override the device choice.
 
-#### Scenario: Erster Start mit deutscher Browsersprache
+#### Scenario: First start with German browser language
 
-- **WHEN** die App erstmals mit `navigator.language` `de-DE` gestartet wird und keine gespeicherte Auswahl existiert
-- **THEN** ist die Oberfläche deutsch
+- **WHEN** the app is started for the first time with `navigator.language` `de-DE` and no stored choice exists
+- **THEN** the interface is German
 
-#### Scenario: Erster Start mit anderer Browsersprache
+#### Scenario: First start with another browser language
 
-- **WHEN** die App erstmals mit `navigator.language` `fr-FR` (oder `en-US`) gestartet wird und keine gespeicherte Auswahl existiert
-- **THEN** ist die Oberfläche englisch
+- **WHEN** the app is started for the first time with `navigator.language` `fr-FR` (or `en-US`) and no stored choice exists
+- **THEN** the interface is English
 
-#### Scenario: Auswahl überlebt Neustart
+#### Scenario: Choice survives a restart
 
-- **WHEN** der Nutzer Englisch gewählt hat und die App schließt und erneut öffnet
-- **THEN** bleibt die Oberfläche englisch, unabhängig von der Browsersprache
+- **WHEN** the user has chosen English and closes and reopens the app
+- **THEN** the interface stays English, regardless of the browser language
 
-#### Scenario: Update-Start bei Bestandsinstallation
+#### Scenario: Update start of an existing installation
 
-- **WHEN** eine bestehende Installation nach dem Update erstmals startet, ohne dass der Nutzer je eine Sprache gewählt hat, und die Browsersprache Englisch ist
-- **THEN** wechselt die Oberfläche beim ersten Start auf Englisch, bleibt aber bei Deutsch, wenn der Nutzer danach Deutsch wählt
+- **WHEN** an existing installation starts for the first time after the update, the user never chose a language, and the browser language is English
+- **THEN** the interface switches to English on the first start, but stays German if the user chooses German afterwards
 
-### Requirement: Sprachwechsel ohne Neuladen
+### Requirement: Language switching without a reload
 
-Ein Wechsel der Anzeigesprache SHALL ohne Neuladen der App sofort wirksam werden: Der aktuell sichtbare Screen und alle folgenden Screens SHALL in der neuen Sprache gerendert werden, und das `lang`-Attribut des Dokuments SHALL der aktiven Sprache folgen.
+A change of the display language SHALL take effect immediately without reloading the app: the currently visible screen and all following screens SHALL be rendered in the new language, and the document's `lang` attribute SHALL follow the active language.
 
-#### Scenario: Umschalten in den Einstellungen
+#### Scenario: Switching in the settings
 
-- **WHEN** der Nutzer in den Einstellungen die Sprache von Deutsch auf Englisch wechselt
-- **THEN** sind die Beschriftungen der Einstellungen ohne Neuladen englisch, und auch ein Zurück Navigieren zeigt englische Screens
+- **WHEN** the user changes the language from German to English in the settings
+- **THEN** the settings labels are English without a reload, and navigating back also shows English screens
 
-#### Scenario: Dokumentattribut folgt der Sprache
+#### Scenario: Document attribute follows the language
 
-- **WHEN** die aktive Sprache Englisch ist
-- **THEN** trägt das Dokument `lang="en"`; bei deutscher Oberfläche `lang="de"`
+- **WHEN** the active language is English
+- **THEN** the document carries `lang="en"`; with the German interface `lang="de"`
 
-### Requirement: Datums-, Zahlen- und Sortierformate folgen der aktiven Sprache
+### Requirement: Date, number and sorting formats follow the active language
 
-Datums-/Zeitangaben, Zahlenformate und alphabetische Sortierung SHALL die Intl-Formate der aktiven Sprache verwenden; feste Sprachkürzel in Formatier- und Sortieraufrufen sind nicht zulässig. Gespeicherte Werte, Einheiten (yd/m) und Umrechnungen MUST unverändert bleiben.
+Date/time values, number formats and alphabetical sorting SHALL use the Intl formats of the active language; fixed language tags in formatting and sorting calls are not permitted. Stored values, units (yd/m) and conversions MUST stay unchanged.
 
-#### Scenario: Datumsformat wechselt mit
+#### Scenario: Date format switches along
 
-- **WHEN** ein Session-Datum (30. November 2026, 15:30) in der Sessions-Historie angezeigt wird
-- **THEN** erscheint es bei Deutsch als „30.11.2026, 15:30" und bei Englisch im englischen Datumsformat (z. B. „Nov 30, 2026, 3:30 PM")
+- **WHEN** a session date (30 November 2026, 15:30) is displayed in the session history
+- **THEN** it appears as „30.11.2026, 15:30" in German and in the English date format (e.g. "Nov 30, 2026, 3:30 PM") in English
 
-#### Scenario: Dezimaltrennzeichen folgt der Sprache
+#### Scenario: Decimal separator follows the language
 
-- **WHEN** die Distanz 1,5 yd angezeigt wird
-- **THEN** steht sie bei Deutsch als „1,5" und bei Englisch als „1.5" im Interface
+- **WHEN** the distance 1.5 yd is displayed
+- **THEN** it reads „1,5" in German and "1.5" in English in the interface
 
-#### Scenario: Sortierung nutzt die Sprach-Kollation
+#### Scenario: Sorting uses the language collation
 
-- **WHEN** Namen (etwa Club-Namen oder Session-Titel) alphabetisch sortiert angezeigt werden
-- **THEN** folgt die Sortierung der Kollation der aktiven Sprache, ohne dass sich die Reihenfolge gespeicherter Zeitstempel-Sortierungen ändert
+- **WHEN** names (such as club names or session titles) are displayed sorted alphabetically
+- **THEN** the sorting follows the collation of the active language, without changing the order of stored timestamp sorts
 
-### Requirement: Nutzerdaten bleiben unübersetzt
+### Requirement: User data stays untranslated
 
-Von Nutzern eingegebene Inhalte – Clubnamen, Sessionbezeichnungen, Notizen und erfasste Werte – SHALL ein Sprachwechsel unverändert lassen; die App übersetzt ausschließlich von ihr selbst erzeugte Texte.
+Content entered by users – club names, session names, notes and recorded values – SHALL stay unchanged across a language change; the app translates exclusively texts it produces itself.
 
-#### Scenario: Clubname behält seine Sprache
+#### Scenario: Club name keeps its language
 
-- **WHEN** ein Club mit dem Namen „7er Eisen" existiert und die UI-Sprache auf Englisch gewechselt wird
-- **THEN** bleibt der angezeigte Name „7er Eisen"
+- **WHEN** a club named „7er Eisen" exists and the UI language is switched to English
+- **THEN** the displayed name stays „7er Eisen"

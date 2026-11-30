@@ -1,50 +1,52 @@
-## 1. i18n-Grundlage
+# Tasks
 
-- [x] 1.1 `i18next` als Abhängigkeit in `app/package.json` ergänzen; Initialisierung in `app/src/i18n/index.js` mit inline registrierten Ressourcen `{ de, en }`, `fallbackLng: 'en'`, ohne Plugins. Verify: `cd app && npm run build` erzeugt den Bundle ohne neue Warnungen; ein Unit-Test prüft `t()` auf beide Sprachen
-- [x] 1.2 Sprachauflösung implementieren: `settings.language` schlägt Browser-Ermittlung (`de* → de`, sonst `en`) schlägt Default `en`; ermittelte Sprache wird persistiert. Verify: Unit-Tests für alle vier Fälle (gesetzt de, gesetzt en, nie gesetzt + Browser de, nie gesetzt + Browser fr)
-- [x] 1.3 Kataloggerüst `app/src/i18n/locales/de.json` und `en.json` mit hierarchischen Screen-Schlüsseln anlegen; Paritäts-Test (rekursiver Schlüssel-Diff beider Kataloge, Fehler bei Lücke). Verify: `cd app && npm test` mit absichtlich entfernten Schlüssel wird rot, normal grün
+## 1. i18n foundation
 
-## 2. Settings-Feld und Sync
+- [x] 1.1 Add `i18next` as a dependency in `app/package.json`; initialization in `app/src/i18n/index.js` with inline registered resources `{ de, en }`, `fallbackLng: 'en'`, without plugins. Verify: `cd app && npm run build` produces the bundle without new warnings; a unit test checks `t()` for both languages
+- [x] 1.2 Implement language resolution: `settings.language` wins over browser detection (`de* → de`, otherwise `en`), which wins over the default `en`; the detected language is persisted. Verify: unit tests for all four cases (set de, set en, never set + browser de, never set + browser fr)
+- [x] 1.3 Create the catalog skeleton `app/src/i18n/locales/de.json` and `en.json` with hierarchical screen keys; parity test (recursive key diff of both catalogs, failure on a gap). Verify: `cd app && npm test` turns red with a deliberately removed key, green normally
 
-- [x] 2.1 `settingsRepo.js`: Feld `language` (`'de' | 'en' | undefined`) zu DefaultSettings und Kommentar der DB-Store-Struktur ergänzen (kein Schema-Migration nötig – IndexedDB-Wert-Objekte sind schemafrei). Verify: Unit-Test speichert/lädt die Sprache; Bestandssettings ohne Feld bleiben unverändert
-- [x] 2.2 Sicherstellen, dass `language` im Settings-Payload des Sync mitgesendet wird und eingehende Serverdaten die Geräteauswahl nicht überschreiben (Settings-Sync bleibt push-only). Verify: Test in `syncService.test.js` zeigt das Feld im ausgehenden Payload und ignoriert ein hypothetisches eingehendes Feld
+## 2. Settings field and sync
 
-## 3. String-Extraktion
+- [x] 2.1 `settingsRepo.js`: add the field `language` (`'de' | 'en' | undefined`) to DefaultSettings and to the comment of the DB store structure (no schema migration needed – IndexedDB value objects are schema-free). Verify: a unit test saves/loads the language; existing settings without the field stay unchanged
+- [x] 2.2 Ensure that `language` is sent in the settings payload of the sync and that incoming server data does not override the device choice (settings sync stays push-only). Verify: a test in `syncService.test.js` shows the field in the outgoing payload and ignores a hypothetical incoming field
 
-- [x] 3.1 Alle deutschsprachigen Literale aus `app/src/ui/*.js` (Views, `app.js`, `viewHeader.js`, `firstRunHints.js`, Dialoge, Aria-Labels) in die Kataloge überführen und durch `t()`-Aufrufe ersetzen. Verify: `grep -rn "[A-ZÄÖÜ][a-zä-öü]+ [a-zä-öü]+" app/src/ui --include=*.js | grep -v test` findet keine deutschen Satzliterale mehr außerhalb von Kommentaren; alle View-Tests grün
-- [x] 3.2 Boot-/Startup-Fehlerstrings in `main.js` katalogisieren; Watchdog-Strings in `public/boot.js` als eingebettetes de/en-Wörterbuch umsetzen und `document.documentElement.lang` nach Browsersprache setzen; `noscript`-Block zweisprachig machen; `index.html` `lang`-Default bleibt `de`. Verify: Drift-Test vergleicht die Watchdog-Strings gegen die Katalogschlüssel; Unit-Test für `main.js`-Fehlerstrings in beiden Sprachen
-- [x] 3.3 Englische Katalogtexte vollständig ausformulieren (inkl. Fachbegriffe: yards/meters, threshold, session). Verify: Paritäts-Test aus 1.3 grün; englische Texte durchlesen und in einem Review-Hinweis in diesem Task festhalten
-  - Review-Hinweis: Einheitliche Begriffe sind „yards“/„meters“ (Einheitenkürzel `yd`/`m` bleiben), „threshold“ (nicht „tolerance limit“), „session“, „tolerance“ für die Fehlschlag-Schwelle, „club“ für Schläger, „carry“/„total“ unverändert, „hit rate“/„Ø deviation“, „voice input“. Die Sprachoptionen bleiben Endonyme („Deutsch“/„English“).
+## 3. String extraction
 
-## 4. Formate
+- [x] 3.1 Move all German literals from `app/src/ui/*.js` (views, `app.js`, `viewHeader.js`, `firstRunHints.js`, dialogs, aria labels) into the catalogs and replace them with `t()` calls. Verify: `grep -rn "[A-ZÄÖÜ][a-zä-öü]+ [a-zä-öü]+" app/src/ui --include=*.js | grep -v test` finds no German sentence literals outside comments any more; all view tests green
+- [x] 3.2 Catalog the boot/startup error strings in `main.js`; implement the watchdog strings in `public/boot.js` as an embedded de/en dictionary and set `document.documentElement.lang` according to the browser language; make the `noscript` block bilingual; the `lang` default in `index.html` stays `de`. Verify: drift test compares the watchdog strings against the catalog keys; unit test for the `main.js` error strings in both languages
+- [x] 3.3 Write the English catalog texts out in full (including terminology: yards/meters, threshold, session). Verify: parity test from 1.3 green; English texts read through and recorded in a review note in this task
+  - Review note: Consistent terms are "yards"/"meters" (unit abbreviations `yd`/`m` stay), "threshold" (not "tolerance limit"), "session", "tolerance" for the failure threshold, "club" for the club, "carry"/"total" unchanged, "hit rate"/"Ø deviation", "voice input". The language options stay endonyms ("Deutsch"/"English").
 
-- [x] 4.1 Helpers `formatDate`/`formatNumber` in `app/src/i18n/format.js` (Intl mit aktiver Sprache; Datum `medium`/`short`, Zahl `maximumFractionDigits: 1`). Verify: Unit-Tests pinschen de/en und prüfen „30.11.2026" vs. englisches Format, „1,5" vs. „1.5"
-- [x] 4.2 Alle festen `de-DE`/`de`-Literals in `logic/units.js`, `ui/setupView.js`, `ui/sessionsView.js`, `ui/configView.js` durch die Helpers bzw. `localeCompare(…, i18n.language)` ersetzen; ISO-Zeitstempel-Sortierungen unverändert lassen. Verify: `grep -rn "'de-DE'\|, 'de'" app/src --include=*.js` liefert nur Treffer in Katalog-/Testdateien
+## 4. Formats
 
-## 5. Sprachwechsel und Settings-UI
+- [x] 4.1 Helpers `formatDate`/`formatNumber` in `app/src/i18n/format.js` (Intl with the active language; date `medium`/`short`, number `maximumFractionDigits: 1`). Verify: unit tests pin de/en and check „30.11.2026" vs. the English format, „1,5" vs. "1.5"
+- [x] 4.2 Replace all fixed `de-DE`/`de` literals in `logic/units.js`, `ui/setupView.js`, `ui/sessionsView.js`, `ui/configView.js` with the helpers or `localeCompare(…, i18n.language)`; leave ISO timestamp sorts unchanged. Verify: `grep -rn "'de-DE'\|, 'de'" app/src --include=*.js` returns hits only in catalog/test files
 
-- [x] 5.1 `languageChanged`-Listener an Router-Render koppeln und `document.documentElement.lang` nachziehen. Verify: Unit-Test wechselt die Sprache und erwartet genau einen Re-Render des aktuellen Screens
-- [x] 5.2 Einstellungsseite: Zeile „Anzeigesprache" (bzw. „Interface language") mit Endonym-Optionen „Deutsch"/„English" in die Anzeige-Gruppe einfügen, Autosave-Debounce wie Einheit/Schwelle, Index-Zusammenfassung nennt die aktive Sprache. Verify: `configView.test.js`-Ergänzung prüft Auswahl, gespeicherten Wert und Zusammenfassung
+## 5. Language switching and settings UI
+
+- [x] 5.1 Couple the `languageChanged` listener to the router render and update `document.documentElement.lang`. Verify: a unit test switches the language and expects exactly one re-render of the current screen
+- [x] 5.2 Settings page: add the row „Anzeigesprache" (or "Interface language") with the endonym options "Deutsch"/"English" to the display group, autosave debounce as for unit/threshold, the index summary names the active language. Verify: a `configView.test.js` addition checks selection, stored value and summary
 
 ## 6. Tests
 
-- [x] 6.1 Bestehende Vitest-Tests, die deutsche Literal-Strings asserten, auf beide Sprachen parametrisieren (mindestens: ein representative Screen-Test pro View in `en`). Verify: `cd app && npm test` grün
-- [x] 6.2 Playwright-Helfer `app/e2e/helpers/lang.js` (setzt Sprache deterministisch auf Deutsch, analog zu `helpers/voiceMocks.js` strukturiert) und in allen bestehenden Specs als Setup einbinden. Verify: Bestehende Specs grün ohne Änderung ihrer deutschen Assertionen
-- [x] 6.3 Spec `app/e2e/i18n.spec.js` schreiben: Umschalten auf Englisch ohne Reload, `lang`-Attribut, native Optionsnamen, englisches Datums-/Zahlenformat in der Historie. Verify: `cd app && npm run test:e2e` grün (0 failures), inklusive der neuen Spec
+- [x] 6.1 Parameterize existing Vitest tests that assert German literal strings over both languages (at least: one representative screen test per view in `en`). Verify: `cd app && npm test` green
+- [x] 6.2 Playwright helper `app/e2e/helpers/lang.js` (sets the language deterministically to German, structured like `helpers/voiceMocks.js`) and include it as setup in all existing specs. Verify: existing specs green without changing their German assertions
+- [x] 6.3 Write the spec `app/e2e/i18n.spec.js`: switching to English without a reload, `lang` attribute, native option names, English date/number format in the history. Verify: `cd app && npm run test:e2e` green (0 failures), including the new spec
 
-## 7. Dokumentation
+## 7. Documentation
 
-- [x] 7.1 README (Abschnitt App) und `AGENTS.md` (Konventionen) um i18n ergänzen: Katalogdateien, Paritäts-Test, wie ein neuer String/Sprache hinzugefügt wird, Hinweis dass CSV-Export und Server-Meldungen hier nicht übersetzt werden, und die Regel „Fehler/Diagnosen englisch, Beschriftungen/Erfolg/Status lokalisiert". Verify: Ein Leser findet die Katalogpfade, den Fehlerkatalog und das Kommando für den Paritätscheck
+- [x] 7.1 Extend README (app section) and `AGENTS.md` (conventions) with i18n: catalog files, parity test, how to add a new string/language, a note that CSV export and server messages are not translated here, and the rule "errors/diagnostics English, labels/success/status localized". Verify: a reader finds the catalog paths, the error catalog and the command for the parity check
 
-## 8. Fehler- und Diagnosemeldungen englisch
+## 8. Error and diagnostic messages in English
 
-- [x] 8.1 `app/src/i18n/locales/errors.json` als einzige englische Quelle anlegen und in `app/src/i18n/index.js` unter `errors` in beide Sprachressourcen mergen; die bisherigen Fehler-Schlüssel (`errors.start.*`, Boot-Diagnosen, Sync-, Export-, Formular-, Voice- und Offline-Fehler) dorthin verschieben bzw. umbenennen, Buttons (`common.reload`, `common.technicalDetails`) lokalisiert lassen. Verify: `cd app && npm test` grün
-- [x] 8.2 Aufrufstellen umstellen: `app/src/sync/syncService.js`, `app/src/export/serverCsvExportService.js` (sieben hartkodierte deutsche Meldungen), `app/src/ui/{app,configView,setupView,sessionView}.js`, `app/src/main.js`. Verify: `cd app && npm run build` grün; die Views rendern beide Sprachen
-- [x] 8.3 Voice-Laufzeitfehler in `app/src/voice/{asr,recorder,voiceInput}.js` auf Englisch umstellen, ohne Voice-Logik oder Grammatik zu ändern. Verify: `cd app && npm test` grün, keine deutschen Fehlerliterale mehr
-- [x] 8.4 Boot-Watchdog: Fehlertitel, Ursachen, Eskalation und Detailzeile in `app/public/boot.js` in beiden Sprachzweigen englisch (aus `errors.boot`), Ladezeile/Aktionen weiter nach Browsersprache; Drift-Test entsprechend erweitern. Verify: `cd app && npm test` grün
-- [x] 8.5 Struktur-Test in `app/src/i18n/index.test.js`: jeder `errors`-Schlüssel löst in `de` und `en` auf denselben englischen Text auf, `de.json`/`en.json` definieren keinen `errors`-Baum, und kein Fehlerwert enthält deutsche Marker (Umlaute/typische deutsche Wörter). Verify: `cd app && npm test` grün; ein absichtlich deutscher Fehlertext macht den Test rot
-- [x] 8.6 View-/Service-Tests und deutsche E2E-Assertions auf Fehlertexte auf Englisch umstellen (Labels bleiben deutsch). Verify: `cd app && npm test` und `cd app && npm run test:e2e` grün
+- [x] 8.1 Create `app/src/i18n/locales/errors.json` as the only English source and merge it under `errors` into both language resources in `app/src/i18n/index.js`; move or rename the previous error keys (`errors.start.*`, boot diagnostics, sync, export, form, voice and offline errors) there, keep buttons (`common.reload`, `common.technicalDetails`) localized. Verify: `cd app && npm test` green
+- [x] 8.2 Switch the call sites: `app/src/sync/syncService.js`, `app/src/export/serverCsvExportService.js` (seven hard-coded German messages), `app/src/ui/{app,configView,setupView,sessionView}.js`, `app/src/main.js`. Verify: `cd app && npm run build` green; the views render both languages
+- [x] 8.3 Switch voice runtime errors in `app/src/voice/{asr,recorder,voiceInput}.js` to English, without changing voice logic or grammar. Verify: `cd app && npm test` green, no German error literals left
+- [x] 8.4 Boot watchdog: error title, causes, escalation and detail line in `app/public/boot.js` English in both language branches (from `errors.boot`), loading line/actions still according to the browser language; extend the drift test accordingly. Verify: `cd app && npm test` green
+- [x] 8.5 Structure test in `app/src/i18n/index.test.js`: every `errors` key resolves to the same English text in `de` and `en`, `de.json`/`en.json` define no `errors` tree, and no error value contains German markers (umlauts/typical German words). Verify: `cd app && npm test` green; a deliberately German error text turns the test red
+- [x] 8.6 Switch view/service tests and German E2E assertions for error texts to English (labels stay German). Verify: `cd app && npm test` and `cd app && npm run test:e2e` green
 
-## 9. Abnahme
+## 9. Acceptance
 
-- [ ] 9.1 Manueller Rundlauf: App im Browser mit `en`-Systemsprache frisch öffnen (Deutsch), Sprache umschalten, jeden Screen einmal in beiden Sprachen ansehen, Formate prüfen, einen Sync- und Server-Export-Fehler provozieren. Verify: keine deutsch/englischen Mischscreens bei Labels, Fehlertexte in beiden Sprachen englisch, keine rohen Schlüssel, `npm run build` + `npm run test:e2e` grün
+- [ ] 9.1 Manual walkthrough: open the app fresh in the browser with an `en` system language (German), switch the language, look at every screen once in both languages, check formats, trigger a sync and a server export error. Verify: no German/English mixed screens for labels, error texts English in both languages, no raw keys, `npm run build` + `npm run test:e2e` green
