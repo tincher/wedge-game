@@ -1,42 +1,42 @@
 # Agent Guidance: Wedge Game
 
-## Projektübersicht
+## Project overview
 
-Wedge Game ist eine offline-first Progressive Web App (PWA) für Golf-Distanztraining auf dem iPhone. Die App arbeitet vollständig lokal; optional synchronisiert sie auf einen eigenen Server (Default-URL `https://tincher.de`, Sync standardmäßig aus). Der FastAPI-Server unter `server/` nimmt die Sync-Daten an, die ML-Trainings-Pipeline ist noch ein Platzhalter. ML-gestützte Ziel-Ansagen sind für spätere Phasen vorgesehen.
+Wedge Game is an offline-first Progressive Web App (PWA) for golf distance training on the iPhone. The app works fully locally; optionally it synchronizes to its own server (default URL `https://tincher.de`, sync off by default). The FastAPI server under `server/` accepts the sync data, the ML training pipeline is still a placeholder. ML-guided target announcements are planned for later phases.
 
-## Repo-Layout
+## Repo layout
 
 ```
 .
-├── app/                    # Vite-PWA (Vanilla-JS, kein Framework)
-│   ├── index.html          # App-Shell (lang=de, Viewport, noscript)
+├── app/                    # Vite PWA (vanilla JS, no framework)
+│   ├── index.html          # app shell (lang=de, viewport, noscript)
 │   ├── vite.config.js      # vite-plugin-pwa (generateSW), HTTPS via certs/
-│   ├── certs/              # Lokale TLS-Zertifikate (gitignored)
-│   ├── public/             # Icons, Manifest-Assets
-│   └── src/                # App-Quellcode
-├── server/                 # FastAPI + Trainings-Pipeline (Python via uv)
-│   ├── src/server/api/     # FastAPI App-Factory und Endpunkte
-│   ├── src/server/training/# Platzhalter für ML-Training
-│   ├── data/               # SQLite-Datenbank (gitignored)
-│   ├── models/             # ML-Modelle (gitignored)
-│   └── pyproject.toml      # uv-Projekt, Python ≥ 3.11
-├── openspec/               # OpenSpec-Planungsartefakte
-├── README.md               # Projektüberblick und Dev-Kommandos
+│   ├── certs/              # local TLS certificates (gitignored)
+│   ├── public/             # icons, manifest assets
+│   └── src/                # app source code
+├── server/                 # FastAPI + training pipeline (Python via uv)
+│   ├── src/server/api/     # FastAPI app factory and endpoints
+│   ├── src/server/training/# placeholder for ML training
+│   ├── data/               # SQLite database (gitignored)
+│   ├── models/             # ML models (gitignored)
+│   └── pyproject.toml      # uv project, Python ≥ 3.11
+├── openspec/               # OpenSpec planning artifacts
+├── README.md               # project overview and dev commands
 └── .gitignore              # node_modules, dist, .venv, data, models, …
 ```
 
-## Konventionen
+## Conventions
 
-- **App:** Kein JS-Framework in `app/`. Vanilla-JS mit Vite.
-- **Server:** Python ausschließlich via `uv`. Kein manuelles `pip install` oder systemweite Python-Pakete.
-- **Konfiguration:** Alle Projekt-Variablen stehen in der committeten `.env.schema` (Typ, Default, Beschreibung, `@sensitive`); neue Variablen dort deklarieren, bevor Code sie liest. Server-/Test-/Skript-Prozesse laufen über `varlock run --`, damit die Konfiguration validiert und typisiert ankommt. Sensible Werte im Host-Workflow verschlüsselt in `.env.local`; im Docker-Override ist die gemountete `.env.local` plaintext, weil Container kein Verschlüsselungs-Backend haben. Details siehe „Konfiguration (varlock)“.
-- **Datenbank:** Pfad über `WEDGE_DB_PATH` überschreibbar; Default ist `server/data/wedge.db` (deklariert in `.env.schema`).
-- **Commits:** Klein und fokussiert. Ein Commit pro inhaltlichem Schritt.
-- **Sub-Sessions/Delegationen:** Sub-Sessions und delegierte Agenten laufen ausschließlich mit `opencode-go/deepseek-v4.1-flash`; jedes andere Modell nur nach ausdrücklicher Freigabe des Nutzers.
-- **PWA:** App-Shell wird via `vite-plugin-pwa` geprecached; Offline-Fähigkeit ist Kernanforderung. Das Vosk-Sprachmodell (`app/public/models/*.zip`) wird ebenfalls geprecached, damit Spracheingabe auch außerhalb des Heimnetzes funktioniert (Server nicht erreichbar → Modell aus dem Cache, wie im Flugmodus).
-- **E2E-Pflicht bei UI-/App-Changes:** Jeder OpenSpec-Change, der App-UI oder browser-sichtbares Verhalten ändert, MUSS eine `e2e-tests`-Capability deklarieren: Delta-Spec unter `openspec/changes/<change>/specs/e2e-tests/spec.md` (WHEN/THEN-Szenarien im Stil von `openspec/specs/e2e-tests/spec.md`, konkrete Spec-Datei z. B. `app/e2e/sync.spec.js`, Verweis auf `app/e2e/helpers/voiceMocks.js`), Eintrag in `proposal.md` unter New Capabilities und ein Task in `tasks.md`, der die Playwright-Spec schreibt und `cd app && npm run test:e2e` grün verifiziert. Reine Server-/Config-Changes decken E2E als CI-/Smoke-Schritte in derselben Delta-Spec ab. Regeln siehe auch `openspec/config.yaml` (rules).
+- **App:** No JS framework in `app/`. Vanilla JS with Vite.
+- **Server:** Python exclusively via `uv`. No manual `pip install` or system-wide Python packages.
+- **Configuration:** All project variables live in the committed `.env.schema` (type, default, description, `@sensitive`); declare new variables there before code reads them. Server/test/script processes run via `varlock run --` so that the configuration arrives validated and typed. In the host workflow, sensitive values are encrypted in `.env.local`; in the Docker override the mounted `.env.local` is plaintext because containers have no encryption backend. Details see "Configuration (varlock)".
+- **Database:** Path overridable via `WEDGE_DB_PATH`; the default is `server/data/wedge.db` (declared in `.env.schema`).
+- **Commits:** Small and focused. One commit per substantive step.
+- **Sub-sessions/delegations:** Sub-sessions and delegated agents run exclusively with `opencode-go/deepseek-v4.1-flash`; any other model only after explicit approval by the user.
+- **PWA:** The app shell is precached via `vite-plugin-pwa`; offline capability is a core requirement. The Vosk voice model (`app/public/models/*.zip`) is precached as well, so that voice input also works outside the home network (server unreachable → model from the cache, as in airplane mode).
+- **E2E requirement for UI/app changes:** Every OpenSpec change that changes app UI or browser-visible behavior MUST declare an `e2e-tests` capability: delta spec under `openspec/changes/<change>/specs/e2e-tests/spec.md` (WHEN/THEN scenarios in the style of `openspec/specs/e2e-tests/spec.md`, concrete spec file e.g. `app/e2e/sync.spec.js`, reference to `app/e2e/helpers/voiceMocks.js`), an entry in `proposal.md` under New Capabilities and a task in `tasks.md` that writes the Playwright spec and verifies `cd app && npm run test:e2e` green. Pure server/config changes cover E2E as CI/smoke steps in the same delta spec. Rules see also `openspec/config.yaml` (rules).
 
-## Wichtige Kommandos
+## Important commands
 
 ```bash
 # App
@@ -44,117 +44,117 @@ cd app && npm install
 cd app && npm run dev
 cd app && npm run build
 cd app && npm run preview
-cd app && npm run preview:https       # HTTPS-Preview für iPhone-Offline-Tests
+cd app && npm run preview:https       # HTTPS preview for iPhone offline tests
 
-# App-Tests
-cd app && npm test                 # Unit-Tests (vitest + jsdom + fake-indexeddb)
-cd app && npm run test:e2e         # End-to-End-Tests (Playwright)
+# App tests
+cd app && npm test                 # unit tests (vitest + jsdom + fake-indexeddb)
+cd app && npm run test:e2e         # end-to-end tests (Playwright)
 
-# Server (aus dem Repo-Root)
+# Server (from the repo root)
 uv sync --project server
 varlock run -- uv run --project server uvicorn server.api:create_app --factory --host 127.0.0.1 --port 8000
 varlock run -- uv run --project server pytest
 varlock run -- uv run --project server python -c "from server.api import create_app; print(create_app().title)"
 
-# Konfiguration
-varlock load                       # aufgelöste, validierte Konfiguration anzeigen
-varlock run -- <command>           # Prozess mit injizierter, validierter Konfiguration starten
-varlock encrypt --file .env.local  # Host-Workflow: sensible Werte lokal verschlüsseln
+# Configuration
+varlock load                       # show the resolved, validated configuration
+varlock run -- <command>           # start a process with injected, validated configuration
+varlock encrypt --file .env.local  # host workflow: encrypt sensitive values locally
 
-# Docker-Deployment (aus dem Repo-Root)
-sh scripts/docker-build.sh         # stempelt den Web-Build; plain `docker compose build` bricht ab
-docker compose up -d               # lokaler/dev Stack (web + server, ohne Tunnel)
-docker compose --profile tunnel up -d   # Produktion inkl. cloudflared (WEDGE_TUNNEL_TOKEN in .env)
+# Docker deployment (from the repo root)
+sh scripts/docker-build.sh         # stamps the web build; plain `docker compose build` aborts
+docker compose up -d               # local/dev stack (web + server, without tunnel)
+docker compose --profile tunnel up -d   # production incl. cloudflared (WEDGE_TUNNEL_TOKEN in .env)
 docker compose down
 sh scripts/docker-build.sh -f docker-compose.yml -f docker-compose.varlock.yml
 docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d
 ```
 
-varlock liest das Schema aus dem aktuellen Arbeitsverzeichnis (es läuft nicht in Elternverzeichnisse); Server-/Test-Kommandos laufen deshalb aus dem Repo-Root. So wird auch der relative `WEDGE_DB_PATH`-Default (`server/data/wedge.db`) relativ zum Repo-Root aufgelöst.
+varlock reads the schema from the current working directory (it does not run into parent directories); server/test commands therefore run from the repo root. This is also how the relative `WEDGE_DB_PATH` default (`server/data/wedge.db`) is resolved relative to the repo root.
 
-## Konfiguration (varlock)
+## Configuration (varlock)
 
-varlock ist ein Standalone-Binary (keine npm-/Python-Abhängigkeit) und Voraussetzung für Server- und Test-Kommandos:
+varlock is a standalone binary (no npm/Python dependency) and a prerequisite for server and test commands:
 
 ```bash
 curl -sSfL https://varlock.dev/install.sh | sh
-# alternativ: brew install dmno-dev/tap/varlock
+# alternative: brew install dmno-dev/tap/varlock
 ```
 
-- **Schema:** `.env.schema` im Repo-Root ist die einzige Konfigurations-Oberfläche (Namen, Typen, Defaults, Beschreibungen, `@sensitive`). Keine geheimen Werte eintragen; Agenten lesen nur das Schema.
-- **Typisiertes Modul:** `server/src/server/env.py` wird aus dem Schema generiert (bei `varlock load`/`varlock run`). Der Server liest `ENV.<KEY>` aus `server.env`; Import ohne varlock ist seitenwirkungsfrei, der erste `ENV`-Zugriff nennt das fehlende `varlock run`-Präfix.
-- **Werte:** Defaults aus dem Schema reichen für die Entwicklung. Lokale Overrides gehören in die gitignored `.env.local`; im Host-Workflow werden sie mit `varlock encrypt --file .env.local` verschlüsselt (Geräteverschlüsselung, keine Klartext-Secret-Datei). Dev und Prod nutzen unterschiedliche Secrets; Prod setzt sie als plain Umgebungsvariable (z. B. im Compose-Override). **Nicht host-verschlüsselt** wird die Datei, die in den varlock-Container gemountet wird: dort ist sie plaintext (siehe „Docker“).
-- **Leak-Schutz:** Der versionierte Pre-Commit-Hook `scripts/git-hooks/pre-commit` führt `varlock scan --staged` aus und blockiert Commits mit aufgelösten Secret-Werten. Installation in das gemeinsame Git-Verzeichnis:
+- **Schema:** `.env.schema` in the repo root is the only configuration surface (names, types, defaults, descriptions, `@sensitive`). Do not enter secret values; agents only read the schema.
+- **Typed module:** `server/src/server/env.py` is generated from the schema (on `varlock load`/`varlock run`). The server reads `ENV.<KEY>` from `server.env`; an import without varlock has no side effects, the first `ENV` access names the missing `varlock run` prefix.
+- **Values:** Defaults from the schema suffice for development. Local overrides belong in the gitignored `.env.local`; in the host workflow they are encrypted with `varlock encrypt --file .env.local` (device encryption, no plaintext secret file). Dev and prod use different secrets; prod sets them as a plain environment variable (e.g. in the compose override). The file that is mounted into the varlock container is **not host-encrypted**: there it is plaintext (see "Docker").
+- **Leak protection:** The versioned pre-commit hook `scripts/git-hooks/pre-commit` runs `varlock scan --staged` and blocks commits with resolved secret values. Installation into the shared Git directory:
 
   ```bash
   sh scripts/install-hooks.sh
   ```
 
-  Git-Hooks liegen im gemeinsamen Git-Verzeichnis (`git-common-dir`) und gelten damit für master **und alle Worktrees/Sessions** – eine Änderung wirkt überall.
-- **Hook blockiert fail closed:** Der Hook probiert varlock aus PATH und – falls das nicht startet – automatisch die erlaubte Sandbox-Kopie `~/.cache/varlock/bin/varlock` mit `XDG_CONFIG_HOME=~/.cache/varlock/xdg`; ein genutzter Fallback wird in einer Zeile gemeldet. Startet kein Kandidat oder scheitert der Scan ohne Secret-Fund, bricht der Commit mit Remediation ab (Install-One-Liner, PATH-/XDG-Hinweis, `nono run --allow …`); nur echte Scan-Funde werden als Fund gemeldet.
-- **Escape Hatch:** `WEDGE_SKIP_LEAK_SCAN=1 git commit …` überspringt den Scan mit lauter Warnung – nur für bewusste Einzelfälle und nie für echte Secret-Werte.
+  Git hooks live in the shared Git directory (`git-common-dir`) and therefore apply to master **and all worktrees/sessions** – a change takes effect everywhere.
+- **Hook blocks fail closed:** The hook tries varlock from PATH and – if that does not start – automatically the allowed sandbox copy `~/.cache/varlock/bin/varlock` with `XDG_CONFIG_HOME=~/.cache/varlock/xdg`; a used fallback is reported in one line. If no candidate starts or the scan fails without a secret finding, the commit aborts with remediation (install one-liner, PATH/XDG hint, `nono run --allow …`); only real scan findings are reported as a finding.
+- **Escape hatch:** `WEDGE_SKIP_LEAK_SCAN=1 git commit …` skips the scan with a loud warning – only for deliberate one-offs and never for real secret values.
 
-- **Redaktion:** Prozesse unter `varlock run` geben `@sensitive`-Werte nur redigiert aus; das gilt auch für Server-/Container-Logs.
-- **Docker:** Self-Hoster-Default sind plain Umgebungsvariablen im Compose-File (kein varlock nötig). Optional schaltet `docker-compose.varlock.yml` (aus `docker-deployment`) den Entrypoint auf `varlock run --`, mountet `.env.schema` und eine plaintext `.env.local` und nutzt das versionierte `ghcr.io/dmno-dev/varlock`-Binary aus dem Server-Image – Validierung beim Start plus Log-Redaktion. Verschlüsselung at rest gibt es im Container nicht; der Mehrwert ist Validierung + Redaktion. Details siehe README.
-- **Agent-Skill:** `.opencode/skills/varlock/SKILL.md` (via `npx skills add dmno-dev/varlock -a opencode`) bringt Schema-Checkliste, CLI-Nutzung und `--agent`-Flags mit.
+- **Redaction:** Processes under `varlock run` output `@sensitive` values only redacted; this also applies to server/container logs.
+- **Docker:** The self-hoster default is plain environment variables in the compose file (no varlock needed). Optionally `docker-compose.varlock.yml` (from `docker-deployment`) switches the entrypoint to `varlock run --`, mounts `.env.schema` and a plaintext `.env.local` and uses the versioned `ghcr.io/dmno-dev/varlock` binary from the server image – validation at startup plus log redaction. Encryption at rest does not exist in the container; the added value is validation + redaction. Details see README.
+- **Agent skill:** `.opencode/skills/varlock/SKILL.md` (via `npx skills add dmno-dev/varlock -a opencode`) includes a schema checklist, CLI usage and `--agent` flags.
 
-## Docker-Deployment
+## Docker deployment
 
-`docker-compose.yml` startet im Default zwei Container: `web` (Caddy, liefert den PWA-Build aus und proxyt `/api/*` an `server:8000`) und `server` (FastAPI, SQLite unter `/data/wedge.db` im benannten Volume `wedge-data`). Als dritter Service liegt `cloudflared` im Compose-Profil `tunnel`; er hat keinen veröffentlichten Port und erreicht `web` über das Compose-Netz. Build-Kontext beider App-Images ist das Repo-Root; `.dockerignore` hält `node_modules`, `dist`, `.venv`, `data`, `models`, `certs` und alle `.env*`-Werte aus dem Kontext.
+By default `docker-compose.yml` starts two containers: `web` (Caddy, serves the PWA build and proxies `/api/*` to `server:8000`) and `server` (FastAPI, SQLite under `/data/wedge.db` in the named volume `wedge-data`). As a third service, `cloudflared` sits in the compose profile `tunnel`; it has no published port and reaches `web` via the compose network. The build context of both app images is the repo root; `.dockerignore` keeps `node_modules`, `dist`, `.venv`, `data`, `models`, `certs` and all `.env*` values out of the context.
 
-- **Plain-Modus (Default):** `sh scripts/docker-build.sh && docker compose up -d`; Konfiguration über `environment:` und optional eine gitignorierte `.env` (per `env_file`, z. B. für `WEDGE_SYNC_SECRET`). Der Entrypoint-Adapter `server/src/server/container_entrypoint.py` validiert die plain Werte und versorgt das generierte Env-Modul – der App-Code bleibt unverändert.
-- **Produktionsstart mit Tunnel:** `WEDGE_TUNNEL_TOKEN` in die gitignorierte `.env` schreiben, dann `sh scripts/docker-build.sh && docker compose --profile tunnel up -d`; `docker compose ps` zeigt drei Container. Ohne Profil bleibt der Tunnel aus, `docker compose up -d` startet nur `web` und `server`.
-- **Build-Stempel:** Das Image kann den Commit nicht selbst lesen (`.git` ist im Build-Kontext via `.dockerignore` ausgeschlossen), deshalb stempelt `scripts/docker-build.sh` den Web-Build mit „`<kurzer HEAD> <UTC>`“ aus dem Checkout (auch detached HEAD) und reicht ihn als Build-Arg `WEDGE_BUILD_STAMP` durch (`vite.config.js`: Env-Wert vor git-HEAD-Fallback). Nur so nennt der Settings-Footer den laufenden Commit. Ein direktes `docker compose build` bricht jetzt bewusst ab: der Guard in `app/Dockerfile` (`scripts/check-build-stamp.sh`) lehnt ein Image ohne Stempel ab, weil der Footer sonst „Build: unknown“ zeigt und eine veraltete precache-Shell nicht mehr vom aktuellen Build zu unterscheiden wäre. Bewusst ungestempelt (nur Entwicklung): `WEDGE_ALLOW_UNSTAMPED=1 docker compose build` oder `WEDGE_ALLOW_UNSTAMPED=1 sh scripts/docker-build.sh`; ohne git warnt das Skript und bricht ab, außer `WEDGE_ALLOW_UNSTAMPED=1` macht den Build zur bewussten Entscheidung. `docker compose restart` ohne Rebuild liefert weiterhin das alte Image aus.
-- **varlock-Override:** `docker-compose.varlock.yml` tauscht nur Entrypoint (`varlock run -- /usr/local/bin/wedge-server`) und Mounts (`.env.schema`, `.env.local` read-only). Es validiert beim Start und redigiert `@sensitive`-Werte in den Logs. `.env.local` muss existieren und enthält **plaintext**-Werte: Container haben kein Verschlüsselungs-Backend, host-verschlüsselte `varlock(...)`-Werte scheitern beim Start mit `Decryption failed` (Crash-Schleife). Verschlüsselung at rest ist hier nicht möglich – der Mehrwert ist Validierung + Log-Redaktion.
-- **Persistenz:** `docker compose down` behält das Volume; `--force-recreate` ersetzt Container ohne Datenverlust. `docker compose down -v` löscht die Datenbank.
-- **Loopback-Port:** `WEDGE_HTTP_PORT` (Default `8080`) wird nur an `127.0.0.1` gebunden – lokale Prüfungen und E2E erreichen ihn, das Gastnetz nicht. Öffentliche Erreichbarkeit kommt allein über den Tunnel-Container; Caddy lauscht nur auf `:80` ohne Auto-HTTPS/Weiterleitung, TLS terminiert bei Cloudflare. Für Direktzugriff von einem anderen Gerät dient ein SSH-Port-Forward über Tailscale.
-- **Tunnel-Konfiguration:** Der Tunnel ist token-basiert und remotely-managed; Ingress-Regeln (Soll-Zustand: Public Hostname → `http://web:80`) und DNS bleiben im Cloudflare-Dashboard und sind nicht Teil des Repos. Das Label `wedge.tunnel.ingress` am Service dokumentiert den Soll-Zustand und wird vom Deployment-Smoke geprüft. Ein host-weiter `cloudflared`-Dienst (systemd/ad hoc) muss deaktiviert werden (`systemctl disable --now cloudflared`), damit nicht zwei Connectoren denselben Tunnel bedienen. Fehlt `WEDGE_TUNNEL_TOKEN`, bricht der Tunnel-Container sofort ab, statt still ohne Tunnel weiterzulaufen.
-- **E2E gegen den Stack:** `docker compose up -d`, dann `cd app && E2E_BASE_URL=http://localhost:8080 npx playwright test e2e/deployment.spec.js`. Die Spec prüft zusätzlich das aufgelöste Compose-Modell (`docker compose --profile tunnel config --format json`): Loopback-Bindung, Profil, gepinnter Tag, keine Ports und das Ingress-Label; das Laufzeit-Szenario für den Tunnel-Container läuft nur mit gesetztem `WEDGE_TUNNEL_TOKEN`. Ohne `E2E_BASE_URL` wird die Spec übersprungen; `npm run test:e2e` bleibt der lokale Preview-Lauf.
+- **Plain mode (default):** `sh scripts/docker-build.sh && docker compose up -d`; configuration via `environment:` and optionally a gitignored `.env` (via `env_file`, e.g. for `WEDGE_SYNC_SECRET`). The entrypoint adapter `server/src/server/container_entrypoint.py` validates the plain values and provides the generated env module – the app code remains unchanged.
+- **Production start with tunnel:** Write `WEDGE_TUNNEL_TOKEN` into the gitignored `.env`, then `sh scripts/docker-build.sh && docker compose --profile tunnel up -d`; `docker compose ps` shows three containers. Without the profile the tunnel stays off, `docker compose up -d` starts only `web` and `server`.
+- **Build stamp:** The image cannot read the commit itself (`.git` is excluded from the build context via `.dockerignore`), which is why `scripts/docker-build.sh` stamps the web build with „`<short HEAD> <UTC>`“ from the checkout (also detached HEAD) and passes it through as build arg `WEDGE_BUILD_STAMP` (`vite.config.js`: env value before git-HEAD fallback). This is the only way the settings footer names the running commit. A direct `docker compose build` now deliberately aborts: the guard in `app/Dockerfile` (`scripts/check-build-stamp.sh`) rejects an image without a stamp, because the footer would otherwise show „Build: unknown“ and an outdated precache shell could no longer be told apart from the current build. Deliberately unstamped (development only): `WEDGE_ALLOW_UNSTAMPED=1 docker compose build` or `WEDGE_ALLOW_UNSTAMPED=1 sh scripts/docker-build.sh`; without git the script warns and aborts, unless `WEDGE_ALLOW_UNSTAMPED=1` turns the build into a deliberate decision. `docker compose restart` without a rebuild still delivers the old image.
+- **varlock override:** `docker-compose.varlock.yml` only swaps the entrypoint (`varlock run -- /usr/local/bin/wedge-server`) and the mounts (`.env.schema`, `.env.local` read-only). It validates at startup and redacts `@sensitive` values in the logs. `.env.local` must exist and contains **plaintext** values: containers have no encryption backend, host-encrypted `varlock(...)` values fail at startup with `Decryption failed` (crash loop). Encryption at rest is not possible here – the added value is validation + log redaction.
+- **Persistence:** `docker compose down` keeps the volume; `--force-recreate` replaces containers without data loss. `docker compose down -v` deletes the database.
+- **Loopback port:** `WEDGE_HTTP_PORT` (default `8080`) is bound only to `127.0.0.1` – local checks and E2E reach it, the guest network does not. Public reachability comes solely via the tunnel container; Caddy listens only on `:80` without auto-HTTPS/redirect, TLS terminates at Cloudflare. For direct access from another device, an SSH port forward over Tailscale serves.
+- **Tunnel configuration:** The tunnel is token-based and remotely managed; ingress rules (target state: public hostname → `http://web:80`) and DNS stay in the Cloudflare dashboard and are not part of the repo. The label `wedge.tunnel.ingress` on the service documents the target state and is checked by the deployment smoke test. A host-wide `cloudflared` service (systemd/ad hoc) must be disabled (`systemctl disable --now cloudflared`), so that two connectors do not serve the same tunnel. If `WEDGE_TUNNEL_TOKEN` is missing, the tunnel container aborts immediately instead of silently continuing without a tunnel.
+- **E2E against the stack:** `docker compose up -d`, then `cd app && E2E_BASE_URL=http://localhost:8080 npx playwright test e2e/deployment.spec.js`. The spec additionally checks the resolved compose model (`docker compose --profile tunnel config --format json`): loopback binding, profile, pinned tag, no ports and the ingress label; the runtime scenario for the tunnel container runs only with `WEDGE_TUNNEL_TOKEN` set. Without `E2E_BASE_URL` the spec is skipped; `npm run test:e2e` remains the local preview run.
 
-## Zertifikats-Setup (HTTPS-Preview)
+## Certificate setup (HTTPS preview)
 
-Für iPhone-Offline-Tests läuft die Preview über HTTPS (`npm run preview:https`). Vite lädt dabei `app/certs/key.pem` und `app/certs/cert.pem` (siehe `app/vite.config.js`, aktiviert via `HTTPS=true`). Der Ordner `app/certs/` ist gitignored.
+For iPhone offline tests the preview runs over HTTPS (`npm run preview:https`). Vite loads `app/certs/key.pem` and `app/certs/cert.pem` (see `app/vite.config.js`, enabled via `HTTPS=true`). The folder `app/certs/` is gitignored.
 
-Aufbau: Eine eigene lokale CA (`ca-cert.pem`/`ca-key.pem`, CN=Wedge Game Local CA, 10 Jahre gültig) signiert das Server-Zertifikat (`cert.pem`/`key.pem`, CN=wedge.local, 365 Tage gültig). Die SANs stehen in `san.cnf`.
+Structure: A separate local CA (`ca-cert.pem`/`ca-key.pem`, CN=Wedge Game Local CA, valid for 10 years) signs the server certificate (`cert.pem`/`key.pem`, CN=wedge.local, valid for 365 days). The SANs are in `san.cnf`.
 
-### Zertifikate erzeugen
+### Create certificates
 
 ```bash
 cd app/certs
 
-# 1. Lokale CA (einmalig)
+# 1. Local CA (once)
 openssl genrsa -out ca-key.pem 2048
 openssl req -x509 -new -nodes -key ca-key.pem -sha256 -days 3650 \
   -out ca-cert.pem -subj "/CN=Wedge Game Local CA"
 
-# 2. Server-Key und CSR
+# 2. Server key and CSR
 openssl genrsa -out key.pem 2048
 openssl req -new -key key.pem -out csr.pem -subj "/CN=wedge.local"
 
-# 3. san.cnf anpassen (Hostname/LAN-IP des Dev-Rechners!)
+# 3. Adjust san.cnf (hostname/LAN IP of the dev machine!)
 #    subjectAltName=DNS:localhost,DNS:wedge.local,DNS:fedora,IP:127.0.0.1,IP:192.168.178.198
 #    extendedKeyUsage=serverAuth
 
-# 4. Server-Zertifikat mit der CA signieren
+# 4. Sign the server certificate with the CA
 openssl x509 -req -in csr.pem -CA ca-cert.pem -CAkey ca-key.pem -CAcreateserial \
   -out cert.pem -days 365 -sha256 -extfile san.cnf
 
-# 5. CA-Zertifikat für iOS als .cer exportieren
+# 5. Export the CA certificate as .cer for iOS
 openssl x509 -in ca-cert.pem -outform DER -out ca-cert.cer
 ```
 
-### CA auf dem iPhone vertrauen
+### Trust the CA on the iPhone
 
-1. `ca-cert.cer` aufs iPhone übertragen (z. B. per AirDrop) und das Profil installieren.
-2. **Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen** → volles Vertrauen für „Wedge Game Local CA“ aktivieren.
+1. Transfer `ca-cert.cer` to the iPhone (e.g. via AirDrop) and install the profile.
+2. **Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen** → activate full trust for „Wedge Game Local CA“.
 
-Ohne Schritt 2 zeigt Safari trotz installiertem Profil eine Warnung, die den Service-Worker-Betrieb stört.
+Without step 2, Safari shows a warning despite the installed profile, which disrupts service-worker operation.
 
-### Hinweise
+### Notes
 
-- Bei Wechsel der LAN-IP oder des Hostnamens: `san.cnf` anpassen und Schritte 4–5 wiederholen (CA bleibt bestehen).
-- Das Server-Zertifikat läuft nach 365 Tagen ab → Schritt 4 wiederholen.
+- When the LAN IP or hostname changes: adjust `san.cnf` and repeat steps 4–5 (the CA stays).
+- The server certificate expires after 365 days → repeat step 4.
 
-## OpenSpec-Workflow
+## OpenSpec workflow
 
-Planungsartefakte liegen unter `openspec/changes/<change-name>/`. Änderungen werden über OpenSpec-Changes getrackt. Nach Fertigstellung eines Changes wird dieser archiviert (`/opsx-archive`).
+Planning artifacts live under `openspec/changes/<change-name>/`. Changes are tracked via OpenSpec changes. After a change is completed, it is archived (`/opsx-archive`).
