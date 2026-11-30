@@ -2,55 +2,55 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Ergebniserfassung mit Bestätigung
+### Requirement: Result entry with confirmation
 
-Die App SHALL die Eingabe der tatsächlichen Distanz über eine numerische Eingabe ermöglichen. Zusätzlich SHALL die App während der gesamten Session kontinuierlich auf gesprochene Distanzen hören. Nach Erkennung eines Werts oder nach einer manuellen Eingabe wartet die App 3 Sekunden auf eine Korrektur; bei Stille wird der Schlag mit Ziel-Distanz, Ist-Distanz, Einheit, Modus und Zeitpunkt automatisch gespeichert.
+The app SHALL enable entering the actual distance via a numeric input. In addition, the app SHALL continuously listen for spoken distances during the entire session. After recognizing a value or after a manual entry, the app waits 3 seconds for a correction; on silence the shot is stored automatically with target distance, actual distance, unit, mode and timestamp.
 
-#### Scenario: Eingabe bestätigen speichert den Schlag
+#### Scenario: Confirming the entry saves the shot
 
-- **WHEN** die App das Ziel 80 ansagt, der Nutzer "dreiundsiebzig" sagt und 3 Sekunden still bleibt
-- **THEN** wird der Schlag mit Ziel-Distanz 80 und Ist-Distanz 73 gespeichert
+- **WHEN** the app announces the target 80, the user says "dreiundsiebzig" and stays silent for 3 seconds
+- **THEN** the shot is stored with target distance 80 and actual distance 73
 
-#### Scenario: Eingabe korrigieren verwirft den Entwurf
+#### Scenario: Correcting the entry discards the draft
 
-- **WHEN** die App den Wert 73 angesagt hat und der Nutzer während der Korrektur-Phase auf "Korrigieren" tippt
-- **THEN** wird der aktuelle Entwurf verworfen und eine neue Eingabe ist möglich
+- **WHEN** the app has announced the value 73 and the user taps "Korrigieren" during the correction phase
+- **THEN** the current draft is discarded and a new entry is possible
 
-#### Scenario: Manuelle Eingabe speichert Schlag
+#### Scenario: Manual entry saves shot
 
-- **WHEN** der Nutzer im Ergebnis-Schritt 73 über das Numpad eingibt und 3 Sekunden keine weitere Eingabe erfolgt
-- **THEN** wird der Schlag mit Ist-Distanz 73 gespeichert
+- **WHEN** the user enters 73 via the numpad in the result step and no further input occurs for 3 seconds
+- **THEN** the shot is stored with actual distance 73
 
-### Requirement: Fortlaufender Spielflow
+### Requirement: Continuous game flow
 
-Nach dem Speichern eines Schlags SHALL die App unmittelbar die nächste Ziel-Distanz ansagen und die Spracherkennung fortsetzen, ohne dass Schläger, Range oder Modus erneut gewählt oder ein Button gedrückt werden muss.
+After storing a shot, the app SHALL immediately announce the next target distance and continue speech recognition without club, range or mode having to be chosen again or a button having to be pressed.
 
-#### Scenario: Nächster Schlag in derselben Session
+#### Scenario: Next shot in the same session
 
-- **WHEN** ein Schlag durch Auto-Bestätigung gespeichert wurde
-- **THEN** sagt die App eine neue Ziel-Distanz an und das Mikrofon bleibt aktiv
+- **WHEN** a shot has been stored by auto-confirmation
+- **THEN** the app announces a new target distance and the microphone remains active
 
 ## ADDED Requirements
 
-### Requirement: Automatischer Wechsel in den Eingabe-Modus
+### Requirement: Automatic switch to input mode
 
-Nach der Ansage einer Ziel-Distanz SHALL die App automatisch in den Ergebnis-Erfassungs-Modus wechseln und die Spracherkennung aktivieren. Der "Eingeben"-Button bleibt als manuelle Alternative sichtbar.
+After the announcement of a target distance, the app SHALL automatically switch to result entry mode and activate speech recognition. The "Eingeben" button remains visible as a manual alternative.
 
-#### Scenario: Ziel-Ansage aktiviert Eingabe-Modus
+#### Scenario: Target announcement activates input mode
 
-- **WHEN** die App eine neue Ziel-Distanz angesagt hat
-- **THEN** ist die Spracherkennung aktiv und der Nutzer kann sofort eine Distanz sprechen
+- **WHEN** the app has announced a new target distance
+- **THEN** speech recognition is active and the user can speak a distance immediately
 
-#### Scenario: Manuelle Eingabe über "Eingeben"-Button
+#### Scenario: Manual entry via "Eingeben" button
 
-- **WHEN** der Nutzer nach einer Ziel-Ansage den "Eingeben"-Button tippt
-- **THEN** zeigt die App das Numpad an und die Spracherkennung läuft parallel
+- **WHEN** the user taps the "Eingeben" button after a target announcement
+- **THEN** the app shows the numpad and speech recognition runs in parallel
 
-### Requirement: Session jederzeit über Button beenden
+### Requirement: End session via button at any time
 
-Die App SHALL in jedem Zustand der laufenden Session einen "Beenden"-Button anbieten, über den der Nutzer die Session abschließen kann. Beim Beenden wird die laufende Aufnahme gestoppt.
+The app SHALL offer a "Beenden" button in every state of the running session, through which the user can conclude the session. When ending, the running recording is stopped.
 
-#### Scenario: Beenden während Spracherkennung
+#### Scenario: Ending during speech recognition
 
-- **WHEN** der Nutzer während der Korrektur-Phase "Beenden" tippt
-- **THEN** wird der aktuelle Entwurf verworfen, die Aufnahme gestoppt und die Session beendet
+- **WHEN** the user taps "Beenden" during the correction phase
+- **THEN** the current draft is discarded, the recording stopped and the session ended

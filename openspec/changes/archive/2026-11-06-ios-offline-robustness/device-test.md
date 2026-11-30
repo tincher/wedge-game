@@ -1,21 +1,21 @@
-# Gerätetest: ios-offline-robustness
+# Device test: ios-offline-robustness
 
-Datum: 2026-11-06
-Gerät: iPhone (Home-Screen-PWA)
-Verbindung: lokales WLAN → Mac HTTPS-Preview (`npm run preview:https -- --host 0.0.0.0 --port 4173`, `https://192.168.178.116:4173`)
+Date: 2026-11-06
+Device: iPhone (home-screen PWA)
+Connection: local WLAN → Mac HTTPS preview (`npm run preview:https -- --host 0.0.0.0 --port 4173`, `https://192.168.178.116:4173`)
 
 ## Setup
 
-- Alte PWA vom Home-Bildschirm gelöscht, Safari-Websitedaten für die Adresse geleert (alter, kaputter Worker entfernt)
-- Neu installiert via „Zum Home-Bildschirm", Zertifikatswarnung akzeptiert
-- Gewartet bis Statusleiste „Offline-fähig" zeigt (SW aktiv, 13 Precache-Einträge)
+- Deleted the old PWA from the home screen, cleared Safari website data for the address (removed the old, broken worker)
+- Reinstalled via „Zum Home-Bildschirm", accepted the certificate warning
+- Waited until the status bar shows „Offline-fähig" (SW active, 13 precache entries)
 
-## Testschritte
+## Test steps
 
-1. **Flugmodus nach App-Kill:** App aus dem Task-Manager gewischt → Flugmodus an → PWA über Home-Bildschirm geöffnet → App-Shell lädt aus dem Precache, Spielflow nutzbar. ✅
-2. **Flugmodus nach iPhone-Neustart:** iPhone komplett neu gestartet → Flugmodus an → PWA geöffnet → App-Shell lädt, alles funktioniert. ✅
-3. **Statusanzeige:** Zeigt nach dem Kaltstart „Offline-fähig" (nicht mehr „Initialisieren …“), da der SW-Status jetzt über `serviceWorker.ready` / `getRegistration().active` erkannt wird statt nur über `navigator.serviceWorker.controller` (in iOS-PWAs oft `null`). ✅
+1. **Airplane mode after app kill:** swiped the app away from the task manager → airplane mode on → opened the PWA via the home screen → app shell loads from the precache, game flow usable. ✅
+2. **Airplane mode after iPhone restart:** restarted the iPhone completely → airplane mode on → opened the PWA → app shell loads, everything works. ✅
+3. **Status display:** shows „Offline-fähig" after the cold start (no longer „Initialisieren …“), since the SW status is now detected via `serviceWorker.ready` / `getRegistration().active` instead of only via `navigator.serviceWorker.controller` (often `null` in iOS PWAs). ✅
 
-## Ergebnis
+## Result
 
-Alle Szenarien bestanden. Bekannte Restrisiken bleiben dokumentiert (WebKit-Bug 225083: theoretischer intermittierender Fehlstart nach Neustart+Offline; 7-Tage-Löschregel bei Nichtnutzung).
+All scenarios passed. Known residual risks remain documented (WebKit bug 225083: theoretical intermittent failed start after restart+offline; 7-day deletion rule when unused).

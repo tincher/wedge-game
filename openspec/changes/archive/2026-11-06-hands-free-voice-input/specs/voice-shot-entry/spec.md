@@ -2,83 +2,83 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Sprachaufnahme per Push-to-Talk
+### Requirement: Voice recording via push-to-talk
 
-Während einer laufenden Session SHALL die App das Mikrofon dauerhaft aktiv halten und den Audiostream fortlaufend auf gültige Distanz-Zahlen prüfen. Die Aufnahme startet automatisch nach Session-Start (ausgelöst durch den Start-Button als Nutzer-Geste); ein separater Mikrofon-Button ist nicht erforderlich. Die Mikrofon-Berechtigung wird beim ersten Zugriff angefragt.
+During a running session, the app SHALL keep the microphone active permanently and continuously check the audio stream for valid distance numbers. Recording starts automatically after session start (triggered by the start button as a user gesture); a separate microphone button is not required. The microphone permission is requested on first access.
 
-#### Scenario: Aufnahme starten und stoppen
+#### Scenario: Start and stop recording
 
-- **WHEN** der Nutzer eine Session startet
-- **THEN** beginnt die Aufnahme automatisch und läuft kontinuierlich, bis die Session beendet wird
+- **WHEN** the user starts a session
+- **THEN** recording begins automatically and runs continuously until the session is ended
 
-#### Scenario: Verweigerte Mikrofon-Berechtigung
+#### Scenario: Denied microphone permission
 
-- **WHEN** der Nutzer die Mikrofon-Berechtigung verweigert
-- **THEN** zeigt die App einen verständlichen Hinweis und die manuelle Eingabe bleibt vollumfänglich nutzbar
+- **WHEN** the user denies the microphone permission
+- **THEN** the app shows an understandable note and manual entry remains fully usable
 
-#### Scenario: Spracheingabe ohne Button-Druck
+#### Scenario: Voice input without pressing a button
 
-- **WHEN** die Session läuft und der Nutzer nach der Ziel-Ansage "dreiundsiebzig" sagt, ohne einen Button zu drücken
-- **THEN** erkennt die App den Wert 73 und beginnt die 3-Sekunden-Korrektur-Phase
+- **WHEN** the session is running and the user says "dreiundsiebzig" after the target announcement without pressing a button
+- **THEN** the app recognizes the value 73 and begins the 3-second correction phase
 
-#### Scenario: Dauerhaftes Zuhören zwischen Schlägen
+#### Scenario: Continuous listening between shots
 
-- **WHEN** ein Schlag auto-bestätigt wurde und die App das nächste Ziel ansagt
-- **THEN** bleibt die Spracherkennung aktiv und wartet auf die nächste Eingabe
+- **WHEN** a shot has been auto-confirmed and the app announces the next target
+- **THEN** speech recognition remains active and waits for the next input
 
-### Requirement: Bestätigungspflicht
+### Requirement: Mandatory confirmation
 
-Der erkannte Wert SHALL nach einer 3-Sekunden-Korrektur-Phase automatisch gespeichert werden, sofern der Nutzer keine andere gültige Zahl spricht und keine manuelle Eingabe vornimmt. Die App sagt den erkannten Wert per TTS an und bestätigt die Speicherung mit einem kurzen tiefen Ton, gefolgt von der Ansage der nächsten Ziel-Distanz. Manuelle Eingaben überschreiben den erkannten Wert jederzeit.
+The recognized value SHALL be stored automatically after a 3-second correction phase, provided the user neither says another valid number nor makes a manual entry. The app announces the recognized value via TTS and confirms the storage with a short low tone, followed by the announcement of the next target distance. Manual entries override the recognized value at any time.
 
-#### Scenario: Erkannten Wert bestätigen
+#### Scenario: Confirm recognized value
 
-- **WHEN** die App den Wert 73 angesagt hat und der Nutzer 3 Sekunden lang nichts sagt
-- **THEN** wird der Schlag mit dem Wert 73 gespeichert, gefolgt von einem kurzen Bestätigungston und der Ansage des nächsten Ziels
+- **WHEN** the app has announced the value 73 and the user says nothing for 3 seconds
+- **THEN** the shot is stored with the value 73, followed by a short confirmation tone and the announcement of the next target
 
-#### Scenario: Erkannten Wert verwerfen
+#### Scenario: Discard recognized value
 
-- **WHEN** die App den Wert 73 angesagt hat und der Nutzer innerhalb von 3 Sekunden "fünfundachtzig" sagt
-- **THEN** wird 73 verworfen, die App sagt "85" an und startet die 3-Sekunden-Phase neu
+- **WHEN** the app has announced the value 73 and the user says "fünfundachtzig" within 3 seconds
+- **THEN** 73 is discarded, the app announces "85" and restarts the 3-second phase
 
-#### Scenario: Erkannten Wert durch manuelle Eingabe überschreiben
+#### Scenario: Override recognized value by manual entry
 
-- **WHEN** die App den Wert 73 angesagt hat und der Nutzer im Numpad 88 eingibt
-- **THEN** wird 73 durch 88 ersetzt und nach 3 Sekunden Stille der Schlag mit 88 gespeichert
+- **WHEN** the app has announced the value 73 and the user enters 88 on the numpad
+- **THEN** 73 is replaced by 88 and after 3 seconds of silence the shot is stored with 88
 
 ## ADDED Requirements
 
-### Requirement: Audio-Feedback für erkannte Werte
+### Requirement: Audio feedback for recognized values
 
-Die App SHALL jeden erkannten gültigen Wert sofort per TTS ansagen, damit der Nutzer weiß, was verstanden wurde.
+The app SHALL announce every recognized valid value immediately via TTS so that the user knows what was understood.
 
-#### Scenario: Erkannten Wert vorlesen
+#### Scenario: Read out recognized value
 
-- **WHEN** die App den Wert 73 aus dem Audiostream erkannt hat
-- **THEN** sagt sie "73 Yards" (bzw. die aktive Einheit) an, bevor die 3-Sekunden-Phase beginnt
+- **WHEN** the app has recognized the value 73 from the audio stream
+- **THEN** it announces "73 Yards" (or the active unit) before the 3-second phase begins
 
-### Requirement: Audio-Feedback für Auto-Bestätigung
+### Requirement: Audio feedback for auto-confirmation
 
-Die App SHALL die Auto-Bestätigung eines Schlags mit einem kurzen tiefen Ton signalisieren, statt eine gesprochene Bestätigung auszugeben.
+The app SHALL signal the auto-confirmation of a shot with a short low tone instead of giving a spoken confirmation.
 
-#### Scenario: Bestätigungston nach Stille
+#### Scenario: Confirmation tone after silence
 
-- **WHEN** die 3-Sekunden-Korrektur-Phase ohne neue Eingabe endet
-- **THEN** gibt die App einen kurzen tiefen Ton aus und sagt anschließend die nächste Ziel-Distanz an
+- **WHEN** the 3-second correction phase ends without new input
+- **THEN** the app emits a short low tone and afterwards announces the next target distance
 
-### Requirement: Manuelle Eingabe hat Vorrang vor Sprache
+### Requirement: Manual input takes precedence over voice
 
-Während der Korrektur-Phase SHALL eine manuelle Eingabe jede erkannte Spracheingabe überschreiben. Die App verwendet den zuletzt manuell eingegebenen Wert als Grundlage für die Auto-Bestätigung.
+During the correction phase, a manual entry SHALL override every recognized voice input. The app uses the last manually entered value as the basis for the auto-confirmation.
 
-#### Scenario: Manuelle Korrektur während Spracherkennung
+#### Scenario: Manual correction during speech recognition
 
-- **WHEN** die App den Wert 73 erkannt hat und der Nutzer anschließend "+5" tippt
-- **THEN** zeigt die App 78 an und speichert nach Stille den Wert 78
+- **WHEN** the app has recognized the value 73 and the user then taps "+5"
+- **THEN** the app shows 78 and stores the value 78 after silence
 
-### Requirement: TTS-Stummschaltung während Spracherkennung
+### Requirement: TTS muting during speech recognition
 
-Während die App selbst per TTS spricht (Ziel-Ansage oder Wert-Rückmeldung) SHALL die Spracherkennung keine eigenen Ausgaben als Nutzer-Eingabe interpretieren. Die Aufnahme läuft währenddessen weiter oder wird kurzzeitig stummgeschaltet.
+While the app itself speaks via TTS (target announcement or value feedback), speech recognition SHALL not interpret its own outputs as user input. Recording continues in the meantime or is briefly muted.
 
-#### Scenario: TTS-Ausgabe wird nicht als Eingabe erkannt
+#### Scenario: TTS output is not recognized as input
 
-- **WHEN** die App "85 Yards" ansagt
-- **THEN** wird diese eigene TTS-Ausgabe nicht als Schlageingabe interpretiert
+- **WHEN** the app announces "85 Yards"
+- **THEN** this own TTS output is not interpreted as a shot entry
