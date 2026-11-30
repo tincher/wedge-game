@@ -4,8 +4,16 @@ from fastapi.testclient import TestClient
 from server.api import create_app
 from server.api import auth
 from server.db import Storage
+from server.messages import MESSAGES
 
 SECRET = "test-secret"
+
+# (`Accept-Language` headers, expected response language)
+LANGUAGE_CASES = [
+    pytest.param({"Accept-Language": "de-DE"}, "de", id="de"),
+    pytest.param({"Accept-Language": "en-US"}, "en", id="en"),
+    pytest.param({}, "de", id="no-header"),
+]
 
 
 @pytest.fixture
@@ -112,6 +120,42 @@ def test_sync_requires_correct_bearer_secret(client, storage, headers) -> None:
     response = client.post("/api/sync", json=batch(), headers=headers)
 
     assert response.status_code == 401
+    assert storage.counts() == {"clubs": 0, "sessions": 0, "shots": 0}
+
+
+@pytest.mark.parametrize("language_headers, lang", LANGUAGE_CASES)
+@pytest.mark.parametrize(
+    "headers, key",
+    [
+        pytest.param({}, "sync_missing_secret", id="missing-secret"),
+        pytest.param({"Authorization": "Basic abc"}, "sync_missing_secret", id="wrong-scheme"),
+        pytest.param({"Authorization": "Bearer wrong"}, "sync_wrong_secret", id="wrong-secret"),
+    ],
+)
+def test_sync_401_detail_follows_accept_language(
+    client, storage, language_headers, lang, headers, key
+) -> None:
+    response = client.post("/api/sync", json=batch(), headers={**headers, **language_headers})
+
+    assert response.status_code == 401
+    # Status and header stay identical across languages; only the text differs.
+    assert response.headers["www-authenticate"] == "Bearer"
+    assert response.json() == {"detail": MESSAGES[key][lang]}
+    assert storage.counts() == {"clubs": 0, "sessions": 0, "shots": 0}
+
+
+@pytest.mark.parametrize("language_headers, lang", LANGUAGE_CASES)
+def test_sync_not_configured_401_detail_follows_accept_language(
+    storage, monkeypatch, language_headers, lang
+) -> None:
+    monkeypatch.setattr(auth, "get_sync_secret", lambda: None)
+    client = TestClient(create_app(storage=storage))
+
+    response = client.post("/api/sync", json=batch(), headers={**auth_headers(), **language_headers})
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+    assert response.json() == {"detail": MESSAGES["sync_not_configured"][lang]}
     assert storage.counts() == {"clubs": 0, "sessions": 0, "shots": 0}
 
 

@@ -20,10 +20,18 @@ from fastapi.testclient import TestClient
 from server.api import auth, create_app
 from server.csv_export import CSV_COLUMNS, csv_field, export_file_name, format_number
 from server.db import Storage
+from server.messages import MESSAGES
 
 SECRET = "export-secret"
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+# (`Accept-Language` headers, expected response language)
+LANGUAGE_CASES = [
+    pytest.param({"Accept-Language": "de-DE"}, "de", id="de"),
+    pytest.param({"Accept-Language": "en-US"}, "en", id="en"),
+    pytest.param({}, "de", id="no-header"),
+]
 
 
 @pytest.fixture
@@ -336,6 +344,37 @@ def test_unknown_session_is_404_without_csv(client, storage) -> None:
     assert response.status_code == 404
     assert "session_started" not in response.text
     assert "nicht gefunden" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("language_headers, lang", LANGUAGE_CASES)
+def test_unknown_session_404_detail_follows_accept_language(client, language_headers, lang) -> None:
+    response = client.get(
+        "/api/export?session=does-not-exist",
+        headers={**auth_headers(), **language_headers},
+    )
+
+    assert response.status_code == 404
+    assert response.headers["content-type"] == "application/json"
+    assert response.json() == {
+        "detail": MESSAGES["session_not_found"][lang].format(session="does-not-exist")
+    }
+
+
+def test_export_content_and_headers_do_not_depend_on_language(client, storage) -> None:
+    seed(
+        storage,
+        [session_payload("s1", started_at="2026-11-27T10:00:00.000Z")],
+        [shot_payload("s1-shot", "s1", created_at="2026-11-27T10:01:00.000Z", target=80, actual=74)],
+    )
+
+    german = client.get("/api/export", headers={**auth_headers(), "Accept-Language": "de"})
+    english = client.get("/api/export", headers={**auth_headers(), "Accept-Language": "en"})
+
+    assert german.status_code == english.status_code == 200
+    # CSV stays English (shared schema) regardless of the request language.
+    assert german.text == english.text
+    assert german.headers["content-type"] == english.headers["content-type"]
+    assert german.headers["content-disposition"] == english.headers["content-disposition"]
 
 
 def test_known_session_without_shots_is_header_only(client, storage) -> None:
