@@ -8,112 +8,12 @@
  *
  * The parser is intentionally deterministic and runs locally. It does not
  * handle arbitrary spoken language beyond numbers and a small set of filler
- * words that are stripped during normalisation.
+ * words that are stripped during normalisation (see `numberLexicon.js`).
  */
 
-const FILLERS = new Set([
-  'ich',
-  'du',
-  'er',
-  'sie',
-  'es',
-  'wir',
-  'ihr',
-  'habe',
-  'hat',
-  'haben',
-  'war',
-  'ist',
-  'sind',
-  'waren',
-  'geschlagen',
-  'gespielt',
-  'gemacht',
-  'meter',
-  'metern',
-  'yards',
-  'yard',
-  'yd',
-  'ungefähr',
-  'ca',
-  'circa',
-  'etwa',
-  'fast',
-  'knapp',
-  'ganze',
-  'vielleicht',
-  'glaube',
-  'denke',
-  'denken',
-  'meine',
-  'nämlich',
-  'also',
-  'schon',
-  'noch',
-  'mal',
-  'hier',
-  'da',
-  'dort',
-  'bei',
-  'mit',
-  'von',
-  'zu',
-  'auf',
-  'unter',
-  'über',
-  'um',
-  'an',
-  'in',
-  'für',
-  'durch',
-  'gegen',
-  'ohne',
-  'bis',
-])
+import { FILLERS, MAX_VALUE, ORDINAL_SUFFIX, TEENS, TENS, UNITS } from './numberLexicon.js'
 
-const UNITS = {
-  null: 0,
-  ein: 1,
-  eins: 1,
-  eine: 1,
-  zwei: 2,
-  drei: 3,
-  vier: 4,
-  fünf: 5,
-  sechs: 6,
-  sieben: 7,
-  acht: 8,
-  neun: 9,
-}
-
-const TEENS = {
-  zehn: 10,
-  elf: 11,
-  zwölf: 12,
-  dreizehn: 13,
-  vierzehn: 14,
-  fünfzehn: 15,
-  sechzehn: 16,
-  siebzehn: 17,
-  achtzehn: 18,
-  neunzehn: 19,
-}
-
-const TENS = {
-  zwanzig: 20,
-  dreißig: 30,
-  dreissig: 30,
-  vierzig: 40,
-  fünfzig: 50,
-  sechzig: 60,
-  siebzig: 70,
-  achtzig: 80,
-  neunzig: 90,
-}
-
-const ORDINAL_SUFFIX = /(te|ste)$/i
-
-const MAX_VALUE = 250
+const TOKEN_EDGE_PUNCTUATION = /^[.,;:!?]+|[.,;:!?]+$/g
 
 function normalize(transcript) {
   return transcript
@@ -126,39 +26,67 @@ function normalize(transcript) {
     .join(' ')
 }
 
+function limitToMax(value) {
+  return value <= MAX_VALUE ? value : null
+}
+
+function isCandidateValue(value) {
+  return value !== null && value > 0 && value <= MAX_VALUE
+}
+
+/** Parses compounds with "hundert", e.g. "hundertfünf" → 105. */
+function parseHundreds(base) {
+  const hundertIndex = base.indexOf('hundert')
+  const before = base.slice(0, hundertIndex)
+  const after = base.slice(hundertIndex + 'hundert'.length)
+  const hundreds = before.length === 0 ? 1 : parseWord(before)
+  const remainder = after.length === 0 ? 0 : parseWord(after)
+  if (hundreds === null || remainder === null) return null
+  return limitToMax(hundreds * 100 + remainder)
+}
+
+/** Parses "unit und tens", e.g. "dreiundsiebzig" → 73. */
+function parseCompound(base) {
+  const undIndex = base.indexOf('und')
+  const low = parseWord(base.slice(0, undIndex))
+  const high = parseWord(base.slice(undIndex + 'und'.length))
+  if (low === null || high === null) return null
+  return limitToMax(low + high)
+}
+
 function parseWord(word) {
   if (!word || word.length === 0) return null
 
-  // Strip common ordinal suffixes so "dreizehnte" still parses as 13.
   const base = word.replace(ORDINAL_SUFFIX, '')
 
   if (UNITS[base] !== undefined) return UNITS[base]
   if (TEENS[base] !== undefined) return TEENS[base]
   if (TENS[base] !== undefined) return TENS[base]
 
-  if (base.includes('hundert')) {
-    const hundertIndex = base.indexOf('hundert')
-    const before = base.slice(0, hundertIndex)
-    const after = base.slice(hundertIndex + 'hundert'.length)
-    const hundreds = before.length === 0 ? 1 : parseWord(before)
-    const remainder = after.length === 0 ? 0 : parseWord(after)
-    if (hundreds === null || remainder === null) return null
-    const value = hundreds * 100 + remainder
-    return value <= MAX_VALUE ? value : null
-  }
-
-  if (base.includes('und')) {
-    const undIndex = base.indexOf('und')
-    const before = base.slice(0, undIndex)
-    const after = base.slice(undIndex + 'und'.length)
-    const low = parseWord(before)
-    const high = parseWord(after)
-    if (low === null || high === null) return null
-    const value = low + high
-    return value <= MAX_VALUE ? value : null
-  }
+  if (base.includes('hundert')) return parseHundreds(base)
+  if (base.includes('und')) return parseCompound(base)
 
   return null
+}
+
+/** Reads one token as a distance; digits win over word parsing. */
+function readToken(token) {
+  const digitMatch = token.match(/\d+/)
+  if (digitMatch) {
+    const value = Number(digitMatch[0])
+    return isCandidateValue(value) ? value : null
+  }
+  const parsed = parseWord(token)
+  return isCandidateValue(parsed) ? parsed : null
+}
+
+function extendedRange(rangeMin, rangeMax) {
+  const min = Math.min(rangeMin, rangeMax)
+  const max = Math.max(rangeMin, rangeMax)
+  return {
+    min: Math.max(1, Math.floor(min * 0.8)),
+    max: Math.ceil(max * 1.2),
+  }
 }
 
 /**
@@ -167,27 +95,14 @@ function parseWord(word) {
  * @returns {number[]} candidate values in the order they appear
  */
 export function extractCandidates(transcript) {
-  const normalized = normalize(transcript)
-  const tokens = normalized.split(/\s+/)
+  const tokens = normalize(transcript).split(/\s+/)
   const candidates = []
 
   for (const rawToken of tokens) {
-    const token = rawToken.replace(/^[.,;:!?]+|[.,;:!?]+$/g, '')
+    const token = rawToken.replace(TOKEN_EDGE_PUNCTUATION, '')
     if (token.length === 0) continue
-
-    const digitMatch = token.match(/\d+/)
-    if (digitMatch) {
-      const value = Number(digitMatch[0])
-      if (value > 0 && value <= MAX_VALUE) {
-        candidates.push(value)
-      }
-      continue
-    }
-
-    const parsed = parseWord(token)
-    if (parsed !== null && parsed > 0 && parsed <= MAX_VALUE) {
-      candidates.push(parsed)
-    }
+    const value = readToken(token)
+    if (value !== null) candidates.push(value)
   }
 
   return candidates
@@ -203,13 +118,10 @@ export function extractCandidates(transcript) {
  */
 export function filterPlausible(candidates, rangeMin, rangeMax) {
   if (!Array.isArray(candidates) || candidates.length === 0) return null
-  const min = Math.min(rangeMin, rangeMax)
-  const max = Math.max(rangeMin, rangeMax)
-  const extendedMin = Math.max(1, Math.floor(min * 0.8))
-  const extendedMax = Math.ceil(max * 1.2)
+  const range = extendedRange(rangeMin, rangeMax)
 
   for (const value of candidates) {
-    if (value >= extendedMin && value <= extendedMax) {
+    if (value >= range.min && value <= range.max) {
       return value
     }
   }
