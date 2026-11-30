@@ -2,27 +2,27 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Treffergüte-Metriken
+### Requirement: Hit-quality metrics
 
-Die Statistik SHALL für alle Schläge der Session und getrennt pro verwendetem Schläger anzeigen: (a) Anteil der Schläge mit absoluter Abweichung ≤ Fehlschlag-Schwelle in Prozent, (b) durchschnittliche absolute Abweichung. Pro Schläger wird dabei der Schlägername angezeigt; fehlt dieser, SHALL ein verständlicher Platzhalter (z. B. "Unbekannter Schläger") erscheinen statt "undefined". Vergleich und Anzeige erfolgen in der aktiven Anzeige-Einheit.
+The statistics SHALL show for all shots of the session and separately per used club: (a) share of shots with absolute deviation ≤ miss threshold in percent, (b) average absolute deviation. Per club the club name is shown; if it is missing, an understandable placeholder (e.g. "Unbekannter Schläger") SHALL appear instead of "undefined". Comparison and display happen in the active display unit.
 
-#### Scenario: Metriken gesamt und pro Schläger
+#### Scenario: Metrics overall and per club
 
-- **WHEN** eine Session mit 10 Schlägen (Schläger SW: 6, Schläger GW: 4) beendet wird, davon 5 innerhalb der Schwelle
-- **THEN** zeigt die Statistik gesamt 50 % innerhalb der Schwelle plus die Ø-Abweichung, sowie die entsprechenden beiden Werte separat für SW und für GW
+- **WHEN** a session with 10 shots (club SW: 6, club GW: 4) is ended, 5 of them within the threshold
+- **THEN** the statistics show 50 % within the threshold overall plus the Ø deviation, as well as the corresponding two values separately for SW and for GW
 
-#### Scenario: Schlägername statt undefined
+#### Scenario: Club name instead of undefined
 
-- **WHEN** die Statistik eine Zeile pro Schläger rendert
-- **THEN** enthält jede Zeile den gespeicherten Schlägernamen (bzw. bei Altdaten den Namen aus der Session, bzw. als letzten Fallback "Unbekannter Schläger") – niemals den Text "undefined"
+- **WHEN** the statistics render one row per club
+- **THEN** every row contains the stored club name (or, for old data, the name from the session, or as the last fallback "Unbekannter Schläger") – never the text "undefined"
 
 ## ADDED Requirements
 
-### Requirement: Zugriff auf vergangene Sessions
+### Requirement: Access to past sessions
 
-Die Session-Zusammenfassung SHALL nicht nur nach dem Beenden der laufenden Session, sondern auch für jede beliebige vergangene Session aus der Sessions-Übersicht (Capability `session-history`) aufrufbar sein.
+The session summary SHALL be callable not only after ending the running session, but also for any past session from the sessions overview (capability `session-history`).
 
-#### Scenario: Rückblick aus der Historie
+#### Scenario: Review from the history
 
-- **WHEN** der Nutzer in der Sessions-Übersicht eine vergangene Session auswählt
-- **THEN** wird die Statistik-Ansicht dieser Session mit allen ihren Schlägen angezeigt
+- **WHEN** the user selects a past session in the sessions overview
+- **THEN** the statistics view of this session is shown with all its shots
