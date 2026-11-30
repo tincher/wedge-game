@@ -2,72 +2,72 @@
 
 ## ADDED Requirements
 
-### Requirement: Einheitliche Kopfzeile mit einzeiligem Titel
+### Requirement: Uniform header row with single-line title
 
-Jede Ansicht SHALL eine Kopfzeile mit einzeiligem Titel und einer Höhe von 57 px (±1 px) führen. Unterseiten (Sessions, Session-Zusammenfassung, Einstellungen, Einstellungs-Unterseiten) nutzen den gemeinsamen Kopf mit einem 44×44-px-Chevron links und einem zentrierten Titel. Das Setup ist die Wurzel: kein Chevron, der Titel steht im Fluss zwischen den Aktionen, rechts stehen die zwei sekundären Kopf-Aktionen „Sessions“ und „Einstellungen“. Sein Titel MUST einzeilig bleiben und bei zu wenig Platz mit Ellipse gekürzt werden, statt umzubrechen; der zugängliche Name bleibt vollständig. Die laufende Session führt statt eines Titels die Metazeile, die Trefferzahl und die Aktion „Beenden“.
+Every view SHALL carry a header row with a single-line title and a height of 57 px (±1 px). Subpages (sessions, session summary, settings, settings subpages) use the shared header with a 44×44 px chevron on the left and a centred title. The setup is the root: no chevron, the title stands in the flow between the actions, on the right stand the two secondary header actions „Sessions“ and „Einstellungen“. Its title MUST remain single-line and, when space is short, be shortened with an ellipsis instead of wrapping; the accessible name remains complete. The running session carries the meta row, the hit count and the „Beenden“ action instead of a title.
 
-#### Scenario: Setup-Kopf bei 390 px
+#### Scenario: Setup header at 390 px
 
-- **WHEN** der Test das Setup bei 390×844 öffnet
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel steht in einer Zeile und beide Aktionen „Sessions“ und „Einstellungen“ sind vollständig sichtbar
+- **WHEN** the test opens the setup at 390×844
+- **THEN** the header row is 57 px (±1 px) high, the title stands in one line and both actions „Sessions“ and „Einstellungen“ are fully visible
 
-#### Scenario: Setup-Kopf bleibt bei 320 px einzeilig
+#### Scenario: Setup header stays single-line at 320 px
 
-- **WHEN** der Test das Setup bei 320×700 öffnet
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel belegt genau eine Zeile (Ellipse erlaubt), beide Aktionen sind sichtbar, und der zugängliche Name der Überschrift ist weiterhin „Neue Session“
+- **WHEN** the test opens the setup at 320×700
+- **THEN** the header row is 57 px (±1 px) high, the title occupies exactly one line (ellipsis allowed), both actions are visible, and the accessible name of the heading is still „Neue Session“
 
-#### Scenario: Unterseiten bleiben einzeilig
+#### Scenario: Subpages stay single-line
 
-- **WHEN** der Test Sessions, eine Zusammenfassung und die Einstellungen bei 390×844 öffnet
-- **THEN** sind alle Kopfzeilen 57 px (±1 px) hoch und ihre Titel einzeilig
+- **WHEN** the test opens sessions, a summary and the settings at 390×844
+- **THEN** all header rows are 57 px (±1 px) high and their titles single-line
 
 ## MODIFIED Requirements
 
-### Requirement: In-App-Zurück nutzt den Verlauf ohne Doppel-Einträge
+### Requirement: In-app back uses the history without duplicate entries
 
-Die In-App-Zurück-Affordances (`#config-back` in den Einstellungen, `#back-to-setup` in der Sessions-Liste, `#stats-back` in der Session-Zusammenfassung) SHALL einen vorhandenen internen Verlaufseintrag zurückgehen, statt einen neuen anzulegen. Bei einem Deep-Link ohne internen Vorgänger SHALL das aktuelle Ziel sinnvoll ersetzt werden (Einstellungs-Unterseite → Index, Einstellungs-Index → Ursprung Setup, Statistik oder Sessions, Sessions → Setup, Zusammenfassung → Setup), sodass Back die App anschließend verlässt. In-Place-Renders (Sync-Status, Countdown, Autosave) dürfen keinen History-Eintrag erzeugen.
+The in-app back affordances (`#config-back` in the settings, `#back-to-setup` in the sessions list, `#stats-back` in the session summary) SHALL go back to an existing internal history entry instead of creating a new one. On a deep link without an internal predecessor the current target SHALL be replaced sensibly (settings subpage → index, settings index → origin setup, statistics or sessions, sessions → setup, summary → setup), so that back subsequently leaves the app. In-place renders (sync status, countdown, autosave) must not create a history entry.
 
-#### Scenario: Zurück aus einer Unterseite
+#### Scenario: Back from a subpage
 
-- **WHEN** der Test vom Index „Spracheingabe“ öffnet und `#config-back` tippt
-- **THEN** ist der Index sichtbar, das Fragment ist `#/einstellungen`, und die History-Länge ist um genau einen Eintrag gegenüber dem Öffnen der Unterseite gewachsen (kein weiterer Eintrag durch Zurück)
+- **WHEN** the test opens „Spracheingabe“ from the index and taps `#config-back`
+- **THEN** the index is visible, the fragment is `#/einstellungen`, and the history length has grown by exactly one entry compared to opening the subpage (no further entry from going back)
 
-#### Scenario: Zurück aus dem Index zum Ursprung
+#### Scenario: Back from the index to the origin
 
-- **WHEN** der Test die Einstellungen aus der Statistik öffnet und im Index `#config-back` tippt
-- **THEN** ist wieder die Statistik sichtbar (Ursprung), nicht das Setup
+- **WHEN** the test opens the settings from the statistics and taps `#config-back` in the index
+- **THEN** the statistics are visible again (origin), not the setup
 
-#### Scenario: Zurück aus dem Index in die Sessions-Liste
+#### Scenario: Back from the index into the sessions list
 
-- **WHEN** der Test die Einstellungen aus der Sessions-Liste öffnet und im Index `#config-back` tippt
-- **THEN** ist wieder die Sessions-Liste sichtbar (Ursprung), nicht das Setup
+- **WHEN** the test opens the settings from the sessions list and taps `#config-back` in the index
+- **THEN** the sessions list is visible again (origin), not the setup
 
-#### Scenario: Zurück in die Sessions-Liste ohne neuen Eintrag
+#### Scenario: Back into the sessions list without a new entry
 
-- **WHEN** der Test aus der Sessions-Liste eine Session öffnet, die History-Länge liest und `#stats-back` tippt
-- **THEN** ist wieder die Sessions-Liste sichtbar und die History-Länge unverändert
+- **WHEN** the test opens a session from the sessions list, reads the history length and taps `#stats-back`
+- **THEN** the sessions list is visible again and the history length unchanged
 
-#### Scenario: Zurück aus der Zusammenfassung zum Setup
+#### Scenario: Back from the summary to the setup
 
-- **WHEN** der Test eine Session beendet und in der Zusammenfassung `#stats-back` tippt
-- **THEN** ist wieder das Setup sichtbar
+- **WHEN** the test ends a session and taps `#stats-back` in the summary
+- **THEN** the setup is visible again
 
-#### Scenario: Deep-Link-Zurück ersetzt statt zu stapeln
+#### Scenario: Deep-link back replaces instead of stacking
 
-- **WHEN** der Test `#/einstellungen/sync`, `#/sessions` oder `#/statistik/<id>` direkt öffnet und den jeweiligen Zurück-Chevron tippt
-- **THEN** ist der Einstellungs-Index, das Setup bzw. das Setup sichtbar und die History-Länge unverändert (Replace statt Push)
+- **WHEN** the test opens `#/einstellungen/sync`, `#/sessions` or `#/statistik/<id>` directly and taps the respective back chevron
+- **THEN** the settings index, the setup or the setup is visible and the history length unchanged (replace instead of push)
 
-#### Scenario: In-Place-Render erzeugt keinen Eintrag
+#### Scenario: In-place render creates no entry
 
-- **WHEN** der Test auf der Sync-Unterseite speichert oder einen Verbindungstest ausführt (Render ohne Screen-Wechsel)
-- **THEN** bleibt die History-Länge unverändert und das Fragment gleich
+- **WHEN** the test saves on the sync subpage or runs a connection test (render without screen change)
+- **THEN** the history length remains unchanged and the fragment the same
 
-#### Scenario: Entwurf überlebt Index und Unterseite
+#### Scenario: Draft survives index and subpage
 
-- **WHEN** der Test auf einer Unterseite tippt, zum Index zurückgeht und die Unterseite erneut öffnet
-- **THEN** ist der Entwurf weiterhin im Feld
+- **WHEN** the test taps on a subpage, goes back to the index and opens the subpage again
+- **THEN** the draft is still in the field
 
-#### Scenario: Verlassen der Einstellungen verwirft den Entwurf
+#### Scenario: Leaving the settings discards the draft
 
-- **WHEN** der Test die Einstellungen über `#config-back` oder Browser Back verlässt
-- **THEN** ist der sessionStorage-Spiegel geleert und ein erneutes Öffnen zeigt die gespeicherten Werte
+- **WHEN** the test leaves the settings via `#config-back` or browser back
+- **THEN** the sessionStorage mirror is cleared and opening again shows the stored values

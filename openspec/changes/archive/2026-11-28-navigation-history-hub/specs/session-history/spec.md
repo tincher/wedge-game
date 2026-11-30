@@ -2,85 +2,85 @@
 
 ## ADDED Requirements
 
-### Requirement: Kennzahlen im Verlauf
+### Requirement: Key figures in the history
 
-Die Sessions-Übersicht SHALL oberhalb der Liste eine Kennzahlenzeile mit drei Karten zeigen, sobald mindestens eine abgeschlossene Session (`endedAt` gesetzt) existiert:
+As soon as at least one completed session (`endedAt` set) exists, the sessions overview SHALL show a key-figure row with three cards above the list:
 
-| Karte | Wert | Regel |
+| Card | Value | Rule |
 | --- | --- | --- |
-| Sessions | Anzahl | abgeschlossene Sessions |
-| Schläge | Summe | Schläge dieser abgeschlossenen Sessions |
-| Innerhalb Schwelle | Prozent | gewichteter Anteil der Schläge innerhalb der Schwelle ihrer eigenen Session |
+| Sessions | Count | completed sessions |
+| Schläge | Sum | shots of these completed sessions |
+| Innerhalb Schwelle | Percentage | weighted share of the shots within the threshold of their own session |
 
-Jeder Schlag MUST gegen die unveränderliche Schwelle seiner Session (`toleranceMode`, `tolerance`, `toleranceUnit`) geprüft werden, nie gegen die aktuelle Einstellung. Die Quote SHALL über alle bewertbaren Schläge gewichtet sein (`round(innerhalb / bewertbar × 100)`), nicht als Mittel der Session-Prozente. Sessions ohne gültige Schwelle (Altdaten) SHALL bei „Sessions“ und „Schläge“ mitzählen, aber nicht in die Quote eingehen; nur wenn solche Schläge existieren, SHALL unter den Karten der leise Hinweis „Altdaten ohne Schwelle zählen nur bei den Schlägen.“ erscheinen. Ohne bewertbare Schläge SHALL die dritte Karte `–` statt `0 %` zeigen. Eine Ø-Abweichung über Sessions hinweg MUST NOT angezeigt werden, weil sie Schläger, Ziele und Einheiten mischt. Ohne abgeschlossene Session SHALL keine Kennzahlenzeile erscheinen; Liste und Leerzustand bleiben unverändert. Alle Werte MUST lokal ohne Netzwerk berechnet werden.
+Every shot MUST be checked against the immutable threshold of its session (`toleranceMode`, `tolerance`, `toleranceUnit`), never against the current setting. The rate SHALL be weighted over all scorable shots (`round(within / scorable × 100)`), not as the mean of the session percentages. Sessions without a valid threshold (legacy data) SHALL count in „Sessions“ and „Schläge“ but not enter the rate; only when such shots exist, the quiet notice „Altdaten ohne Schwelle zählen nur bei den Schlägen.“ SHALL appear below the cards. Without scorable shots the third card SHALL show `–` instead of `0 %`. An Ø deviation across sessions MUST NOT be displayed, because it mixes clubs, targets and units. Without a completed session no key-figure row SHALL appear; list and empty state remain unchanged. All values MUST be computed locally without network.
 
-#### Scenario: Zwei abgeschlossene Sessions ergeben die Kennzahlen
+#### Scenario: Two completed sessions yield the key figures
 
-- **WHEN** der Nutzer zwei abgeschlossene Sessions mit je einem Schlag innerhalb der jeweiligen Schwelle hat und die Sessions-Übersicht öffnet
-- **THEN** zeigen die Karten „Sessions“ 2, „Schläge“ 2 und „Innerhalb Schwelle“ 100 %
+- **WHEN** the user has two completed sessions with one shot each within the respective threshold and opens the sessions overview
+- **THEN** the cards show „Sessions“ 2, „Schläge“ 2 and „Innerhalb Schwelle“ 100 %
 
-#### Scenario: Offene Sessions zählen nicht
+#### Scenario: Open sessions do not count
 
-- **WHEN** eine Session noch kein `endedAt` hat (jünger als 24 Stunden) und der Nutzer die Sessions-Übersicht öffnet
-- **THEN** fehlt diese Session in „Sessions“, „Schläge“ und der Trefferquote, erscheint aber weiterhin in der Liste
+- **WHEN** a session has no `endedAt` yet (younger than 24 hours) and the user opens the sessions overview
+- **THEN** this session is missing from „Sessions“, „Schläge“ and the hit rate, but still appears in the list
 
-#### Scenario: Altdaten ohne Schwelle zählen nur bei den Schlägen
+#### Scenario: Legacy data without a threshold counts only in the shots
 
-- **WHEN** eine abgeschlossene Session keine gültige Schwelle besitzt und Schläge enthält
-- **THEN** erhöhen ihre Schläge „Sessions“ und „Schläge“, nicht aber die Trefferquote, und unter den Karten steht „Altdaten ohne Schwelle zählen nur bei den Schlägen.“
+- **WHEN** a completed session has no valid threshold and contains shots
+- **THEN** its shots increase „Sessions“ and „Schläge“, but not the hit rate, and below the cards stands „Altdaten ohne Schwelle zählen nur bei den Schlägen.“
 
-#### Scenario: Keine abgeschlossene Session
+#### Scenario: No completed session
 
-- **WHEN** nur offene Sessions oder gar keine Session existiert
-- **THEN** erscheint keine Kennzahlenzeile, sondern nur die Liste bzw. der Leerzustand
+- **WHEN** only open sessions or no session at all exist
+- **THEN** no key-figure row appears, only the list or the empty state
 
-#### Scenario: Keine bewertbaren Schläge
+#### Scenario: No scorable shots
 
-- **WHEN** abgeschlossene Sessions existieren, aber keine Schläge mit gültiger Schwelle
-- **THEN** zeigt die Karte „Innerhalb Schwelle“ `–` statt `0 %`
+- **WHEN** completed sessions exist, but no shots with a valid threshold
+- **THEN** the card „Innerhalb Schwelle“ shows `–` instead of `0 %`
 
-#### Scenario: Kennzahlen funktionieren offline
+#### Scenario: Key figures work offline
 
-- **WHEN** das Gerät im Flugmodus ist und der Nutzer die Sessions-Übersicht öffnet
-- **THEN** werden Kennzahlen und Liste ausschließlich aus den lokal gespeicherten Daten berechnet
+- **WHEN** the device is in airplane mode and the user opens the sessions overview
+- **THEN** key figures and list are computed exclusively from the locally stored data
 
-#### Scenario: Kennzahlen folgen einer Schlag-Korrektur
+#### Scenario: Key figures follow a shot correction
 
-- **WHEN** der Nutzer in der Zusammenfassung einen Schlag löscht oder korrigiert und mit dem Chevron in die Sessions-Übersicht zurückgeht
-- **THEN** zeigen die Karten die aktualisierte Schlagzahl und Trefferquote derselben Datenbank
+- **WHEN** the user deletes or corrects a shot in the summary and goes back into the sessions overview with the chevron
+- **THEN** the cards show the updated shot count and hit rate of the same database
 
 ## MODIFIED Requirements
 
-### Requirement: Navigation zur Übersicht
+### Requirement: Navigation to the overview
 
-Die Sessions-Übersicht SHALL sowohl vom Session-Setup (Startseite) als auch von der Session-Zusammenfassung aus erreichbar sein. Der Kopf SHALL dem Einstellungs-Muster folgen: ein 44×44-px-Zurück-Chevron (`←`, zugänglicher Name „Zurück“) links, ein zentrierter, einzeiliger Titel „Deine Sessions“ und eine Kopfzeile von 57 px (±1 px). Der Chevron SHALL zum Setup zurückführen, ohne einen neuen History-Eintrag anzulegen. Im Fuß SHALL „Neue Session“ die einzige primäre Aktion bleiben; darunter SHALL „Einstellungen“ als sekundäre Aktion die Einstellungen öffnen.
+The sessions overview SHALL be reachable both from the session setup (start page) and from the session summary. The header SHALL follow the settings pattern: a 44×44 px back chevron (`←`, accessible name „Zurück“) on the left, a centred, single-line title „Deine Sessions“ and a header row of 57 px (±1 px). The chevron SHALL lead back to the setup without creating a new history entry. In the footer, „Neue Session“ SHALL remain the only primary action; below it, „Einstellungen“ SHALL open the settings as a secondary action.
 
-#### Scenario: Öffnen vom Setup
+#### Scenario: Opening from the setup
 
-- **WHEN** der Nutzer im Setup auf „Sessions“ tippt
-- **THEN** wird die Sessions-Übersicht angezeigt
+- **WHEN** the user taps „Sessions“ in the setup
+- **THEN** the sessions overview is displayed
 
-#### Scenario: Öffnen von der Zusammenfassung
+#### Scenario: Opening from the summary
 
-- **WHEN** der Nutzer in der Session-Zusammenfassung den Zurück-Chevron tippt
-- **THEN** wird die Sessions-Übersicht angezeigt
+- **WHEN** the user taps the back chevron in the session summary
+- **THEN** the sessions overview is displayed
 
-#### Scenario: Zurück zum Setup
+#### Scenario: Back to the setup
 
-- **WHEN** der Nutzer die Sessions-Übersicht vom Setup öffnet und den Zurück-Chevron tippt
-- **THEN** ist wieder das Setup sichtbar und die History-Länge unverändert
+- **WHEN** the user opens the sessions overview from the setup and taps the back chevron
+- **THEN** the setup is visible again and the history length unchanged
 
-#### Scenario: Einstellungen aus dem Fuß
+#### Scenario: Settings from the footer
 
-- **WHEN** der Nutzer in der Sessions-Übersicht „Einstellungen“ tippt und im Index den Zurück-Chevron tippt
-- **THEN** ist wieder die Sessions-Übersicht sichtbar
+- **WHEN** the user taps „Einstellungen“ in the sessions overview and taps the back chevron in the index
+- **THEN** the sessions overview is visible again
 
-#### Scenario: Kopf-Geometrie bei 390 px
+#### Scenario: Header geometry at 390 px
 
-- **WHEN** der Test die Sessions-Übersicht bei 390×844 öffnet
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Chevron 44×44 px ohne Umbruch und der Titel-Mittelpunkt innerhalb 1 px um die Viewport-Mitte
+- **WHEN** the test opens the sessions overview at 390×844
+- **THEN** the header row is 57 px (±1 px) high, the chevron 44×44 px without wrapping and the title centre within 1 px around the viewport centre
 
-#### Scenario: Fokus nach Navigation
+#### Scenario: Focus after navigation
 
-- **WHEN** der Nutzer vom Setup in die Sessions-Übersicht wechselt
-- **THEN** ist die sichtbare `h1` das fokussierte Element
+- **WHEN** the user changes from the setup into the sessions overview
+- **THEN** the visible `h1` is the focused element

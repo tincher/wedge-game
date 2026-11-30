@@ -2,89 +2,89 @@
 
 ## ADDED Requirements
 
-### Requirement: Verwaiste Sessions werden nach 24 Stunden geschlossen
+### Requirement: Orphaned sessions are closed after 24 hours
 
-Die App SHALL beim Start und vor jedem Laden der Sessions-Übersicht jede Session ohne `endedAt` schließen, deren letzte Aktivität mehr als 24 Stunden zurückliegt. Letzte Aktivität ist der späteste `createdAt` ihrer Schläge, ersatzweise `startedAt`. `endedAt` SHALL genau dieser Zeitpunkt sein, nicht der Zeitpunkt des App-Starts, damit die Historie den tatsächlichen Zeitraum zeigt. Jüngere offene Sessions SHALL unverändert bleiben und per Reload oder Deep-Link fortsetzbar sein. Das Schließen MUST lokal ohne Netzwerk erfolgen und die Session wie eine regulär beendete behandeln: `syncStatus` wird `pending`, Statistik, Export und Kennzahlen verhalten sich unverändert. Sessions ohne verwertbaren Zeitstempel SHALL unangetastet bleiben; Schläge ohne gültiges `createdAt` werden ignoriert. Ein Deep-Link auf `#/session/<id>` einer so geschlossenen Session SHALL auf ihre Zusammenfassung umleiten.
+At start and before every load of the sessions overview, the app SHALL close every session without `endedAt` whose last activity is more than 24 hours ago. Last activity is the latest `createdAt` of its shots, otherwise `startedAt`. `endedAt` SHALL be exactly this point in time, not the time of the app start, so that the history shows the actual period. Younger open sessions SHALL remain unchanged and resumable via reload or deep link. The closing MUST happen locally without network and treat the session like a regularly ended one: `syncStatus` becomes `pending`, statistics, export and key figures behave unchanged. Sessions without a usable timestamp SHALL remain untouched; shots without a valid `createdAt` are ignored. A deep link to `#/session/<id>` of such a closed session SHALL redirect to its summary.
 
-#### Scenario: Alte Session wird zum Zeitpunkt der letzten Aktivität geschlossen
+#### Scenario: Old session is closed at the time of the last activity
 
-- **WHEN** eine offene Session seit 25 Stunden keinen Schlag mehr hat und die App startet
-- **THEN** wird `endedAt` auf den Zeitpunkt des letzten Schlags gesetzt, die Session zählt als abgeschlossen und erscheint in der Sessions-Liste wie eine regulär beendete Session
+- **WHEN** an open session has had no shot for 25 hours and the app starts
+- **THEN** `endedAt` is set to the time of the last shot, the session counts as completed and appears in the sessions list like a regularly ended session
 
-#### Scenario: Alte Session ohne Schläge nutzt den Startzeitpunkt
+#### Scenario: Old session without shots uses the start time
 
-- **WHEN** eine offene Session ohne Schläge vor 25 Stunden gestartet wurde
-- **THEN** wird `endedAt` auf `startedAt` gesetzt und die Session als leere abgeschlossene Session geführt
+- **WHEN** an open session without shots was started 25 hours ago
+- **THEN** `endedAt` is set to `startedAt` and the session is kept as an empty completed session
 
-#### Scenario: Junge offene Session bleibt offen
+#### Scenario: Young open session stays open
 
-- **WHEN** eine offene Session ihre letzte Aktivität vor 23 Stunden hatte
-- **THEN** bleibt `endedAt` leer, die Session zählt nicht in den Verlaufs-Kennzahlen und ein Reload oder Deep-Link setzt sie fort
+- **WHEN** an open session had its last activity 23 hours ago
+- **THEN** `endedAt` stays empty, the session does not count in the history key figures and a reload or deep link resumes it
 
-#### Scenario: Ungültige Zeitstempel bleiben unangetastet
+#### Scenario: Invalid timestamps remain untouched
 
-- **WHEN** eine offene Session weder ein gültiges `startedAt` noch einen Schlag mit gültigem `createdAt` besitzt
-- **THEN** bleibt sie offen und wird nicht automatisch geschlossen
+- **WHEN** an open session has neither a valid `startedAt` nor a shot with a valid `createdAt`
+- **THEN** it stays open and is not closed automatically
 
-#### Scenario: Schließen funktioniert offline
+#### Scenario: Closing works offline
 
-- **WHEN** die App im Flugmodus startet und eine verwaiste Session existiert
-- **THEN** wird sie lokal geschlossen, und der nächste Sync überträgt sie mit gesetztem `endedAt`
+- **WHEN** the app starts in airplane mode and an orphaned session exists
+- **THEN** it is closed locally, and the next sync transfers it with a set `endedAt`
 
-#### Scenario: Geschlossene Session ist nicht mehr fortsetzbar
+#### Scenario: Closed session is no longer resumable
 
-- **WHEN** der Test `#/session/<id>` einer automatisch geschlossenen Session öffnet
-- **THEN** zeigt die App `#/statistik/<id>` statt einer laufenden Session
+- **WHEN** the test opens `#/session/<id>` of an automatically closed session
+- **THEN** the app shows `#/statistik/<id>` instead of a running session
 
 ## MODIFIED Requirements
 
-### Requirement: Session jederzeit über Button beenden
+### Requirement: End the session via button at any time
 
-Die App SHALL in jedem Zustand der laufenden Session einen „Beenden“-Button anbieten, über den der Nutzer die Session abschließen kann. Der Button SHALL im Kopf der Session rechts als sekundäre Aktion mit mindestens 44 px Trefferfläche stehen und MUST NOT im unteren Aktionsblock der Schlag-Schleife liegen, damit ein Tipp auf die primäre Aktion („Weiter“, „Bestätigen“) die Session nicht beenden kann. Die Trefferzahl SHALL im Kopf sichtbar bleiben. Beim Beenden wird die laufende Aufnahme gestoppt.
+The app SHALL offer a „Beenden“ button in every state of the running session, via which the user can complete the session. The button SHALL stand in the header of the session on the right as a secondary action with a hit area of at least 44 px and MUST NOT lie in the lower action block of the shot loop, so that a tap on the primary action („Weiter“, „Bestätigen“) cannot end the session. The hit count SHALL remain visible in the header. When ending, the running recording is stopped.
 
-#### Scenario: Beenden während Spracherkennung
+#### Scenario: End during speech recognition
 
-- **WHEN** der Nutzer während der Korrektur-Phase „Beenden“ tippt
-- **THEN** wird der aktuelle Entwurf verworfen, die Aufnahme gestoppt und die Session beendet
+- **WHEN** the user taps „Beenden“ during the correction phase
+- **THEN** the current draft is discarded, the recording stopped and the session ended
 
-#### Scenario: Beenden im Eingabemodus
+#### Scenario: End in input mode
 
-- **WHEN** die Session im Eingabemodus (`awaiting-result`) ist
-- **THEN** steht `#end-session` im Kopf oben rechts, „Weiter“ ist die primäre Aktion am unteren Ende, und „Beenden“ ist nicht Teil des unteren Aktionsblocks
+- **WHEN** the session is in input mode (`awaiting-result`)
+- **THEN** `#end-session` stands in the header at the top right, „Weiter“ is the primary action at the bottom end, and „Beenden“ is not part of the lower action block
 
-#### Scenario: Fehlgriff auf der primären Aktion beendet nichts
+#### Scenario: Mis-tap on the primary action ends nothing
 
-- **WHEN** der Nutzer im Eingabemodus die primäre Aktion „Weiter“ tippt
-- **THEN** wechselt die Session in den Bestätigungs-Countdown und bleibt geöffnet
+- **WHEN** the user taps the primary action „Weiter“ in input mode
+- **THEN** the session switches into the confirmation countdown and stays open
 
-#### Scenario: Beenden im Countdown
+#### Scenario: End in the countdown
 
-- **WHEN** der Nutzer während des Bestätigungs-Countdowns „Beenden“ im Kopf tippt
-- **THEN** wird die Session beendet und die Zusammenfassung angezeigt
+- **WHEN** the user taps „Beenden“ in the header during the confirmation countdown
+- **THEN** the session is ended and the summary shown
 
-#### Scenario: Kopf-Aktion ist ausreichend groß
+#### Scenario: Header action is large enough
 
-- **WHEN** der Test die laufende Session bei 390×844 öffnet
-- **THEN** ist `#end-session` mindestens 44 px hoch, liegt vollständig im Kopf und ist vom unteren Aktionsblock getrennt
+- **WHEN** the test opens the running session at 390×844
+- **THEN** `#end-session` is at least 44 px high, lies completely in the header and is separated from the lower action block
 
-### Requirement: Vollständiger Offline-Betrieb
+### Requirement: Complete offline operation
 
-Der gesamte Spielflow (Setup, Ansage, Erfassung, Beenden) MUST ohne Netzwerkverbindung funktionieren, sobald die App einmal geladen und vom Service-Worker gecacht wurde. Für iOS/Safari ist dafür ein sicherer Kontext (HTTPS) erforderlich, damit der Service-Worker überhaupt registriert wird. Der Service-Worker SHALL mit `updateViaCache: 'none'` registriert werden, damit iOS `sw.js` bei Update-Checks nicht aus dem HTTP-Cache bezieht.
+The entire playing flow (setup, announcement, recording, ending) MUST work without a network connection as soon as the app has been loaded once and cached by the service worker. For iOS/Safari a secure context (HTTPS) is required for this, so that the service worker is registered at all. The service worker SHALL be registered with `updateViaCache: 'none'`, so that iOS does not fetch `sw.js` from the HTTP cache during update checks.
 
-#### Scenario: Spielen im Flugmodus
+#### Scenario: Playing in airplane mode
 
-- **WHEN** das Gerät im Flugmodus ist und der Nutzer eine komplette Session durchspielt
-- **THEN** werden alle Schläge lokal gespeichert und keine Funktion ist eingeschränkt
+- **WHEN** the device is in airplane mode and the user plays through a complete session
+- **THEN** all shots are stored locally and no function is restricted
 
-#### Scenario: iOS erfordert HTTPS für Service-Worker
+#### Scenario: iOS requires HTTPS for service workers
 
-- **WHEN** die App auf einem iPhone über HTTP (nicht localhost) geöffnet wird
-- **THEN** registriert Safari keinen Service-Worker und der Offline-Betrieb steht nicht zur Verfügung
+- **WHEN** the app is opened on an iPhone via HTTP (not localhost)
+- **THEN** Safari registers no service worker and offline operation is not available
 
 ## REMOVED Requirements
 
-### Requirement: Letzten Schlag rückgängig machen
+### Requirement: Undo the last shot
 
-**Reason**: Die Aktion wurde nur im transienten `announcing`-Zustand gerendert, den kein Flow erreicht (Session-Start und jeder bestätigte Schlag wechseln vor dem Rendern nach `awaiting-result`). Sie war damit toter Code, keine nutzbare Funktion.
+**Reason**: The action was rendered only in the transient `announcing` state, which no flow reaches (session start and every confirmed shot switch to `awaiting-result` before rendering). It was therefore dead code, not a usable function.
 
-**Migration**: Falsch erfasste Schläge werden in der Session-Zusammenfassung bearbeitet oder gelöscht (Capability `session-stats`). Eine Undo-Aktion im laufenden Flow gibt es nicht mehr.
+**Migration**: Wrongly recorded shots are edited or deleted in the session summary (capability `session-stats`). An undo action in the running flow no longer exists.

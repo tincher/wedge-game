@@ -2,50 +2,50 @@
 
 ## Why
 
-Die Navigation ist über mehrere Changes gewachsen und hat dabei ihre Grammatik verloren:
+The navigation has grown across several changes and lost its grammar in the process:
 
-- **Die Session-Zusammenfassung hat keinen Zurück-Weg im Kopf.** Wer aus der Sessions-Liste kommt, findet zurück nur über „Alle Sessions“ ganz unten – und dieser Button legt einen neuen History-Eintrag an. Sessions → Zusammenfassung → „Alle Sessions“ → Zusammenfassung wächst mit jedem Rundgang; Browser-Zurück landet wieder in der Zusammenfassung.
-- **Drei Screens, drei Zurück-Muster.** Einstellungen nutzen den 44-px-Chevron, Sessions einen breiten „← Zurück“-Button, die Zusammenfassung gar keinen. `DESIGN.md` kennt nur den Chevron.
-- **Einstellungen sind von der Sessions-Liste nicht erreichbar**, von der Zusammenfassung nur als vierter großer Button im Stapel.
-- **„Beenden“ sitzt im Daumenpfad.** In der laufenden Session steht es direkt unter „Weiter“, gleiche Breite, 12 px Abstand. Mit Handschuh ist ein Fehlgriff ein Sessionende mitten im Satz.
-- **Der Verlauf zeigt nur Einzelheiten.** Die Sessions-Liste nennt einzelne Einheiten; wie die letzten Sessions zusammen liefen, ist nirgends sichtbar.
-- **Eine Undo-Schaltfläche existiert, ist aber unerreichbar.** „↩ Rückgängig“ steht nur im transienten `announcing`-Zustand, den kein Flow rendert. Die Aktion ist toter Code, nicht eine Funktion.
-- **Abgebrochene Sessions bleiben für immer offen.** Wer eine Session per Browser-Zurück oder App-Kill verlässt, hinterlässt eine Zeile ohne `endedAt`; sie erscheint in der Liste, lässt sich aber nie abschließen und verfälscht mit den neuen Kennzahlen den Eindruck (Liste 3 Zeilen, Karten 2 Sessions).
+- **The session summary has no way back in the header.** Coming from the sessions list, you only get back via „Alle Sessions“ at the very bottom – and that button creates a new history entry. Sessions → summary → „Alle Sessions“ → summary grows with every round; browser back lands in the summary again.
+- **Three screens, three back patterns.** Settings use the 44 px chevron, sessions a wide „← Zurück“ button, the summary none at all. `DESIGN.md` knows only the chevron.
+- **Settings are not reachable from the sessions list**, from the summary only as the fourth large button in the stack.
+- **„Beenden“ sits in the thumb path.** In the running session it stands directly below „Weiter“, same width, 12 px apart. With gloves, a mis-tap is a session end mid-sentence.
+- **The history shows only details.** The sessions list names individual units; how the last sessions went together is visible nowhere.
+- **An undo button exists but is unreachable.** „↩ Rückgängig“ stands only in the transient `announcing` state, which no flow renders. The action is dead code, not a function.
+- **Aborted sessions stay open forever.** Whoever leaves a session via browser back or app kill leaves behind a row without `endedAt`; it appears in the list but can never be completed and, with the new key figures, falsifies the impression (list 3 rows, cards 2 sessions).
 
-Die Einstellungen selbst bleiben unangetastet – sie liefern das Header-Muster, an dem sich die übrigen Screens ausrichten.
+The settings themselves remain untouched – they supply the header pattern the other screens align with.
 
 ## What Changes
 
-- **Ein Kopf-Muster für alle Unterseiten** (aus den Einstellungen): 44×44-Chevron links mit zugänglichem Namen „Zurück“, zentrierter einzeiliger Titel, 57 px Höhe. Sessions und Zusammenfassung übernehmen es; die Einstellungen behalten ihr Aussehen (gemeinsamer Renderer, identisches Markup und identische Klassen). Die Überschrift trägt `tabindex="-1"`, damit Navigation sie fokussiert.
-- **Sessions wird der Verlauf-Hub:** oberhalb der Liste eine Kennzahlenzeile mit „Sessions“, „Schläge“ und „Innerhalb Schwelle“. Ehrlich gerechnet: nur abgeschlossene Sessions, jeder Schlag gegen die unveränderliche Schwelle seiner eigenen Session, keine Ø-Abweichung über gemischte Schläger; Altdaten ohne gültige Schwelle zählen bei den Schlägen, nicht in der Trefferquote, und ein leiser Hinweis erklärt das. Ohne abgeschlossene Session erscheint keine Kennzahlenzeile.
-- **Die Zusammenfassung bekommt einen echten Zurück-Weg:** Chevron im Kopf zurück zum Ursprung (Sessions-Liste, sonst Setup), ohne neuen History-Eintrag; „Alle Sessions“ entfällt; „Einstellungen“ bleibt als sekundäre Aktion im Fuß; „Neue Session“ bleibt die einzige primäre Aktion.
-- **Einstellungen sind überall erreichbar:** von der Sessions-Liste über eine sekundäre Fußaktion; der Zurück-Chevron des Einstellungs-Index kennt die Sessions-Liste als Ursprung.
-- **„Beenden“ verlässt den Daumenpfad:** als kompakte 44-px-Aktion in den Kopf der Session, in jedem Zustand; unten bleibt nur die Schlag-Schleife. Die Trefferzahl bleibt im Kopf sichtbar.
-- **Tote Undo-UI wird entfernt:** `#undo-shot`, der `onUndoShot`-Handler, das `undoShot`-Event der Maschine und der ungenutzte `lastShot`-Kontext entfallen. Korrekturen bleiben in der Zusammenfassung.
-- **Verwaiste Sessions werden nach 24 Stunden geschlossen:** beim App-Start und vor dem Laden der Sessions-Übersicht, mit `endedAt` = letzter Aktivität (spätester Schlag, sonst Startzeit). Jüngere offene Sessions bleiben fortsetzbar; ungültige Zeitstempel werden nicht angefasst. Ein bereits als offen synchronisiertes Session-Ende erreicht den Server über einen Session-Upsert (`ended_at = COALESCE(...)`).
-- **Der Setup-Kopf bleibt einzeilig:** Titel und die zwei Aktionen „Sessions“/„Einstellungen“ passen bei 390 px vollständig; unter 360 px kürzt eine Ellipse den Titel, statt ihn zweizeilig zu machen, und die Kopfzeile bleibt 57 px hoch.
-- **Keine neuen Routen, Screens oder Abhängigkeiten.** Die Zusammenfassung bleibt `#/statistik/<id>`, die Liste `#/sessions`.
+- **One header pattern for all subpages** (from the settings): 44×44 chevron on the left with the accessible name „Zurück“, centred single-line title, 57 px height. Sessions and summary adopt it; the settings keep their look (shared renderer, identical markup and identical classes). The heading carries `tabindex="-1"`, so that navigation focuses it.
+- **Sessions becomes the history hub:** above the list a key-figure row with „Sessions“, „Schläge“ and „Innerhalb Schwelle“. Calculated honestly: only completed sessions, every shot against the immutable threshold of its own session, no Ø deviation across mixed clubs; legacy data without a valid threshold counts in the shots, not in the hit rate, and a quiet notice explains this. Without a completed session no key-figure row appears.
+- **The summary gets a real way back:** chevron in the header back to the origin (sessions list, otherwise setup), without a new history entry; „Alle Sessions“ is dropped; „Einstellungen“ remains as a secondary action in the footer; „Neue Session“ remains the only primary action.
+- **Settings are reachable everywhere:** from the sessions list via a secondary footer action; the back chevron of the settings index knows the sessions list as origin.
+- **„Beenden“ leaves the thumb path:** as a compact 44 px action in the header of the session, in every state; at the bottom only the shot loop remains. The hit count stays visible in the header.
+- **Dead undo UI is removed:** `#undo-shot`, the `onUndoShot` handler, the machine's `undoShot` event and the unused `lastShot` context are dropped. Corrections remain in the summary.
+- **Orphaned sessions are closed after 24 hours:** at app start and before loading the sessions overview, with `endedAt` = last activity (latest shot, otherwise start time). Younger open sessions remain resumable; invalid timestamps are not touched. A session end already synchronised as open reaches the server via a session upsert (`ended_at = COALESCE(...)`).
+- **The setup header stays single-line:** title and the two actions „Sessions“/„Einstellungen“ fit completely at 390 px; below 360 px an ellipsis shortens the title instead of making it two lines, and the header row stays 57 px high.
+- **No new routes, screens or dependencies.** The summary remains `#/statistik/<id>`, the list `#/sessions`.
 
 ## Capabilities
 
 ### New Capabilities
 
-- keine (die bestehende `e2e-tests`-Capability wird erweitert und deshalb unter „Modified Capabilities“ geführt)
+- none (the existing `e2e-tests` capability is extended and therefore listed under "Modified Capabilities")
 
 ### Modified Capabilities
 
-- `session-history`: Kennzahlenzeile über der Liste, Verlauf als erreichbarer Hub, Einstellungen-Fußaktion, Chevron-Zurück zum Setup, offene Sessions nur noch für 24 Stunden.
-- `session-stats`: Kopf-Chevron mit Ursprung, Fuß ohne „Alle Sessions“, Einstellungen als Fußaktion, zentrierter Titel.
-- `practice-session`: „Beenden“ im Kopf, getrennt von der primären Aktion, weiterhin in jedem Zustand; das unerreichbare Undo entfällt; verwaiste Sessions werden nach 24 Stunden geschlossen.
-- `screen-routing`: `#stats-back` und Ursprungs-Zurück ohne Doppel-Einträge, Fallback auf Setup bei Deep-Links, Einstellungs-Ursprung Sessions, einheitliche Kopfzeile mit einzeiligem Titel (Setup eingeschlossen).
-- `settings-screen`: Zurück-Ziel des Index kennt die Sessions-Liste.
-- `shot-sync`: ein nachgereichtes `endedAt` einer bereits synchronisierten Session erreicht den Server über einen Session-Upsert; ein späteres `null` löscht kein gespeichertes Ende.
-- `e2e-tests`: neue Spec `app/e2e/navigation-hub.spec.js`, angepasste `session-tolerance.spec.js`, alle Specs grün.
+- `session-history`: key-figure row above the list, history as a reachable hub, settings footer action, chevron back to the setup, open sessions only for 24 hours.
+- `session-stats`: header chevron with origin, footer without „Alle Sessions“, settings as footer action, centred title.
+- `practice-session`: „Beenden“ in the header, separated from the primary action, still in every state; the unreachable undo is dropped; orphaned sessions are closed after 24 hours.
+- `screen-routing`: `#stats-back` and origin back without duplicate entries, fallback to setup on deep links, settings origin sessions, uniform header row with single-line title (setup included).
+- `settings-screen`: the back target of the index knows the sessions list.
+- `shot-sync`: a subsequently supplied `endedAt` of an already synchronised session reaches the server via a session upsert; a later `null` does not delete a stored end.
+- `e2e-tests`: new spec `app/e2e/navigation-hub.spec.js`, adjusted `session-tolerance.spec.js`, all specs green.
 
 ## Impact
 
-- **App:** `app/src/ui/viewHeader.js` (neu, gemeinsamer Header-Renderer), `app/src/ui/sessionsView.js`, `app/src/ui/statsView.js`, `app/src/ui/sessionView.js`, `app/src/ui/configView.js` (Header-Delegation), `app/src/ui/app.js` (Verlaufs-Kennzahlen, `configBackTarget`, Stats-Zurück, Auto-Close beim Start, Undo-Verdrahtung entfernen), `app/src/logic/historyStats.js` (neu), `app/src/logic/staleSessions.js` (neu), `app/src/repos/sessionsRepo.js` (`closeStaleSessions`), `app/src/state/sessionMachine.js` (Undo-Event und `lastShot` entfernen), `app/src/style.css` (Header, Kennzahlenzeile, Session-Kopf).
-- **Server:** `server/src/server/db.py` (Session-Upsert für `ended_at`), `server/tests/test_db.py` (Upsert- und COALESCE-Test).
-- **Tests:** Vitest für `historyStats`, `staleSessions`, `sessionsRepo` und die vier Views; Playwright `app/e2e/navigation-hub.spec.js` plus Anpassungen in `app/e2e/session-tolerance.spec.js` und `app/e2e/navigation.spec.js`; Server-Pytest für den Session-Upsert.
-- **Design:** `DESIGN.md` präzisiert Navigation (Chevron überall, „Beenden“ im Kopf) und Layout (Kennzahlenzeile im Verlauf); kein neues Token, keine neue Fläche.
-- **Out of scope:** In-Session-Undo wieder einführen, automatisch geschlossene Sessions wieder öffnen, offene Sessions jünger als 24 Stunden aus der Liste nehmen, Per-Schläger-Trends über Sessions, Tab-Bar oder Start-Übersicht, Filter/Suche, Routen-Umbau.
+- **App:** `app/src/ui/viewHeader.js` (new, shared header renderer), `app/src/ui/sessionsView.js`, `app/src/ui/statsView.js`, `app/src/ui/sessionView.js`, `app/src/ui/configView.js` (header delegation), `app/src/ui/app.js` (history key figures, `configBackTarget`, stats back, auto-close at start, remove undo wiring), `app/src/logic/historyStats.js` (new), `app/src/logic/staleSessions.js` (new), `app/src/repos/sessionsRepo.js` (`closeStaleSessions`), `app/src/state/sessionMachine.js` (remove undo event and `lastShot`), `app/src/style.css` (header, key-figure row, session header).
+- **Server:** `server/src/server/db.py` (session upsert for `ended_at`), `server/tests/test_db.py` (upsert and COALESCE test).
+- **Tests:** vitest for `historyStats`, `staleSessions`, `sessionsRepo` and the four views; Playwright `app/e2e/navigation-hub.spec.js` plus adjustments in `app/e2e/session-tolerance.spec.js` and `app/e2e/navigation.spec.js`; server pytest for the session upsert.
+- **Design:** `DESIGN.md` makes navigation more precise (chevron everywhere, „Beenden“ in the header) and layout (key-figure row in the history); no new token, no new surface.
+- **Out of scope:** reintroducing in-session undo, reopening automatically closed sessions, removing open sessions younger than 24 hours from the list, per-club trends across sessions, tab bar or start overview, filters/search, route restructuring.
