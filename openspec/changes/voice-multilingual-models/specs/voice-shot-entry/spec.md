@@ -1,154 +1,156 @@
+# Spec Delta
+
 ## ADDED Requirements
 
-### Requirement: Sprachmodelle sind über eine Liste verwaltbar
+### Requirement: Speech models are manageable via a list
 
-Die App SHALL eine datengetriebene Liste verfügbarer Voice-Modelle führen (zunächst: Deutsch `vosk-model-small-de-0.15`, Englisch `vosk-model-small-en-us-0.15`). Der Nutzer SHALL über die Einstellungen keines, eines oder mehrere Modelle herunterladen und heruntergeladene Modelle wieder löschen können. Jeder Download MUST nur auf ausdrücklichen Nutzerwunsch erfolgen, vom eigenen App-Host (`/models/`) kommen, mit sichtbarem Fortschritt laufen und das Modell so cachen, dass die Erkennung danach offline verfügbar ist. Ein automatischer oder impliziter Download (etwa beim Aktivieren der Spracheingabe) MUST nicht stattfinden.
+The app SHALL keep a data-driven list of available voice models (initially: German `vosk-model-small-de-0.15`, English `vosk-model-small-en-us-0.15`). Through the settings the user SHALL be able to download none, one or several models and delete downloaded models again. Every download MUST happen only on explicit user request, come from the app's own host (`/models/`), run with visible progress and cache the model so that recognition is available offline afterwards. An automatic or implicit download (for example when enabling voice input) MUST not take place.
 
-#### Scenario: Modell herunterladen
+#### Scenario: Download a model
 
-- **WHEN** der Nutzer in der Modell-Liste Englisch herunterlädt
-- **THEN** zeigt die App den Fortschritt, und danach steht das Modell als geladen (offline nutzbar) in der Liste
+- **WHEN** the user downloads English in the model list
+- **THEN** the app shows the progress, and afterwards the model appears as loaded (usable offline) in the list
 
-#### Scenario: Mehrere Modelle parallel
+#### Scenario: Several models in parallel
 
-- **WHEN** der Nutzer beide Modelle lädt
-- **THEN** sind beide geladen und die Sprachwahl-Regel kann zwischen ihnen entscheiden
+- **WHEN** the user loads both models
+- **THEN** both are loaded and the language choice rule can decide between them
 
-#### Scenario: Modell löschen
+#### Scenario: Delete a model
 
-- **WHEN** der Nutzer ein geladenes Modell löscht
-- **THEN** ist der Cache-Platz wieder frei, die Liste zeigt es als nicht geladen, und die übrigen geladenen Modelle bleiben funktionsfähig
+- **WHEN** the user deletes a loaded model
+- **THEN** the cache space is free again, the list shows it as not loaded, and the remaining loaded models keep working
 
-#### Scenario: Frische Installation ohne Modell
+#### Scenario: Fresh installation without a model
 
-- **WHEN** in einer frisch installierten App noch kein Modell geladen ist und der Nutzer in einer Session das Mikrofon nutzt
-- **THEN** bleibt die Spracheingabe aktiv, die erste Erkennungs-Nutzung zeigt eine Fehlermeldung (Text englisch aus dem Fehlerkatalog, unabhängig von der UI-Sprache) mit lokalisiertem Verweis (Link/Button) auf die Modell-Liste der Einstellungen, und es startet kein stiller Download
+- **WHEN** no model is loaded yet in a freshly installed app and the user uses the microphone in a session
+- **THEN** voice input stays active, the first recognition use shows an error message (text English from the error catalog, regardless of the UI language) with a localized reference (link/button) to the model list in the settings, and no silent download starts
 
-### Requirement: Modell- und Sprachwahl
+### Requirement: Model and language choice
 
-Die App SHALL für die Erkennung das Modell verwenden, das der aktiven UI-Sprache entspricht, sofern geladen; andernfalls SHALL sie ein beliebiges geladenes Modell verwenden (Präferenz: zuletzt geladenes). Das Zahlen-Parsing SHALL der Sprache des tatsächlich verwendeten Modells folgen, nicht der UI-Sprache. Ist kein Modell geladen, gilt das Fehlerverhalten der Modell-Liste (englischer Fehlertext mit lokalisiertem Link).
+For recognition the app SHALL use the model that matches the active UI language, provided it is loaded; otherwise it SHALL use any loaded model (preference: most recently loaded). Number parsing SHALL follow the language of the model actually used, not the UI language. If no model is loaded, the error behaviour of the model list applies (English error text with a localized link).
 
-#### Scenario: UI und Modell stimmen überein
+#### Scenario: UI and model match
 
-- **WHEN** die UI-Sprache Englisch ist und das englische Modell geladen ist
-- **THEN** wird das englische Modell zur Erkennung verwendet
+- **WHEN** the UI language is English and the English model is loaded
+- **THEN** the English model is used for recognition
 
-#### Scenario: Passendes Modell fehlt
+#### Scenario: Matching model is missing
 
-- **WHEN** die UI-Sprache Englisch ist, aber nur das deutsche Modell geladen ist
-- **THEN** wird das deutsche Modell verwendet, und englisch gesprochene Zahlen werden nicht verstanden, deutsche hingegen schon (Parsing folgt dem Modell)
+- **WHEN** the UI language is English but only the German model is loaded
+- **THEN** the German model is used, and English-spoken numbers are not understood, while German ones are (parsing follows the model)
 
-#### Scenario: Kein Modell geladen
+#### Scenario: No model loaded
 
-- **WHEN** die Spracheingabe aktiv ist, aber kein Modell geladen ist und der Nutzer eine Zahl sprechen will
-- **THEN** meldet die App das fehlende Modell (englischer Fehlertext) mit lokalisiertem Verweis auf die Einstellungen statt zu schweigen oder automatisch herunterzuladen
+- **WHEN** voice input is active but no model is loaded and the user wants to speak a number
+- **THEN** the app reports the missing model (English error text) with a localized reference to the settings instead of staying silent or downloading automatically
 
-### Requirement: Ansagesprache folgt der UI-Sprache
+### Requirement: Announcement language follows the UI language
 
-Die Sprachausgabe (TTS) SHALL in der aktiven UI-Sprache erfolgen (`de` → `de-DE`, `en` → `en-US`) und angesagte Inhalte (Zahl plus Einheit) aus den Textkatalogen der aktiven Sprache beziehen. Eine separate, nie sichtbare TTS-Sprache-Einstellung existiert nicht.
+Speech output (TTS) SHALL happen in the active UI language (`de` → `de-DE`, `en` → `en-US`) and take the announced content (number plus unit) from the text catalogs of the active language. A separate, never visible TTS language setting does not exist.
 
-#### Scenario: Englische Ansage bei englischer UI
+#### Scenario: English announcement with an English UI
 
-- **WHEN** die UI-Sprache Englisch ist und der Wert 73 erkannt wird
-- **THEN** sagt die App „73 yards" mit englischer Stimme (`lang="en-US"`) an
+- **WHEN** the UI language is English and the value 73 is recognized
+- **THEN** the app announces "73 yards" with an English voice (`lang="en-US"`)
 
-#### Scenario: Deutsche Ansage bei deutscher UI
+#### Scenario: German announcement with a German UI
 
-- **WHEN** die UI-Sprache Deutsch ist und der Wert 73 erkannt wird
-- **THEN** sagt die App „73 Yards" mit deutscher Stimme (`lang="de-DE"`) an
+- **WHEN** the UI language is German and the value 73 is recognized
+- **THEN** the app announces „73 Yards" with a German voice (`lang="de-DE"`)
 
-### Requirement: Sprachabhängiges Zahlen-Parsing
+### Requirement: Language-dependent number parsing
 
-Die App SHALL aus dem Transkript die gesprochene Distanz als Zahl extrahieren – aus deutschen Zahlenwörtern (z. B. „dreiundsiebzig", „hundertfünf"), englischen Zahlenwörtern (z. B. „seventy three", „one hundred five", „two hundred fifty") sowie aus Ziffern. Die Parsing-Sprache folgt der Sprache des verwendeten Modells. Unterstützt werden ausschließlich Werte von **1 bis 250**; erkannte Werte außerhalb der plausiblen Range werden nicht übernommen.
+The app SHALL extract the spoken distance as a number from the transcript – from German number words (e.g. "dreiundsiebzig", "hundertfünf"), English number words (e.g. "seventy three", "one hundred five", "two hundred fifty") as well as from digits. The parsing language follows the language of the model used. Exclusively values from **1 to 250** are supported; recognized values outside the plausible range are not adopted.
 
-#### Scenario: Deutsches Zahlenwort wird erkannt
+#### Scenario: German number word is recognized
 
-- **WHEN** das Transkript „dreiundsiebzig" enthält und die aktive Range 60–110 ist
-- **THEN** wird der Wert 73 im Bestätigungsdialog angezeigt
+- **WHEN** the transcript contains "dreiundsiebzig" and the active range is 60–110
+- **THEN** the value 73 is shown in the confirmation dialog
 
-#### Scenario: Englisches Zahlenwort wird erkannt
+#### Scenario: English number word is recognized
 
-- **WHEN** das Transkript „one hundred five" enthält
-- **THEN** wird der Wert 105 im Bestätigungsdialog angezeigt
+- **WHEN** the transcript contains "one hundred five"
+- **THEN** the value 105 is shown in the confirmation dialog
 
-#### Scenario: Zahl außerhalb von 1–250
+#### Scenario: Number outside 1–250
 
-- **WHEN** das Transkript eine Zahl größer als 250 oder 0 enthält (z. B. „dreihundert" / „three hundred")
-- **THEN** wird kein Wert übernommen und die App meldet „nicht verstanden" mit Angebot zur erneuten Eingabe
+- **WHEN** the transcript contains a number greater than 250 or 0 (e.g. "dreihundert" / "three hundred")
+- **THEN** no value is adopted and the app reports "nicht verstanden" with an offer for renewed input
 
-#### Scenario: Unverständliche Eingabe
+#### Scenario: Incomprehensible input
 
-- **WHEN** aus dem Transkript keine plausible Zahl extrahiert werden kann
-- **THEN** zeigt die App eine Meldung und bietet erneute Spracheingabe oder manuelle Eingabe an
+- **WHEN** no plausible number can be extracted from the transcript
+- **THEN** the app shows a message and offers renewed voice input or manual entry
 
 ## MODIFIED Requirements
 
-### Requirement: Modell-Management
+### Requirement: Model management
 
-Das Laden der Modelle erfolgt ausschließlich über die Modell-Liste der Einstellungen (siehe Requirement „Sprachmodelle sind über eine Liste verwaltbar"); Modell-Dateien werden nicht in den Service-Worker-Precache aufgenommen. Davon getrennt SHALL der ausführbare ASR-Code (das `vosk-browser`-Bündel) erst geladen werden, wenn die Sprachfunktion aktiviert ist oder eine Session mit aktivierter Sprache startet; ein bloßer Aufruf des Setups mit deaktivierter Sprache MUST diesen Code nicht anfordern. Nach dem ersten Laden SHALL der Code wie die übrigen App-Assets aus dem Service-Worker-Precache kommen, damit die Erkennungs-Engine ohne Netzwerk startet. Das Laden des Codes MUST die TTS-Ansage beim Session-Start nicht verzögern.
+Models are loaded exclusively via the model list in the settings (see requirement "Speech models are manageable via a list"); model files are not included in the service worker precache. Separately from this, the executable ASR code (the `vosk-browser` bundle) SHALL be loaded only when the voice function is enabled or a session starts with voice enabled; a mere call of the setup with voice disabled MUST not request this code. After the first load, the code SHALL come from the service worker precache like the other app assets, so that the recognition engine starts without a network. Loading the code MUST not delay the TTS announcement at session start.
 
-#### Scenario: Erstmaliger Modell-Download
+#### Scenario: First model download
 
-- **WHEN** der Nutzer in der Modell-Liste der Einstellungen den Download eines Modells auslöst
-- **THEN** lädt die App die Modell-Dateien mit sichtbarem Fortschritt und meldet die Bereitschaft danach
+- **WHEN** the user triggers the download of a model in the model list in the settings
+- **THEN** the app downloads the model files with visible progress and reports readiness afterwards
 
-#### Scenario: Modell ist gecacht
+#### Scenario: Model is cached
 
-- **WHEN** der Nutzer die Sprachfunktion nach erfolgreichem Download erneut nutzt
-- **THEN** steht die Erkennung ohne erneuten Download bereit
+- **WHEN** the user uses the voice function again after a successful download
+- **THEN** recognition is ready without a renewed download
 
-#### Scenario: Modell kommt nicht aus dem Precache
+#### Scenario: Model does not come from the precache
 
-- **WHEN** die frisch installierte PWA im Flugmodus zum ersten Mal eine Session mit aktivierter Sprache öffnet und kein Modell über die Liste geladen wurde
-- **THEN** startet die Engine aus dem Precache, aber die Erkennung meldet das fehlende Modell (englischer Fehlertext) mit lokalisiertem Link zu den Einstellungen
+- **WHEN** the freshly installed PWA opens a session with voice enabled for the first time in airplane mode and no model was loaded via the list
+- **THEN** the engine starts from the precache, but recognition reports the missing model (English error text) with a localized link to the settings
 
-#### Scenario: ASR-Code kommt aus dem Precache
+#### Scenario: ASR code comes from the precache
 
-- **WHEN** die installierte PWA im Flugmodus eine Session mit aktivierter Sprache startet
-- **THEN** lädt der ASR-Code aus dem Service-Worker-Precache und die Engine startet ohne Netzwerk
+- **WHEN** the installed PWA starts a session with voice enabled in airplane mode
+- **THEN** the ASR code loads from the service worker precache and the engine starts without a network
 
-#### Scenario: Setup ohne Sprache lädt keinen ASR-Code
+#### Scenario: Setup without voice loads no ASR code
 
-- **WHEN** die App mit deaktivierter Spracheingabe geöffnet wird
-- **THEN** wird das `vosk-browser`-Bündel nicht angefordert
+- **WHEN** the app is opened with voice input disabled
+- **THEN** the `vosk-browser` bundle is not requested
 
-### Requirement: Vollständig lokale Erkennung
+### Requirement: Fully local recognition
 
-Die Spracherkennung SHALL ausschließlich auf dem Gerät stattfinden. Während Aufnahme und Erkennung MUST keine Netzwerkverbindung erforderlich sein und Audio MUST das Gerät nicht verlassen. Der Download von Modell-Dateien über die Modell-Liste ist der einzige erlaubte Netzwerkzugriff dieser Funktion. Die Erkennung SHALL mittels einer grammatik-beschränkten Spracherkennung (Vosk, WebAssembly) erfolgen, deren erlaubte Phrasen genau die Zahlenwörter 1–250 der Sprache des verwendeten Modells (Deutsch oder Englisch) und das Token `[unk]` umfassen.
+Speech recognition SHALL take place exclusively on the device. During recording and recognition, no network connection MUST be required and audio MUST not leave the device. The download of model files via the model list is the only permitted network access of this function. Recognition SHALL happen via grammar-restricted speech recognition (Vosk, WebAssembly), whose permitted phrases comprise exactly the number words 1–250 of the language of the model used (German or English) and the token `[unk]`.
 
-#### Scenario: Erkennung im Flugmodus
+#### Scenario: Recognition in airplane mode
 
-- **WHEN** das verwendete Sprachmodell einmal geladen wurde und das Gerät im Flugmodus ist
-- **THEN** funktioniert Aufnahme und Erkennung einer Distanz ohne Einschränkung
+- **WHEN** the voice model used was loaded once and the device is in airplane mode
+- **THEN** recording and recognition of a distance work without restriction
 
-#### Scenario: Grammatik-beschränkte Erkennung einer Distanz
+#### Scenario: Grammar-restricted recognition of a distance
 
-- **WHEN** der Nutzer „dreiundsiebzig" sagt und die Grammatik des deutschen Modells auf Zahlenwörter 1–250 beschränkt ist
-- **THEN** liefert die Erkennung „dreiundsiebzig" als Transkript
+- **WHEN** the user says "dreiundsiebzig" and the grammar of the German model is restricted to number words 1–250
+- **THEN** recognition returns "dreiundsiebzig" as transcript
 
-#### Scenario: Englische Grammatik
+#### Scenario: English grammar
 
-- **WHEN** das englische Modell aktiv ist und der Nutzer „seventy three" sagt
-- **THEN** liefert die Erkennung „seventy three" als Transkript
+- **WHEN** the English model is active and the user says "seventy three"
+- **THEN** recognition returns "seventy three" as transcript
 
-#### Scenario: Eingabe außerhalb der Grammatik
+#### Scenario: Input outside the grammar
 
-- **WHEN** der Nutzer etwas sagt, das keinem Zahlenwort 1–250 der Modell-Sprache entspricht (z. B. „hallo" / „hello")
-- **THEN** liefert die Erkennung `[unk]` oder ein leeres Transkript, und die App meldet „nicht verstanden" mit Angebot zur erneuten Eingabe
+- **WHEN** the user says something that corresponds to no number word 1–250 of the model language (e.g. "hallo" / "hello")
+- **THEN** recognition returns `[unk]` or an empty transcript, and the app reports "nicht verstanden" with an offer for renewed input
 
-### Requirement: Audio-Feedback für erkannte Werte
+### Requirement: Audio feedback for recognized values
 
-Die App SHALL jeden erkannten gültigen Wert sofort per TTS ansagen, damit der Nutzer weiß, was verstanden wurde; die Ansage erfolgt in der aktiven UI-Sprache mit lokalisiertem Zahlen-/Einheitentext.
+The app SHALL announce every recognized valid value immediately via TTS, so that the user knows what was understood; the announcement happens in the active UI language with localized number/unit text.
 
-#### Scenario: Erkannten Wert vorlesen
+#### Scenario: Read out the recognized value
 
-- **WHEN** die App den Wert 73 aus dem Audiostream erkannt hat
-- **THEN** sagt sie „73 Yards" (Deutsch) bzw. „73 yards" (Englisch), je nach aktiver Einheit und UI-Sprache, an, bevor die 3-Sekunden-Phase beginnt
+- **WHEN** the app recognized the value 73 from the audio stream
+- **THEN** it announces „73 Yards" (German) or "73 yards" (English), depending on the active unit and UI language, before the 3-second phase begins
 
 ## REMOVED Requirements
 
-### Requirement: Deutsches Zahlen-Parsing
+### Requirement: German number parsing
 
-**Reason**: Ersetzt durch das sprachabhängige Zahlen-Parsing (siehe ADDED-Anforderung); die deutsche Funktionalität bleibt vollständig enthalten.
+**Reason**: Replaced by language-dependent number parsing (see ADDED requirement); the German functionality remains fully included.
 
-**Migration**: Alle bisherigen deutschen Szenarien gelten unverändert weiter; englische Zahlenwörter kommen neu hinzu.
+**Migration**: All previous German scenarios continue to apply unchanged; English number words are added.

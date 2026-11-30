@@ -1,30 +1,32 @@
+# Proposal
+
 ## Why
 
-Nach `ui-internationalization` ist die Oberfläche zweisprachig, aber die Sprachfunktion ist es nicht: Es existiert genau ein fest verdrahtetes Vosk-Modell (`vosk-model-small-de-0.15`), der Zähler-Parser versteht nur deutsche Zahlenwörter, und das Modell ist in `vite.config.js` in den Service-Worker-Precache aufgenommen. Nutzer sollen selbst entscheiden, welche Sprachmodelle auf das Gerät gehören (keines, eines, mehrere), und sprechen sollen können, was die aktive UI-Sprache ist.
+After `ui-internationalization` the interface is bilingual, but the speech function is not: exactly one hard-wired Vosk model exists (`vosk-model-small-de-0.15`), the number parser understands only German number words, and the model is included in the service worker precache in `vite.config.js`. Users should decide themselves which speech models belong on the device (none, one, several), and should be able to speak what the active UI language is.
 
 ## What Changes
 
-- **Modell-Liste statt Einzelfall:** Eine datengetriebene Liste verfügbarer Voice-Modelle (zunächst Deutsch `vosk-model-small-de-0.15`, Englisch `vosk-model-small-en-us-0.15`) mit Status, Größe und Download/Löschung in den Einstellungen. Downloads erfolgen ausschließlich auf ausdrücklichen Klick, mit Fortschritt, vom eigenen App-Host (`/models/`) und werden persistent gecacht (Cache `vosk-models`).
-- **Kein Modell mehr im Precache** (**BREAKING**): Die Modell-Zips werden aus dem Precache-Glob entfernt. Eine frisch installierte App hat damit **kein** geladenes Modell; Spracherkennung funktioniert offline erst nach einem Download. Die AGENTS.md-Regel „Vosk-Modell wird geprecached" wird durch diesen Change ausdrücklich ersetzt (vom Nutzer bestätigt). Der `vosk-browser`-Code (WASM) bleibt wie bisher im Precache.
-- **Modellwahl folgt der UI-Sprache:** Ist das zur UI-Sprache passende Modell geladen, wird es verwendet; andernfalls wird ein beliebiges geladenes Modell verwendet (Präferenz: zuletzt geladenes), und das Zahlen-Parsing folgt der Sprache des tatsächlich verwendeten Modells. Ist gar kein Modell geladen, bleibt das Mikrofon aktiv; die erste Nutzung zeigt eine Fehlermeldung (Text immer englisch aus `errors.json`) mit einem lokalisierten Link/Button zu den Einstellungen.
-- **Englisches Zahlen-Parsing:** Erkennungsgrammatik (Zahlenwörter 1–250 + `[unk]`) und Parser erhalten die englischen Zahlenwörter („seventy three", „one hundred five", „two thirty" als 230, Ziffern wie bisher).
-- **TTS folgt der UI-Sprache:** Ansagetexte (Zahl + Einheit) werden über die i18n-Kataloge lokalisiert und mit passender Stimme gesprochen (`de` → `de-DE`, `en` → `en-US`); das interne `ttsLang`-Feld entfällt als separate, nie sichtbare Einstellung.
+- **Model list instead of a single case:** A data-driven list of available voice models (initially German `vosk-model-small-de-0.15`, English `vosk-model-small-en-us-0.15`) with status, size and download/deletion in the settings. Downloads happen exclusively on an explicit click, with progress, from the app's own host (`/models/`) and are persistently cached (cache `vosk-models`).
+- **No model in the precache any more** (**BREAKING**): The model zips are removed from the precache glob. A freshly installed app therefore has **no** loaded model; speech recognition works offline only after a download. The AGENTS.md rule "the Vosk model is precached" is explicitly replaced by this change (confirmed by the user). The `vosk-browser` code (WASM) stays in the precache as before.
+- **Model choice follows the UI language:** If the model matching the UI language is loaded, it is used; otherwise any loaded model is used (preference: most recently loaded), and number parsing follows the language of the model actually used. If no model is loaded at all, the microphone stays active; the first use shows an error message (text always English from `errors.json`) with a localized link/button to the settings.
+- **English number parsing:** The recognition grammar (number words 1–250 + `[unk]`) and the parser gain the English number words ("seventy three", "one hundred five", "two thirty" as 230, digits as before).
+- **TTS follows the UI language:** Announcement texts (number + unit) are localized via the i18n catalogs and spoken with the matching voice (`de` → `de-DE`, `en` → `en-US`); the internal `ttsLang` field is dropped as a separate, never visible setting.
 
 ## Capabilities
 
 ### New Capabilities
 
-Keine.
+None.
 
 ### Modified Capabilities
 
-- `voice-shot-entry`: Modell-Management wird zur Modell-Liste (kein Precache, Auswahl none/one/multiple, Löschung); Erkennungsgrammatik und Zahlen-Parsing werden sprachabhängig; die Sprachwahl-Regel (UI-Sprache → Modell, sonst beliebiges geladenes Modell, sonst Fehler mit Link) und TTS-Sprache werden spezifisiert.
-- `settings-screen`: Neuer Abschnitt „Sprachmodelle" in den Einstellungen mit Status, Größe, Download (Fortschritt) und Löschung je Modell.
-- `e2e-tests`: Die Voice-Mocks simulieren Modell-Status deterministisch ohne Netzwerk; neue Szenarien für Sprachwechsel mit Modell (EN-UI + EN-Transkript) und Fehler ohne Modell.
+- `voice-shot-entry`: Model management becomes a model list (no precache, selection none/one/multiple, deletion); recognition grammar and number parsing become language-dependent; the language choice rule (UI language → model, otherwise any loaded model, otherwise error with link) and the TTS language are specified.
+- `settings-screen`: New section "Sprachmodelle" in the settings with status, size, download (progress) and deletion per model.
+- `e2e-tests`: The voice mocks simulate the model status deterministically without a network; new scenarios for language switching with a model (EN UI + EN transcript) and for the error without a model.
 
 ## Impact
 
-- **`app/`**: `vite.config.js` (Precache-Glob ohne `public/models/*.zip`), `src/voice/voiceStates.js`/`asr.js`/`voiceRuntime.js` (Modell-Registry, Download/Löschung, Auswahlregel), `src/voice/numberWords.js`/`numberParser.js` (EN), `src/ui/configView.js` oder Einstellungsseite (Modell-Liste), `src/ui/app.js` (`speak()`-Sprache, Fehlermeldung ohne Modell), `src/repos/settingsRepo.js` (`voiceModels`-Liste statt `ttsLang`).
-- **Assets**: `app/public/models/vosk-model-small-en-us-0.15.zip` (~35–45 MB) wird neu ins Repo-/Image-Angebot aufgenommen; Download-Größen und Disk-Freigabe (Löschung) betreffen das Deployment-Image des `web`-Containers.
-- **Doku**: `AGENTS.md` (PWA-Regel), README-Abschnitt Sprache.
-- **Reihenfolge**: Baut auf `ui-internationalization` auf (Kataloge, Umschaltmechanik, `language`-Settingsfeld).
+- **`app/`**: `vite.config.js` (precache glob without `public/models/*.zip`), `src/voice/voiceStates.js`/`asr.js`/`voiceRuntime.js` (model registry, download/deletion, selection rule), `src/voice/numberWords.js`/`numberParser.js` (EN), `src/ui/configView.js` or the settings page (model list), `src/ui/app.js` (`speak()` language, error message without a model), `src/repos/settingsRepo.js` (`voiceModels` list instead of `ttsLang`).
+- **Assets**: `app/public/models/vosk-model-small-en-us-0.15.zip` (~35–45 MB) is newly added to the repo/image offering; download sizes and disk release (deletion) affect the deployment image of the `web` container.
+- **Docs**: `AGENTS.md` (PWA rule), README voice section.
+- **Order**: Builds on `ui-internationalization` (catalogs, switching mechanism, `language` settings field).

@@ -1,35 +1,37 @@
+# Design
+
 ## Context
 
-Heute ist genau ein Modell hart verdrahtet: `voice/voiceStates.js` nennt `vosk-model-small-de-0.15`, `voice/asr.js` lädt von `/models/<zip>` (urlPattern-basierter Runtime-Cache `vosk-models`), und `vite.config.js` precached `public/models/*.zip` zusätzlich. `numberParser.js`/`numberWords.js` verstehen ausschließlich deutsche Zahlenwörter 1–250; `app.js` spricht TTS mit `settings.ttsLang` (Default `de-DE`, nirgends im UI änderbar). Die bestehende Spec `voice-shot-entry › Modell-Management` beschreibt bereits den Download vom App-Host auf ausdrücklichen Nutzerwunsch – dieser Change generalisiert sie auf eine Modell-Liste und nimmt das Zip aus dem Precache. Siehe proposal.md – Why.
+Today exactly one model is hard-wired: `voice/voiceStates.js` names `vosk-model-small-de-0.15`, `voice/asr.js` loads from `/models/<zip>` (urlPattern-based runtime cache `vosk-models`), and `vite.config.js` additionally precaches `public/models/*.zip`. `numberParser.js`/`numberWords.js` understand exclusively German number words 1–250; `app.js` speaks TTS with `settings.ttsLang` (default `de-DE`, not changeable anywhere in the UI). The existing spec `voice-shot-entry › Model management` already describes the download from the app host on explicit user request – this change generalizes it to a model list and removes the zip from the precache. See proposal.md – Why.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Modell-Liste (de, en) als Single Source of Truth: Registry-Daten, Status, Download, Löschung.
-- Erkennungs-/Parsing-/Ansagesprache folgen deterministisch der Regel UI-Sprache → Modell.
-- Offline-Regel klar und dokumentiert: Engine aus dem Precache, Modell aus dem Nutzer-Download; AGENTS.md-Regel wird ersetzt.
-- Englische Zahlen-Grammatik und -Parsing auf dem Plausibilitätsbereich 1–250.
+- Model list (de, en) as the single source of truth: registry data, status, download, deletion.
+- Recognition/parsing/announcement language follow the rule UI language → model deterministically.
+- Offline rule clear and documented: engine from the precache, model from the user download; the AGENTS.md rule is replaced.
+- English number grammar and parsing over the plausibility range 1–250.
 
 **Non-Goals:**
 
-- Weitere Modelle (andere Vosk-Varianten, Dialekte), Streaming von Modellteilen, Model-Kompression.
-- Änderungen am Session-Flow, an der Push-to-Talk-Entfernung oder am Bestätigungs-Countdown.
-- i18n-Mechanik selbst (in `ui-internationalization`), Server-Meldungen (`server-message-localization`).
+- Further models (other Vosk variants, dialects), streaming of model parts, model compression.
+- Changes to the session flow, the push-to-talk removal or the confirmation countdown.
+- The i18n mechanism itself (in `ui-internationalization`), server messages (`server-message-localization`).
 
 ## Decisions
 
-1. **Registry als Datenstruktur** (`voiceModels` in `voice/voiceStates.js`): Einträge `{ key, lang, url: '/models/<file>.zip', approxSize }`. UI-Liste, Auswahlregel und Download-Code lesen nur die Registry; neue Sprachen = ein Registry-Eintrag + Zip-Datei + Katalogtexte (Grammatik siehe 4). Alternative (Hardcoding je Sprache) verworfen, weil der Nutzer eine Liste als Auswahlfläche will.
-2. **Status/Permalink im Settings-Repo**: `settings.voiceModels: string[]` (geladene Keys, Reihenfolge = Reihenfolge der Downloads; „zuletzt geladen" ist das letzte Element) plus `settings.voiceModelOrder` erübrigt sich damit. Das alte `ttsLang`-Feld entfällt als Steuerung (bleibt aber als ignoriertes Altfeld in Altdaten tolerierbar); die TTS-Sprache wird aus der UI-Sprache gemappt (`de → 'de-DE'`, `en → 'en-US'`).
-3. **Auswahlregel** (in `voiceRuntime`): `kandidat = registry.find(lang == i18n.language && geladen) ?? settings.voiceModels.at(-1)`; Parsing-Sprache = `lang` des Kandidaten. Kein Modell → die bestehende Fehlerkette der Voice-States wird auf „Modell fehlt, Link zu Einstellungen" verbreitert (kein Auto-Download, kein stummer Erfolg). Der Fehlertext ist immer englisch und steht in `locales/errors.json`; nur der Link/Button zu den Einstellungen ist lokalisiert (verbindliche Nutzerentscheidung zur Fehlersprache).
-4. **Grammatik & Parsing**: Die Vosk-Grammatik pro Modell-Sprache wird aus einer Wortliste generiert: deutsch = bestehende 1–250-Wörter; englisch = Kartenzahlenwörter inkl. Compound-Schreibweisen („seventy three“, „one hundred five“) und der idiomatischen Hunderter-Kurzform („two thirty“ = 230; entschieden: nur die übliche Idiomatik Vielfaches von 100 + 10–99, Bereich bleibt 1–250). Parsing in `numberParser.js` sprachagnostisch gemacht: `parseTranscript(text, lang)`; `numberWords.js` um die `en`-Tabelle erweitert.
-5. **Download/Löschung** über die bestehenden Mechanismen: Fetch `/models/<zip>` mit `Content-Length`-Fortschritt (Streams via `response.body`), Ablage im Cache `vosk-models`; Löschung = `caches.delete`-Eintrag + Status-Refresh. IndexedDB behält nur die Key-Liste. Der Precache-Glob in `vite.config.js` wird so eingeschränkt, dass `public/models/*.zip` nicht mehr precached wird; die Runtime-Cache-Regel für `/models/` bleibt (NetworkFirst mit Cache-After-DOWNload) und dient nach dem ersten Download als Offline-Pfad.
-6. **AGENTS.md/README**: Die PWA-Regel wird umformuliert auf „Engine-Code wird geprecached; Sprachmodelle sind nutzerinitiierte Downloads (Liste in den Einstellungen)“ – als Teil dieses Changes, damit Doku und Spec nicht auseinanderlaufen.
+1. **Registry as a data structure** (`voiceModels` in `voice/voiceStates.js`): entries `{ key, lang, url: '/models/<file>.zip', approxSize }`. The UI list, the selection rule and the download code read only the registry; new languages = one registry entry + zip file + catalog texts (grammar see 4). Alternative (hard-coding per language) rejected because the user wants a list as the selection surface.
+2. **Status/permalink in the settings repo**: `settings.voiceModels: string[]` (loaded keys, order = order of downloads; "most recently loaded" is the last element), which makes `settings.voiceModelOrder` unnecessary. The old `ttsLang` field is dropped as a control (but stays tolerable as an ignored legacy field in old data); the TTS language is mapped from the UI language (`de → 'de-DE'`, `en → 'en-US'`).
+3. **Selection rule** (in `voiceRuntime`): `candidate = registry.find(lang == i18n.language && loaded) ?? settings.voiceModels.at(-1)`; parsing language = `lang` of the candidate. No model → the existing error chain of the voice states is widened to "model missing, link to settings" (no auto-download, no silent success). The error text is always English and lives in `locales/errors.json`; only the link/button to the settings is localized (binding user decision on error language).
+4. **Grammar & parsing**: The Vosk grammar per model language is generated from a word list: German = the existing 1–250 words; English = card number words including compound spellings ("seventy three", "one hundred five") and the idiomatic short hundred form ("two thirty" = 230; decided: only the usual idiom multiple of 100 + 10–99, range stays 1–250). Parsing in `numberParser.js` made language-agnostic: `parseTranscript(text, lang)`; `numberWords.js` extended by the `en` table.
+5. **Download/deletion** via the existing mechanisms: fetch `/models/<zip>` with `Content-Length` progress (streams via `response.body`), storage in the cache `vosk-models`; deletion = `caches.delete` entry + status refresh. IndexedDB keeps only the key list. The precache glob in `vite.config.js` is restricted so that `public/models/*.zip` is no longer precached; the runtime cache rule for `/models/` stays (NetworkFirst with cache-after-download) and serves as the offline path after the first download.
+6. **AGENTS.md/README**: The PWA rule is reworded to "engine code is precached; speech models are user-initiated downloads (list in the settings)" – as part of this change, so that docs and spec do not diverge.
 
 ## Risks / Trade-offs
 
-- **Frisch-Installierte haben Voice nicht offline** – bewusst entschiedene Regeländerung (Nutzer-Gutachten in der Planung); Gegenmittel: sichtbarer Link zum Download auf der Fehlermeldung und in den Einstellungen.
-- **Plattengröße**: zwei Modelle à ~35–45 MB; Löschfunktion und Größenanzeige Pflichtbestandteil der Liste.
-- **Englisches Hunderter-Parsing** („two thirty“) ist mehrdeutig (230 vs. 2+30); Entscheidung: feste Idiomatik 1–250, Zahlen > 250 bewusst abgelehnt; unit-tested gegen die 250-Grenze.
-- **EN-Modell im Repo** vergrößert Checkout/Image – Alternative (Download nur vom Server) wurde nicht gewählt, weil der App-Host laut Spec die Modelle liefert und der Web-Container ohnehin `public/` ausliefert.
-- **Dreifache Sprachzustände** (UI, Modell, Parsing) können verwirren; die Spec reduziert es auf eine deterministische Regel (Decision 3) und die Settings zeigen den tatsächlichen Zustand pro Modell.
+- **Fresh installations have no voice offline** – deliberately decided rule change (user assessment during planning); countermeasure: visible link to the download on the error message and in the settings.
+- **Storage size**: two models at ~35–45 MB each; deletion function and size display are a mandatory part of the list.
+- **English hundred parsing** ("two thirty") is ambiguous (230 vs. 2+30); decision: fixed idiom 1–250, numbers > 250 deliberately rejected; unit-tested against the 250 boundary.
+- **EN model in the repo** enlarges checkout/image – the alternative (download only from the server) was not chosen because the app host delivers the models per spec and the web container serves `public/` anyway.
+- **Threefold language states** (UI, model, parsing) can confuse; the spec reduces it to one deterministic rule (Decision 3) and the settings show the actual state per model.

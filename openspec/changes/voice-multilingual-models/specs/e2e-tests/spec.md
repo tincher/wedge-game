@@ -1,25 +1,27 @@
+# Spec Delta
+
 ## ADDED Requirements
 
-### Requirement: E2E-Suite simuliert Modell-Status ohne Netzwerk
+### Requirement: E2E suite simulates model status without a network
 
-Die E2E-Suite SHALL den Zustand der Voice-Modell-Liste deterministisch ohne echten Modell-Download simulieren: Der bestehende Mock `window.__E2E_VOICE_MOCK__` (Helfer `app/e2e/helpers/voiceMocks.js`) wird um eine konfigurierbare Modell-Verfügbarkeit (geladene Modell-Schlüssel, simulierter Download-Fortschritt) erweitert, sodass Specs geladene, partiell geladene und leere Zustände ohne Netzwerk prüfen. Keine Spec darf das Herunterladen eines echten Modells auslösen. Neue Spec `app/e2e/voice-models.spec.js`: UI Englisch mit englischem Modell (Mock-Transkript „seventy three" → 73), UI Englisch mit nur deutschem Modell (Mock-Transkript „dreiundsiebzig" → 73, Parsing folgt dem Modell), und fehlendes Modell (Fehlermeldung mit Link → Navigation in die Einstellungen, Download-Aktion simuliert Erfolg).
+The E2E suite SHALL simulate the state of the voice model list deterministically without a real model download: the existing mock `window.__E2E_VOICE_MOCK__` (helper `app/e2e/helpers/voiceMocks.js`) is extended by a configurable model availability (loaded model keys, simulated download progress), so that specs can check loaded, partially loaded and empty states without a network. No spec may trigger the download of a real model. New spec `app/e2e/voice-models.spec.js`: UI English with the English model (mock transcript "seventy three" → 73), UI English with only the German model (mock transcript "dreiundsiebzig" → 73, parsing follows the model), and a missing model (error message with link → navigation to the settings, download action simulates success).
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `voice-models.spec.js`, ohne jeden Modell-Download
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `voice-models.spec.js`, without any model download
 
-#### Scenario: Englische Erkennung mit englischem Modell
+#### Scenario: English recognition with the English model
 
-- **WHEN** die UI auf Englisch gestellt ist, das englische Modell als geladen gemockt wird und der Test das Transkript „seventy three" einspielt
-- **THEN** erscheint der Wert 73 im Bestätigungs-Countdown (`.confirm-value`)
+- **WHEN** the UI is set to English, the English model is mocked as loaded and the test feeds the transcript "seventy three"
+- **THEN** the value 73 appears in the confirmation countdown (`.confirm-value`)
 
-#### Scenario: Fehlendes Modell führt in die Einstellungen
+#### Scenario: A missing model leads into the settings
 
-- **WHEN** kein Modell geladen ist und der Nutzer in der Session die Spracherkennung auslöst
-- **THEN** erscheint die englische Fehlermeldung mit lokalisiertem Link/Button, der Test navigiert per Klick in die Einstellungen zur Modell-Liste, und der simulierte Download schließt erfolgreich ab
+- **WHEN** no model is loaded and the user triggers speech recognition in the session
+- **THEN** the English error message appears with a localized link/button, the test navigates by click into the settings to the model list, and the simulated download completes successfully
 
-#### Scenario: Download blockiert den Session-Flow nicht
+#### Scenario: Download does not block the session flow
 
-- **WHEN** ein simulierter Modell-Download läuft und der Nutzer parallel Numpad-Eingaben tätigt
-- **THEN** funktioniert die manuelle Eingabe unverändert (manuelle Eingabe hat Vorrang)
+- **WHEN** a simulated model download runs and the user makes numpad entries in parallel
+- **THEN** manual entry works unchanged (manual entry takes precedence)

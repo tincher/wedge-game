@@ -1,25 +1,27 @@
+# Spec Delta
+
 ## ADDED Requirements
 
-### Requirement: Abschnitt Sprachmodelle in den Einstellungen
+### Requirement: Speech models section in the settings
 
-Die Einstellungsseite SHALL einen Abschnitt „Sprachmodelle" mit einer Zeile pro verfügbarem Voice-Modell (Name in der Modell-Sprache, etwa „Deutsch", „English", plus Sprachkürzel) anzeigen. Jede Zeile SHALL den Status (nicht geladen / lädt mit Fortschrittsanzeige / geladen samt Größe) und eine einzige Handlungs-Primary-Aktion tragen: „Herunterladen" bzw. „Löschen". Downloads und Löschungen dürfen ausschließlich über diese Aktionen ausgelöst werden; ein impliziter Download beim Aktivieren der Spracheingabe oder beim Start einer Voice-Session MUST nicht stattfinden.
+The settings page SHALL show a "Sprachmodelle" section with one row per available voice model (name in the model language, such as "Deutsch", "English", plus the language tag). Each row SHALL carry the status (not loaded / loading with progress indicator / loaded including size) and a single primary action: "Herunterladen" or "Löschen". Downloads and deletions may be triggered exclusively via these actions; an implicit download when enabling voice input or when starting a voice session MUST not take place.
 
-#### Scenario: Modell-Status ist sichtbar
+#### Scenario: Model status is visible
 
-- **WHEN** der Nutzer die Einstellungen öffnet und nur das deutsche Modell ist geladen
-- **THEN** zeigt die englische Zeile „Herunterladen" und die deutsche Zeile „Geladen" mit Größe und „Löschen"
+- **WHEN** the user opens the settings and only the German model is loaded
+- **THEN** the English row shows „Herunterladen" and the German row shows „Geladen" with size and „Löschen"
 
-#### Scenario: Download mit Fortschritt
+#### Scenario: Download with progress
 
-- **WHEN** der Nutzer „Herunterladen" für ein Modell auslöst
-- **THEN** zeigt die Zeile einen Fortschritt, ohne dass andere Screens blockiert werden, und nach Abschluss „Geladen"
+- **WHEN** the user triggers "Herunterladen" for a model
+- **THEN** the row shows progress without blocking other screens, and „Geladen" after completion
 
-#### Scenario: Löschen mit nächstem Nutzen sofort
+#### Scenario: Deleting with the next use immediately
 
-- **WHEN** der Nutzer ein geladenes Modell löscht und danach eine Voice-Session startet
-- **THEN** verhält sich die App wie ohne geladene Modelle dieses Modells (Fehlermeldung mit Link, sofern kein anderes Modell geladen ist)
+- **WHEN** the user deletes a loaded model and then starts a voice session
+- **THEN** the app behaves as without loaded models of that model (error message with a link, provided no other model is loaded)
 
-#### Scenario: Spracheingabe aktivieren lädt nichts
+#### Scenario: Enabling voice input loads nothing
 
-- **WHEN** der Nutzer den Schalter „Spracheingabe" aktiviert, aber kein Modell geladen hat
-- **THEN** bleibt die Modell-Liste unverändert (kein Download), und der Hinweis auf die Modell-Liste erscheint dort, wo die Erkennung den Fehler meldet
+- **WHEN** the user enables the "Spracheingabe" switch but has no model loaded
+- **THEN** the model list stays unchanged (no download), and the hint about the model list appears where recognition reports the error
