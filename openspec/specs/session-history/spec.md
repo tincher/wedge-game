@@ -2,236 +2,236 @@
 
 ## Purpose
 
-Übersicht über alle bisherigen Sessions, damit der Nutzer nachträglich auf den Rückblick (Statistik und Schläge) jeder Session zugreifen kann – auch lange nach dem Beenden.
+Overview of all previous sessions, so that the user can access the review (statistics and shots) of every session afterwards – even long after ending.
 
 ## Requirements
 
-### Requirement: Sessions-Übersicht
+### Requirement: Sessions overview
 
-Die App SHALL eine Übersicht aller lokal gespeicherten Sessions anzeigen. Jeder Eintrag zeigt Startzeitpunkt, Schlägername, Modus (Carry/Total) und die Range der Session. Eine abgeschlossene Session (`endedAt` gesetzt) zeigt zusätzlich ihr Ergebnis: `X von Y in Schwelle` (X = Schläge innerhalb der session-eigenen Schwelle, Y = bewertbare Schläge) oder `N Schlag/Schläge · ohne Schwelle`, wenn keine bewertbaren Schläge existieren; eine abgeschlossene Session ohne Schläge zeigt `keine Schläge`. Eine offene Session (`endedAt == null`) zeigt `Läuft · N Schlag/Schläge` und darf nicht als abgeschlossen erscheinen; die Einzahl lautet `1 Schlag`, die Mehrzahl `N Schläge`. Die Liste ist standardmäßig nach Startzeitpunkt absteigend sortiert und nach lokalem Kalendertag gruppiert: `Heute`, `Gestern`, `Diese Woche`, `Älter`. Ein Segment-Control mit den Optionen `Neueste` und `Schläger` wechselt die Gruppierung; `Schläger` gruppiert nach Schlägername, sortiert die Gruppen nach ihrer jeweils neuesten Session absteigend und die Zeilen innerhalb einer Gruppe neueste zuerst. `Neueste` ist beim Öffnen aktiv; die Wahl wird nicht persistiert. Bei ausgeschaltetem Sync oder Speichermodus "local first" sind das alle bisherigen Sessions; im Modus "minimal local" können synced Sessions jenseits der Aufbewahrungsfrist nach erfolgreichem Server-Kontakt lokal entfernt werden (Capability `shot-sync`) und erscheinen dann nicht mehr in der Übersicht. Die Ergebnis-, Gruppen- und Sortiertexte MUST vollständig lokal ohne Netzwerk berechnet werden.
+The app SHALL show an overview of all locally stored sessions. Every entry shows start time, club name, mode (carry/total) and the range of the session. A completed session (`endedAt` set) additionally shows its result: `X von Y in Schwelle` (X = shots within the session's own threshold, Y = assessable shots) or `N Schlag/Schläge · ohne Schwelle` if no assessable shots exist; a completed session without shots shows `keine Schläge`. An open session (`endedAt == null`) shows `Läuft · N Schlag/Schläge` and must not appear as completed; the singular reads `1 Schlag`, the plural `N Schläge`. The list is sorted descending by start time by default and grouped by local calendar day: `Heute`, `Gestern`, `Diese Woche`, `Älter`. A segment control with the options `Neueste` and `Schläger` switches the grouping; `Schläger` groups by club name, sorts the groups by their respective newest session descending and the rows within a group newest first. `Neueste` is active on opening; the choice is not persisted. With sync switched off or storage mode "local first", these are all previous sessions; in mode "minimal local", synced sessions beyond the retention period can be removed locally after successful server contact (capability `shot-sync`) and then no longer appear in the overview. The result, group and sort texts MUST be calculated fully locally without a network.
 
-#### Scenario: Übersicht listet alle Sessions
+#### Scenario: Overview lists all sessions
 
-- **WHEN** der Nutzer die Sessions-Übersicht öffnet und 3 abgeschlossene Sessions existieren
-- **THEN** werden alle 3 Sessions angezeigt, nach Startzeitpunkt absteigend sortiert, jeweils mit Datum, Schläger, Modus, Range und ihrem Ergebnis `X von Y in Schwelle`
+- **WHEN** the user opens the sessions overview and 3 completed sessions exist
+- **THEN** all 3 sessions are shown, sorted descending by start time, each with date, club, mode, range and their result `X von Y in Schwelle`
 
-#### Scenario: Ergebnis pro abgeschlossener Session
+#### Scenario: Result per completed session
 
-- **WHEN** eine abgeschlossene Session 8 von 10 bewertbaren Schlägen innerhalb der Schwelle hat und eine andere abgeschlossene Session ohne gültige Schwelle 3 Schläge besitzt
-- **THEN** zeigt die erste Zeile `8 von 10 in Schwelle` und die zweite `3 Schläge · ohne Schwelle`
+- **WHEN** a completed session has 8 of 10 assessable shots within the threshold and another completed session without a valid threshold has 3 shots
+- **THEN** the first row shows `8 von 10 in Schwelle` and the second `3 Schläge · ohne Schwelle`
 
-#### Scenario: Offene Session bleibt sichtbar und markiert
+#### Scenario: Open session stays visible and marked
 
-- **WHEN** eine frische offene Session mit 2 Schlägen und eine abgeschlossene Session existieren
-- **THEN** zeigt die offene Zeile `Läuft · 2 Schläge` und die abgeschlossene Zeile ihr Ergebnis; beide bleiben in derselben Übersicht sichtbar
+- **WHEN** a fresh open session with 2 shots and a completed session exist
+- **THEN** the open row shows `Läuft · 2 Schläge` and the completed row its result; both stay visible in the same overview
 
-#### Scenario: Gruppierung Neueste
+#### Scenario: Grouping Neueste
 
-- **WHEN** Sessions aus heute, gestern, dieser Woche und älter existieren und der Hub geöffnet wird
-- **THEN** ist `Neueste` aktiv und die Liste zeigt die Gruppen `Heute`, `Gestern`, `Diese Woche`, `Älter` in dieser Reihenfolge, innerhalb jeder Gruppe neueste zuerst
+- **WHEN** sessions from today, yesterday, this week and older exist and the hub is opened
+- **THEN** `Neueste` is active and the list shows the groups `Heute`, `Gestern`, `Diese Woche`, `Älter` in this order, newest first within each group
 
-#### Scenario: Sortierung Schläger
+#### Scenario: Sorting Schläger
 
-- **WHEN** der Nutzer im Segment-Control `Schläger` wählt
-- **THEN** gruppiert die Liste nach Schlägername, die Gruppe mit der neuesten Session steht oben, und innerhalb jeder Gruppe bleibt die Reihenfolge neueste zuerst
+- **WHEN** the user chooses `Schläger` in the segment control
+- **THEN** the list groups by club name, the group with the newest session stands on top, and within each group the order stays newest first
 
-#### Scenario: Keine Sessions vorhanden
+#### Scenario: No sessions present
 
-- **WHEN** der Nutzer die Sessions-Übersicht öffnet und noch keine Session gespeichert wurde
-- **THEN** erscheint der Lehr-Leerzustand gemäß Requirement `Leerzustand mit nächstem Schritt` statt einer Liste
+- **WHEN** the user opens the sessions overview and no session has been stored yet
+- **THEN** the instructive empty state according to Requirement `Leerzustand mit nächstem Schritt` appears instead of a list
 
-#### Scenario: Aufbewahrung entfernt alte synced Sessions
+#### Scenario: Retention removes old synced sessions
 
-- **WHEN** der Speichermodus "minimal local" ist und eine synced Session nach erfolgreichem Server-Kontakt jenseits der Frist liegt
-- **THEN** erscheint diese Session nicht mehr in der Übersicht; alle übrigen Sessions bleiben unverändert sichtbar
+- **WHEN** the storage mode is "minimal local" and a synced session lies beyond the period after successful server contact
+- **THEN** this session no longer appears in the overview; all remaining sessions stay visible unchanged
 
-### Requirement: Kennzahlen im Verlauf
+### Requirement: Key figures in the history
 
-Die Sessions-Übersicht SHALL oberhalb der Liste eine Kennzahlenzeile mit drei Karten zeigen, sobald mindestens eine abgeschlossene Session (`endedAt` gesetzt) existiert:
+Above the list, the sessions overview SHALL show a key figure row with three cards as soon as at least one completed session (`endedAt` set) exists:
 
-| Karte | Wert | Regel |
+| Card | Value | Rule |
 | --- | --- | --- |
-| Abgeschlossen | Anzahl | abgeschlossene Sessions |
-| Schläge | Summe | Schläge dieser abgeschlossenen Sessions |
-| Trefferquote | Prozent | gewichteter Anteil der Schläge innerhalb der Schwelle ihrer eigenen Session |
+| Abgeschlossen | Count | completed sessions |
+| Schläge | Sum | shots of these completed sessions |
+| Trefferquote | Percent | weighted share of shots within the threshold of their own session |
 
-Die Karte `Trefferquote` SHALL unter dem Prozentwert die Basis als `X von Y Schlag/Schlägen` (X = Schläge innerhalb, Y = bewertbare Schläge) und die Schwelle als `± <Wert> <Einheit>` zeigen, wenn alle bewertbaren abgeschlossenen Sessions dieselbe Schwelle (Modus, Wert und Einheit) verwenden; verwenden sie unterschiedliche Schwellen, SHALL sie `Schwellen je Session` zeigen. Ohne bewertbare Schläge SHALL der Wert `–` und die Basis `keine bewertbaren Schläge` sein. Jeder Schlag MUST gegen die unveränderliche Schwelle seiner Session (`toleranceMode`, `tolerance`, `toleranceUnit`) geprüft werden, nie gegen die aktuelle Einstellung. Die Quote SHALL über alle bewertbaren Schläge gewichtet sein (`round(innerhalb / bewertbar × 100)`), nicht als Mittel der Session-Prozente. Sessions ohne gültige Schwelle (Altdaten) SHALL bei `Abgeschlossen` und `Schläge` mitzählen, aber nicht in die Quote eingehen; nur wenn solche Schläge existieren, SHALL unter den Karten der leise Hinweis `Altdaten ohne Schwelle zählen nur bei den Schlägen.` erscheinen. Eine Ø-Abweichung über Sessions hinweg MUST NOT angezeigt werden, weil sie Schläger, Ziele und Einheiten mischt. Existieren mindestens eine abgeschlossene und mindestens eine offene Session, SHALL oberhalb der Karten die Zeile `N abgeschlossen · M offen` stehen; die Karten selbst zählen ausschließlich abgeschlossene Sessions. Ohne abgeschlossene Session SHALL keine Kennzahlenzeile erscheinen; offene Sessions bleiben über Markierung und Banner sichtbar. Die drei Werte SHALL bei 390 px normaler Textgröße auf einer Grundlinie (±1 px) stehen, tabellarische Ziffern nutzen und innerhalb des 16-px-Rinnenabstands bleiben. Alle Werte MUST lokal ohne Netzwerk berechnet werden.
+Below the percentage value, the `Trefferquote` card SHALL show the basis as `X von Y Schlag/Schlägen` (X = shots within, Y = assessable shots) and the threshold as `± <Wert> <Einheit>` if all assessable completed sessions use the same threshold (mode, value and unit); if they use different thresholds, it SHALL show `Schwellen je Session`. Without assessable shots, the value SHALL be `–` and the basis `keine bewertbaren Schläge`. Every shot MUST be checked against the immutable threshold of its session (`toleranceMode`, `tolerance`, `toleranceUnit`), never against the current setting. The rate SHALL be weighted across all assessable shots (`round(innerhalb / bewertbar × 100)`), not as the mean of the session percentages. Sessions without a valid threshold (legacy data) SHALL count in `Abgeschlossen` and `Schläge`, but not enter the rate; only if such shots exist SHALL the quiet hint `Altdaten ohne Schwelle zählen nur bei den Schlägen.` appear below the cards. An average deviation across sessions MUST NOT be shown, because it mixes clubs, targets and units. If at least one completed and at least one open session exist, the line `N abgeschlossen · M offen` SHALL stand above the cards; the cards themselves count exclusively completed sessions. Without a completed session, no key figure row SHALL appear; open sessions stay visible via marking and banner. At 390 px normal text size, the three values SHALL stand on one baseline (±1 px), use tabular figures and stay within the 16-px inner margin. All values MUST be calculated locally without a network.
 
-#### Scenario: Zwei abgeschlossene Sessions ergeben die Kennzahlen
+#### Scenario: Two completed sessions yield the key figures
 
-- **WHEN** der Nutzer zwei abgeschlossene Sessions mit je einem Schlag innerhalb der jeweiligen Schwelle von 5 yd hat und die Sessions-Übersicht öffnet
-- **THEN** zeigen die Karten `Abgeschlossen` 2, `Schläge` 2 und `Trefferquote` 100 %, darunter die Basis `2 von 2 Schlägen` und die Schwelle `± 5 yd`
+- **WHEN** the user has two completed sessions with one shot each within the respective threshold of 5 yd and opens the sessions overview
+- **THEN** the cards show `Abgeschlossen` 2, `Schläge` 2 and `Trefferquote` 100 %, below them the basis `2 von 2 Schlägen` and the threshold `± 5 yd`
 
-#### Scenario: Offene Sessions zählen nicht
+#### Scenario: Open sessions do not count
 
-- **WHEN** eine Session noch kein `endedAt` hat (jünger als 24 Stunden) und der Nutzer die Sessions-Übersicht öffnet
-- **THEN** fehlt diese Session in `Abgeschlossen`, `Schläge` und `Trefferquote`, erscheint aber weiterhin als Live-Zeile in der Liste, und über den Karten steht `N abgeschlossen · 1 offen`
+- **WHEN** a session has no `endedAt` yet (younger than 24 hours) and the user opens the sessions overview
+- **THEN** this session is missing in `Abgeschlossen`, `Schläge` and `Trefferquote`, but still appears as a live row in the list, and above the cards reads `N abgeschlossen · 1 offen`
 
-#### Scenario: Basis und Schwelle stehen in der Trefferquote
+#### Scenario: Basis and threshold stand in the hit rate
 
-- **WHEN** abgeschlossene Sessions mit derselben Schwelle 15 bewertbare Schläge und 13 Treffer haben
-- **THEN** zeigt die Karte `Trefferquote` `87 %`, die Basis `13 von 15 Schlägen` und die Schwelle `± 5,5 yd`
+- **WHEN** completed sessions with the same threshold have 15 assessable shots and 13 hits
+- **THEN** the `Trefferquote` card shows `87 %`, the basis `13 von 15 Schlägen` and the threshold `± 5,5 yd`
 
-#### Scenario: Abweichende Schwellen werden nicht zu einer Zahl
+#### Scenario: Deviating thresholds do not become one number
 
-- **WHEN** die bewertbaren abgeschlossenen Sessions unterschiedliche Schwellen (Modus, Wert oder Einheit) verwenden
-- **THEN** zeigt die Karte `Trefferquote` statt eines einzelnen Schwellenwerts `Schwellen je Session`
+- **WHEN** the assessable completed sessions use different thresholds (mode, value or unit)
+- **THEN** instead of a single threshold value, the `Trefferquote` card shows `Schwellen je Session`
 
-#### Scenario: Altdaten ohne Schwelle zählen nur bei den Schlägen
+#### Scenario: Legacy data without threshold counts only in the shots
 
-- **WHEN** eine abgeschlossene Session keine gültige Schwelle besitzt und Schläge enthält
-- **THEN** erhöhen ihre Schläge `Abgeschlossen` und `Schläge`, nicht aber die Trefferquote, und unter den Karten steht `Altdaten ohne Schwelle zählen nur bei den Schlägen.`
+- **WHEN** a completed session has no valid threshold and contains shots
+- **THEN** its shots increase `Abgeschlossen` and `Schläge`, but not the hit rate, and below the cards reads `Altdaten ohne Schwelle zählen nur bei den Schlägen.`
 
-#### Scenario: Keine abgeschlossene Session
+#### Scenario: No completed session
 
-- **WHEN** nur offene Sessions oder gar keine Session existiert
-- **THEN** erscheint keine Kennzahlenzeile; eine offene Session bleibt über Banner und Live-Zeile sichtbar, ohne Kennzahlen zu erzeugen
+- **WHEN** only open sessions or no session at all exist
+- **THEN** no key figure row appears; an open session stays visible via banner and live row, without producing key figures
 
-#### Scenario: Keine bewertbaren Schläge
+#### Scenario: No assessable shots
 
-- **WHEN** abgeschlossene Sessions existieren, aber keine Schläge mit gültiger Schwelle
-- **THEN** zeigt die Karte `Trefferquote` `–` und die Basis `keine bewertbaren Schläge` statt `0 %`
+- **WHEN** completed sessions exist, but no shots with a valid threshold
+- **THEN** the `Trefferquote` card shows `–` and the basis `keine bewertbaren Schläge` instead of `0 %`
 
-#### Scenario: Kennzahlen funktionieren offline
+#### Scenario: Key figures work offline
 
-- **WHEN** das Gerät im Flugmodus ist und der Nutzer die Sessions-Übersicht öffnet
-- **THEN** werden Kennzahlen, Basis, Schwelle und Liste ausschließlich aus den lokal gespeicherten Daten berechnet
+- **WHEN** the device is in airplane mode and the user opens the sessions overview
+- **THEN** key figures, basis, threshold and list are calculated exclusively from the locally stored data
 
-#### Scenario: Kennzahlen folgen einer Schlag-Korrektur
+#### Scenario: Key figures follow a shot correction
 
-- **WHEN** der Nutzer in der Zusammenfassung einen Schlag löscht oder korrigiert und mit dem Chevron in die Sessions-Übersicht zurückgeht
-- **THEN** zeigen die Karten die aktualisierte Schlagzahl, Basis und Trefferquote derselben Datenbank
+- **WHEN** the user deletes or corrects a shot in the summary and goes back to the sessions overview with the chevron
+- **THEN** the cards show the updated shot count, basis and hit rate of the same database
 
-### Requirement: Navigation zur Übersicht
+### Requirement: Navigation to the overview
 
-Die Sessions-Übersicht SHALL sowohl vom Session-Setup (Startseite) als auch von der Session-Zusammenfassung aus erreichbar sein. Der Kopf SHALL dem Einstellungs-Muster folgen: ein 44×44-px-Zurück-Chevron (`←`, zugänglicher Name „Zurück“) links, ein zentrierter, einzeiliger Titel „Deine Sessions“ und eine Kopfzeile von 57 px (±1 px). Der Chevron SHALL zum Setup zurückführen, ohne einen neuen History-Eintrag anzulegen. Im Fuß SHALL „Neue Session“ die einzige primäre Aktion bleiben; darunter SHALL „Einstellungen“ als sekundäre Aktion die Einstellungen öffnen.
+The sessions overview SHALL be reachable both from the session setup (start page) and from the session summary. The header SHALL follow the settings pattern: a 44×44-px back chevron (`←`, accessible name „Zurück“) on the left, a centered, single-line title „Deine Sessions“ and a header of 57 px (±1 px). The chevron SHALL lead back to the setup without creating a new history entry. In the footer, „Neue Session“ SHALL remain the only primary action; below it, „Einstellungen“ SHALL open the settings as a secondary action.
 
-#### Scenario: Öffnen vom Setup
+#### Scenario: Open from the setup
 
-- **WHEN** der Nutzer im Setup auf „Sessions“ tippt
-- **THEN** wird die Sessions-Übersicht angezeigt
+- **WHEN** the user taps „Sessions“ in the setup
+- **THEN** the sessions overview is shown
 
-#### Scenario: Öffnen von der Zusammenfassung
+#### Scenario: Open from the summary
 
-- **WHEN** der Nutzer in der Session-Zusammenfassung den Zurück-Chevron tippt
-- **THEN** wird die Sessions-Übersicht angezeigt
+- **WHEN** the user taps the back chevron in the session summary
+- **THEN** the sessions overview is shown
 
-#### Scenario: Zurück zum Setup
+#### Scenario: Back to the setup
 
-- **WHEN** der Nutzer die Sessions-Übersicht vom Setup öffnet und den Zurück-Chevron tippt
-- **THEN** ist wieder das Setup sichtbar und die History-Länge unverändert
+- **WHEN** the user opens the sessions overview from the setup and taps the back chevron
+- **THEN** the setup is visible again and the history length unchanged
 
-#### Scenario: Einstellungen aus dem Fuß
+#### Scenario: Settings from the footer
 
-- **WHEN** der Nutzer in der Sessions-Übersicht „Einstellungen“ tippt und im Index den Zurück-Chevron tippt
-- **THEN** ist wieder die Sessions-Übersicht sichtbar
+- **WHEN** the user taps „Einstellungen“ in the sessions overview and taps the back chevron in the index
+- **THEN** the sessions overview is visible again
 
-#### Scenario: Kopf-Geometrie bei 390 px
+#### Scenario: Header geometry at 390 px
 
-- **WHEN** der Test die Sessions-Übersicht bei 390×844 öffnet
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Chevron 44×44 px ohne Umbruch und der Titel-Mittelpunkt innerhalb 1 px um die Viewport-Mitte
+- **WHEN** the test opens the sessions overview at 390×844
+- **THEN** the header is 57 px (±1 px) high, the chevron 44×44 px without wrapping and the title center within 1 px around the viewport center
 
-#### Scenario: Fokus nach Navigation
+#### Scenario: Focus after navigation
 
-- **WHEN** der Nutzer vom Setup in die Sessions-Übersicht wechselt
-- **THEN** ist die sichtbare `h1` das fokussierte Element
+- **WHEN** the user switches from the setup into the sessions overview
+- **THEN** the visible `h1` is the focused element
 
-### Requirement: Rückblick vergangener Sessions
+### Requirement: Review of past sessions
 
-Ein Tippen auf einen Eintrag der Sessions-Übersicht mit gesetztem `endedAt` SHALL die Session-Zusammenfassung (Statistik und Schlagliste gemäß Capability `session-stats`) genau dieser Session öffnen. Ein Tippen auf eine offene Session (`endedAt == null`) SHALL stattdessen die laufende Session unter `#/session/<id>` fortsetzen; es MUST NOT die Zusammenfassung, den Zustand `SESSION_ENDED` oder `openSessionReview` auslösen.
+A tap on an entry of the sessions overview with `endedAt` set SHALL open the session summary (statistics and shot list according to capability `session-stats`) of exactly this session. A tap on an open session (`endedAt == null`) SHALL instead continue the running session under `#/session/<id>`; it MUST NOT trigger the summary, the state `SESSION_ENDED` or `openSessionReview`.
 
-#### Scenario: Vergangene Session öffnen
+#### Scenario: Open a past session
 
-- **WHEN** der Nutzer in der Übersicht auf eine beendete Session tippt
-- **THEN** wird die Statistik-Ansicht dieser Session mit allen gespeicherten Schlägen angezeigt, inklusive Bearbeiten/Löschen der Schläge
+- **WHEN** the user taps an ended session in the overview
+- **THEN** the statistics view of this session with all stored shots is shown, including editing/deleting the shots
 
-#### Scenario: Offene Session öffnet keine Zusammenfassung
+#### Scenario: Open session opens no summary
 
-- **WHEN** der Nutzer in der Übersicht auf eine Session ohne `endedAt` tippt
-- **THEN** öffnet sich `#/session/<id>` mit dem Numpad, die Session bleibt offen, und es erscheint keine Statistik-Ansicht
+- **WHEN** the user taps a session without `endedAt` in the overview
+- **THEN** `#/session/<id>` opens with the numpad, the session stays open, and no statistics view appears
 
-### Requirement: Offline-Verfügbarkeit
+### Requirement: Offline availability
 
-Die Sessions-Übersicht und der Rückblick vergangener Sessions MUST vollständig lokal aus den gespeicherten Daten berechnet werden, ohne Netzwerkzugriff.
+The sessions overview and the review of past sessions MUST be calculated fully locally from the stored data, without network access.
 
-#### Scenario: Historie im Flugmodus
+#### Scenario: History in airplane mode
 
-- **WHEN** das Gerät im Flugmodus ist und der Nutzer die Sessions-Übersicht öffnet und eine vergangene Session anzeigt
-- **THEN** werden Liste und Rückblick korrekt aus den lokal gespeicherten Daten angezeigt
+- **WHEN** the device is in airplane mode and the user opens the sessions overview and shows a past session
+- **THEN** list and review are shown correctly from the locally stored data
 
-### Requirement: Laufende Session im Verlauf
+### Requirement: Running session in the history
 
-Die Übersicht SHALL eine offene Session (`endedAt == null`) als laufend kennzeichnen. Die Zeile zeigt `Läuft · N Schlag/Schläge` in der Akzentfarbe `Sight Green` als Text, nicht als zweite grüne Fläche; ihr zugänglicher Name enthält `läuft`. Ein Tippen auf die Zeile oder ihre Aktion `Fortsetzen` SHALL `#/session/<id>` öffnen und die Session mit ihren gespeicherten Schlägen fortsetzen; es MUST NOT `openSessionReview` aufrufen, `SESSION_ENDED` setzen oder die Statistik öffnen. Existiert mindestens eine offene Session, SHALL oberhalb der Liste ein Banner stehen: `Session läuft seit HH:MM · Fortsetzen` (lokale Startzeit der neuesten offenen Session, `HH:MM` zweistellig). Das Banner SHALL ein bedienbarer Button mit demselben Ziel sein und auch dann erscheinen, wenn keine abgeschlossene Session und damit keine Kennzahlenzeile existiert. Bei mehreren offenen Sessions nennt das Banner die neueste; jede offene Zeile bleibt einzeln fortsetzbar. Nach dem Fortsetzen zeigt die URL `#/session/<id>`, die Session bleibt in der Datenbank offen, und die bisherigen Schläge bleiben erhalten. Die 24-Stunden-Auto-Schließung bleibt unverändert; eine dadurch abgeschlossene Session erscheint danach mit Ergebnis statt `Läuft`.
+The overview SHALL mark an open session (`endedAt == null`) as running. The row shows `Läuft · N Schlag/Schläge` in the accent color `Sight Green` as text, not as a second green surface; its accessible name contains `läuft`. A tap on the row or its action `Fortsetzen` SHALL open `#/session/<id>` and continue the session with its stored shots; it MUST NOT call `openSessionReview`, set `SESSION_ENDED` or open the statistics. If at least one open session exists, a banner SHALL stand above the list: `Session läuft seit HH:MM · Fortsetzen` (local start time of the newest open session, `HH:MM` two-digit). The banner SHALL be an operable button with the same target and also appear when no completed session and thus no key figure row exists. With several open sessions, the banner names the newest; every open row stays individually continuable. After continuing, the URL shows `#/session/<id>`, the session stays open in the database, and the previous shots are retained. The 24-hour auto-close stays unchanged; a session completed by it then appears with a result instead of `Läuft`.
 
-#### Scenario: Offene Zeile ist als laufend markiert
+#### Scenario: Open row is marked as running
 
-- **WHEN** eine offene Session mit 2 Schlägen in der Übersicht erscheint
-- **THEN** zeigt die Zeile `Läuft · 2 Schläge` in `Sight Green`, und der zugängliche Name der Zeile enthält `läuft`
+- **WHEN** an open session with 2 shots appears in the overview
+- **THEN** the row shows `Läuft · 2 Schläge` in `Sight Green`, and the accessible name of the row contains `läuft`
 
-#### Scenario: Tippen auf die Live-Zeile setzt fort
+#### Scenario: Tapping the live row continues
 
-- **WHEN** der Nutzer auf eine offene Zeile tippt
-- **THEN** lautet die URL `#/session/<id>`, das Numpad ist sichtbar, die Statistik-Ansicht fehlt, und die Session hat weiterhin kein `endedAt`
+- **WHEN** the user taps an open row
+- **THEN** the URL reads `#/session/<id>`, the numpad is visible, the statistics view is missing, and the session still has no `endedAt`
 
-#### Scenario: Banner setzt die neueste offene Session fort
+#### Scenario: Banner continues the newest open session
 
-- **WHEN** eine offene Session um 20:20 gestartet wurde und der Nutzer die Übersicht ohne abgeschlossene Session öffnet
-- **THEN** steht oberhalb der Liste `Session läuft seit 20:20 · Fortsetzen`, und ein Tippen auf das Banner öffnet `#/session/<id>`
+- **WHEN** an open session was started at 20:20 and the user opens the overview without a completed session
+- **THEN** above the list reads `Session läuft seit 20:20 · Fortsetzen`, and a tap on the banner opens `#/session/<id>`
 
-#### Scenario: Mehrere offene Sessions bleiben einzeln fortsetzbar
+#### Scenario: Several open sessions stay individually continuable
 
-- **WHEN** zwei offene Sessions existieren und der Nutzer die Übersicht öffnet
-- **THEN** nennt das Banner die neueste, und jede der beiden Live-Zeilen öffnet beim Tippen ihre eigene `#/session/<id>`-URL
+- **WHEN** two open sessions exist and the user opens the overview
+- **THEN** the banner names the newest, and each of the two live rows opens its own `#/session/<id>` URL when tapped
 
-#### Scenario: Kein Banner ohne offene Session
+#### Scenario: No banner without an open session
 
-- **WHEN** alle Sessions abgeschlossen sind und der Nutzer die Übersicht öffnet
-- **THEN** erscheint kein `Session läuft seit … · Fortsetzen`-Banner
+- **WHEN** all sessions are completed and the user opens the overview
+- **THEN** no `Session läuft seit … · Fortsetzen` banner appears
 
-### Requirement: Kennzahlen-Layout und Textskalierung
+### Requirement: Key figure layout and text scaling
 
-Bei 390 px und normaler Textgröße SHALL die Kennzahlenzeile drei Karten in einer Zeile zeigen; jede Karte bleibt innerhalb des 16-px-Rinnenabstands, die drei Werte stehen auf einer Grundlinie (±1 px), und die Beschriftungen haben einen festen zweizeiligen Slot, damit ein umbrechendes Label die Werte nicht verschiebt. Bei 320 px normaler Textgröße MUST die Zeile ohne horizontalen Überlauf und ohne abgeschnittene Beschriftung rendern. Bei 200 % Textgröße (Wurzel 32 px) SHALL die Zeile einspaltig stapeln: jede Karte nimmt die volle Breite innerhalb des Rinnenabstands ein, keine Beschriftung und kein Wert wird abgeschnitten, und die Seite hat keinen horizontalen Überlauf. Dieselbe Regel gilt für eine Liste mit mindestens neun Sessions; der Fuß mit `Neue Session` bleibt ohne horizontalen Überlauf erreichbar. Die Werte nutzen tabellarische Ziffern.
+At 390 px and normal text size, the key figure row SHALL show three cards in one row; every card stays within the 16-px inner margin, the three values stand on one baseline (±1 px), and the labels have a fixed two-line slot, so that a wrapping label does not shift the values. At 320 px normal text size, the row MUST render without horizontal overflow and without truncated label. At 200 % text size (root 32 px), the row SHALL stack in one column: every card takes the full width within the inner margin, no label and no value is truncated, and the page has no horizontal overflow. The same rule applies to a list with at least nine sessions; the footer with `Neue Session` remains reachable without horizontal overflow. The values use tabular figures.
 
-#### Scenario: Werte stehen bei 390 px auf einer Grundlinie
+#### Scenario: Values stand on one baseline at 390 px
 
-- **WHEN** der Test die Kennzahlenzeile bei 390×844 mit normaler Textgröße rendert
-- **THEN** liegen die drei `.stat-value`-Boxen auf derselben Grundlinie (±1 px), und die dritte Karte endet innerhalb des 16-px-Rinnenabstands
+- **WHEN** the test renders the key figure row at 390×844 with normal text size
+- **THEN** the three `.stat-value` boxes lie on the same baseline (±1 px), and the third card ends within the 16-px inner margin
 
-#### Scenario: KPI bleibt bei 320 px ohne Überlauf
+#### Scenario: KPI stays without overflow at 320 px
 
-- **WHEN** der Test die Kennzahlenzeile bei 320×568 mit normaler Textgröße rendert
-- **THEN** ist `document.scrollWidth` gleich `document.clientWidth`, und keine Beschriftung ist abgeschnitten
+- **WHEN** the test renders the key figure row at 320×568 with normal text size
+- **THEN** `document.scrollWidth` equals `document.clientWidth`, and no label is truncated
 
-#### Scenario: KPI stapelt bei 200 % Textgröße
+#### Scenario: KPI stacks at 200 % text size
 
-- **WHEN** der Test die Kennzahlenzeile bei 390 px Breite und Wurzel 32 px rendert
-- **THEN** stehen die drei Karten untereinander, jede innerhalb des Rinnenabstands, ohne abgeschnittene Labels und ohne horizontalen Überlauf
+- **WHEN** the test renders the key figure row at 390 px width and root 32 px
+- **THEN** the three cards stand one below the other, each within the inner margin, without truncated labels and without horizontal overflow
 
-#### Scenario: Neun Zeilen bleiben bei 200 % Textgröße lesbar
+#### Scenario: Nine rows stay readable at 200 % text size
 
-- **WHEN** neun Sessions bei 390 px Breite und Wurzel 32 px in der Übersicht stehen
-- **THEN** hat die Seite keinen horizontalen Überlauf, und die Zeilen überlappen weder Titel noch Kennzahlen
+- **WHEN** nine sessions stand in the overview at 390 px width and root 32 px
+- **THEN** the page has no horizontal overflow, and the rows overlap neither title nor key figures
 
-### Requirement: Leerzustand mit nächstem Schritt
+### Requirement: Empty state with next step
 
-Wenn keine Session existiert, SHALL die Übersicht einen Lehr-Leerzustand zeigen. Sind Schläger vorhanden, lautet die Überschrift `Noch keine Sessions`, der Text `Eine Session trainiert die Ziel-Distanzen eines Schlägers. Danach siehst du hier Trefferquote und Verlauf.` und der nächste Schritt `Starte deine erste Session – die App sagt die Distanz an.`; die primäre Aktion bleibt `Neue Session`. Existieren keine Schläger, SHALL der Leerzustand stattdessen `Lege zuerst einen Schläger an. Ohne Schläger kann keine Session starten.` zeigen, die primäre Aktion `Ersten Schläger anlegen` öffnet `#/einstellungen/schlaeger`, und `Neue Session` darf nicht angeboten werden. `Einstellungen` bleibt als sekundäre Aktion erreichbar. Der Leerzustand MUST offline funktionieren.
+If no session exists, the overview SHALL show an instructive empty state. If clubs are present, the heading reads `Noch keine Sessions`, the text `Eine Session trainiert die Ziel-Distanzen eines Schlägers. Danach siehst du hier Trefferquote und Verlauf.` and the next step `Starte deine erste Session – die App sagt die Distanz an.`; the primary action stays `Neue Session`. If no clubs exist, the empty state SHALL instead show `Lege zuerst einen Schläger an. Ohne Schläger kann keine Session starten.`, the primary action `Ersten Schläger anlegen` opens `#/einstellungen/schlaeger`, and `Neue Session` may not be offered. `Einstellungen` stays reachable as a secondary action. The empty state MUST work offline.
 
-#### Scenario: Leerzustand mit Schlägern erklärt die erste Session
+#### Scenario: Empty state with clubs explains the first session
 
-- **WHEN** keine Session, aber mindestens ein Schläger existiert
-- **THEN** zeigt die Übersicht `Noch keine Sessions` mit beiden Erklärsätzen und `Neue Session` als primäre Aktion
+- **WHEN** no session, but at least one club exists
+- **THEN** the overview shows `Noch keine Sessions` with both explanation sentences and `Neue Session` as primary action
 
-#### Scenario: Leerzustand ohne Schläger führt zur Schläger-Seite
+#### Scenario: Empty state without clubs leads to the clubs page
 
-- **WHEN** weder Session noch Schläger existieren
-- **THEN** zeigt die Übersicht `Lege zuerst einen Schläger an. Ohne Schläger kann keine Session starten.`, bietet `Ersten Schläger anlegen` als primäre Aktion an, und `Neue Session` fehlt
+- **WHEN** neither session nor clubs exist
+- **THEN** the overview shows `Lege zuerst einen Schläger an. Ohne Schläger kann keine Session starten.`, offers `Ersten Schläger anlegen` as primary action, and `Neue Session` is missing
 
-#### Scenario: Ersten Schläger anlegen öffnet die Schläger-Seite
+#### Scenario: Creating the first club opens the clubs page
 
-- **WHEN** der Nutzer im Leerzustand ohne Schläger `Ersten Schläger anlegen` tippt
-- **THEN** öffnet sich `#/einstellungen/schlaeger`, und der Weg zurück führt in die Übersicht
+- **WHEN** the user taps `Ersten Schläger anlegen` in the empty state without clubs
+- **THEN** `#/einstellungen/schlaeger` opens, and the way back leads into the overview
 
-#### Scenario: Leerzustand funktioniert offline
+#### Scenario: Empty state works offline
 
-- **WHEN** das Gerät im Flugmodus ist und keine Session existiert
-- **THEN** erscheint derselbe Leerzustand aus den lokal geladenen Schlägern
+- **WHEN** the device is in airplane mode and no session exists
+- **THEN** the same empty state appears from the locally loaded clubs
