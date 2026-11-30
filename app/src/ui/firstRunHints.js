@@ -8,7 +8,11 @@
 
 export const HITRATE_EXPLANATION_KEY = 'wedge.hitrateExplanationShown'
 
-/** `localStorage`, or `null` where the browser denies access (private mode). */
+/**
+ * `localStorage`, or `null` where the browser denies access (private mode).
+ *
+ * @returns {Storage | null}
+ */
 export function safeLocalStorage() {
   try {
     return globalThis.localStorage ?? null
@@ -20,6 +24,9 @@ export function safeLocalStorage() {
 /**
  * Whether the hit-rate explanation was already shown on this device. A missing
  * or broken storage never suppresses the hint – it is simply shown again.
+ *
+ * @param {Storage | null} [storage]
+ * @returns {boolean}
  */
 export function wasHitrateExplanationShown(storage = safeLocalStorage()) {
   try {
@@ -29,7 +36,11 @@ export function wasHitrateExplanationShown(storage = safeLocalStorage()) {
   }
 }
 
-/** Remembers that the hit-rate explanation was shown; storage failures are quiet. */
+/**
+ * Remembers that the hit-rate explanation was shown; storage failures are quiet.
+ *
+ * @param {Storage | null} [storage]
+ */
 export function rememberHitrateExplanation(storage = safeLocalStorage()) {
   try {
     storage?.setItem(HITRATE_EXPLANATION_KEY, '1')
