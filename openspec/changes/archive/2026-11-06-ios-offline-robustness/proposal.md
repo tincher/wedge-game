@@ -2,33 +2,33 @@
 
 ## Why
 
-Die PWA funktionierte im Flugmodus nicht zuverlässig auf dem iPhone: Nach dem Beenden der Home-Screen-PWA und erneutem Öffnen im Flugmodus erschien die Safari-Fehlermeldung statt der App. Zwei Ursachen wurden identifiziert:
+The PWA did not work reliably in airplane mode on the iPhone: after ending the home-screen PWA and opening it again in airplane mode, the Safari error message appeared instead of the app. Two causes were identified:
 
-1. Der generierte Service Worker (`generateSW` ohne `inlineWorkboxRuntime`) lud die Workbox-Runtime per `importScripts('workbox-<hash>.js')` nach. iOS Safari cached `importScripts`-Dateien in Home-Screen-PWAs nicht zuverlässig – beim Kaltstart (App gekillt, Flugmodus, Neustart) konnte der Worker die Runtime nicht laden.
-2. Zusätzlich fehlte `/` (die `start_url`) in der Precache-Liste, weil `globPatterns` URLs ohne Dateiendung nicht matcht – die Start-Navigation lief offline nur über den NavigationRoute-Fallback.
+1. The generated service worker (`generateSW` without `inlineWorkboxRuntime`) loaded the Workbox runtime afterwards via `importScripts('workbox-<hash>.js')`. iOS Safari does not cache `importScripts` files reliably in home-screen PWAs – on cold start (app killed, airplane mode, restart) the worker could not load the runtime.
+2. In addition, `/` (the `start_url`) was missing from the precache list because `globPatterns` does not match URLs without a file extension – the start navigation ran offline only via the NavigationRoute fallback.
 
-Vergleichsreferenz: notfall.ms (handgeschriebener, einzelner SW ohne importScripts) funktionierte im Flugmodus.
+Comparison reference: notfall.ms (hand-written, single SW without importScripts) worked in airplane mode.
 
 ## What Changes
 
-- `app/vite.config.js`: `inlineWorkboxRuntime: true` (ein einzelnes, in sich geschlossenes `sw.js`), `additionalManifestEntries: [{ url: '/', revision: null }]` (`/` explizit precachen), `injectRegister: false` (eigene Registrierung, siehe unten), `BROWSERSLIST`-Env-Pin (siehe Impact).
-- `app/package.json`: `build`-Script setzt `BROWSERSLIST` explizit.
-- `app/src/main.js`: eigene SW-Registrierung `navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })` – iOS holt `sw.js` damit bei jedem Update-Check am HTTP-Cache vorbei.
-- `app/src/ui/app.js`: zusätzlicher `controllerchange`-Listener, der die Seite einmalig neu lädt, wenn ein neuer SW die Kontrolle übernimmt (iOS-PWAs behalten sonst den alten Worker bis zum Reload).
-- Build-Fehler behoben: workbox-build ruft browserslist auf, das vom Projektroot aufwärts nach einer Config sucht und in dieser Umgebung auf `$HOME/package.json` mit `EPERM` stirbt → Build brach mit „Unable to write the service worker file" ab und emitierte **kein** `sw.js` (Offline komplett deaktiviert, ohne offensichtlichen Fehler).
+- `app/vite.config.js`: `inlineWorkboxRuntime: true` (a single, self-contained `sw.js`), `additionalManifestEntries: [{ url: '/', revision: null }]` (precache `/` explicitly), `injectRegister: false` (own registration, see below), `BROWSERSLIST` env pin (see Impact).
+- `app/package.json`: `build` script sets `BROWSERSLIST` explicitly.
+- `app/src/main.js`: own SW registration `navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })` – this way iOS bypasses the HTTP cache for `sw.js` on every update check.
+- `app/src/ui/app.js`: additional `controllerchange` listener that reloads the page once when a new SW takes control (iOS PWAs otherwise keep the old worker until reload).
+- Build error fixed: workbox-build calls browserslist, which searches from the project root upwards for a config and in this environment dies on `$HOME/package.json` with `EPERM` → the build aborted with „Unable to write the service worker file" and emitted **no** `sw.js` (offline completely disabled, without an obvious error).
 
 ## Capabilities
 
 ### New Capabilities
 
-Keine neuen Capabilities – der Change härtet bestehende Offline-Verhalten.
+No new capabilities – the change hardens existing offline behavior.
 
 ### Modified Capabilities
 
-- `practice-session` (Spec: „Spielen im Flugmodus", „iOS erfordert HTTPS für Service-Worker"): konkretisiert, dass die App-Shell nach Kaltstart der Home-Screen-PWA (App gekillt, Gerät neu gestartet, Flugmodus) aus dem Precache geladen werden MUSS.
+- `practice-session` (spec: „Spielen im Flugmodus", „iOS erfordert HTTPS für Service-Worker"): specifies that the app shell MUST be loaded from the precache after cold start of the home-screen PWA (app killed, device restarted, airplane mode).
 
 ## Impact
 
 - `app/vite.config.js`, `app/package.json`, `app/src/main.js`, `app/src/ui/app.js`
-- Build-Abhängigkeit: explizites `BROWSERSLIST` verhindert, dass workbox-build/browserslist in sandboxed Umgebungen am Parent-directory-stat stirbt
-- Bekannte iOS-Restrisiken bleiben (WebKit-Bug 225083: intermittierender Fehlstart nach Neustart+Offline; 7-Tage-Löschregel für ungenutzte PWAs) – dokumentierter Kontext, kein Code-Fix möglich
+- Build dependency: an explicit `BROWSERSLIST` prevents workbox-build/browserslist from dying on the parent-directory stat in sandboxed environments
+- Known iOS residual risks remain (WebKit bug 225083: intermittent failed start after restart+offline; 7-day deletion rule for unused PWAs) – documented context, no code fix possible
