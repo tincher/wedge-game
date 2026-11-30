@@ -26,11 +26,11 @@ SECRET = "export-secret"
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# (`Accept-Language` headers, expected response language)
-LANGUAGE_CASES = [
-    pytest.param({"Accept-Language": "de-DE"}, "de", id="de"),
-    pytest.param({"Accept-Language": "en-US"}, "en", id="en"),
-    pytest.param({}, "de", id="no-header"),
+# `Accept-Language` is deliberately ignored: the detail text is English for all.
+LANGUAGE_HEADERS = [
+    pytest.param({"Accept-Language": "de-DE"}, id="de"),
+    pytest.param({"Accept-Language": "en-US"}, id="en"),
+    pytest.param({}, id="no-header"),
 ]
 
 
@@ -343,11 +343,11 @@ def test_unknown_session_is_404_without_csv(client, storage) -> None:
 
     assert response.status_code == 404
     assert "session_started" not in response.text
-    assert "nicht gefunden" in response.json()["detail"]
+    assert "not found" in response.json()["detail"]
 
 
-@pytest.mark.parametrize("language_headers, lang", LANGUAGE_CASES)
-def test_unknown_session_404_detail_follows_accept_language(client, language_headers, lang) -> None:
+@pytest.mark.parametrize("language_headers", LANGUAGE_HEADERS)
+def test_unknown_session_404_detail_is_english(client, language_headers) -> None:
     response = client.get(
         "/api/export?session=does-not-exist",
         headers={**auth_headers(), **language_headers},
@@ -356,7 +356,7 @@ def test_unknown_session_404_detail_follows_accept_language(client, language_hea
     assert response.status_code == 404
     assert response.headers["content-type"] == "application/json"
     assert response.json() == {
-        "detail": MESSAGES["session_not_found"][lang].format(session="does-not-exist")
+        "detail": MESSAGES["session_not_found"].format(session="does-not-exist")
     }
 
 

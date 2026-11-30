@@ -1,41 +1,29 @@
-"""Tests für den Server-Meldungskatalog und die Sprachwahl."""
+"""Tests für den englischen Server-Meldungskatalog (keine Sprachverhandlung)."""
 
 from __future__ import annotations
 
 import pytest
 
-from server.messages import DEFAULT_LANG, MESSAGES, msg, resolve_lang
+from server.messages import MESSAGES, msg
 
 
-def test_every_message_exists_in_german_and_english() -> None:
+def test_every_message_is_a_non_empty_english_string() -> None:
     assert MESSAGES
-    for key, texts in MESSAGES.items():
-        assert {"de", "en"} <= set(texts), key
-        assert all(texts.values()), key
-
-
-@pytest.mark.parametrize(
-    "header",
-    ["en", "en-US", "en-GB,en;q=0.9", "EN", " en "],
-)
-def test_english_tags_resolve_to_english(header: str) -> None:
-    assert resolve_lang(header) == "en"
-
-
-@pytest.mark.parametrize("header", [None, "", "de", "de-DE", "fr", "fr-FR,fr;q=0.9", "*"])
-def test_everything_else_defaults_to_german(header: str | None) -> None:
-    assert DEFAULT_LANG == "de"
-    assert resolve_lang(header) == "de"
+    for key, text in MESSAGES.items():
+        assert isinstance(text, str), key
+        assert text.strip(), key
+        # The catalog has no de/en pairs any more – one English string per key.
+        assert not isinstance(text, dict), key
 
 
 def test_session_not_found_keeps_the_session_id() -> None:
-    german = msg("session_not_found", "de", session="abc-123")
-    english = msg("session_not_found", "en", session="abc-123")
+    text = msg("session_not_found", session="abc-123")
 
-    assert "abc-123" in german
-    assert "abc-123" in english
-    assert german != english
+    assert "abc-123" in text
+    assert text.startswith("Session ")
+    assert text.endswith(" not found.")
 
 
-def test_unknown_language_falls_back_to_german() -> None:
-    assert msg("sync_wrong_secret", "fr") == MESSAGES["sync_wrong_secret"]["de"]
+def test_unknown_key_is_a_programming_error() -> None:
+    with pytest.raises(KeyError):
+        msg("does_not_exist")

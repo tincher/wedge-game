@@ -8,11 +8,11 @@ from server.messages import MESSAGES
 
 SECRET = "test-secret"
 
-# (`Accept-Language` headers, expected response language)
-LANGUAGE_CASES = [
-    pytest.param({"Accept-Language": "de-DE"}, "de", id="de"),
-    pytest.param({"Accept-Language": "en-US"}, "en", id="en"),
-    pytest.param({}, "de", id="no-header"),
+# `Accept-Language` is deliberately ignored: the detail text is English for all.
+LANGUAGE_HEADERS = [
+    pytest.param({"Accept-Language": "de-DE"}, id="de"),
+    pytest.param({"Accept-Language": "en-US"}, id="en"),
+    pytest.param({}, id="no-header"),
 ]
 
 
@@ -123,7 +123,7 @@ def test_sync_requires_correct_bearer_secret(client, storage, headers) -> None:
     assert storage.counts() == {"clubs": 0, "sessions": 0, "shots": 0}
 
 
-@pytest.mark.parametrize("language_headers, lang", LANGUAGE_CASES)
+@pytest.mark.parametrize("language_headers", LANGUAGE_HEADERS)
 @pytest.mark.parametrize(
     "headers, key",
     [
@@ -132,21 +132,21 @@ def test_sync_requires_correct_bearer_secret(client, storage, headers) -> None:
         pytest.param({"Authorization": "Bearer wrong"}, "sync_wrong_secret", id="wrong-secret"),
     ],
 )
-def test_sync_401_detail_follows_accept_language(
-    client, storage, language_headers, lang, headers, key
+def test_sync_401_detail_is_english_for_every_request(
+    client, storage, language_headers, headers, key
 ) -> None:
     response = client.post("/api/sync", json=batch(), headers={**headers, **language_headers})
 
     assert response.status_code == 401
-    # Status and header stay identical across languages; only the text differs.
+    # Status, header and text are identical regardless of Accept-Language.
     assert response.headers["www-authenticate"] == "Bearer"
-    assert response.json() == {"detail": MESSAGES[key][lang]}
+    assert response.json() == {"detail": MESSAGES[key]}
     assert storage.counts() == {"clubs": 0, "sessions": 0, "shots": 0}
 
 
-@pytest.mark.parametrize("language_headers, lang", LANGUAGE_CASES)
-def test_sync_not_configured_401_detail_follows_accept_language(
-    storage, monkeypatch, language_headers, lang
+@pytest.mark.parametrize("language_headers", LANGUAGE_HEADERS)
+def test_sync_not_configured_401_detail_is_english(
+    storage, monkeypatch, language_headers
 ) -> None:
     monkeypatch.setattr(auth, "get_sync_secret", lambda: None)
     client = TestClient(create_app(storage=storage))
@@ -155,7 +155,7 @@ def test_sync_not_configured_401_detail_follows_accept_language(
 
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
-    assert response.json() == {"detail": MESSAGES["sync_not_configured"][lang]}
+    assert response.json() == {"detail": MESSAGES["sync_not_configured"]}
     assert storage.counts() == {"clubs": 0, "sessions": 0, "shots": 0}
 
 
