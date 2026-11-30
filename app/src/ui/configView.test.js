@@ -947,3 +947,60 @@ describe('voice screen status', () => {
     expect(el.querySelector('#voice-status').textContent).toBe('Bereit')
   })
 })
+
+describe('voice model list', () => {
+  const DE_KEY = 'vosk-model-small-de-0.15'
+  const EN_KEY = 'vosk-model-small-en-us-0.15'
+
+  function voice(overrides = {}) {
+    return render({ screen: 'voice', settings: { ...baseSettings }, ...overrides })
+  }
+
+  it('lists both models with native names, status and the download action', () => {
+    const el = voice()
+
+    const rows = el.querySelectorAll('.voice-model-row')
+    expect(rows).toHaveLength(2)
+    expect(el.textContent).toContain('Deutsch')
+    expect(el.textContent).toContain('English')
+    expect(el.querySelector('[data-voice-model="' + DE_KEY + '"]').textContent).toContain('Nicht geladen')
+    expect(el.querySelectorAll('[data-voice-action="download"]')).toHaveLength(2)
+    expect(el.querySelectorAll('[data-voice-action="delete"]')).toHaveLength(0)
+  })
+
+  it('shows a loaded model with its size and a delete action', () => {
+    const el = voice({ settings: { ...baseSettings, voiceModels: [DE_KEY] } })
+
+    const deRow = el.querySelector(`[data-voice-model="${DE_KEY}"]`)
+    expect(deRow.textContent).toContain('Geladen')
+    expect(deRow.textContent).toContain('MB')
+    expect(deRow.querySelector('[data-voice-action="delete"]')).not.toBeNull()
+    const enRow = el.querySelector(`[data-voice-model="${EN_KEY}"]`)
+    expect(enRow.querySelector('[data-voice-action="download"]')).not.toBeNull()
+  })
+
+  it('shows download progress instead of the action while loading', () => {
+    const el = voice({ voiceDownloads: { [EN_KEY]: 0.42 } })
+
+    const enRow = el.querySelector(`[data-voice-model="${EN_KEY}"]`)
+    expect(enRow.textContent).toContain('Wird geladen … 42 %')
+    expect(enRow.querySelector('.voice-model-progress')).not.toBeNull()
+    expect(enRow.querySelector('[data-voice-action]')).toBeNull()
+  })
+
+  it('calls the download and delete handlers with the model key', () => {
+    const onDownloadVoiceModel = vi.fn()
+    const onDeleteVoiceModel = vi.fn()
+    const el = voice({
+      settings: { ...baseSettings, voiceModels: [DE_KEY] },
+      onDownloadVoiceModel,
+      onDeleteVoiceModel,
+    })
+
+    el.querySelector(`[data-voice-model="${EN_KEY}"] [data-voice-action="download"]`).click()
+    expect(onDownloadVoiceModel).toHaveBeenCalledWith(EN_KEY)
+
+    el.querySelector(`[data-voice-model="${DE_KEY}"] [data-voice-action="delete"]`).click()
+    expect(onDeleteVoiceModel).toHaveBeenCalledWith(DE_KEY)
+  })
+})

@@ -224,8 +224,14 @@
     "voice": {
       "title": "Spracheingabe",
       "enabled": "Spracheingabe",
-      "model": "Modell: Vosk de (1–250)",
-      "hint": "Das Modell wird einmal heruntergeladen und dann offline genutzt. Audio verlässt das Gerät nicht.",
+      "hint": "Sprachmodelle werden einmal heruntergeladen und dann offline genutzt. Audio verlässt das Gerät nicht.",
+      "models": "Sprachmodelle",
+      "modelsHint": "Lade die Modelle, die du brauchst – keines, eines oder beide. Ein Download startet nur über die Schaltfläche.",
+      "modelNotLoaded": "Nicht geladen",
+      "modelLoading": "Wird geladen … {{percent}} %",
+      "modelLoaded": "Geladen · {{size}}",
+      "download": "Herunterladen",
+      "openModelSettings": "Zu den Sprachmodellen",
       "statusDisabled": "Deaktiviert",
       "statusNotLoaded": "Nicht geladen",
       "statusLoading": "Wird geladen … {{percent}}%",
@@ -287,6 +293,11 @@
     }
   },
   "speech": {
-    "tag": "de-DE"
+    "tag": "de-DE",
+    "announce": "{{value}} {{unit}}",
+    "units": {
+      "yd": "Yards",
+      "m": "Meter"
+    }
   }
 }

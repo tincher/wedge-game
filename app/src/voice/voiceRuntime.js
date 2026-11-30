@@ -68,7 +68,7 @@ export function isCaptureActive() {
  */
 export function prepareModel(modelKey, onProgress) {
   if (!runtime) {
-    return Promise.reject(new Error('Sprach-Stack ist noch nicht geladen'))
+    return Promise.reject(new Error('The speech runtime is not loaded yet.'))
   }
   return runtime.prepareVoiceModel(modelKey, onProgress)
 }

@@ -86,25 +86,23 @@ export default defineConfig({
         // "Safari kann die Seite nicht öffnen" even though all precache entries
         // are stored. One file avoids that class of bugs entirely.
         inlineWorkboxRuntime: true,
-        // *.zip: the Vosk model archive (public/models/) is precached with the
-        // app shell. Runtime caching alone is not enough for the model: if the
-        // iPhone is outside the home network, the server is unreachable and a
-        // cache miss ends in a Workbox "no-response" error instead of offline
-        // speech input. Precaching guarantees the model is there after the
-        // first load at home – same as in airplane mode.
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,zip}'],
+        // Engine-only precache: the app shell and the vosk-browser bundle
+        // (WASM inlined) are precached. Speech model archives (*.zip) are NOT:
+        // they are explicit user downloads from the settings model list and
+        // live only in the runtime cache below.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
         // globPatterns never matches "/" (no file extension), so the root URL
         // would only be served offline via the NavigationRoute fallback.
         // Precache it explicitly – on iOS cold starts after a reboot the
         // navigation request should hit the precache, not a route handler.
         additionalManifestEntries: [{ url: '/', revision: null }],
-        // vosk-browser bundles the WASM binary inline (~5.5 MB) and the model
-        // archive is ~44 MiB; the limit must cover the largest precached file
-        // (currently the zip), otherwise workbox-build silently skips it.
-        maximumFileSizeToCacheInBytes: 48 * 1024 * 1024,
-        // Fallback for /models/ requests that miss the precache (e.g. after
-        // iOS evicted the precache but kept this runtime cache). The precache
-        // route is registered before this one and normally serves the zip.
+        // vosk-browser bundles the WASM binary inline (~5.5 MB); the limit must
+        // cover the engine chunk, otherwise workbox-build silently skips it.
+        maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
+        // Downloaded model archives stay in `vosk-models` (shared with the
+        // explicit download in asr.js): CacheFirst serves them offline after
+        // the user's download, and the service worker also stores the fetched
+        // archive for the Vosk worker's re-request.
         runtimeCaching: [
           {
             urlPattern: /\/models\/.*/i,

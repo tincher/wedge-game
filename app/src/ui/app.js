@@ -12,6 +12,7 @@ import { renderSessionView, formatCountdownText } from './sessionView.js'
 import {
   renderConfigView,
   getVoiceStatusText,
+  voiceModelStatusText,
   getSyncTestResultText,
   getSyncStatusText,
   hasSyncDraft,
@@ -33,16 +34,16 @@ import { isPending, syncNow, testConnection } from '../sync/syncService.js'
 import { runRetentionCleanup } from '../sync/retention.js'
 import { exportSessionCsv, exportAllSessionsCsv } from '../export/csvExportService.js'
 import { exportServerCsv } from '../export/serverCsvExportService.js'
-import { VOICE_STATES, getVoiceStateLabel, DEFAULT_MODEL } from '../voice/voiceStates.js'
+import { VOICE_STATES, getVoiceStateLabel, getVoiceModel, selectVoiceModelKey } from '../voice/voiceStates.js'
 import {
   loadVoiceRuntime,
   startCapture,
   stopCapture,
   isCaptureActive,
 } from '../voice/voiceRuntime.js'
-import { getAsrStatus } from '../voice/asr.js'
+import { getAsrStatus, downloadVoiceModel, deleteVoiceModel, isVoiceModelCached } from '../voice/asr.js'
 import { changeLanguage, i18n, resolveLanguage, t } from '../i18n/index.js'
-import { DEFAULT_SPEECH_TAG } from '../i18n/speech.js'
+import { speechTag } from '../i18n/speech.js'
 
 const CONFIRM_DELAY_MS = 3000
 // sessionStorage scope of the settings draft (see settingsDraftStorage.js).
@@ -128,6 +129,11 @@ export async function initApp(container) {
     syncResult: null,
     syncing: false,
     voiceState: VOICE_STATES.IDLE,
+    // Per-model download progress (0–1) keyed by registry key; absent = idle.
+    voiceDownloads: {},
+    // Optional action on the danger banner (e.g. the missing-model shortcut to
+    // the voice model list). The error text itself stays English.
+    errorAction: null,
     // True while the speech stack is being awaited for a start request; a
     // second request (route re-render, resume) must not start twice.
     voiceStarting: false,
@@ -589,8 +595,9 @@ export async function initApp(container) {
     await runSyncTrigger()
   }
 
-  function setError(message) {
+  function setError(message, action = null) {
     state.error = message
+    state.errorAction = action
     state.errorSeq += 1
     console.error(message)
   }
@@ -602,6 +609,7 @@ export async function initApp(container) {
 
   function clearError() {
     state.error = null
+    state.errorAction = null
   }
 
   async function run(promise) {
@@ -823,7 +831,31 @@ export async function initApp(container) {
     root.setAttribute('role', 'alert')
 
     if (kind !== 'sync') {
-      root.textContent = message
+      if (!state.errorAction) {
+        root.textContent = message
+        bannerRefs = { root, seq, kind }
+        return root
+      }
+      // A danger error may offer one way out (missing speech model → voice
+      // model list). The message stays English; the action is localized.
+      const text = document.createElement('p')
+      text.className = 'error-banner-message'
+      text.textContent = message
+
+      const actions = document.createElement('div')
+      actions.className = 'error-banner-actions'
+      const action = document.createElement('button')
+      action.type = 'button'
+      action.id = 'error-banner-voice-settings'
+      action.className = 'btn btn-secondary error-banner-action'
+      action.textContent = t(state.errorAction.labelKey)
+      action.addEventListener('click', () => {
+        const route = state.errorAction?.route
+        if (route) router.navigate(route)
+      })
+      actions.appendChild(action)
+      root.appendChild(text)
+      root.appendChild(actions)
       bannerRefs = { root, seq, kind }
       return root
     }
@@ -976,6 +1008,14 @@ export async function initApp(container) {
     }
   }
 
+  /** Settings as the UI should see them (E2E model mock overrides the list). */
+  function settingsForUi() {
+    if (Array.isArray(loadedVoiceModelKeys()) && typeof window !== 'undefined' && window.__E2E_VOICE_MOCK__) {
+      return { ...state.settings, voiceModels: loadedVoiceModelKeys() }
+    }
+    return state.settings
+  }
+
   function render(options = {}) {
     const { skipDraftCapture = false } = options
     // A render rebuilds the settings screen from the *stored* settings. While
@@ -1017,8 +1057,9 @@ export async function initApp(container) {
         renderConfigView({
           screen: state.configScreen,
           clubs: state.clubs,
-          settings: state.settings,
+          settings: settingsForUi(),
           voiceStatus: getAsrStatus(),
+          voiceDownloads: state.voiceDownloads,
           pendingCount: state.pendingCount,
           syncTestResult: state.syncTestResult,
           syncResult: state.syncResult,
@@ -1037,6 +1078,8 @@ export async function initApp(container) {
           onAutosaveSettings: handleAutosaveSettings,
           onChangeLanguage: handleChangeLanguage,
           onToggleVoiceEnabled: handleToggleVoiceEnabled,
+          onDownloadVoiceModel: handleDownloadVoiceModel,
+          onDeleteVoiceModel: handleDeleteVoiceModel,
           onTestSyncConnection: handleTestSyncConnection,
           onSyncNow: () => maybeAutoSync({ force: true }),
           onExportAll: exportAllSessionsCsv,
@@ -1337,16 +1380,128 @@ export async function initApp(container) {
     updateVoiceStatusInPlace()
   }
 
+  /**
+   * Downloaded model keys. In E2E the voice mock owns the list so specs can
+   * simulate "none loaded", "one loaded" and "both loaded" without a network.
+   */
+  function loadedVoiceModelKeys() {
+    if (
+      typeof window !== 'undefined' &&
+      window.__E2E_VOICE_MOCK__ &&
+      Array.isArray(window.__E2E_VOICE_MODELS__)
+    ) {
+      return window.__E2E_VOICE_MODELS__
+    }
+    return Array.isArray(state.settings?.voiceModels) ? state.settings.voiceModels : []
+  }
+
+  /** Registry entry selected by the UI-language → last-loaded rule, or null. */
+  function selectedVoiceModel() {
+    const key = selectVoiceModelKey({ language: i18n.language, loadedKeys: loadedVoiceModelKeys() })
+    return key ? getVoiceModel(key) : null
+  }
+
+  /**
+   * Missing model: keep the microphone switch on, but report the English error
+   * with a localized shortcut to the model list. No implicit download.
+   */
+  function showMissingVoiceModelError() {
+    state.voiceStarting = false
+    state.voiceState = VOICE_STATES.ERROR
+    setError(t('errors.voice.modelMissing'), {
+      labelKey: 'config.voice.openModelSettings',
+      route: { view: 'config', configScreen: 'voice' },
+    })
+    render()
+  }
+
+  async function persistVoiceModelKeys(keys) {
+    state.settings = await updateSettings({ voiceModels: keys })
+    if (
+      typeof window !== 'undefined' &&
+      window.__E2E_VOICE_MOCK__ &&
+      Array.isArray(window.__E2E_VOICE_MODELS__)
+    ) {
+      window.__E2E_VOICE_MODELS__ = [...keys]
+    }
+  }
+
+  /** Patches one model row in place while its download reports progress. */
+  function updateVoiceModelProgressInPlace(key, progress) {
+    const row = container.querySelector?.(`[data-voice-model="${key}"]`)
+    if (!row) return
+    const statusEl = row.querySelector?.(`[data-voice-status="${key}"]`)
+    if (statusEl) {
+      statusEl.textContent = voiceModelStatusText(getVoiceModel(key), { progress })
+      statusEl.classList.add('is-loading')
+    }
+    const bar = row.querySelector?.('.voice-model-progress')
+    if (bar) bar.value = Math.round(progress * 100)
+  }
+
+  /** Explicit download from the settings model list (never implicit). */
+  async function handleDownloadVoiceModel(key) {
+    const model = getVoiceModel(key)
+    if (!model || typeof state.voiceDownloads[key] === 'number') return
+    state.voiceDownloads = { ...state.voiceDownloads, [key]: 0 }
+    render()
+    try {
+      const result = await downloadVoiceModel(key, (progress) => {
+        state.voiceDownloads[key] = progress
+        updateVoiceModelProgressInPlace(key, progress)
+      })
+      if (!result?.success) {
+        throw new Error(result?.error || 'The speech model could not be downloaded.')
+      }
+      const next = loadedVoiceModelKeys().filter((loadedKey) => loadedKey !== key)
+      next.push(key)
+      await persistVoiceModelKeys(next)
+      delete state.voiceDownloads[key]
+      state.voiceDownloads = { ...state.voiceDownloads }
+      render()
+    } catch (error) {
+      delete state.voiceDownloads[key]
+      state.voiceDownloads = { ...state.voiceDownloads }
+      setError(error instanceof Error ? error.message : String(error))
+      render()
+    }
+  }
+
+  /** Deletes a downloaded model and updates the list immediately. */
+  async function handleDeleteVoiceModel(key) {
+    await run(
+      (async () => {
+        await deleteVoiceModel(key)
+        const next = loadedVoiceModelKeys().filter((loadedKey) => loadedKey !== key)
+        await persistVoiceModelKeys(next)
+        state.voiceState = VOICE_STATES.IDLE
+        render()
+      })()
+    )
+  }
+
   async function loadVoiceModelInBackground() {
+    const selected = selectedVoiceModel()
+    if (!selected) {
+      // No downloaded model: nothing to load and nothing to download on start.
+      state.voiceState = VOICE_STATES.IDLE
+      updateVoiceStatusInPlace()
+      return
+    }
+    if (!(await isVoiceModelCached(selected.key))) {
+      state.voiceState = VOICE_STATES.IDLE
+      updateVoiceStatusInPlace()
+      return
+    }
     state.voiceState = VOICE_STATES.LOADING
     updateVoiceStatusInPlace()
     try {
       // The runtime (ASR bundle) is loaded first; only then the model archive
-      // download may report progress. Both stay fire-and-forget for the rest
+      // is read from the offline cache. Both stay fire-and-forget for the rest
       // of the settings, which only patches its status line.
       const voice = await loadVoiceRuntime()
       const loading = voice.prepareVoiceModel(
-        state.settings?.voiceModel ?? DEFAULT_MODEL,
+        selected.key,
         () => {
           state.voiceState = VOICE_STATES.LOADING
           updateVoiceStatusInPlace()
@@ -1370,6 +1525,12 @@ export async function initApp(container) {
     if (state.machine.state !== states.AWAITING_RESULT && state.machine.state !== states.CONFIRMING_COUNTDOWN) return
     if (state.voiceStarting || isCaptureActive()) return
 
+    const selected = selectedVoiceModel()
+    if (!selected) {
+      showMissingVoiceModelError()
+      return
+    }
+
     const session = state.machine.context.session
     const rangeMin = session?.rangeMin ?? 1
     const rangeMax = session?.rangeMax ?? 999
@@ -1390,6 +1551,8 @@ export async function initApp(container) {
         startCapture({
           rangeMin,
           rangeMax,
+          modelKey: selected.key,
+          lang: selected.lang,
           onPartialResult: ({ transcript }) => {
             if (state.machine.state !== states.AWAITING_RESULT && state.machine.state !== states.CONFIRMING_COUNTDOWN) {
               return
@@ -1646,10 +1809,13 @@ export async function initApp(container) {
         window.speechSynthesis.cancel()
         isSpeaking = true
         const utterance = new SpeechSynthesisUtterance(text)
-        utterance.lang = state.settings?.ttsLang ?? DEFAULT_SPEECH_TAG
+        // TTS follows the active UI language (de → de-DE, en → en-US). There
+        // is no separate hidden TTS language setting anymore.
+        utterance.lang = speechTag(i18n.language)
+        const languagePrefix = String(utterance.lang).split('-')[0]
         const voices = window.speechSynthesis.getVoices()
-        const deVoice = voices.find((v) => v.lang.startsWith('de'))
-        if (deVoice) utterance.voice = deVoice
+        const matchingVoice = voices.find((voice) => String(voice.lang).toLowerCase().startsWith(languagePrefix))
+        if (matchingVoice) utterance.voice = matchingVoice
         utterance.onend = finish
         utterance.onerror = finish
         // Fallback in case iOS never fires onend/onerror.
@@ -1664,12 +1830,12 @@ export async function initApp(container) {
 
   function announceValue(value) {
     const unit = state.settings?.unit ?? 'yd'
-    return speak(`${value} ${unit}`)
+    return speak(t('speech.announce', { value, unit: t(`speech.units.${unit === 'm' ? 'm' : 'yd'}`) }))
   }
 
   function announceTarget(distance) {
     const unit = state.settings?.unit ?? 'yd'
-    return speak(`${distance} ${unit}`)
+    return speak(t('speech.announce', { value: distance, unit: t(`speech.units.${unit === 'm' ? 'm' : 'yd'}`) }))
   }
 
   /**

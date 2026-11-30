@@ -72,7 +72,8 @@
   },
   "voice": {
     "status": "Error: {{error}}",
-    "loadFailed": "Loading failed"
+    "loadFailed": "Loading failed",
+    "modelMissing": "No speech model is loaded. Download a model in the voice settings to use voice input."
   },
   "offline": {
     "setupFailed": "Offline mode could not be set up.",

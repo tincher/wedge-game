@@ -151,6 +151,9 @@ vi.mock('../voice/voiceRuntime.js', () => ({
 
 vi.mock('../voice/asr.js', () => ({
   getAsrStatus: vi.fn(() => ({ state: 'ready' })),
+  isVoiceModelCached: vi.fn(() => Promise.resolve(true)),
+  downloadVoiceModel: vi.fn(() => Promise.resolve({ success: true })),
+  deleteVoiceModel: vi.fn(() => Promise.resolve({ success: true })),
 }))
 
 vi.mock('../sync/syncService.js', () => ({
@@ -345,7 +348,7 @@ describe('app', () => {
         thresholdMode: 'absolute',
         threshold: 5,
         thresholdUnit: 'm',
-        ttsLang: 'de-DE',
+        voiceModels: ['vosk-model-small-de-0.15'],
         voiceEnabled: true,
       })
     )
@@ -759,6 +762,64 @@ describe('app', () => {
     expect(mockVoiceRuntime.prepareVoiceModel).toHaveBeenCalledTimes(1)
   })
 
+  it('reports a missing model with a localized shortcut and never prepares a model', async () => {
+    globalThis.window.__E2E_VOICE_MOCK__ = true
+    globalThis.window.__E2E_VOICE_MODELS__ = []
+
+    await initApp(container)
+    await startSession()
+
+    // No implicit model preparation/download for an empty model list.
+    expect(mockVoiceRuntime.prepareVoiceModel).not.toHaveBeenCalled()
+
+    const banner = errorBanners().at(-1)
+    expect(banner.className).toBe('error-banner')
+    const message = banner.children.find((child) => child.className === 'error-banner-message')
+    // Error text is always English, even in the German UI.
+    expect(message.textContent).toBe(
+      'No speech model is loaded. Download a model in the voice settings to use voice input.'
+    )
+    const actions = banner.children.find((child) => child.className === 'error-banner-actions')
+    const shortcut = actions.children.find((child) => child.id === 'error-banner-voice-settings')
+    expect(shortcut.textContent).toBe('Zu den Sprachmodellen')
+
+    shortcut.listeners.click[0]()
+    await vi.waitFor(() => {
+      if (capturedConfigViewProps?.screen !== 'voice') throw new Error('not on the voice screen yet')
+    })
+  })
+
+  it('speaks German announcements with a German voice tag in the German UI', async () => {
+    await initApp(container)
+    await startSession()
+    const utterance = globalThis.speechSynthesis._utterances[0]
+    expect(utterance.text).toBe('80 Yards')
+    expect(utterance.lang).toBe('de-DE')
+  })
+
+  it('speaks English announcements with an English voice in the English UI', async () => {
+    settingsRepo.getSettings.mockImplementation(() =>
+      Promise.resolve({
+        unit: 'yd',
+        thresholdMode: 'absolute',
+        threshold: 5,
+        thresholdUnit: 'm',
+        language: 'en',
+        voiceModels: ['vosk-model-small-de-0.15'],
+        voiceEnabled: true,
+      })
+    )
+    globalThis.speechSynthesis.getVoices.mockReturnValue([{ lang: 'en-US', name: 'English' }])
+
+    await initApp(container)
+    await startSession()
+
+    const utterance = globalThis.speechSynthesis._utterances[0]
+    expect(utterance.text).toBe('80 yards')
+    expect(utterance.lang).toBe('en-US')
+    expect(utterance.voice).toEqual({ lang: 'en-US', name: 'English' })
+  })
+
   it('announces the target before it waits for the speech runtime', async () => {
     await initApp(container)
 
@@ -778,7 +839,7 @@ describe('app', () => {
     })
 
     expect(globalThis.speechSynthesis.speak).toHaveBeenCalled()
-    expect(globalThis.speechSynthesis._utterances[0].text).toBe('80 yd')
+    expect(globalThis.speechSynthesis._utterances[0].text).toBe('80 Yards')
     expect(continuousCaptureOptions).toHaveLength(0)
 
     resolveRuntime()
@@ -1005,7 +1066,7 @@ describe('app', () => {
 
     // The correction is announced …
     const spoken = globalThis.speechSynthesis.speak.mock.calls.map((call) => call[0].text)
-    expect(spoken).toContain('85 yd')
+    expect(spoken).toContain('85 Yards')
     // … and the countdown restarts only after the announcement finished.
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
 
@@ -1051,7 +1112,7 @@ describe('app', () => {
     continuousCaptureOptions[1].onResult({ value: 85, transcript: 'fünfundachtzig' })
     await vi.waitFor(() => capturedSessionViewProps?.machine?.context?.inputValue === '85')
     const spoken = globalThis.speechSynthesis.speak.mock.calls.map((call) => call[0].text)
-    expect(spoken).toContain('85 yd')
+    expect(spoken).toContain('85 Yards')
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
     expect(mockShots).toHaveLength(0)
 
@@ -1160,7 +1221,7 @@ describe('app', () => {
 
     // Session-start target, recognized value, next target – all spoken.
     const spoken = globalThis.speechSynthesis.speak.mock.calls.map((call) => call[0].text)
-    expect(spoken).toEqual(['80 yd', '73 yd', '80 yd'])
+    expect(spoken).toEqual(['80 Yards', '73 Yards', '80 Yards'])
     // Listening for the next shot is active again.
     await vi.waitFor(() => continuousCaptureOptions.length === 3)
     expect(continuousCaptureActive).toBe(true)
@@ -1277,7 +1338,7 @@ describe('app', () => {
     // The restored target is announced again; no new target was drawn.
     await vi.waitFor(() => {
       const spoken = globalThis.speechSynthesis.speak.mock.calls.map((call) => call[0].text)
-      if (spoken.at(-1) !== `${lastShot.targetDistance} yd`) throw new Error('target not re-announced')
+      if (spoken.at(-1) !== `${lastShot.targetDistance} Yards`) throw new Error('target not re-announced')
     })
   })
 

@@ -9,7 +9,7 @@
 import { loadAsrModel, transcribe, createStreamingRecognizer, getAsrStatus } from './asr.js'
 import { startRecording, stopRecording, startStreamingRecording, stopStreamingRecording } from './recorder.js'
 import { extractDistance } from './numberParser.js'
-import { VOICE_STATES, DEFAULT_MODEL, ASR_MODELS } from './voiceStates.js'
+import { VOICE_STATES } from './voiceStates.js'
 
 /**
  * Details about the most recent recognition, shown in the UI:
@@ -46,12 +46,15 @@ async function runTranscription(audioData, sampleRate) {
 }
 
 /**
- * Ensures the requested Whisper model is loaded.
- * @param {string} [modelKey]
+ * Ensures the selected speech model is loaded.
+ * @param {string} modelKey registry key (see voiceStates.VOICE_MODELS)
  * @param {(progress: number) => void} [onProgress]
  */
-export async function prepareVoiceModel(modelKey = DEFAULT_MODEL, onProgress) {
+export async function prepareVoiceModel(modelKey, onProgress) {
   if (e2eMockEnabled()) return
+  if (!modelKey) {
+    throw new Error('No speech model is loaded.')
+  }
   const status = getAsrStatus()
   if (status.state === 'ready' && status.model === modelKey) return
   const result = await loadAsrModel(modelKey, onProgress)
@@ -66,11 +69,13 @@ export async function prepareVoiceModel(modelKey = DEFAULT_MODEL, onProgress) {
  * @param {Object} options
  * @param {number} options.rangeMin
  * @param {number} options.rangeMax
+ * @param {string} [options.modelKey] registry key of the selected model
+ * @param {'de'|'en'} [options.lang] parsing language of that model
  * @param {(state: string) => void} [options.onStatus]
  * @param {(result: { value: number, transcript: string }) => void} options.onResult
  * @param {(error: Error) => void} options.onError
  */
-export function startVoiceCapture({ rangeMin, rangeMax, onStatus, onResult, onError }) {
+export function startVoiceCapture({ rangeMin, rangeMax, modelKey, lang = 'de', onStatus, onResult, onError }) {
   if (!supportsVoice()) {
     onError?.(new Error('Voice input is not supported on this device.'))
     return
@@ -83,6 +88,7 @@ export function startVoiceCapture({ rangeMin, rangeMax, onStatus, onResult, onEr
       onStatus?.(VOICE_STATES.RECOGNIZING)
       const recognitionStart = performance.now()
       try {
+        await prepareVoiceModel(modelKey)
         const transcript = await runTranscription(audioData, sampleRate)
         const recognitionMs = Math.round(performance.now() - recognitionStart)
         lastRecognition = { transcript, recognitionMs, durationMs }
@@ -91,7 +97,7 @@ export function startVoiceCapture({ rangeMin, rangeMax, onStatus, onResult, onEr
           window.__lastRecognition = lastRecognition
           console.info(`[voice] recognition took ${recognitionMs} ms for ${durationMs} ms audio → "${transcript}"`)
         }
-        const value = extractDistance(transcript, rangeMin, rangeMax)
+        const value = extractDistance(transcript, rangeMin, rangeMax, lang)
         if (value === null) {
           onError?.(new Error(`No plausible number recognized ("${transcript || 'nothing intelligible'}"). Please try again.`))
           onStatus?.(VOICE_STATES.IDLE)
@@ -128,11 +134,13 @@ let activeContinuousCapture = null
  * @param {Object} options
  * @param {number} options.rangeMin
  * @param {number} options.rangeMax
+ * @param {string} options.modelKey registry key of the selected model
+ * @param {'de'|'en'} [options.lang] parsing language of that model
  * @param {(result: { transcript: string }) => void} [options.onPartialResult]
  * @param {(result: { value: number, transcript: string }) => void} options.onResult
  * @param {(error: Error) => void} options.onError
  */
-export function startContinuousVoiceCapture({ rangeMin, rangeMax, onPartialResult, onResult, onError }) {
+export function startContinuousVoiceCapture({ rangeMin, rangeMax, modelKey, lang = 'de', onPartialResult, onResult, onError }) {
   if (activeContinuousCapture) {
     onError?.(new Error('Speech recognition is already running'))
     return
@@ -197,7 +205,7 @@ export function startContinuousVoiceCapture({ rangeMin, rangeMax, onPartialResul
           recorderRestarts = 0
           if (typeof window.__e2eTranscribe === 'function') {
             const transcript = await window.__e2eTranscribe(chunk.audioData, chunk.sampleRate)
-            const value = extractDistance(transcript, rangeMin, rangeMax)
+            const value = extractDistance(transcript, rangeMin, rangeMax, lang)
             if (value !== null) {
               onResult?.({ value, transcript })
             }
@@ -224,7 +232,7 @@ export function startContinuousVoiceCapture({ rangeMin, rangeMax, onPartialResul
         if (capture.stopped) return
         const transcript = (detail.result?.text ?? '').trim()
         if (!transcript) return
-        const value = extractDistance(transcript, rangeMin, rangeMax)
+        const value = extractDistance(transcript, rangeMin, rangeMax, lang)
         if (value === null) return
         lastRecognition = { transcript, recognitionMs: null, durationMs: null }
         if (typeof window !== 'undefined') {
@@ -249,10 +257,14 @@ export function startContinuousVoiceCapture({ rangeMin, rangeMax, onPartialResul
   }
 
   const start = async () => {
-    if (!e2eMockEnabled() && getAsrStatus().state !== 'ready') {
-      const result = await loadAsrModel(DEFAULT_MODEL)
-      if (!result.success) {
-        throw new Error(result.error || 'Speech model could not be loaded')
+    if (!e2eMockEnabled()) {
+      const asrStatus = getAsrStatus()
+      if (asrStatus.state !== 'ready' || asrStatus.model !== modelKey) {
+        if (!modelKey) throw new Error('No speech model is loaded.')
+        const result = await loadAsrModel(modelKey)
+        if (!result.success) {
+          throw new Error(result.error || 'Speech model could not be loaded')
+        }
       }
     }
 
@@ -292,5 +304,5 @@ export function isContinuousVoiceCaptureActive() {
 
 // Re-exports keep the existing imports working (sessionView, configView,
 // tests). New code imports the tiny constants from voiceStates.js directly.
-export { DEFAULT_MODEL, ASR_MODELS, VOICE_STATES }
+export { VOICE_STATES }
 export { getVoiceStateLabel } from './voiceStates.js'

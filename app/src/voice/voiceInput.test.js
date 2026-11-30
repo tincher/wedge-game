@@ -117,6 +117,25 @@ describe('voiceInput continuous capture', () => {
     expect(onError).not.toHaveBeenCalled()
   })
 
+  it('parses in the language of the selected model', async () => {
+    const onResult = vi.fn()
+
+    startContinuousVoiceCapture({
+      rangeMin: 1,
+      rangeMax: 250,
+      modelKey: 'vosk-model-small-en-us-0.15',
+      lang: 'en',
+      onResult,
+      onError: vi.fn(),
+    })
+
+    await vi.waitFor(() => expect(streamingCallbacks.length).toBe(1))
+
+    emitResult('seventy three')
+    expect(onResult).toHaveBeenCalledWith({ value: 73, transcript: 'seventy three' })
+    expect(onResult).toHaveBeenCalledTimes(1)
+  })
+
   it('ignores implausible values', async () => {
     const onResult = vi.fn()
 

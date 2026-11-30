@@ -1,5 +1,4 @@
 import { getDB } from '../db/database.js'
-import { DEFAULT_SPEECH_TAG } from '../i18n/speech.js'
 
 const SETTINGS_ID = 'global'
 
@@ -27,7 +26,10 @@ export function defaultSettings() {
     thresholdMode: 'absolute',
     threshold: 5,
     thresholdUnit: 'yd',
-    ttsLang: DEFAULT_SPEECH_TAG,
+    // Keys of the downloaded voice models, in download order (the last entry
+    // is the most recently downloaded one). Empty means "voice input offline
+    // unavailable until the user downloads a model in the settings".
+    voiceModels: [],
     // Sync is always configured with an explicit URL (never empty, no
     // same-origin fallback). The default points at the public deployment;
     // self-hosters replace it with their own URL. An empty URL means "not
@@ -47,7 +49,6 @@ export function defaultSettings() {
     lastSyncCount: 0,
     syncStatus: 'pending',
     voiceEnabled: false,
-    voiceModel: 'vosk',
     // Explicit UI language choice. `undefined` means "never chosen": the app
     // applies browser detection once and then persists the resolved value
     // (see src/i18n/index.js and initApp). Settings sync is push-only, so a

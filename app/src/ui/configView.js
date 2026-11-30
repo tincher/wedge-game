@@ -1,6 +1,6 @@
 import { displayValue } from '../logic/units.js'
 import { normalizeServerUrl } from '../sync/syncService.js'
-import { getVoiceStateLabel, VOICE_STATES } from '../voice/voiceStates.js'
+import { getVoiceStateLabel, getVoiceModels, VOICE_STATES } from '../voice/voiceStates.js'
 import { getBuildStamp } from '../buildInfo.js'
 import { renderViewHeader } from './viewHeader.js'
 import { escapeHtml } from './escapeHtml.js'
@@ -108,6 +108,21 @@ export function thresholdHintText({ mode, unit }) {
     return t('config.unit.hintPercent')
   }
   return t('config.unit.hintAbsolute', { unit: unitLabelDative(unit) })
+}
+
+/**
+ * Text of one model row in the voice settings list.
+ * `progress` (0–1) means a download is running and wins over the loaded state.
+ */
+export function voiceModelStatusText(model, { loaded = false, progress = null } = {}) {
+  if (typeof progress === 'number') {
+    return t('config.voice.modelLoading', { percent: Math.round(progress * 100) })
+  }
+  if (loaded) {
+    const size = `${Math.round((model?.approxSize ?? 0) / 1_000_000)} MB`
+    return t('config.voice.modelLoaded', { size })
+  }
+  return t('config.voice.modelNotLoaded')
 }
 
 /* ------------------------------------------------------------------ */
@@ -450,9 +465,35 @@ function renderUnitThresholdView({ settings, onAutosaveSettings, onChangeLanguag
 /* Spracheingabe                                                      */
 /* ------------------------------------------------------------------ */
 
-function renderVoiceSettingsView({ settings, voiceStatus, onToggleVoiceEnabled, onBack }) {
+function renderVoiceSettingsView({
+  settings, voiceStatus, voiceDownloads = {}, onToggleVoiceEnabled,
+  onDownloadVoiceModel, onDeleteVoiceModel, onBack,
+}) {
   const el = document.createElement('section')
   el.className = 'view config-view voice-view'
+  const models = getVoiceModels()
+  const loadedKeys = Array.isArray(settings?.voiceModels) ? settings.voiceModels : []
+
+  const modelRows = models.map((model) => {
+    const loaded = loadedKeys.includes(model.key)
+    const progress = voiceDownloads?.[model.key]
+    const downloading = typeof progress === 'number'
+    const status = voiceModelStatusText(model, { loaded, progress: downloading ? progress : null })
+    const action = downloading
+      ? `<progress class="voice-model-progress" max="100" value="${Math.round(progress * 100)}"></progress>`
+      : loaded
+        ? `<button type="button" class="btn btn-secondary" data-voice-action="delete" data-key="${model.key}">${t('common.delete')}</button>`
+        : `<button type="button" class="btn btn-primary" data-voice-action="download" data-key="${model.key}">${t('config.voice.download')}</button>`
+    return `
+      <li class="voice-model-row" data-voice-model="${model.key}">
+        <div class="voice-model-info">
+          <span class="voice-model-name">${t(`languages.${model.lang}`)} <span class="voice-model-code">${model.lang}</span></span>
+          <span class="voice-model-status${downloading ? ' is-loading' : ''}" data-voice-status="${model.key}">${status}</span>
+        </div>
+        ${action}
+      </li>
+    `
+  }).join('')
 
   el.innerHTML = `
     ${settingsHeader(t('config.voice.title'))}
@@ -461,9 +502,13 @@ function renderVoiceSettingsView({ settings, voiceStatus, onToggleVoiceEnabled, 
         <span>${t('config.voice.enabled')}</span>
         <input id="settings-voice-enabled" type="checkbox" role="switch" aria-checked="${settings?.voiceEnabled ? 'true' : 'false'}" ${settings?.voiceEnabled ? 'checked' : ''}>
       </label>
-      <p class="voice-model-label">${t('config.voice.model')}</p>
       <p class="hint">${t('config.voice.hint')}</p>
       <p id="voice-status" class="voice-status ${voiceStatus?.state === VOICE_STATES.ERROR ? 'error' : ''}">${getVoiceStatusText(voiceStatus, settings)}</p>
+      <h2 class="voice-models-title">${t('config.voice.models')}</h2>
+      <p class="hint">${t('config.voice.modelsHint')}</p>
+      <ul class="voice-model-list">
+        ${modelRows}
+      </ul>
       <p class="saved-feedback" id="voice-saved" role="status" aria-live="polite"></p>
     </div>
   `
@@ -480,6 +525,14 @@ function renderVoiceSettingsView({ settings, voiceStatus, onToggleVoiceEnabled, 
     Promise.resolve(onToggleVoiceEnabled?.(toggle.checked))
       .then(() => { if (el.isConnected) savedEl.textContent = t('common.saved') })
       .catch(() => {})
+  })
+
+  el.querySelectorAll('[data-voice-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const key = button.dataset.key
+      if (button.dataset.voiceAction === 'download') onDownloadVoiceModel?.(key)
+      else onDeleteVoiceModel?.(key)
+    })
   })
 
   wireBack(el, onBack)

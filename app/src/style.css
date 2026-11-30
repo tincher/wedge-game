@@ -1126,6 +1126,71 @@ body {
   cursor: pointer;
 }
 
+/* Voice model list: one row per available model with status and its single
+   action (download / delete). While a download runs the action is replaced by
+   a progress bar, so no second download can be triggered from the row. */
+.voice-models-title {
+  font-size: 1rem;
+  margin: 8px 0 0;
+}
+
+.voice-model-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.voice-model-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.voice-model-row:last-child {
+  border-bottom: 0;
+}
+
+.voice-model-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.voice-model-name {
+  font-weight: 600;
+}
+
+.voice-model-code {
+  color: var(--placeholder);
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+}
+
+.voice-model-status {
+  font-size: 0.875rem;
+  color: var(--placeholder);
+}
+
+.voice-model-status.is-loading {
+  color: var(--accent);
+}
+
+.voice-model-progress {
+  width: 96px;
+  flex: 0 0 auto;
+}
+
+.voice-model-row .btn {
+  flex: 0 0 auto;
+}
+
 .error {
   color: var(--danger-text);
   font-size: 0.875rem;

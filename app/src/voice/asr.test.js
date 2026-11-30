@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const createModelMock = vi.fn()
 const vosk = vi.hoisted(() => ({ loads: 0 }))
@@ -15,7 +15,15 @@ const fetchMock = vi.fn()
 vi.stubGlobal('fetch', (...args) => fetchMock(...args))
 
 // Re-import after mocking so the module uses the mocks.
-const { loadAsrModel, transcribe, createStreamingRecognizer, getAsrStatus, resetAsrForTests, DEFAULT_MODEL, ASR_MODELS } = await import('./asr.js')
+const {
+  loadAsrModel, transcribe, createStreamingRecognizer, getAsrStatus, resetAsrForTests,
+  downloadVoiceModel, deleteVoiceModel, isVoiceModelCached, MODEL_CACHE_NAME,
+} = await import('./asr.js')
+
+const DE_KEY = 'vosk-model-small-de-0.15'
+const EN_KEY = 'vosk-model-small-en-us-0.15'
+const DE_URL = '/models/vosk-model-small-de-0.15.zip'
+const EN_URL = '/models/vosk-model-small-en-us-0.15.zip'
 
 function makeFakeRecognizer(resultText = 'dreiundsiebzig') {
   const listeners = { result: [], error: [], partialresult: [] }
@@ -72,6 +80,9 @@ function mockModelArchiveFetch(totalBytes = 6 * 1024 * 1024) {
       }),
     },
     arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+    clone() {
+      return this
+    },
   })
 }
 
@@ -94,11 +105,11 @@ describe('asr (vosk)', () => {
     expect(vosk.loads).toBe(0)
 
     mockSuccessfulModelLoad(makeFakeRecognizer())
-    await loadAsrModel(DEFAULT_MODEL)
+    await loadAsrModel(DE_KEY)
     expect(vosk.loads).toBe(1)
 
     // A second load reuses the memoised import.
-    await loadAsrModel(DEFAULT_MODEL)
+    await loadAsrModel(DE_KEY)
     expect(vosk.loads).toBe(1)
   })
 
@@ -107,15 +118,15 @@ describe('asr (vosk)', () => {
     mockSuccessfulModelLoad(recognizer)
 
     const progressValues = []
-    const result = await loadAsrModel(DEFAULT_MODEL, (p) => progressValues.push(p))
+    const result = await loadAsrModel(DE_KEY, (p) => progressValues.push(p))
 
     expect(result.success).toBe(true)
-    expect(result.model).toBe(DEFAULT_MODEL)
+    expect(result.model).toBe(DE_KEY)
     expect(getAsrStatus().state).toBe('ready')
-    expect(getAsrStatus().model).toBe(DEFAULT_MODEL)
+    expect(getAsrStatus().model).toBe(DE_KEY)
     expect(getAsrStatus().progress).toBe(1)
     expect(createModelMock).toHaveBeenCalledTimes(1)
-    expect(createModelMock.mock.calls[0][0]).toContain(ASR_MODELS[DEFAULT_MODEL])
+    expect(createModelMock.mock.calls[0][0]).toContain('vosk-model-small-de-0.15')
     // Progress callback went from 0 towards 1.
     expect(progressValues.length).toBeGreaterThan(0)
     expect(progressValues[progressValues.length - 1]).toBe(1)
@@ -132,7 +143,7 @@ describe('asr (vosk)', () => {
     })
     mockModelArchiveFetch()
 
-    await loadAsrModel(DEFAULT_MODEL)
+    await loadAsrModel(DE_KEY)
 
     const grammar = JSON.parse(grammarArg)
     expect(Array.isArray(grammar)).toBe(true)
@@ -141,14 +152,37 @@ describe('asr (vosk)', () => {
     expect(grammar).toContain('zweihundertfünfzig')
   })
 
+  it('uses the English grammar for the English model', async () => {
+    const recognizer = makeFakeRecognizer()
+    let grammarArg = null
+    createModelMock.mockResolvedValue({
+      KaldiRecognizer: vi.fn((sampleRate, grammar) => {
+        grammarArg = grammar
+        return recognizer
+      }),
+    })
+    mockModelArchiveFetch()
+
+    const result = await loadAsrModel(EN_KEY)
+    expect(result.success).toBe(true)
+    expect(createModelMock.mock.calls[0][0]).toBe(EN_URL)
+
+    const grammar = JSON.parse(grammarArg)
+    expect(grammar).toContain('[unk]')
+    expect(grammar).toContain('seventy three')
+    expect(grammar).toContain('one hundred five')
+    expect(grammar).toContain('two thirty')
+    expect(grammar).not.toContain('dreiundsiebzig')
+  })
+
   it('reuses an already loaded model', async () => {
     const recognizer = makeFakeRecognizer()
     mockSuccessfulModelLoad(recognizer)
 
-    await loadAsrModel(DEFAULT_MODEL)
+    await loadAsrModel(DE_KEY)
     expect(createModelMock).toHaveBeenCalledTimes(1)
 
-    const second = await loadAsrModel(DEFAULT_MODEL)
+    const second = await loadAsrModel(DE_KEY)
     expect(second.success).toBe(true)
     expect(createModelMock).toHaveBeenCalledTimes(1)
   })
@@ -158,7 +192,7 @@ describe('asr (vosk)', () => {
     mockSuccessfulModelLoad(recognizer)
 
     const progressValues = []
-    await loadAsrModel(DEFAULT_MODEL, (p) => progressValues.push(p))
+    await loadAsrModel(DE_KEY, (p) => progressValues.push(p))
 
     expect(progressValues[0]).toBeGreaterThan(0)
     expect(progressValues[0]).toBeLessThan(1)
@@ -170,7 +204,7 @@ describe('asr (vosk)', () => {
     createModelMock.mockRejectedValue(new Error('model failed'))
     mockModelArchiveFetch()
 
-    const result = await loadAsrModel('vosk')
+    const result = await loadAsrModel(DE_KEY)
 
     expect(result.success).toBe(false)
     expect(result.error).toBe('model failed')
@@ -180,7 +214,7 @@ describe('asr (vosk)', () => {
   it('reports fetch errors during model preload', async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 404 })
 
-    const result = await loadAsrModel(DEFAULT_MODEL)
+    const result = await loadAsrModel(DE_KEY)
 
     expect(result.success).toBe(false)
     expect(getAsrStatus().state).toBe('error')
@@ -191,18 +225,18 @@ describe('asr (vosk)', () => {
     const recognizer = makeFakeRecognizer()
     mockSuccessfulModelLoad(recognizer)
 
-    await loadAsrModel(DEFAULT_MODEL)
+    await loadAsrModel(DE_KEY)
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(String(fetchMock.mock.calls[0][0])).toContain('.zip')
-    expect(createModelMock.mock.calls[0][0]).toContain('.zip')
+    expect(String(fetchMock.mock.calls[0][0])).toBe(DE_URL)
+    expect(createModelMock.mock.calls[0][0]).toBe(DE_URL)
   })
 
   it('transcribes audio using the loaded recognizer via acceptWaveformFloat', async () => {
     const recognizer = makeFakeRecognizer('dreiundsiebzig')
     mockSuccessfulModelLoad(recognizer)
 
-    await loadAsrModel(DEFAULT_MODEL)
+    await loadAsrModel(DE_KEY)
     const input = new Float32Array(16000).fill(0.1)
     const text = await transcribe(input, 16000)
 
@@ -221,7 +255,7 @@ describe('asr (vosk)', () => {
     const recognizer = makeFakeRecognizer('hundertfünf')
     mockSuccessfulModelLoad(recognizer)
 
-    await loadAsrModel(DEFAULT_MODEL)
+    await loadAsrModel(DE_KEY)
     // Float32Array subclass check must not be required – plain object with
     // getChannelData works (iOS realm quirk).
     const audioBufferLike = {
@@ -242,7 +276,7 @@ describe('asr (vosk)', () => {
     const recognizer = makeFakeRecognizer()
     mockSuccessfulModelLoad(recognizer)
 
-    await loadAsrModel(DEFAULT_MODEL)
+    await loadAsrModel(DE_KEY)
     await expect(transcribe({ foo: 'bar' }, 16000)).rejects.toThrow('Invalid audio data')
   })
 
@@ -250,7 +284,7 @@ describe('asr (vosk)', () => {
     const recognizer = makeFakeRecognizer()
     mockSuccessfulModelLoad(recognizer)
 
-    await loadAsrModel(DEFAULT_MODEL)
+    await loadAsrModel(DE_KEY)
     // Override retrieveFinalResult to emit an error instead.
     recognizer.retrieveFinalResult = function () {
       queueMicrotask(() => recognizer._emitError('vosk failure'))
@@ -271,7 +305,7 @@ describe('asr (vosk)', () => {
     })
     mockModelArchiveFetch()
 
-    await loadAsrModel(DEFAULT_MODEL)
+    await loadAsrModel(DE_KEY)
 
     const onPartial = vi.fn()
     const onResult = vi.fn()
@@ -297,5 +331,119 @@ describe('asr (vosk)', () => {
     expect(onError).not.toHaveBeenCalled()
 
     recognizer.close()
+  })
+})
+
+describe('model download and cache', () => {
+  beforeEach(() => {
+    fetchMock.mockReset()
+    createModelMock.mockReset()
+    resetAsrForTests()
+  })
+
+  afterEach(() => {
+    delete globalThis.caches
+  })
+
+  function installCache() {
+    const entries = new Map()
+    const cache = {
+      entries,
+      put: vi.fn((url, response) => {
+        entries.set(url, response)
+        return Promise.resolve()
+      }),
+      match: vi.fn((url) => Promise.resolve(entries.get(url) ?? undefined)),
+      delete: vi.fn((url) => Promise.resolve(entries.delete(url))),
+    }
+    globalThis.caches = { open: vi.fn(() => Promise.resolve(cache)) }
+    return cache
+  }
+
+  afterEach(() => {
+    delete globalThis.caches
+  })
+
+  it('downloads an archive with progress into the shared cache', async () => {
+    const cache = installCache()
+    mockModelArchiveFetch()
+
+    const progress = []
+    const result = await downloadVoiceModel(EN_KEY, (value) => progress.push(value))
+
+    expect(result).toEqual({ success: true })
+    expect(fetchMock).toHaveBeenCalledWith(EN_URL)
+    expect(cache.put).toHaveBeenCalledTimes(1)
+    expect(cache.put.mock.calls[0][0]).toBe(EN_URL)
+    expect(cache.entries.has(EN_URL)).toBe(true)
+    expect(progress.length).toBeGreaterThan(0)
+    expect(progress[progress.length - 1]).toBe(1)
+    expect(await isVoiceModelCached(EN_KEY)).toBe(true)
+  })
+
+  it('reports a failed download instead of caching a partial archive', async () => {
+    const cache = installCache()
+    fetchMock.mockRejectedValue(new Error('offline'))
+
+    await expect(downloadVoiceModel(EN_KEY)).rejects.toThrow(/could not be downloaded/i)
+    expect(cache.put).not.toHaveBeenCalled()
+    expect(await isVoiceModelCached(EN_KEY)).toBe(false)
+  })
+
+  it('reports an interrupted stream as a failed download', async () => {
+    installCache()
+    let reads = 0
+    fetchMock.mockResolvedValue({
+      ok: true,
+      headers: { get: (name) => (name.toLowerCase() === 'content-length' ? '4096' : null) },
+      body: {
+        getReader: () => ({
+          read: () => {
+            reads += 1
+            return reads === 1
+              ? Promise.resolve({ done: false, value: new Uint8Array(1024) })
+              : Promise.reject(new Error('connection aborted'))
+          },
+        }),
+      },
+      clone() {
+        return this
+      },
+    })
+
+    await expect(downloadVoiceModel(EN_KEY)).rejects.toThrow('connection aborted')
+  })
+
+  it('reports an HTTP error from the app host', async () => {
+    installCache()
+    fetchMock.mockResolvedValue({ ok: false, status: 404 })
+
+    await expect(downloadVoiceModel(DE_KEY)).rejects.toThrow('404')
+  })
+
+  it('rejects an unknown model key', async () => {
+    const result = await downloadVoiceModel('nope')
+    expect(result.success).toBe(false)
+  })
+
+  it('deletes a cached archive and resets a loaded model', async () => {
+    const cache = installCache()
+    mockModelArchiveFetch()
+    await downloadVoiceModel(DE_KEY)
+    expect(await isVoiceModelCached(DE_KEY)).toBe(true)
+
+    await deleteVoiceModel(DE_KEY)
+
+    expect(cache.delete).toHaveBeenCalledWith(DE_URL)
+    expect(await isVoiceModelCached(DE_KEY)).toBe(false)
+  })
+
+  it('answers the cache status without network access', async () => {
+    installCache()
+    fetchMock.mockRejectedValue(new Error('must not fetch'))
+
+    // A miss is answered locally; fetch is never touched.
+    expect(await isVoiceModelCached(DE_KEY)).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

@@ -224,8 +224,14 @@
     "voice": {
       "title": "Voice input",
       "enabled": "Voice input",
-      "model": "Model: Vosk de (1–250)",
-      "hint": "The model is downloaded once and then used offline. Audio never leaves the device.",
+      "hint": "Speech models are downloaded once and then used offline. Audio never leaves the device.",
+      "models": "Speech models",
+      "modelsHint": "Download the models you need – none, one or both. A download only starts from its button.",
+      "modelNotLoaded": "Not loaded",
+      "modelLoading": "Loading … {{percent}}%",
+      "modelLoaded": "Loaded · {{size}}",
+      "download": "Download",
+      "openModelSettings": "Open voice models",
       "statusDisabled": "Disabled",
       "statusNotLoaded": "Not loaded",
       "statusLoading": "Loading … {{percent}}%",
@@ -287,6 +293,11 @@
     }
   },
   "speech": {
-    "tag": "en-US"
+    "tag": "en-US",
+    "announce": "{{value}} {{unit}}",
+    "units": {
+      "yd": "yards",
+      "m": "meters"
+    }
   }
 }

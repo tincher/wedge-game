@@ -114,6 +114,37 @@ describe('settingsRepo', () => {
     expect(settings.threshold).toBe(5)
   })
 
+  it('stores and reloads the downloaded voice model keys in download order', async () => {
+    expect(defaultSettings().voiceModels).toEqual([])
+
+    await updateSettings({ voiceModels: ['vosk-model-small-de-0.15', 'vosk-model-small-en-us-0.15'] })
+    expect((await getSettings()).voiceModels).toEqual([
+      'vosk-model-small-de-0.15',
+      'vosk-model-small-en-us-0.15',
+    ])
+  })
+
+  it('tolerates legacy records without voice model fields and ignores the old ttsLang', async () => {
+    const db = await getDB()
+    const legacy = {
+      ...defaultSettings(),
+      unit: 'yd',
+      thresholdMode: 'absolute',
+      threshold: 5,
+      ttsLang: 'de-DE',
+      voiceModel: 'vosk',
+    }
+    delete legacy.voiceModels
+    await db.put('settings', legacy)
+
+    const settings = await getSettings()
+    expect(settings.voiceModels).toEqual([])
+    expect(settings.unit).toBe('yd')
+    // The legacy fields are carried along on the record but no longer steer
+    // anything; the app reads speech language from the UI language.
+    expect(settings.ttsLang).toBe('de-DE')
+  })
+
   it('moves an absolute threshold to the display unit without converting its value', async () => {
     const updated = await updateSettings({ unit: 'm' })
     expect(updated.threshold).toBe(5)

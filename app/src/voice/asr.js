@@ -1,24 +1,23 @@
 /**
  * On-device ASR using Vosk (vosk-browser, WebAssembly in a Web Worker).
  *
- * - Grammar-restricted recognition: the phrase list is the German number
- *   words 1–250 plus `[unk]` (see `numberWords.js`), so recognition is
- *   practically error-free for the narrow golf-distance vocabulary.
- * - The model archive is served from the app's own host (`/models/`) and
- *   precached by the service worker (see vite.config.js), so recognition
- *   works offline after the first load – even when the server is unreachable
- *   (e.g. outside the home network), not just in airplane mode.
+ * - Grammar-restricted recognition: the phrase list is the number words 1–250
+ *   of the model's language plus `[unk]` (see `numberWords.js`), so recognition
+ *   is practically error-free for the narrow golf-distance vocabulary.
+ * - Model archives are served from the app's own host (`/models/`) and are
+ *   downloaded explicitly through the model list in the settings. They are
+ *   stored in the runtime cache `vosk-models`; the service worker precaches the
+ *   engine/WASM, but never a model archive (see vite.config.js). Recognition is
+ *   offline-capable after the user downloaded a model.
  * - Float32 audio (16 kHz mono from `recorder.js`) is converted to Int16 PCM
  *   before being passed to the recognizer.
  */
 
 import { buildNumberGrammar } from './numberWords.js'
-import { ASR_MODELS, DEFAULT_MODEL } from './voiceStates.js'
+import { getVoiceModel } from './voiceStates.js'
 
-// Backwards-compatible re-exports: voiceInput.js and tests import the model
-// keys from here. The values themselves live in voiceStates.js so the always
-// loaded views never depend on this module.
-export { ASR_MODELS, DEFAULT_MODEL }
+/** Cache name shared with the service worker's `/models/` runtime route. */
+export const MODEL_CACHE_NAME = 'vosk-models'
 
 // vosk-browser bundles the WASM recognizer (~13 MB unminified in dev). It is
 // imported on demand and memoised: merely importing this module (which the
@@ -40,12 +39,6 @@ function loadVosk() {
   return voskPromise
 }
 
-const MODEL_BASE_PATH = '/models/'
-// vosk-browser's worker expects a single archive URL: it downloads the URL
-// as "downloaded.tar.gz" into its in-memory FS and extracts it. We therefore
-// ship the model as one zip file and hand that URL to createModel().
-const MODEL_ARCHIVE = `${MODEL_BASE_PATH}${ASR_MODELS[DEFAULT_MODEL]}.zip`
-
 const status = {
   state: 'uninitialized', // uninitialized | loading | ready | error
   progress: 0,
@@ -63,9 +56,36 @@ function updateStatus(updates) {
   Object.assign(status, updates)
 }
 
-function createModelRecognizer() {
-  const grammar = JSON.stringify(buildNumberGrammar())
+function createModelRecognizer(entry) {
+  const grammar = JSON.stringify(buildNumberGrammar(entry.lang))
   return new model.KaldiRecognizer(16000, grammar)
+}
+
+function modelCache() {
+  if (typeof caches === 'undefined' || typeof caches.open !== 'function') {
+    return Promise.resolve(null)
+  }
+  return caches.open(MODEL_CACHE_NAME).catch(() => null)
+}
+
+function e2eMockEnabled() {
+  return typeof window !== 'undefined' && window.__E2E_VOICE_MOCK__ === true
+}
+
+function e2eLoadedModels() {
+  return e2eMockEnabled() && Array.isArray(window.__E2E_VOICE_MODELS__)
+    ? window.__E2E_VOICE_MODELS__
+    : null
+}
+
+function e2eDownloadPlan(modelKey) {
+  if (!e2eMockEnabled() || !window.__E2E_MODEL_DOWNLOAD__) return null
+  const plan = window.__E2E_MODEL_DOWNLOAD__[modelKey]
+  if (plan === undefined) return { steps: [0.25, 0.5, 0.75, 1], fail: false }
+  if (plan === false || plan === 'fail' || plan?.fail === true) {
+    return { steps: [], fail: true }
+  }
+  return { steps: Array.isArray(plan) ? plan : (plan.steps ?? [0.25, 0.5, 0.75, 1]), fail: false }
 }
 
 export function getAsrStatus() {
@@ -79,27 +99,142 @@ export function resetAsrForTests() {
   updateStatus({ state: 'uninitialized', progress: 0, model: null, error: null, phase: null, timings: null })
 }
 
+/**
+ * Whether a model archive is present in the offline cache. Answers without any
+ * network request; the E2E mock answers from its configured loaded list.
+ * @param {string} modelKey
+ * @returns {Promise<boolean>}
+ */
+export async function isVoiceModelCached(modelKey) {
+  const entry = getVoiceModel(modelKey)
+  if (!entry) return false
+  const mocked = e2eLoadedModels()
+  if (mocked) return mocked.includes(modelKey)
+  const cache = await modelCache()
+  if (!cache) return false
+  try {
+    return Boolean(await cache.match(entry.url))
+  } catch {
+    return false
+  }
+}
 
+/**
+ * Explicit model download (user action in the settings model list).
+ *
+ * Fetches the archive from the app host, reports byte progress and stores the
+ * response under the shared runtime cache name so later offline recognition can
+ * re-read it. Never called implicitly by enabling voice or starting a session.
+ *
+ * @param {string} modelKey registry key
+ * @param {(progress: number) => void} [onProgress]
+ * @returns {Promise<{ success: true } | { success: false, error: string }>}
+ */
+export async function downloadVoiceModel(modelKey, onProgress) {
+  const entry = getVoiceModel(modelKey)
+  if (!entry) {
+    return { success: false, error: 'Unknown speech model.' }
+  }
+
+  const plan = e2eDownloadPlan(modelKey)
+  if (plan) {
+    if (plan.fail) {
+      return { success: false, error: 'The speech model could not be downloaded.' }
+    }
+    for (const step of plan.steps) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      if (typeof onProgress === 'function') onProgress(step)
+    }
+    return { success: true }
+  }
+
+  let response
+  try {
+    response = await fetch(entry.url)
+  } catch {
+    throw new Error(
+      'The speech model could not be downloaded. Check the connection and try again.'
+    )
+  }
+  if (!response.ok) {
+    throw new Error(`Model download failed (HTTP ${response.status})`)
+  }
+
+  const total = Number(response.headers.get('content-length')) || 0
+  const cache = await modelCache()
+  // Store the clone while the original stream reports progress: no second
+  // 40 MB buffer in memory. A cache failure must not fail the download – the
+  // service worker's `/models/` runtime route still caches the request.
+  const cacheWrite = cache && typeof response.clone === 'function'
+    ? cache.put(entry.url, response.clone()).catch(() => {})
+    : null
+
+  if (!response.body || total === 0) {
+    await response.arrayBuffer()
+    if (typeof onProgress === 'function') onProgress(1)
+  } else {
+    const reader = response.body.getReader()
+    let received = 0
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      received += value.length
+      const progress = Math.min(1, received / total)
+      if (typeof onProgress === 'function') onProgress(progress)
+    }
+  }
+  if (cacheWrite) await cacheWrite
+  if (typeof onProgress === 'function') onProgress(1)
+  return { success: true }
+}
+
+/**
+ * Deletes a downloaded model archive from the offline cache (user action).
+ * A loaded in-memory model of that key is dropped so the next recognition
+ * reports the missing model instead of silently using stale memory.
+ * @param {string} modelKey
+ * @returns {Promise<{ success: true }>}
+ */
+export async function deleteVoiceModel(modelKey) {
+  const entry = getVoiceModel(modelKey)
+  if (!entry) return { success: true }
+  const cache = await modelCache()
+  if (cache) {
+    try {
+      await cache.delete(entry.url)
+    } catch {
+      // Nothing to delete is not an error.
+    }
+  }
+  if (currentModel === modelKey) {
+    model = null
+    recognizer = null
+    currentModel = null
+    updateStatus({ state: 'uninitialized', progress: 0, model: null, error: null, phase: null, timings: null })
+  }
+  return { success: true }
+}
 
 /**
  * Downloads the model archive through fetch with a byte-level progress
- * callback. The archive is normally served instantly from the service
- * worker's precache, so this also works without network. The Vosk worker
- * then re-fetches the same URL (again served from the SW cache) and
+ * callback. The archive is normally served instantly from the runtime cache
+ * after a successful download, so this also works without network. The Vosk
+ * worker then re-fetches the same URL (again served from the SW cache) and
  * extracts it.
+ * @param {{ url: string }} entry registry entry
  * @param {(progress: number) => void} [onProgress]
  */
-async function preloadModelArchive(onProgress) {
+async function preloadModelArchive(entry, onProgress) {
   let response
   try {
-    response = await fetch(MODEL_ARCHIVE)
+    response = await fetch(entry.url)
   } catch {
-    // Network error (server unreachable) AND no precached copy – without a
+    // Network error (server unreachable) AND no cached copy – without a
     // cached archive there is no offline fallback. Explain the way out
     // instead of leaking the raw Workbox "no-response" error.
     throw new Error(
       'Speech model is not available offline and the server is unreachable. ' +
-      'Open the app once on the home network so the model can be downloaded.'
+      'Download the model in the voice settings while the app is online.'
     )
   }
   if (!response.ok) {
@@ -117,51 +252,52 @@ async function preloadModelArchive(onProgress) {
 
   const reader = response.body.getReader()
   let received = 0
-  const chunks = []
   for (;;) {
     const { done, value } = await reader.read()
     if (done) break
-    chunks.push(value)
     received += value.length
     const progress = Math.min(1, received / total)
     updateStatus({ progress })
     if (typeof onProgress === 'function') onProgress(progress)
   }
-  // Keep the body alive in memory is unnecessary – the SW cache has it.
-  void chunks
 }
 
 /**
  * Loads the Vosk model and creates a reusable grammar-restricted recognizer.
- * @param {string} modelKey - key of ASR_MODELS (only 'vosk')
+ * @param {string} modelKey - registry key (see voiceStates.VOICE_MODELS)
  * @param {(progress: number) => void} [onProgress]
  * @returns {Promise<{ success: boolean, model?: string, error?: string }>}
  */
-export async function loadAsrModel(modelKey = DEFAULT_MODEL, onProgress) {
-  const resolvedKey = ASR_MODELS[modelKey] ? modelKey : DEFAULT_MODEL
-
-  if (model && currentModel === resolvedKey) {
-    return { success: true, model: resolvedKey }
+export async function loadAsrModel(modelKey, onProgress) {
+  const entry = getVoiceModel(modelKey)
+  if (!entry) {
+    const message = 'Unknown speech model.'
+    updateStatus({ state: 'error', progress: 0, model: null, error: message })
+    return { success: false, error: message }
   }
 
-  updateStatus({ state: 'loading', progress: 0, model: resolvedKey, error: null })
+  if (model && currentModel === entry.key) {
+    return { success: true, model: entry.key }
+  }
+
+  updateStatus({ state: 'loading', progress: 0, model: entry.key, error: null })
 
   try {
-    // Preload the archive through fetch (byte-level progress + SW cache),
+    // Preload the archive through fetch (byte-level progress + runtime cache),
     // then hand the archive URL to the Vosk worker, which extracts it.
-    await preloadModelArchive(onProgress)
+    await preloadModelArchive(entry, onProgress)
 
     const vosk = await loadVosk()
-    model = await vosk.createModel(MODEL_ARCHIVE)
+    model = await vosk.createModel(entry.url)
 
-    recognizer = createModelRecognizer()
+    recognizer = createModelRecognizer(entry)
 
-    currentModel = resolvedKey
-    updateStatus({ state: 'ready', progress: 1, model: resolvedKey, error: null })
-    return { success: true, model: resolvedKey }
+    currentModel = entry.key
+    updateStatus({ state: 'ready', progress: 1, model: entry.key, error: null })
+    return { success: true, model: entry.key }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    updateStatus({ state: 'error', progress: 0, model: resolvedKey, error: message })
+    updateStatus({ state: 'error', progress: 0, model: entry.key, error: message })
     model = null
     recognizer = null
     currentModel = null
@@ -181,11 +317,12 @@ export async function loadAsrModel(modelKey = DEFAULT_MODEL, onProgress) {
  * }}
  */
 export function createStreamingRecognizer() {
-  if (!model) {
+  const entry = getVoiceModel(currentModel)
+  if (!model || !entry) {
     throw new Error('ASR model is not loaded')
   }
 
-  const instance = createModelRecognizer()
+  const instance = createModelRecognizer(entry)
   const listeners = { partialresult: [], result: [], error: [] }
 
   function emit(event, detail) {
@@ -245,7 +382,7 @@ export function createStreamingRecognizer() {
  */
 export async function transcribe(audioData, sampleRate = 16000) {
   if (!recognizer || !model) {
-    const loadResult = await loadAsrModel()
+    const loadResult = await loadAsrModel(currentModel)
     if (!loadResult.success) {
       throw new Error(loadResult.error || 'ASR model failed to load')
     }
