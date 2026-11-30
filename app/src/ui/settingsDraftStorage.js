@@ -1,15 +1,10 @@
 /**
  * sessionStorage mirror for settings drafts (navigation safety).
  *
- * A full page reload never runs `render()`: the one-time service-worker
- * `controllerchange` reload and an iOS tab restore are navigations, so the
- * in-memory capture in `configDraft.js` cannot help there. This module owns the
- * persisted copy. It is deliberately standalone so the sections of the settings
- * view can move to new screens with one call each:
- *
- *   saveDraft('settings', container)     // after an edit (debounced binder below)
- *   restoreDraft('settings', container)  // when the view is built
- *   clearDraft('settings')               // on successful save / leaving the view
+ * A full page reload never runs `render()`, so the in-memory capture in
+ * `configDraft.js` cannot help there. This module owns the persisted copy for
+ * every settings sub-screen: save on input, restore when a view is built,
+ * clear after a successful save or when the settings area is left.
  *
  * Storage layout – one entry per scope, keyed by field id so the order of
  * fields does not matter:
@@ -19,8 +14,8 @@
  *
  * SECURITY RULE: the sync secret is a credential and is NEVER persisted – not
  * even in per-tab sessionStorage. `#settings-sync-secret` is excluded by field
- * id in `SECRET_FIELD_IDS` below; that rule travels with this module when the
- * sync settings move to their own screen. Removing the entry leaks the secret.
+ * id in `SECRET_FIELD_IDS`; that rule travels with this module when the sync
+ * settings move to their own screen. Removing the entry leaks the secret.
  */
 export const DRAFT_KEY_PREFIX = 'wedge.draft.'
 
@@ -50,6 +45,80 @@ function focusKey(scope) {
   return `${DRAFT_KEY_PREFIX}${scope}.focus`
 }
 
+/** Parses a stored JSON object; malformed data, arrays and primitives are null. */
+function parsePayload(raw) {
+  let parsed
+  try {
+    parsed = JSON.parse(raw ?? 'null')
+  } catch {
+    return null
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+  return parsed
+}
+
+function readPayload(store, key) {
+  try {
+    return parsePayload(store.getItem(key))
+  } catch {
+    return null
+  }
+}
+
+function collectFieldValues(root) {
+  const values = {}
+  for (const field of root?.querySelectorAll?.(FIELD_SELECTOR) ?? []) {
+    if (!field.id || isSecretField(field.id)) continue
+    values[field.id] =
+      field.type === 'checkbox' || field.type === 'radio' ? Boolean(field.checked) : field.value
+  }
+  return values
+}
+
+function captureFocus(root) {
+  const doc = root?.ownerDocument
+  const active = doc?.activeElement
+  if (!active || active === doc?.body || !active.id) return null
+  if (isSecretField(active.id) || !root.contains(active)) return null
+
+  const focus = { id: active.id }
+  try {
+    if (typeof active.selectionStart === 'number') {
+      focus.selectionStart = active.selectionStart
+      focus.selectionEnd = active.selectionEnd
+      focus.selectionDirection = active.selectionDirection
+    }
+  } catch {
+    // No selection support – restore the focus without a caret.
+  }
+  return focus
+}
+
+/**
+ * The settings live on several sub-screens, but every screen shares one scope
+ * and a save only sees the fields it currently renders. The fresh values are
+ * merged into the id-keyed payload so a draft typed on another screen
+ * survives; `clearDraftFields` removes entries after a successful save and
+ * `clearDraft` drops the whole mirror when the settings area is left.
+ */
+function mergeStoredValues(store, scope, values) {
+  const existing = readPayload(store, valuesKey(scope))
+  return existing ? { ...existing, ...values } : values
+}
+
+function writeDraft(store, scope, payload, focus) {
+  try {
+    store.setItem(valuesKey(scope), JSON.stringify(payload))
+    if (focus) {
+      store.setItem(focusKey(scope), JSON.stringify(focus))
+    } else {
+      store.removeItem(focusKey(scope))
+    }
+  } catch {
+    // Quota/private mode: the in-memory draft still protects the render path.
+  }
+}
+
 /**
  * Persists the current field values of `root`, keyed by field id, plus the
  * focused field. Best-effort: a full or blocked storage never breaks typing.
@@ -61,54 +130,54 @@ function focusKey(scope) {
 export function saveDraft(scope, root, storage) {
   const store = resolveStorage(storage)
   if (!store) return
+  writeDraft(
+    store,
+    scope,
+    mergeStoredValues(store, scope, collectFieldValues(root)),
+    captureFocus(root)
+  )
+}
 
-  const values = {}
-  for (const field of root?.querySelectorAll?.(FIELD_SELECTOR) ?? []) {
-    if (!field.id || isSecretField(field.id)) continue
-    values[field.id] =
-      field.type === 'checkbox' || field.type === 'radio' ? Boolean(field.checked) : field.value
+function indexById(root) {
+  const byId = new Map()
+  for (const el of root.querySelectorAll?.('[id]') ?? []) {
+    byId.set(el.id, el)
   }
+  return byId
+}
 
-  const doc = root?.ownerDocument
-  const active = doc?.activeElement
-  let focus = null
-  if (active && active !== doc?.body && active.id && !isSecretField(active.id) && root.contains(active)) {
-    focus = { id: active.id }
-    try {
-      if (typeof active.selectionStart === 'number') {
-        focus.selectionStart = active.selectionStart
-        focus.selectionEnd = active.selectionEnd
-        focus.selectionDirection = active.selectionDirection
-      }
-    } catch {
-      // No selection support – restore the focus without a caret.
+/** Applies stored field values to the elements of a fresh view; secrets stay out. */
+function applyStoredValues(byId, values) {
+  for (const [id, value] of Object.entries(values)) {
+    if (isSecretField(id)) continue
+    const el = byId.get(id)
+    if (!el) continue
+    if (typeof value === 'boolean') {
+      el.checked = value
+    } else if (typeof value === 'string' && el.value !== value) {
+      el.value = value
     }
   }
+}
 
-  // The settings live on several sub-screens, but every screen shares one
-  // scope and a save only sees the fields it currently renders. Merge the
-  // fresh values into the id-keyed payload so a draft typed on another screen
-  // survives; `clearDraftFields` removes entries after a successful save and
-  // `clearDraft` drops the whole mirror when the settings area is left.
-  let payload = values
-  try {
-    const existing = JSON.parse(store.getItem(valuesKey(scope)) ?? 'null')
-    if (existing && typeof existing === 'object' && !Array.isArray(existing)) {
-      payload = { ...existing, ...values }
-    }
-  } catch {
-    // Malformed payload: overwrite it with the fresh values.
-  }
+/** Focuses the field that had the caret and restores its selection, best-effort. */
+function focusRestoredTarget(store, scope, byId) {
+  const focus = readPayload(store, focusKey(scope))
+  const target = focus && typeof focus.id === 'string' ? byId.get(focus.id) : null
+  if (!target || target.disabled) return
 
   try {
-    store.setItem(valuesKey(scope), JSON.stringify(payload))
-    if (focus) {
-      store.setItem(focusKey(scope), JSON.stringify(focus))
-    } else {
-      store.removeItem(focusKey(scope))
-    }
+    // preventScroll keeps the view where the user was reading; a rebuild can
+    // otherwise jump the settings page back to the top on a phone.
+    target.focus({ preventScroll: true })
   } catch {
-    // Quota/private mode: the in-memory draft still protects the render path.
+    target.focus()
+  }
+  if (typeof focus.selectionStart !== 'number') return
+  try {
+    target.setSelectionRange(focus.selectionStart, focus.selectionEnd, focus.selectionDirection)
+  } catch {
+    // Inputs without selection support (type=number) are fine without a caret.
   }
 }
 
@@ -125,75 +194,24 @@ export function restoreDraft(scope, root, storage) {
   const store = resolveStorage(storage)
   if (!store || !root) return false
 
-  let rawValues = null
-  try {
-    rawValues = store.getItem(valuesKey(scope))
-  } catch {
-    return false
-  }
-  if (!rawValues) return false
-
-  let values
-  try {
-    values = JSON.parse(rawValues)
-  } catch {
-    return false
-  }
-  if (!values || typeof values !== 'object' || Array.isArray(values)) return false
-
-  const byId = new Map()
-  for (const el of root.querySelectorAll?.('[id]') ?? []) {
-    byId.set(el.id, el)
-  }
+  const values = readPayload(store, valuesKey(scope))
+  if (!values) return false
 
   const ids = Object.keys(values)
-  for (const id of ids) {
-    if (isSecretField(id)) continue
-    const el = byId.get(id)
-    if (!el) continue
-    const value = values[id]
-    if (typeof value === 'boolean') {
-      el.checked = value
-    } else if (typeof value === 'string' && el.value !== value) {
-      el.value = value
-    }
-  }
-
-  let focus = null
-  try {
-    focus = JSON.parse(store.getItem(focusKey(scope)) ?? 'null')
-  } catch {
-    focus = null
-  }
-  const target = focus && typeof focus.id === 'string' ? byId.get(focus.id) : null
-  if (!target || target.disabled) return ids.length > 0
-
-  try {
-    // preventScroll keeps the view where the user was reading; a rebuild can
-    // otherwise jump the settings page back to the top on a phone.
-    target.focus({ preventScroll: true })
-  } catch {
-    target.focus()
-  }
-  if (target && typeof focus.selectionStart === 'number') {
-    try {
-      target.setSelectionRange(focus.selectionStart, focus.selectionEnd, focus.selectionDirection)
-    } catch {
-      // Inputs without selection support (type=number) are fine without a caret.
-    }
-  }
-
+  const byId = indexById(root)
+  applyStoredValues(byId, values)
+  focusRestoredTarget(store, scope, byId)
   return ids.length > 0
 }
 
 /**
  * Reads the persisted values (secret excluded) or returns null.
  *
- * The settings moved to several sub-screens. After a reload the app starts on
- * the setup view, so the first settings screen that gets built (the index) has
- * none of the draft's fields. Seeding the payload into the app's in-memory
- * draft store keeps every sub-screen restoring its own share, without each
- * rebuild overwriting newer input with an older mirror.
+ * After a reload the app starts on the setup view, so the first settings screen
+ * that gets built (the index) has none of the draft's fields. Seeding the
+ * payload into the app's in-memory draft store keeps every sub-screen
+ * restoring its own share, without each rebuild overwriting newer input with
+ * an older mirror.
  *
  * @param {string} scope storage scope, e.g. 'settings'
  * @param {Storage | null} [storage] overrides sessionStorage (tests)
@@ -203,21 +221,15 @@ export function readDraft(scope, storage) {
   const store = resolveStorage(storage)
   if (!store) return null
 
-  try {
-    const raw = store.getItem(valuesKey(scope))
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+  const parsed = readPayload(store, valuesKey(scope))
+  if (!parsed) return null
 
-    const values = {}
-    for (const [id, value] of Object.entries(parsed)) {
-      if (isSecretField(id)) continue
-      if (typeof value === 'string' || typeof value === 'boolean') values[id] = value
-    }
-    return Object.keys(values).length > 0 ? values : null
-  } catch {
-    return null
+  const values = {}
+  for (const [id, value] of Object.entries(parsed)) {
+    if (isSecretField(id)) continue
+    if (typeof value === 'string' || typeof value === 'boolean') values[id] = value
   }
+  return Object.keys(values).length > 0 ? values : null
 }
 
 /**
@@ -234,6 +246,26 @@ export function clearDraft(scope, storage) {
     store.removeItem(focusKey(scope))
   } catch {
     // Nothing to clear when storage is unavailable.
+  }
+}
+
+function removeFieldIds(values, ids) {
+  let removed = false
+  for (const id of ids) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) {
+      delete values[id]
+      removed = true
+    }
+  }
+  return removed
+}
+
+function writeClearedDraft(store, scope, values) {
+  if (Object.keys(values).length === 0) {
+    store.removeItem(valuesKey(scope))
+    store.removeItem(focusKey(scope))
+  } else {
+    store.setItem(valuesKey(scope), JSON.stringify(values))
   }
 }
 
@@ -256,28 +288,28 @@ export function clearDraftFields(scope, fieldIds, storage) {
   if (ids.size === 0) return
 
   try {
-    const raw = store.getItem(valuesKey(scope))
-    if (!raw) return
-    const values = JSON.parse(raw)
-    if (!values || typeof values !== 'object' || Array.isArray(values)) return
-
-    let removed = false
-    for (const id of ids) {
-      if (Object.prototype.hasOwnProperty.call(values, id)) {
-        delete values[id]
-        removed = true
-      }
-    }
-    if (!removed) return
-
-    if (Object.keys(values).length === 0) {
-      store.removeItem(valuesKey(scope))
-      store.removeItem(focusKey(scope))
-    } else {
-      store.setItem(valuesKey(scope), JSON.stringify(values))
-    }
+    const values = readPayload(store, valuesKey(scope))
+    if (!values) return
+    if (!removeFieldIds(values, ids)) return
+    writeClearedDraft(store, scope, values)
   } catch {
     // Malformed or unavailable storage: the in-memory store remains the net.
+  }
+}
+
+function attachDraftListeners(root, { schedule, flush, onVisibilityChange }) {
+  root.addEventListener('input', schedule)
+  // Selects and checkboxes are reliable through `change` on older iOS Safari.
+  root.addEventListener('change', schedule)
+  const win = root.ownerDocument?.defaultView
+  win?.addEventListener('pagehide', flush)
+  root.ownerDocument?.addEventListener('visibilitychange', onVisibilityChange)
+
+  return () => {
+    root.removeEventListener('input', schedule)
+    root.removeEventListener('change', schedule)
+    win?.removeEventListener('pagehide', flush)
+    root.ownerDocument?.removeEventListener('visibilitychange', onVisibilityChange)
   }
 }
 
@@ -314,22 +346,13 @@ export function persistDraftOnInput(scope, root, options = {}) {
     if (root.ownerDocument?.visibilityState === 'hidden') flush()
   }
 
-  root.addEventListener('input', schedule)
-  // Selects and checkboxes are reliable through `change` on older iOS Safari.
-  root.addEventListener('change', schedule)
-  const win = root.ownerDocument?.defaultView
-  win?.addEventListener('pagehide', flush)
-  root.ownerDocument?.addEventListener('visibilitychange', onVisibilityChange)
-
+  const detachListeners = attachDraftListeners(root, { schedule, flush, onVisibilityChange })
   return {
     flush,
     cancel,
     detach() {
       cancel()
-      root.removeEventListener('input', schedule)
-      root.removeEventListener('change', schedule)
-      win?.removeEventListener('pagehide', flush)
-      root.ownerDocument?.removeEventListener('visibilitychange', onVisibilityChange)
+      detachListeners()
     },
   }
 }
