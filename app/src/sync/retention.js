@@ -1,3 +1,8 @@
+/**
+ * Retention cleanup for the "minimal-local" storage mode: deletes synced
+ * sessions (and their shots) once they are older than the retention window.
+ */
+
 import { getAllSessions, deleteSession } from '../repos/sessionsRepo.js'
 import { getShotsBySession, deleteShot } from '../repos/shotsRepo.js'
 
@@ -13,6 +18,15 @@ export function isBeyondRetention(startedAt, retentionDays, now = new Date()) {
   const days = Number(retentionDays)
   if (!Number.isFinite(started) || !Number.isFinite(days) || days < 0) return false
   return now.getTime() - started > days * DAY_MS
+}
+
+/** Deletes one session together with all of its shots. */
+async function removeSessionWithShots(session) {
+  const shots = await getShotsBySession(session.id)
+  for (const shot of shots) {
+    await deleteShot(shot.id)
+  }
+  await deleteSession(session.id)
 }
 
 /**
@@ -32,11 +46,7 @@ export async function runRetentionCleanup({ settings, now = new Date() } = {}) {
     if (session.syncStatus !== 'synced') continue
     if (!isBeyondRetention(session.startedAt, settings.retentionDays, now)) continue
 
-    const shots = await getShotsBySession(session.id)
-    for (const shot of shots) {
-      await deleteShot(shot.id)
-    }
-    await deleteSession(session.id)
+    await removeSessionWithShots(session)
     removed += 1
   }
 
