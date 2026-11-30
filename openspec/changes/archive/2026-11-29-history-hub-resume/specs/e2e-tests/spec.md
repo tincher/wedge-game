@@ -2,94 +2,94 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt Live-Fortsetzen und KPI-Scope ab
+### Requirement: E2E suite covers live resuming and KPI scope
 
-Die Playwright-Spec `app/e2e/history-resume.spec.js` SHALL den P0-Vertrag am gebauten Bundle prüfen: Eine offene Session ist im Hub als `Läuft` markiert, ihr Klick und das Banner öffnen `#/session/<id>` statt der Statistik, und die Kennzahlen zählen weiterhin nur abgeschlossene Sessions, weisen die offene aber über `N abgeschlossen · M offen` aus. Die Spec setzt den Viewport auf 390×844, nutzt `installVoiceMocks` und `startSession` aus `app/e2e/helpers/voiceMocks.js`, `openSettings`, `addClub` und `readStore` aus `app/e2e/helpers/settings.js` sowie `readSession` aus `app/e2e/helpers/sessionData.js`. Die Live-Session wird über die echte UI gestartet und mit einem Schlag versehen; abgeschlossene Sessions werden über die UI beendet oder über den Fixture-Helfer in `sessionData.js` deterministisch angelegt. Die Assertions MUST beweisen, dass die Session in IndexedDB weiterhin `endedAt == null` hat und keine Statistik-Ansicht erscheint.
+The Playwright spec `app/e2e/history-resume.spec.js` SHALL check the P0 contract on the built bundle: an open session is marked `Läuft` in the hub, its click and the banner open `#/session/<id>` instead of the statistics, and the key figures still count only completed sessions but state the open one via `N abgeschlossen · M offen`. The spec sets the viewport to 390×844, uses `installVoiceMocks` and `startSession` from `app/e2e/helpers/voiceMocks.js`, `openSettings`, `addClub` and `readStore` from `app/e2e/helpers/settings.js` as well as `readSession` from `app/e2e/helpers/sessionData.js`. The live session is started via the real UI and given a shot; completed sessions are ended via the UI or created deterministically via the fixture helper in `sessionData.js`. The assertions MUST prove that the session still has `endedAt == null` in IndexedDB and that no statistics view appears.
 
-#### Scenario: Offene Zeile setzt die Session fort
+#### Scenario: Open row resumes the session
 
-- **WHEN** der Test eine Session startet, einen Schlag speichert, zur Übersicht zurückkehrt und auf die Live-Zeile tippt
-- **THEN** lautet das Fragment `#/session/<id>`, das Numpad ist sichtbar, `.stats-view` hat den Zähler 0, und `readSession` liefert `endedAt: null`
+- **WHEN** the test starts a session, stores a shot, returns to the overview and taps the live row
+- **THEN** the fragment reads `#/session/<id>`, the numpad is visible, `.stats-view` has the counter 0, and `readSession` delivers `endedAt: null`
 
-#### Scenario: Banner setzt die neueste offene Session fort
+#### Scenario: Banner resumes the newest open session
 
-- **WHEN** nur eine offene Session existiert und der Test die Übersicht öffnet
-- **THEN** ist `#history-live-banner` sichtbar, sein Text passt auf `Session läuft seit \d{2}:\d{2} · Fortsetzen`, und ein Klick öffnet dieselbe `#/session/<id>`-URL wie die Live-Zeile
+- **WHEN** only one open session exists and the test opens the overview
+- **THEN** `#history-live-banner` is visible, its text matches `Session läuft seit \d{2}:\d{2} · Fortsetzen`, and a click opens the same `#/session/<id>` URL as the live row
 
-#### Scenario: KPI zählt abgeschlossene Sessions und weist die offene aus
+#### Scenario: KPI counts completed sessions and states the open one
 
-- **WHEN** zwei Sessions beendet sind und eine dritte offen ist und der Test die Übersicht öffnet
-- **THEN** zeigen die Karten `Abgeschlossen` 2, `Schläge` 2 und `Trefferquote` 100 %, über den Karten steht `2 abgeschlossen · 1 offen`, und die offene Zeile zeigt `Läuft · 1 Schlag`
+- **WHEN** two sessions are ended and a third is open and the test opens the overview
+- **THEN** the cards show `Abgeschlossen` 2, `Schläge` 2 and `Trefferquote` 100 %, above the cards `2 abgeschlossen · 1 offen` stands, and the open row shows `Läuft · 1 Schlag`
 
-#### Scenario: Abgeschlossene Zeile öffnet weiterhin die Zusammenfassung
+#### Scenario: Completed row still opens the summary
 
-- **WHEN** der Test auf eine Zeile mit `endedAt` tippt
-- **THEN** ist `.stats-view` sichtbar und das Fragment lautet `#/statistik/<id>`
+- **WHEN** the test taps a row with `endedAt`
+- **THEN** `.stats-view` is visible and the fragment reads `#/statistik/<id>`
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `history-resume.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `history-resume.spec.js`
 
-### Requirement: E2E-Suite deckt KPI-Basis, Schwelle, Zeilenergebnis, Gruppierung und Leerzustand ab
+### Requirement: E2E suite covers KPI base, threshold, row result, grouping and empty state
 
-Die Playwright-Spec `app/e2e/history-resume.spec.js` SHALL die P1-Informationsarchitektur prüfen: die Trefferquote nennt `X von Y Schlägen` und eine einheitliche Schwelle (`± <Wert> <Einheit>`) oder `Schwellen je Session`; jede abgeschlossene Zeile trägt `X von Y in Schwelle`; die Liste gruppiert standardmäßig nach Tag und lässt sich über `Neueste` / `Schläger` umgruppieren; der Leerzustand lehrt den nächsten Schritt und führt ohne Schläger zur Schläger-Seite. Für deterministische Schwellen und Schlagzahlen nutzt die Spec den Fixture-Helfer in `app/e2e/helpers/sessionData.js`; die Live-/UI-Helfer bleiben `installVoiceMocks`, `startSession`, `openSettings`, `addClub` und `readStore`.
+The Playwright spec `app/e2e/history-resume.spec.js` SHALL check the P1 information architecture: the hit rate names `X von Y Schlägen` and a uniform threshold (`± <Wert> <Einheit>`) or `Schwellen je Session`; every completed row carries `X von Y in Schwelle`; the list groups by day by default and can be regrouped via `Neueste` / `Schläger`; the empty state teaches the next step and leads to the club page without clubs. For deterministic thresholds and shot counts the spec uses the fixture helper in `app/e2e/helpers/sessionData.js`; the live/UI helpers remain `installVoiceMocks`, `startSession`, `openSettings`, `addClub` and `readStore`.
 
-#### Scenario: Trefferquote nennt Basis und einheitliche Schwelle
+#### Scenario: Hit rate names base and uniform threshold
 
-- **WHEN** eine abgeschlossene Session mit zwei bewertbaren Schlägen, einem Treffer und der Schwelle 5 yd im Hub angezeigt wird
-- **THEN** zeigt die Karte `Trefferquote` `50 %`, die Basis `1 von 2 Schlägen` und die Schwelle `± 5 yd`
+- **WHEN** a completed session with two scorable shots, one hit and the threshold 5 yd is shown in the hub
+- **THEN** the card `Trefferquote` shows `50 %`, the base `1 von 2 Schlägen` and the threshold `± 5 yd`
 
-#### Scenario: Gemischte Schwellen werden als solche benannt
+#### Scenario: Mixed thresholds are named as such
 
-- **WHEN** zwei abgeschlossene Sessions mit unterschiedlichen Schwellen im Hub angezeigt werden
-- **THEN** zeigt die Karte `Trefferquote` `Schwellen je Session` statt eines einzelnen Schwellenwerts
+- **WHEN** two completed sessions with different thresholds are shown in the hub
+- **THEN** the card `Trefferquote` shows `Schwellen je Session` instead of a single threshold value
 
-#### Scenario: Jede abgeschlossene Zeile trägt ihr Ergebnis
+#### Scenario: Every completed row carries its result
 
-- **WHEN** eine abgeschlossene Session mit zwei bewertbaren Schlägen und einem Treffer in der Liste steht
-- **THEN** enthält ihre Zeile `1 von 2 in Schwelle`
+- **WHEN** a completed session with two scorable shots and one hit stands in the list
+- **THEN** its row contains `1 von 2 in Schwelle`
 
-#### Scenario: Neueste gruppiert nach Tag, Schläger gruppiert nach Schläger
+#### Scenario: Neueste groups by day, Schläger groups by club
 
-- **WHEN** Sessions aus heute, gestern, dieser Woche und älter mit den Schlägern `9i` und `PW` existieren und der Test die Übersicht öffnet
-- **THEN** ist `Neueste` aktiv und die Gruppen `Heute`, `Gestern`, `Diese Woche`, `Älter` erscheinen in dieser Reihenfolge; nach einem Klick auf `Schläger` erscheinen Gruppenüberschriften mit `9i` und `PW`, und die Gruppe mit der neuesten Session steht oben
+- **WHEN** sessions from today, yesterday, this week and older with the clubs `9i` and `PW` exist and the test opens the overview
+- **THEN** `Neueste` is active and the groups `Heute`, `Gestern`, `Diese Woche`, `Älter` appear in this order; after a click on `Schläger`, group headings with `9i` and `PW` appear, and the group with the newest session stands at the top
 
-#### Scenario: Leerzustand mit Schlägern erklärt den ersten Start
+#### Scenario: Empty state with clubs explains the first start
 
-- **WHEN** keine Session, aber ein Schläger existiert und der Test die Übersicht öffnet
-- **THEN** stehen `Noch keine Sessions`, der Satz `Eine Session trainiert die Ziel-Distanzen eines Schlägers. Danach siehst du hier Trefferquote und Verlauf.`, der Satz `Starte deine erste Session – die App sagt die Distanz an.` und die primäre Aktion `Neue Session` auf dem Screen
+- **WHEN** no session but one club exists and the test opens the overview
+- **THEN** `Noch keine Sessions`, the sentence `Eine Session trainiert die Ziel-Distanzen eines Schlägers. Danach siehst du hier Trefferquote und Verlauf.`, the sentence `Starte deine erste Session – die App sagt die Distanz an.` and the primary action `Neue Session` stand on the screen
 
-#### Scenario: Leerzustand ohne Schläger führt zur Schläger-Seite
+#### Scenario: Empty state without clubs leads to the club page
 
-- **WHEN** weder Session noch Schläger existieren und der Test die Übersicht öffnet
-- **THEN** steht `Lege zuerst einen Schläger an. Ohne Schläger kann keine Session starten.`, `Neue Session` fehlt, und ein Klick auf `Ersten Schläger anlegen` öffnet `#/einstellungen/schlaeger`
+- **WHEN** neither session nor club exists and the test opens the overview
+- **THEN** `Lege zuerst einen Schläger an. Ohne Schläger kann keine Session starten.` stands there, `Neue Session` is missing, and a click on `Ersten Schläger anlegen` opens `#/einstellungen/schlaeger`
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `history-resume.spec.js` und der aktualisierten `navigation-hub.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `history-resume.spec.js` and the updated `navigation-hub.spec.js`
 
-### Requirement: E2E-Suite deckt 200 % Textgröße im Hub ab
+### Requirement: E2E suite covers 200 % text size in the hub
 
-Die Playwright-Spec `app/e2e/history-resume.spec.js` SHALL den Hub bei 390×844 und Wurzel-Schriftgröße 32 px prüfen. Sie misst den Kopf mit `boundingBox()`/`getBoundingClientRect()` (Titeltext und Chevron dürfen sich nicht überlappen, der Titel bleibt vollständig sichtbar), prüft die einspaltig gestapelten Kennzahlen und rendert mindestens neun Sessions, um `document.scrollWidth === document.clientWidth` zu belegen. Die neun Sessions werden über den Fixture-Helfer in `app/e2e/helpers/sessionData.js` angelegt; die UI-Helfer aus `voiceMocks.js` und `settings.js` bleiben unverändert.
+The Playwright spec `app/e2e/history-resume.spec.js` SHALL check the hub at 390×844 and root font size 32 px. It measures the header with `boundingBox()`/`getBoundingClientRect()` (title text and chevron must not overlap, the title stays fully visible), checks the one-column stacked key figures and renders at least nine sessions to prove `document.scrollWidth === document.clientWidth`. The nine sessions are created via the fixture helper in `app/e2e/helpers/sessionData.js`; the UI helpers from `voiceMocks.js` and `settings.js` stay unchanged.
 
-#### Scenario: Titel überlappt den Chevron bei 200 % nicht
+#### Scenario: Title does not overlap the chevron at 200 %
 
-- **WHEN** der Test die Sessions-Übersicht bei 390 px und Wurzel 32 px öffnet
-- **THEN** endet der Zurück-Chevron vor dem sichtbaren Titeltext, der Titel ist vollständig sichtbar und einzeilig, und die Seite hat keinen horizontalen Überlauf
+- **WHEN** the test opens the sessions overview at 390 px and root 32 px
+- **THEN** the back chevron ends before the visible title text, the title is fully visible and on one line, and the page has no horizontal overflow
 
-#### Scenario: Kennzahlen stapeln bei 200 %
+#### Scenario: Key figures stack at 200 %
 
-- **WHEN** der Test die Kennzahlenzeile bei 390 px und Wurzel 32 px rendert
-- **THEN** stehen die drei Karten untereinander, jede Karte liegt innerhalb des 16-px-Rinnenabstands, und keine Beschriftung ist abgeschnitten
+- **WHEN** the test renders the key figure row at 390 px and root 32 px
+- **THEN** the three cards stand one below the other, each card lies within the 16-px gutter spacing, and no label is truncated
 
-#### Scenario: Neun Zeilen bleiben ohne horizontalen Überlauf
+#### Scenario: Nine rows stay without horizontal overflow
 
-- **WHEN** der Test neun Sessions bei 390 px und Wurzel 32 px rendert
-- **THEN** ist `document.scrollWidth` gleich `document.clientWidth`, und die Zeilen überlappen weder Titel noch Kennzahlen
+- **WHEN** the test renders nine sessions at 390 px and root 32 px
+- **THEN** `document.scrollWidth` equals `document.clientWidth`, and the rows overlap neither title nor key figures
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `history-resume.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `history-resume.spec.js`
