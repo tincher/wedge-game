@@ -52,7 +52,7 @@ Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) �
 - **Verlauf:** Die Sessions-Liste ist der Hub mit Kennzahlenzeile („Sessions“, „Schläge“, „Innerhalb Schwelle“ – nur abgeschlossene Sessions, jeder Schlag gegen die Schwelle seiner eigenen Session), Einstellungen als sekundäre Fußaktion und einem Zurück-Chevron zum Setup. Offene Sessions, deren letzte Aktivität mehr als 24 Stunden zurückliegt, werden beim Start und beim Öffnen des Verlaufs lokal geschlossen; ein bereits als offen synchronisiertes Session-Ende reicht der nächste Sync per Session-Upsert nach.
 - **Spracheingabe:** Deutsches Vosk-Modell läuft on-device über WebAssembly; das Modell wird einmal geladen, vom Service Worker vorgehalten und funktioniert danach offline. Audio verlässt das Gerät nicht.
 - **Einstellungen:** Index mit fünf Gruppen (Schläger, Einheit und Schwelle, Spracheingabe, Daten, Sync), je eine Unterseite mit Wert-Zusammenfassung; Einheit, Schwelle, Anzeigesprache und Spracheingabe speichern per Autosave, Sync nur explizit, Schläger mit sichtbarem Bearbeiten-Modus und Löschen samt Rückgängig.
-- **Zweisprachige Oberfläche (Deutsch/Englisch):** Alle sichtbaren Texte kommen aus mitgelieferten Sprachkatalogen, folgen beim ersten Start der Browsersprache und lassen sich in den Einstellungen umschalten – offline und ohne Neuladen. Datums-, Zahlen- und Sortierformate wechseln mit; Nutzerdaten bleiben unübersetzt.
+- **Zweisprachige Oberfläche (Deutsch/Englisch):** Alle sichtbaren Texte kommen aus mitgelieferten Sprachkatalogen, folgen beim ersten Start der Browsersprache und lassen sich in den Einstellungen umschalten – offline und ohne Neuladen. Datums-, Zahlen- und Sortierformate wechseln mit; Nutzerdaten bleiben unübersetzt. Fehler- und Diagnosemeldungen sind dagegen immer englisch, auch bei deutscher Oberfläche.
 - **Sync (optional, standardmäßig aus):** Auto-Sync beim App-Öffnen und am Session-Ende, manueller Sync, Verbindungstest, Keep-and-Mark und zwei Speichermodi mit Aufbewahrungsfrist. Die App bleibt ohne Sync vollständig lokal.
 - **CSV-Export:** Einzelne Session in der Zusammenfassung oder alle lokal gespeicherten Sessions in den Einstellungen – vollständig offline, ein einheitliches 16-Spalten-Schema. Zusätzlich kann die App den Server-Bestand exportieren.
 - **Offline-first PWA:** App-Shell und Sprachmodell werden precached; alle Trainingsfunktionen laufen nach dem ersten Laden auch im Flugmodus.
@@ -166,14 +166,15 @@ npm run test:e2e    # Playwright-E2E-Tests für kritische UI-Flows
 
 ### Sprache (i18n)
 
-Die Oberfläche ist vollständig zweisprachig (Deutsch/Englisch). Alle sichtbaren Texte – Screens, Buttons, Hinweise, Fehler, Aria-Labels und die Boot-Shell – stammen aus Katalogen, die mit dem App-Bundle ausgeliefert werden (kein Netzwerkabruf; fehlende Schlüssel fallen auf Englisch zurück):
+Die Oberfläche ist zweisprachig (Deutsch/Englisch). Alle sichtbaren Texte – Screens, Buttons, Hinweise, Statusmeldungen, Aria-Labels und die Boot-Shell – stammen aus Katalogen, die mit dem App-Bundle ausgeliefert werden (kein Netzwerkabruf; fehlende Schlüssel fallen auf Englisch zurück). Ausnahme: Fehler- und Diagnosemeldungen sind in jeder Oberflächensprache englisch.
 
 - `app/src/i18n/index.js` – i18next-Instanz (`language`, `t()`), Sprachauflösung (gespeicherte Wahl → Browsersprache → Englisch) und `changeLanguage()` (setzt auch `<html lang>`).
 - `app/src/i18n/locales/de.json`, `app/src/i18n/locales/en.json` – die Kataloge, hierarchisch nach Screen (`setup.*`, `session.*`, `config.unit.*`, …).
+- `app/src/i18n/locales/errors.json` – die **einzige englische Quelle** für Fehler und Diagnosen (`errors.*`). Sie wird beim Init in beide Sprachressourcen gemerged, sodass deutsche und englische Oberfläche denselben Text zeigen; ein Struktur-Test verbietet deutsche Fehlertexte und einen zweiten `errors`-Baum in `de.json`/`en.json`.
 - `app/src/i18n/format.js` – `formatDate`/`formatNumber` mit der aktiven Sprache; feste `de-DE`-Literale gibt es nicht mehr.
 - `app/public/boot.js` – eigene, eingebettete Kopie der Boot-Texte (klassisches Skript ohne Imports); ein Unit-Test hält sie mit den Katalogen synchron.
 
-**Neuen String hinzufügen:** Schlüssel in **beide** Kataloge eintragen (gleiche Struktur, Pluralformen als `_one`/`_other`), im Code `t('bereich.schluessel', { … })` verwenden. Der Paritäts-Test vergleicht die Schlüsselmengen rekursiv und schlägt bei einer Lücke fehl:
+**Neuen String hinzufügen:** Schlüssel in **beide** Kataloge eintragen (gleiche Struktur, Pluralformen als `_one`/`_other`), im Code `t('bereich.schluessel', { … })` verwenden. **Fehler-/Diagnosetext?** Nur in `errors.json` unter `errors.*` eintragen (englisch), nie in `de.json`/`en.json`; Buttons und Labels bleiben im lokalisierten Katalog (z. B. `common.reload`). Der Paritäts-Test vergleicht die Schlüsselmengen rekursiv und schlägt bei einer Lücke fehl:
 
 ```bash
 cd app && npx vitest run src/i18n/index.test.js
@@ -183,7 +184,7 @@ cd app && npm test
 
 **Neue Sprache:** JSON-Katalog unter `app/src/i18n/locales/` anlegen, in `app/src/i18n/index.js` als Ressource registrieren und in `SUPPORTED_LANGUAGES` aufnehmen (Sprachauswahl und `lang`-Attribut folgen automatisch). Die E2E-Suite pinnt Deutsch über `app/e2e/helpers/lang.js`; `app/e2e/i18n.spec.js` prüft Umschaltung und Formate.
 
-**Bewusst nicht übersetzt:** Der CSV-Export bleibt englisch (einheitliches Spalten-Schema), Server-Meldungen folgen der Request-Sprache (siehe [Server](#server)), und Voice-Grammatik/Sprachmodell folgen `voice-multilingual-models`. Nutzerdaten (Clubnamen, Session-Titel, Werte) werden nie übersetzt.
+**Bewusst nicht übersetzt:** Der CSV-Export bleibt englisch (einheitliches Spalten-Schema), Server-Fehlermeldungen sind immer englisch (siehe [Server](#server)), und Voice-Grammatik/Sprachmodell folgen `voice-multilingual-models`. Nutzerdaten (Clubnamen, Session-Titel, Werte) werden nie übersetzt.
 
 ### iPhone-Offline-Test
 
@@ -212,7 +213,7 @@ varlock run -- uv run --project server uvicorn server.api:create_app --factory -
 
 Der API-Server läuft unter http://localhost:8000/. Der Health-Check ist unter `/api/health` erreichbar. Host, Port und DB-Pfad lassen sich über die in `.env.schema` deklarierten Variablen (`WEDGE_HOST`, `WEDGE_PORT`, `WEDGE_DB_PATH`) überschreiben – als plain Umgebungsvariablen vor dem `varlock run`-Aufruf.
 
-**Sprache der Server-Meldungen:** Nutzersichtbare Fehlertexte der API (die `detail`-Felder von 401 und 404) liegen auf Deutsch und Englisch im Server-Katalog `server/src/server/messages.py`. Die Sprache kommt pro Request allein aus `Accept-Language`: Tags, die mit `en` beginnen, ergeben Englisch, alles andere – inklusive fehlendem Header – Deutsch (Default). Statuscode, Header und Antwortstruktur sind sprachunabhängig; die App sendet bei Sync, Verbindungstest (`/api/health`) und Server-Export die aktive UI-Sprache (Fallback: Browsersprache als Kurzcode). CSV-Inhalte und Dateinamen bleiben bewusst Englisch (einheitliches Spalten-Schema), und FastAPI-Standardmeldungen (422-Feldvalidierung) sind nicht Teil des Katalogs.
+**Sprache der Server-Meldungen:** Nutzersichtbare Fehlertexte der API (die `detail`-Felder von 401 und 404) sind immer englisch und liegen ausschließlich im Katalog `server/src/server/messages.py`. Es gibt keine Sprachverhandlung: Der Server wertet `Accept-Language` nicht aus, es gibt keinen Default und keine Übersetzung, und die App sendet den Header bei Sync, Verbindungstest (`/api/health`) und Server-Export nicht. Statuscode, Header und Antwortstruktur sind für alle Requests identisch; CSV-Inhalte und Dateinamen bleiben bewusst Englisch (einheitliches Spalten-Schema), und FastAPI-Standardmeldungen (422-Feldvalidierung) sind nicht Teil des Katalogs. Die deutsche Oberfläche zeigt damit deutsche Beschriftungen und englische Fehlertexte.
 
 Server-Tests:
 
@@ -307,7 +308,7 @@ Erwartet wird der aktuelle `git rev-parse --short HEAD` mit UTC-Build-Zeit; `pre
 
 - `.env.schema` – deklarierte Projektkonfiguration (Typen, Defaults, Sensitivität; keine Secrets)
 - `app/` – Vite-PWA mit Service-Worker und Manifest
-- `app/src/i18n/` – i18next-Instanz, Sprachkataloge (`locales/de.json`, `locales/en.json`) und Format-Helfer
+- `app/src/i18n/` – i18next-Instanz, Sprachkataloge (`locales/de.json`, `locales/en.json`), englischer Fehlerkatalog (`locales/errors.json`) und Format-Helfer
 - `server/src/server/api/` – FastAPI-App-Factory und Endpunkte
 - `server/src/server/env.py` – generiertes, typisiertes Env-Modul (aus `.env.schema`)
 - `server/src/server/training/` – Platzhalter für die ML-Trainings-Pipeline
