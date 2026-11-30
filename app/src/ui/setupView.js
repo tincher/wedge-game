@@ -111,6 +111,7 @@ function setError(errorEl, message) {
   }
 }
 
+/** Shows the first invalid field's message once a start was attempted. */
 function syncErrors({ nodes, state }, validity) {
   const show = state.attempted && !validity.valid
   setError(nodes.rangeError, show && String(validity.field).startsWith('range') ? validity.message : '')
@@ -221,6 +222,10 @@ function updateCard(ctx, patch) {
   return syncCard(ctx)
 }
 
+/**
+ * Toggles a disclosure panel and stores its open state in the model so a later
+ * full render restores it.
+ */
 function toggleDisclosure(ctx, key, button, panel, open, focusTarget) {
   const nextOpen = open ?? button.getAttribute('aria-expanded') !== 'true'
   button.setAttribute('aria-expanded', String(nextOpen))

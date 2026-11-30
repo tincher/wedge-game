@@ -85,35 +85,6 @@ function setupFromClub(club, unit, toleranceBase) {
 }
 
 /**
- * Number part of {@link formatToleranceValue} (for an input's value).
- *
- * @param {number} value
- * @returns {string}
- */
-export function formatToleranceNumber(value) {
-  const number = Number(value)
-  if (!Number.isFinite(number)) return ''
-  return new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(number)
-}
-
-/**
- * Parses one field value. Accepts the German decimal comma as a decimal
- * separator (`12,5` → 12.5) and never drops it – a comma must not turn 12,5
- * into 125.
- *
- * @param {unknown} raw
- * @returns {{ ok: true, value: number } | { ok: false, reason: 'empty'|'format' }}
- */
-export function parseNumberInput(raw) {
-  const text = String(raw ?? '').trim()
-  if (text === '') return { ok: false, reason: 'empty' }
-  if (!/^\d+([.,]\d+)?$/.test(text)) return { ok: false, reason: 'format' }
-  const value = Number(text.replace(',', '.'))
-  if (!Number.isFinite(value)) return { ok: false, reason: 'format' }
-  return { ok: true, value }
-}
-
-/**
  * Parses one range bound. The error names the input that must receive the
  * focus and carries the German inline message.
  */
@@ -151,6 +122,35 @@ function validateTolerance({ toleranceMode, toleranceRaw }) {
     return { valid: false, field: 'tolerance', message: 'Die Toleranz muss eine ganze Zahl sein.' }
   }
   return VALID_SETUP
+}
+
+/**
+ * Number part of {@link formatToleranceValue} (for an input's value).
+ *
+ * @param {number} value
+ * @returns {string}
+ */
+export function formatToleranceNumber(value) {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return ''
+  return new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(number)
+}
+
+/**
+ * Parses one field value. Accepts the German decimal comma as a decimal
+ * separator (`12,5` → 12.5) and never drops it – a comma must not turn 12,5
+ * into 125.
+ *
+ * @param {unknown} raw
+ * @returns {{ ok: true, value: number } | { ok: false, reason: 'empty'|'format' }}
+ */
+export function parseNumberInput(raw) {
+  const text = String(raw ?? '').trim()
+  if (text === '') return { ok: false, reason: 'empty' }
+  if (!/^\d+([.,]\d+)?$/.test(text)) return { ok: false, reason: 'format' }
+  const value = Number(text.replace(',', '.'))
+  if (!Number.isFinite(value)) return { ok: false, reason: 'format' }
+  return { ok: true, value }
 }
 
 /**
