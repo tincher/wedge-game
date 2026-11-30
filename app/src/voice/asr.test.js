@@ -43,7 +43,9 @@ function makeFakeRecognizer(resultText = 'dreiundsiebzig') {
       listeners.error.forEach((cb) => cb({ detail: { event: 'error', error } }))
     },
     _emitPartialResult(partial) {
-      listeners.partialresult.forEach((cb) => cb({ detail: { event: 'partial', result: { partial } } }))
+      // Real wire shape: the Vosk worker emits `event: "partialresult"` (the
+      // recognizer's DOM event name), not "partial".
+      listeners.partialresult.forEach((cb) => cb({ detail: { event: 'partialresult', result: { partial } } }))
     },
     _emitResult(text) {
       listeners.result.forEach((cb) => cb({ detail: { event: 'result', result: { text } } }))
@@ -314,7 +316,7 @@ describe('asr (vosk)', () => {
     queueMicrotask(() => streamingRecognizer._emitPartialResult('dreiund'))
 
     await vi.waitFor(() => expect(onPartial).toHaveBeenCalledTimes(1))
-    expect(onPartial.mock.calls[0][0]).toMatchObject({ event: 'partial', result: { partial: 'dreiund' } })
+    expect(onPartial.mock.calls[0][0]).toMatchObject({ event: 'partialresult', result: { partial: 'dreiund' } })
 
     // Emit a final result event.
     queueMicrotask(() => streamingRecognizer._emitResult('fünfundachtzig'))
@@ -323,6 +325,36 @@ describe('asr (vosk)', () => {
     expect(onResult.mock.calls[0][0]).toMatchObject({ event: 'result', result: { text: 'fünfundachtzig' } })
 
     expect(onError).not.toHaveBeenCalled()
+
+    recognizer.close()
+  })
+
+  it('does not forward the legacy "partial" event name', async () => {
+    const baseRecognizer = makeFakeRecognizer('dreiundsiebzig')
+    const streamingRecognizer = makeFakeRecognizer('fünfundachtzig')
+    let created = 0
+    createModelMock.mockResolvedValue({
+      KaldiRecognizer: vi.fn(() => {
+        created += 1
+        return created === 1 ? baseRecognizer : streamingRecognizer
+      }),
+    })
+    mockModelArchiveFetch()
+
+    await loadAsrModel(DEFAULT_MODEL)
+
+    const onPartial = vi.fn()
+    const recognizer = createStreamingRecognizer()
+    recognizer.on('partialresult', onPartial)
+
+    // The wrong shape that shipped before: the listener must stay silent.
+    streamingRecognizer._listeners.partialresult.forEach((cb) =>
+      cb({ detail: { event: 'partial', result: { partial: 'dreiund' } } })
+    )
+    expect(onPartial).not.toHaveBeenCalled()
+
+    streamingRecognizer._emitPartialResult('dreiundsiebzig')
+    expect(onPartial).toHaveBeenCalledTimes(1)
 
     recognizer.close()
   })
