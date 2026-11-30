@@ -1,4 +1,11 @@
-import { normalizeServerUrl } from '../sync/syncService.js'
+/**
+ * Server CSV export: loads the all-sessions export from the configured server
+ * and downloads it like the local export. No local data is involved; the server
+ * owns the content.
+ */
+
+import { authHeaders, normalizeServerUrl } from '../sync/httpClient.js'
+import { localDateStamp } from '../logic/localDate.js'
 import { downloadCsv } from './download.js'
 
 const EXPORT_TIMEOUT_MS = 15000
@@ -15,24 +22,56 @@ export class ServerExportError extends Error {
   }
 }
 
-function localDateStamp(input = new Date()) {
-  const date = input instanceof Date ? input : new Date(input)
-  const safe = Number.isNaN(date.getTime()) ? new Date() : date
-  const year = safe.getFullYear()
-  const month = String(safe.getMonth() + 1).padStart(2, '0')
-  const day = String(safe.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
 function fileNameFromResponse(response) {
   const header = response?.headers?.get?.('content-disposition') ?? ''
   const match = /filename="?([^";]+)"?/i.exec(header)
   return match ? match[1].trim() : null
 }
 
+/** Maps a non-ok export response to its error, or `null` when it is ok. */
+function statusError(response) {
+  if (response.status === 401 || response.status === 403) {
+    return new ServerExportError(
+      'Export nicht autorisiert (401) – Shared Secret prüfen.',
+      'unauthorized'
+    )
+  }
+  if (response.status === 404) {
+    return new ServerExportError('Session auf dem Server nicht gefunden (404).', 'not-found')
+  }
+  if (!response.ok) {
+    return new ServerExportError(
+      `Serverfehler (HTTP ${response.status}) – Export nicht möglich.`,
+      'server'
+    )
+  }
+  return null
+}
+
+/** `GET /api/export` with an abort timeout; network failures map to errors. */
+async function requestExport(fetchImpl, baseUrl, syncSecret) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS)
+
+  try {
+    return await fetchImpl(`${baseUrl}/api/export`, {
+      method: 'GET',
+      headers: authHeaders(syncSecret),
+      signal: controller.signal,
+    })
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw new ServerExportError('Zeitüberschreitung – Server nicht erreichbar.', 'timeout')
+    }
+    throw new ServerExportError('Server nicht erreichbar – Export nicht möglich.', 'offline')
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /**
  * Loads the all-sessions export from `GET /api/export` with the shared secret
- * as Bearer header. No local data is involved; the server owns the content.
+ * as Bearer header.
  *
  * @param {Object} [options]
  * @param {string} [options.serverUrl] configured sync URL
@@ -59,41 +98,9 @@ export async function fetchServerCsv({
     throw new ServerExportError('Offline – Server nicht erreichbar.', 'offline')
   }
 
-  const headers = syncSecret ? { Authorization: `Bearer ${syncSecret}` } : {}
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS)
-
-  let response
-  try {
-    response = await fetchImpl(`${baseUrl}/api/export`, {
-      method: 'GET',
-      headers,
-      signal: controller.signal,
-    })
-  } catch (error) {
-    if (error?.name === 'AbortError') {
-      throw new ServerExportError('Zeitüberschreitung – Server nicht erreichbar.', 'timeout')
-    }
-    throw new ServerExportError('Server nicht erreichbar – Export nicht möglich.', 'offline')
-  } finally {
-    clearTimeout(timer)
-  }
-
-  if (response.status === 401 || response.status === 403) {
-    throw new ServerExportError(
-      'Export nicht autorisiert (401) – Shared Secret prüfen.',
-      'unauthorized'
-    )
-  }
-  if (response.status === 404) {
-    throw new ServerExportError('Session auf dem Server nicht gefunden (404).', 'not-found')
-  }
-  if (!response.ok) {
-    throw new ServerExportError(
-      `Serverfehler (HTTP ${response.status}) – Export nicht möglich.`,
-      'server'
-    )
-  }
+  const response = await requestExport(fetchImpl, baseUrl, syncSecret)
+  const error = statusError(response)
+  if (error) throw error
 
   const csv = await response.text()
   const fileName =
