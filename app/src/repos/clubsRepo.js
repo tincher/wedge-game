@@ -1,24 +1,29 @@
+/**
+ * Clubs store: the user's bag. Every write marks the club `pending` so the next
+ * sync uploads it.
+ */
+
 import { getDB } from '../db/database.js'
 import { generateUUID } from '../logic/uuid.js'
+import { markRecordsSynced } from './markSynced.js'
 
-function newId() {
-  return generateUUID()
-}
-
+/** All clubs. */
 export async function getAllClubs() {
   const db = await getDB()
   return db.getAll('clubs')
 }
 
+/** The club with `id`, or `undefined`. */
 export async function getClub(id) {
   const db = await getDB()
   return db.get('clubs', id)
 }
 
+/** Creates a pending club with a fresh id. */
 export async function createClub({ name, minDistance, maxDistance, unit }) {
   const db = await getDB()
   const club = {
-    id: newId(),
+    id: generateUUID(),
     name,
     minDistance,
     maxDistance,
@@ -29,6 +34,7 @@ export async function createClub({ name, minDistance, maxDistance, unit }) {
   return club
 }
 
+/** Applies `updates` to the stored club and marks the result pending. */
 export async function updateClub(id, updates) {
   const db = await getDB()
   const existing = await db.get('clubs', id)
@@ -57,19 +63,7 @@ export async function restoreClub(club) {
   return restored
 }
 
-/**
- * Marks exactly the given clubs as synced (Keep-and-Mark after a server ACK).
- * Never deletes anything; IDs that no longer exist are ignored.
- */
+/** Marks exactly the given clubs as synced after a server ACK. */
 export async function markClubsSynced(ids) {
-  if (!ids?.length) return
-  const db = await getDB()
-  const transaction = db.transaction('clubs', 'readwrite')
-  for (const id of ids) {
-    const club = await transaction.store.get(id)
-    if (club && club.syncStatus !== 'synced') {
-      await transaction.store.put({ ...club, syncStatus: 'synced' })
-    }
-  }
-  await transaction.done
+  return markRecordsSynced('clubs', ids)
 }

@@ -1,22 +1,33 @@
+/**
+ * Sessions store: one practice session per club and range. The session carries
+ * its immutable tolerance, so old shots are never re-scored by later settings.
+ */
+
 import { getDB } from '../db/database.js'
 import { generateUUID } from '../logic/uuid.js'
 import { findStaleOpenSessions, STALE_SESSION_MAX_AGE_MS } from '../logic/staleSessions.js'
 import { getAllShots } from './shotsRepo.js'
+import { markRecordsSynced } from './markSynced.js'
 
-function newId() {
-  return generateUUID()
-}
-
+/** All sessions. */
 export async function getAllSessions() {
   const db = await getDB()
   return db.getAll('sessions')
 }
 
+/** The session with `id`, or `undefined`. */
 export async function getSession(id) {
   const db = await getDB()
   return db.get('sessions', id)
 }
 
+/**
+ * Starts a pending session with a fresh id.
+ *
+ * `toleranceMode` is 'absolute' (tolerance in toleranceUnit) or 'percent'
+ * (tolerance is a share of the target distance); toleranceUnit is always the
+ * session unit so exports and sync can fill the column uniformly.
+ */
 export async function createSession({
   clubId,
   clubName,
@@ -30,17 +41,13 @@ export async function createSession({
 }) {
   const db = await getDB()
   const session = {
-    id: newId(),
+    id: generateUUID(),
     clubId,
     clubName,
     mode,
     rangeMin,
     rangeMax,
     unit,
-    // Immutable failure threshold for this session. `toleranceMode` is
-    // 'absolute' (tolerance in toleranceUnit) or 'percent' (tolerance is a
-    // share of the target distance); toleranceUnit is always the session unit
-    // so exports/sync can fill the column uniformly.
     toleranceMode,
     tolerance,
     toleranceUnit,
@@ -52,6 +59,7 @@ export async function createSession({
   return session
 }
 
+/** Applies `updates` to the stored session and marks the result pending. */
 export async function updateSession(id, updates) {
   const db = await getDB()
   const existing = await db.get('sessions', id)
@@ -63,6 +71,7 @@ export async function updateSession(id, updates) {
   return session
 }
 
+/** Ends the session with `id` now. */
 export async function endSession(id) {
   return updateSession(id, { endedAt: new Date().toISOString() })
 }
@@ -91,19 +100,7 @@ export async function deleteSession(id) {
   await db.delete('sessions', id)
 }
 
-/**
- * Marks exactly the given sessions as synced after a server ACK. Never
- * deletes; records stay available offline for history and exports.
- */
+/** Marks exactly the given sessions as synced after a server ACK. */
 export async function markSessionsSynced(ids) {
-  if (!ids?.length) return
-  const db = await getDB()
-  const transaction = db.transaction('sessions', 'readwrite')
-  for (const id of ids) {
-    const session = await transaction.store.get(id)
-    if (session && session.syncStatus !== 'synced') {
-      await transaction.store.put({ ...session, syncStatus: 'synced' })
-    }
-  }
-  await transaction.done
+  return markRecordsSynced('sessions', ids)
 }
