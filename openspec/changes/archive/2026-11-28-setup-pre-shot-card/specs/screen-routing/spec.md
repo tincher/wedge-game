@@ -1,30 +1,30 @@
 ## MODIFIED Requirements
 
-### Requirement: Einheitliche Kopfzeile mit einzeiligem Titel
+### Requirement: Uniform header with a one-line title
 
-Jede Ansicht SHALL eine Kopfzeile mit einzeiligem Titel und einer Höhe von 57 px (±1 px) führen. Unterseiten (Sessions, Session-Zusammenfassung, Einstellungen, Einstellungs-Unterseiten) nutzen den gemeinsamen Kopf mit einem 44×44-px-Chevron links und einem zentrierten Titel. Das Setup ist die Wurzel und führt im Kopf **ausschließlich den Titel** „Neue Session“; „Sessions“ und „Einstellungen“ sind sekundäre Fußaktionen unter der primären Aktion (je ≥44 px hoch), nicht Teil des Kopfs. Der Titel MUST bei jeder Breite ab 320 px und bei 200 % Textgröße vollständig lesbar bleiben, einzeilig sein und darf nicht auf eine unlesbare Breite schrumpfen; die Kopfzeile MUST dabei ohne horizontales Scrollen auskommen. Die laufende Session führt statt eines Titels die Metazeile, die Trefferzahl und die Aktion „Beenden“.
+Every view SHALL have a header with a one-line title and a height of 57 px (±1 px). Subpages (sessions, session summary, settings, settings subpages) use the shared header with a 44×44-px chevron on the left and a centered title. The setup is the root and carries **only the title** „Neue Session“ in the header; „Sessions“ and „Einstellungen“ are secondary footer actions below the primary action (each ≥44 px high), not part of the header. The title MUST stay fully legible at every width from 320 px and at 200 % text size, be on one line and must not shrink to an illegible width; the header MUST get by without horizontal scrolling in the process. The running session carries the meta line, the hit count and the action „Beenden“ instead of a title.
 
-#### Scenario: Setup-Kopf bei 390 px
+#### Scenario: Setup header at 390 px
 
-- **WHEN** der Test das Setup bei 390×844 öffnet
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel „Neue Session“ steht einzeilig und vollständig sichtbar im Kopf, und der Kopf enthält keine Aktionsbuttons
+- **WHEN** the test opens the setup at 390×844
+- **THEN** the header is 57 px (±1 px) high, the title „Neue Session“ stands on one line and fully visible in the header, and the header contains no action buttons
 
-#### Scenario: Setup-Kopf bleibt bei 320 px einzeilig
+#### Scenario: Setup header stays on one line at 320 px
 
-- **WHEN** der Test das Setup bei 320×700 öffnet
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel „Neue Session“ ist vollständig lesbar und einzeilig, und die Seite hat keinen horizontalen Überlauf
+- **WHEN** the test opens the setup at 320×700
+- **THEN** the header is 57 px (±1 px) high, the title „Neue Session“ is fully legible and on one line, and the page has no horizontal overflow
 
-#### Scenario: Setup-Kopf bei 200 % Textgröße
+#### Scenario: Setup header at 200 % text size
 
-- **WHEN** der Test das Setup bei 390 px Breite mit 32 px Wurzel-Schriftgröße öffnet
-- **THEN** bleibt der Titel vollständig lesbar (kein 8-px-Sliver), die Kopfzeile wächst höchstens auf die Höhe ihres Inhalts, und es entsteht kein horizontaler Überlauf
+- **WHEN** the test opens the setup at 390 px width with a 32 px root font size
+- **THEN** the title stays fully legible (no 8-px sliver), the header grows at most to the height of its content, and no horizontal overflow arises
 
-#### Scenario: Navigation liegt im Fuß
+#### Scenario: Navigation is in the footer
 
-- **WHEN** der Test das Setup öffnet
-- **THEN** sind „Sessions“ (`#open-sessions`) und „Einstellungen“ (`#open-config`) unterhalb der primären Aktion sichtbar, jeweils mindestens 44 px hoch, und lösen die Navigation aus
+- **WHEN** the test opens the setup
+- **THEN** „Sessions“ (`#open-sessions`) and „Einstellungen“ (`#open-config`) are visible below the primary action, each at least 44 px high, and trigger the navigation
 
-#### Scenario: Unterseiten bleiben einzeilig
+#### Scenario: Subpages stay on one line
 
-- **WHEN** der Test Sessions, eine Zusammenfassung und die Einstellungen bei 390×844 öffnet
-- **THEN** sind alle Kopfzeilen 57 px (±1 px) hoch, ihre Titel einzeilig und die Chevron-Spalten unverändert
+- **WHEN** the test opens sessions, a summary and the settings at 390×844
+- **THEN** all headers are 57 px (±1 px) high, their titles on one line and the chevron columns unchanged

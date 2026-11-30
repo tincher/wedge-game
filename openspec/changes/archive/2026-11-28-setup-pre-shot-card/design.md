@@ -1,101 +1,101 @@
 ## Context
 
-Das Setup ist heute ein Formular (`app/src/ui/setupView.js`): Titel + zwei Kopfaktionen, Schläger-Select, Min/Max, zwei Fieldsets (Carry/Total, Toleranz), ein großer Button. Der State kommt aus `app.js` (`state.clubs`, `state.settings`), der Start läuft über `handleStartSession` (TTS → `createSession` → Route `#/session/<id>`). `sessions` und `shots` liegen bereits lokal in IndexedDB; `getAllSessions()` liefert alles, was für eine „letzte Session“ nötig ist. `units.js` stellt `convert`/`displayValue` bereit; `displayValue` rundet ganzzahlig und ist damit für die Toleranz-Anzeige zu grob.
+The setup is today a form (`app/src/ui/setupView.js`): title + two header actions, club select, min/max, two fieldsets (carry/total, tolerance), one large button. The state comes from `app.js` (`state.clubs`, `state.settings`), the start runs via `handleStartSession` (TTS → `createSession` → route `#/session/<id>`). `sessions` and `shots` already live locally in IndexedDB; `getAllSessions()` delivers everything needed for a "last session". `units.js` provides `convert`/`displayValue`; `displayValue` rounds to integers and is therefore too coarse for the tolerance display.
 
-Der Change berührt nur die Setup-Ansicht und ihre Copy. `session-tolerance` (Semantik), Sync, Export und die Session-Ansicht bleiben unangetastet.
+The change touches only the setup view and its copy. `session-tolerance` (semantics), sync, export and the session view remain untouched.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Die Range ist der Blickfang der Seite (Display-Zahl mit Einheit), die startende Session ist in einem Blick prüfbar.
-- Ein Tipp startet die zuletzt gespielte Session; jede Abweichung ist ein benannter, umkehrbarer Schritt.
-- Die Toleranz ist sichtbar, aber nicht im Weg; ihr angezeigter Wert ist der gespeicherte Wert.
-- Fehler und Startzustand sind sichtbar, fokussierbar und für Screenreader benannt.
+- The range is the eye-catcher of the page (display number with unit), the starting session is checkable at a glance.
+- One tap starts the last played session; every deviation is a named, reversible step.
+- The tolerance is visible but not in the way; its displayed value is the stored value.
+- Errors and the start state are visible, focusable and named for screen readers.
 
 **Non-Goals:**
-- Kein neues Datenfeld, keine Migration, keine Änderung an `session-tolerance`, `shot-sync`, Export oder Statistik-Berechnung.
-- Keine Änderung der Session-Ansicht, der Einstellungs-Unterseiten (außer Copy der Toleranz) oder des Verlaufs.
-- Kein Icon-System, keine Illustration, keine neue Schrift.
+- No new data field, no migration, no change to `session-tolerance`, `shot-sync`, export or the statistics calculation.
+- No change to the session view, the settings subpages (except the tolerance copy) or the history.
+- No icon system, no illustration, no new font.
 
 ## Decisions
 
-### 1. Karte statt Formular; Navigation in den Fuß
+### 1. Card instead of form; navigation in the footer
 
-Die Karte ist eine `<section class="pre-shot">` mit vier Zonen: Herkunft („Wie letzte Session“), Schläger + Range als Display-Block, Faktenzeile (Modus · Toleranz · Einheit), primäre Aktion; darunter ein Fuß mit „Sessions“ und „Einstellungen“.
+The card is a `<section class="pre-shot">` with four zones: origin („Wie letzte Session“), club + range as a display block, fact line (mode · tolerance · unit), primary action; below it a footer with „Sessions“ and „Einstellungen“.
 
-- **Warum:** DESIGN.md verlangt eine primäre Aktion am unteren Ende („The Thumb Reaches It“) und Zahlen als einzige Display-Elemente („The Number Speaks“). Beides fehlt heute auf der Wurzel. Der Kopf verliert seine zwei Aktionen, damit der Titel bei 320 px nicht mehr zu „Neue …“ schrumpft.
-- **Alternative verworfen:** Kopfaktionen behalten und nur den Titel kürzen – löst weder Daumen-Erreichbarkeit noch die 34-px-Trefferflächen.
-- **IDs bleiben:** `#open-sessions`, `#open-config`, `#start-session` (Label bleibt „Session starten“, solange kein Start läuft), damit bestehende Specs und Muskelgedächtnis nicht brechen.
+- **Why:** DESIGN.md demands a primary action at the lower end ("The Thumb Reaches It") and numbers as the only display elements ("The Number Speaks"). Both are missing at the root today. The header loses its two actions so that the title no longer shrinks to „Neue …“ at 320 px.
+- **Alternative rejected:** keep the header actions and only shorten the title – solves neither thumb reachability nor the 34-px hit areas.
+- **IDs stay:** `#open-sessions`, `#open-config`, `#start-session` (label stays „Session starten“ as long as no start is running), so that existing specs and muscle memory do not break.
 
-### 2. Startwerte aus der letzten abgeschlossenen Session
+### 2. Start values from the last completed session
 
-`app.js` lädt beim Setup-Render zusätzlich die letzte Session mit `endedAt` (sortiert nach `startedAt`, neueste zuerst) und übergibt sie als `lastSession`. Vorbelegung in dieser Reihenfolge:
+On the setup render, `app.js` additionally loads the last session with `endedAt` (sorted by `startedAt`, newest first) and passes it as `lastSession`. Preselection in this order:
 
-1. `lastSession`, wenn ihr Schläger noch existiert → Schläger, `rangeMin/rangeMax`, `mode`, `toleranceMode`, `tolerance` (in Session-Einheit) und das sichtbare Merkmal „Wie letzte Session“.
-2. sonst der in der letzten Session benutzte Schläger mit seiner gespeicherten Range und `carry`.
-3. sonst der erste konfigurierte Schläger, `carry`, Toleranz aus den Einstellungen.
+1. `lastSession`, if its club still exists → club, `rangeMin/rangeMax`, `mode`, `toleranceMode`, `tolerance` (in session unit) and the visible marker „Wie letzte Session“.
+2. otherwise the club used in the last session with its stored range and `carry`.
+3. otherwise the first configured club, `carry`, tolerance from the settings.
 
-Der Zustand der Karte lebt in `app.js` (`state.setup`: `clubId`, `rangeMin`, `rangeMax`, `mode`, `toleranceMode`, `tolerance`, `rangeAdjusted`, `toleranceOpened`), nicht im DOM – ein Re-Render (z. B. Online-Status) darf die Auswahl nicht verlieren.
+The card state lives in `app.js` (`state.setup`: `clubId`, `rangeMin`, `rangeMax`, `mode`, `toleranceMode`, `tolerance`, `rangeAdjusted`, `toleranceOpened`), not in the DOM – a re-render (e.g. online status) must not lose the selection.
 
-- **Warum:** Der Routinier trainiert denselben Schläger; die Auswahl „irgendein Schlüssel sortiert zuerst“ ist die einzige Stelle, an der die App heute Willkür zeigt.
-- **Alternative verworfen:** „Letzte Session wiederholen“ als zusätzlicher Button – zwei Startaktionen nebeneinander verletzen die Eine-Stimme-Regel und sind langsamer als eine vorbelegte Karte.
+- **Why:** The regular trains the same club; the selection "whatever key sorts first" is the only place where the app shows arbitrariness today.
+- **Alternative rejected:** "Repeat last session" as an additional button – two start actions side by side violate the one-voice rule and are slower than a preselected card.
 
-### 3. Disclosure für Range und Toleranz
+### 3. Disclosure for range and tolerance
 
-Range-Felder und Toleranz-Felder liegen in aufklappbaren Regionen, gesteuert durch Buttons mit `aria-expanded`/`aria-controls` (`#range-disclosure`, `#tolerance-disclosure`), nicht durch `<details>` (Styling- und Fokus-Kontrolle, konsistentes Verhalten in Safari). Die Faktenzeile zeigt immer die aktiven Werte. „angepasst · zurücksetzen“ erscheint, sobald Range oder Toleranz von der Vorbelegung abweichen; „zurücksetzen“ stellt die Schläger-Range bzw. die Einstellungs-Toleranz wieder her.
+Range fields and tolerance fields sit in expandable regions, controlled by buttons with `aria-expanded`/`aria-controls` (`#range-disclosure`, `#tolerance-disclosure`), not by `<details>` (styling and focus control, consistent behavior in Safari). The fact line always shows the active values. „angepasst · zurücksetzen“ appears as soon as range or tolerance differ from the preselection; „zurücksetzen“ restores the club range or the settings tolerance.
 
-- **Warum:** Die Toleranz ist der einzige Expertenwert auf der Seite; sie entscheidet über die Trefferquote und gehört nicht in den ersten Blick, aber auch nicht weg.
-- **Alternative verworfen:** Toleranz komplett in die Einstellungen verschieben – nimmt eine bestehende Produktfähigkeit (session-eigene Toleranz) aus dem Startpfad und erfordert einen Einstellungsbesuch mitten im Ablauf.
+- **Why:** The tolerance is the only expert value on the page; it decides the hit rate and belongs neither in the first glance nor out of the way.
+- **Alternative rejected:** move the tolerance entirely into the settings – removes an existing product capability (session-specific tolerance) from the start path and requires a settings visit in the middle of the flow.
 
-### 4. Toleranz-Anzeige: exakt statt geglättet
+### 4. Tolerance display: exact instead of smoothed
 
-Neue reine Funktion `formatToleranceValue(value, unit)` (in `logic/units.js` oder `setupView.js`): `Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })` auf den exakt umgerechneten Wert, Einheit angehängt. Der gespeicherte Session-Wert bleibt die exakte Umrechnung (`convert`, unverändert). Nur die Anzeige bekommt höchstens eine Nachkommastelle. Ein Moduswechsel (absolut ↔ prozentual) ruft `convert` mit dem Zielkontext auf bzw. leert den Wert, wenn keine sinnvolle Umrechnung möglich ist; die Ziffer bleibt nie unverändert stehen.
+New pure function `formatToleranceValue(value, unit)` (in `logic/units.js` or `setupView.js`): `Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })` on the exactly converted value, unit appended. The stored session value remains the exact conversion (`convert`, unchanged). Only the display gets at most one decimal place. A mode change (absolute ↔ percentage) calls `convert` with the target context or empties the value when no meaningful conversion is possible; the digit never stays unchanged.
 
-- **Warum:** Heute zeigt die Karte „5 yd“, die Session speichert 5,468 yd – ein stiller 9-%-Versatz gegen das Prinzip „ehrliche Daten“. `displayValue` (ganzzahlig) ist für Distanzen am Ziel gedacht, nicht für Toleranzen.
-- **Alternative verworfen:** Anzeige auf ganze Zahlen runden und den gespeicherten Wert mitrunden – verändert die Toleranz still und bricht `session-tolerance`.
+- **Why:** Today the card shows „5 yd“, the session stores 5,468 yd – a silent 9 % offset against the principle "honest data". `displayValue` (integer) is meant for distances at the target, not for tolerances.
+- **Alternative rejected:** round the display to whole numbers and round the stored value along with it – silently changes the tolerance and breaks `session-tolerance`.
 
-### 5. Segmentauswahl statt loser Radiopunkte
+### 5. Segment selection instead of loose radio dots
 
-Carry/Total wird eine zweizeilige Segmentgruppe: native `<input type="radio">` bleiben die Semantik (Radiogruppe, Tastatur, Screenreader), werden aber visuell durch eine 44-px-Zeile je Option ersetzt (`label` als Trefferfläche, Input visuell verborgen, Fokusring über `:focus-visible` auf der Zeile). Der ausgewählte Zustand ist eine Tonstufe (`Rope Line`-Fläche, weißer Text), **kein Grün**.
+Carry/total becomes a two-line segment group: native `<input type="radio">` remain the semantics (radio group, keyboard, screen reader), but are visually replaced by a 44-px row per option (`label` as hit area, input visually hidden, focus ring via `:focus-visible` on the row). The selected state is one tone step (`Rope Line` surface, white text), **no green**.
 
-- **Warum:** Die 19,6-px-Zeilen und der weiße Punkt des nicht gewählten Radios lesen sich falsch („weiß = gewählt“), und ein grüner Radiopunkt neben dem grünen Startbutton verletzt die Eine-Stimme-Regel.
-- **Alternative verworfen:** `<select>` für Carry/Total – versteckt die einzige Modusentscheidung hinter einem Picker und macht sie nicht auf einen Blick lesbar.
+- **Why:** The 19,6-px rows and the white dot of the unselected radio read wrong ("white = selected"), and a green radio dot next to the green start button violates the one-voice rule.
+- **Alternative rejected:** `<select>` for carry/total – hides the only mode decision behind a picker and does not make it legible at a glance.
 
-### 6. Inline-Validierung und Startzustand
+### 6. Inline validation and start state
 
-Validierung passiert beim Tippen auf die primäre Aktion und bei `input` nach dem ersten Fehler. Fehler sind `<p class="error" role="alert">` mit `id`, das Feld bekommt `aria-invalid="true"` und `aria-describedby` auf Fehler + Einheitenhinweis; der Fokus geht ins erste ungültige Feld. Die primäre Aktion ist gesperrt, solange der Kartenzustand ungültig ist, und trägt `aria-describedby` auf die Fehler-/Hinweiszeile. Gesperrt heißt `aria-disabled="true"` (nicht `disabled`): der Tipp bleibt möglich und blendet den Grund ein, statt ins Leere zu laufen; Screenreader hören den Zustand. Beim Start setzt `app.js` `state.starting = true`, die Aktion ist dann echt `disabled`, trägt `aria-busy="true"` und das Label „Startet …“; `handleStartSession` kehrt sofort zurück, wenn `state.starting`. Nach Erfolg oder Fehler wird der Zustand zurückgesetzt.
+Validation happens on tapping the primary action and on `input` after the first error. Errors are `<p class="error" role="alert">` with `id`, the field gets `aria-invalid="true"` and `aria-describedby` on error + unit hint; the focus goes to the first invalid field. The primary action is blocked as long as the card state is invalid and carries `aria-describedby` on the error/hint line. Blocked means `aria-disabled="true"` (not `disabled`): the tap remains possible and reveals the reason instead of running into nothing; screen readers hear the state. On start, `app.js` sets `state.starting = true`, the action is then really `disabled`, carries `aria-busy="true"` and the label „Startet …“; `handleStartSession` returns immediately when `state.starting`. After success or error the state is reset.
 
-- **Warum:** `window.alert` ist im installierten PWA mit Origin-Präfix, nicht stylebar, blockiert Timer und liefert Screenreadern keinen Feldbezug.
-- **Alternative verworfen:** Validierung erst im `handleStartSession` belassen und nur den Alert durch ein Banner ersetzen – der Fehler bliebe ohne Feldbezug.
+- **Why:** `window.alert` is not styleable in the installed PWA with an origin prefix, blocks timers and gives screen readers no field relation.
+- **Alternative rejected:** leave validation in `handleStartSession` and only replace the alert with a banner – the error would remain without a field relation.
 
-### 7. Erster Start ohne Schläger
+### 7. First start without a club
 
-Ohne Schläger rendert die Karte keinen deaktivierten Startbutton, sondern dieselbe primäre Aktionsfläche mit „Ersten Schläger anlegen“ (`#start-session`, gleiche ID wie im Normalfall – nur Label und Ziel unterscheiden sich), die `router.navigate({ view: 'config', configScreen: 'clubs' })` ausführt; darunter ein Satz („Ohne Schläger kann keine Session starten.“) und die Fußaktionen. Select, Range-Felder, Segmente und Toleranzzeile entfallen in diesem Zustand.
+Without clubs, the card renders no disabled start button but the same primary action surface with „Ersten Schläger anlegen“ (`#start-session`, same ID as in the normal case – only label and target differ), which runs `router.navigate({ view: 'config', configScreen: 'clubs' })`; below it a sentence („Ohne Schläger kann keine Session starten.“) and the footer actions. Select, range fields, segments and tolerance line are dropped in this state.
 
-- **Warum:** Der heutige 50-%-grüne Block ist der visuelle Schwerpunkt einer Seite, auf der nichts möglich ist, und der Ausweg ist ein 34-px-Button in der Ecke. Diese Änderung macht aus dem Leerzustand eine Handlung.
-- **Alternative verworfen:** Onboarding-Modal – unterbricht den Offline-Flow und ist für ein persönliches Werkzeug zu schwer.
+- **Why:** Today's 50 % green block is the visual focus of a page on which nothing is possible, and the way out is a 34-px button in the corner. This change turns the empty state into an action.
+- **Alternative rejected:** onboarding modal – interrupts the offline flow and is too heavy for a personal tool.
 
-### 8. Reflow und System-Korrekturen
+### 8. Reflow and system fixes
 
-- Display-Zahl: `font-size: clamp(1.75rem, 9.5vw, 3rem)`, `white-space: nowrap`, `tabular-nums`, Einheit eine Stufe kleiner in `Flag Shadow`.
-- Kopf: nur Titel, `min-height: 57px`; bei 200 % Text darf die Kopfzeile auf Inhaltshöhe wachsen (kein Clipping), der Titel bleibt vollständig.
-- Fieldsets: `display: flex` entfernt; Inhalte in `.field-row`-Divs, Legenden mit `padding-inline: 8px`, damit der Rahmen die Legende nicht durchschneidet. Der tote Selektor `.mode-set legend` wird durch `.mode-select legend` ersetzt (bzw. entfällt mit dem Umbau).
-- Fußaktionen: 44 px hoch, 12 px Abstand zur primären Aktion, `padding-bottom: calc(16px + env(safe-area-inset-bottom))`.
-- `viewport-fit=cover` im Viewport-Meta ergänzen.
+- Display number: `font-size: clamp(1.75rem, 9.5vw, 3rem)`, `white-space: nowrap`, `tabular-nums`, unit one step smaller in `Flag Shadow`.
+- Header: only the title, `min-height: 57px`; at 200 % text the header may grow to its content height (no clipping), the title stays complete.
+- Fieldsets: `display: flex` removed; contents in `.field-row` divs, legends with `padding-inline: 8px` so that the border does not cut through the legend. The dead selector `.mode-set legend` is replaced by `.mode-select legend` (or dropped with the rebuild).
+- Footer actions: 44 px high, 12 px spacing to the primary action, `padding-bottom: calc(16px + env(safe-area-inset-bottom))`.
+- Add `viewport-fit=cover` in the viewport meta.
 
 ## Risks / Trade-offs
 
-- **Die vorbelegte „letzte Session“ startet versehentlich die falsche Konfiguration** → Herkunft, Schläger, Range und Toleranz stehen als Text auf der Karte; ein Tipp startet nur, was sichtbar ist. Der Merker „Wie letzte Session“ ist die einzige Vorbelegung, die still wechseln könnte, deshalb ist sie benannt.
-- **Zwei Startaktionen (Karte ohne/mit Schläger) könnten Specs verwirren** → dieselbe ID `#start-session` wird für beide Zustände verwendet, nur Label und Ziel unterscheiden sich; das ist in der Spec als Erster-Start-Pfad festgehalten.
-- **Toleranz hinter Disclosure könnte unentdeckt bleiben** → die Faktenzeile nennt immer „Toleranz ±…“, der Button heißt „ändern“.
-- **Anzeige mit einer Nachkommastelle (5,5 yd) wirkt ungewohnt** → der Einstellungs-Hinweis nennt die gespeicherte Einheit und das Äquivalent; die Session speichert exakt diesen Wert.
-- **Bestehende E2E-Specs brechen an Kopfaktionen/Disclosure** → IDs bleiben; die Spec-Anpassungen sind Teil der Tasks, nicht ein Nachgedanke.
-- **Clamp-Schriftgröße kann bei 200 % Text kleiner wirken als die Umgebung** → die Karte bleibt lesbar und ohne Überlauf; die Zahl ist der Blickfang, nicht die größte Schrift der App.
+- **The preselected "last session" accidentally starts the wrong configuration** → origin, club, range and tolerance stand as text on the card; a tap starts only what is visible. The marker „Wie letzte Session“ is the only preselection that could switch silently, which is why it is named.
+- **Two start actions (card without/with club) could confuse specs** → the same ID `#start-session` is used for both states, only label and target differ; this is recorded in the spec as the first-start path.
+- **Tolerance behind disclosure could remain undiscovered** → the fact line always names „Toleranz ±…“, the button is called „ändern“.
+- **Display with one decimal place (5,5 yd) feels unusual** → the settings hint names the stored unit and the equivalent; the session stores exactly this value.
+- **Existing E2E specs break on header actions/disclosure** → IDs stay; the spec adjustments are part of the tasks, not an afterthought.
+- **Clamp font size can appear smaller than the surroundings at 200 % text** → the card stays legible and without overflow; the number is the eye-catcher, not the largest font in the app.
 
 ## Migration Plan
 
-Keine Datenmigration. Ausrollbar als normales App-Update; Rollback ist ein Revert der View-/CSS-Änderungen, gespeicherte Sessions bleiben unverändert. `dist`/PWA-Precache wird durch den Build neu gestempelt (`scripts/docker-build.sh`), keine Serveränderung.
+No data migration. Shippable as a normal app update; rollback is a revert of the view/CSS changes, saved sessions remain unchanged. `dist`/PWA precache is re-stamped by the build (`scripts/docker-build.sh`), no server change.
 
 ## Open Questions
 
-Keine offenen Fragen: Die Richtung (Pre-Shot-Karte, Ein-Tipp-Start, Toleranz hinter Disclosure) ist entschieden; verbleibende Detailfragen (exakte Copy) ändern weder Specs noch Aufwand.
+No open questions: the direction (pre-shot card, one-tap start, tolerance behind disclosure) is decided; remaining detail questions (exact copy) change neither specs nor effort.
