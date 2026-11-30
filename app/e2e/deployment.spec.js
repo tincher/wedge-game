@@ -128,6 +128,36 @@ test('proxyt /api/health same-origin über Caddy', async ({ request }) => {
   expect(await response.json()).toEqual({ status: 'ok' })
 })
 
+// Derselbe Abweisungsfall, zwei Sprachen: Statuscode und Header bleiben
+// gleich, nur der Meldungstext folgt Accept-Language; ohne Header gilt Deutsch
+// (Default). Funktioniert mit konfiguriertem Secret (falsches Secret) und ohne
+// konfiguriertes Secret (fail closed) – beide Fälle sind katalogisiert.
+test('liefert denselben 401-Fall in der Sprache des Accept-Language-Headers', async ({ request }) => {
+  const english = await request.post('/api/sync', {
+    data: {},
+    headers: {
+      'Accept-Language': 'en',
+      Authorization: 'Bearer definitiv-falsch',
+    },
+  })
+  const german = await request.post('/api/sync', {
+    data: {},
+    headers: { Authorization: 'Bearer definitiv-falsch' },
+  })
+
+  expect(english.status()).toBe(401)
+  expect(german.status()).toBe(401)
+  expect(english.headers()['www-authenticate']).toBe('Bearer')
+  expect(german.headers()['www-authenticate']).toBe('Bearer')
+
+  const englishDetail = (await english.json()).detail
+  const germanDetail = (await german.json()).detail
+
+  expect(englishDetail).toMatch(/^Sync (is not configured on this server|not authorized)/)
+  expect(germanDetail).toMatch(/^Sync (ist auf diesem Server nicht konfiguriert|nicht autorisiert)/)
+  expect(germanDetail).not.toBe(englishDetail)
+})
+
 // Bis es eine Daten-API gibt (server-sync-Revision), schreibt der Test über
 // `docker compose exec` in dieselbe SQLite-Datei, die WEDGE_DB_PATH im Server
 // adressiert. Die API-Variante des Delta-Szenarios folgt mit server-sync.
