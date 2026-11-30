@@ -159,7 +159,14 @@ Tests:
 cd app
 npm test            # unit tests for logic, repos and state machine
 npm run test:e2e    # Playwright E2E tests for critical UI flows
+npm run test:e2e:voice-model  # opt-in: real Vosk model with a spoken "dreiundsiebzig" fixture
 ```
+
+`test:e2e:voice-model` builds the app, then runs `app/e2e/voice-model.spec.js`
+against `vite preview`. It mocks only the device side (microphone, recorder,
+audio decoding, TTS) and therefore proves that the real recognizer starts and
+turns actual speech into a shot value. The default suite stays fast and
+hermetic and excludes this spec.
 
 ### iPhone offline test
 
