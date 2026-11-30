@@ -1,3 +1,10 @@
+"""FastAPI application factory and HTTP endpoints.
+
+The factory wires configuration, storage and the routes together. Handlers stay
+thin: validation lives in the Pydantic models, SQL in :mod:`server.db` and CSV
+serialization in :mod:`server.csv_export`.
+"""
+
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 
 from server.csv_export import build_csv, export_file_name
@@ -10,6 +17,8 @@ from .config import get_db_path
 
 
 def create_app(storage: Storage | None = None) -> FastAPI:
+    """Create the API app, optionally reusing an existing storage instance."""
+
     # Resolve the configuration eagerly so a missing varlock environment fails
     # at startup with an explicit message, not later during a request.
     db_path = get_db_path()
@@ -19,11 +28,24 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     app = FastAPI(title="Wedge Game API")
     app.state.storage = store
 
+    _register_health_route(app)
+    _register_sync_route(app, store)
+    _register_export_route(app, store)
+    return app
+
+
+def _register_health_route(app: FastAPI) -> None:
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.post("/api/sync", response_model=SyncAck, dependencies=[Depends(require_sync_secret)])
+
+def _register_sync_route(app: FastAPI, store: Storage) -> None:
+    @app.post(
+        "/api/sync",
+        response_model=SyncAck,
+        dependencies=[Depends(require_sync_secret)],
+    )
     def sync(batch: SyncBatch) -> SyncAck:
         """Store one validated batch transactionally and ACK every sent ID.
 
@@ -40,6 +62,8 @@ def create_app(storage: Storage | None = None) -> FastAPI:
         )
         return SyncAck(**ack)
 
+
+def _register_export_route(app: FastAPI, store: Storage) -> None:
     @app.get("/api/export", dependencies=[Depends(require_sync_secret)])
     def export_csv(session: str | None = Query(default=None)) -> Response:
         """Export stored shots as CSV in the shared app/server schema.
@@ -68,5 +92,3 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
-
-    return app

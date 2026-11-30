@@ -38,6 +38,7 @@
   },
   "voiceState": {
     "loading": "Loading model …",
+    "starting": "Starting voice …",
     "listening": "Listening …",
     "recognizing": "Recognizing …",
     "error": "Error",

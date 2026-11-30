@@ -9,9 +9,13 @@ import { t } from '../i18n/index.js'
  * asr.js). Keep this module free of speech runtime imports.
  */
 
+/** UI state machine of the voice input, reported via `onStatus`. */
 export const VOICE_STATES = {
   IDLE: 'idle',
   LOADING: 'loading',
+  // The stack is being prepared for a session: runtime/model load and the
+  // microphone permission prompt. Only LISTENING means the recorder runs.
+  STARTING: 'starting',
   LISTENING: 'listening',
   RECOGNIZING: 'recognizing',
   ERROR: 'error',
@@ -39,9 +43,29 @@ export const VOICE_MODELS = Object.freeze([
   }),
 ])
 
+/**
+ * Legacy model-key map: `vosk` still names the German default archive. New
+ * code uses the registry keys directly; the map keeps older settings records
+ * and re-exports working without a migration.
+ */
+export const ASR_MODELS = Object.freeze({
+  vosk: 'vosk-model-small-de-0.15',
+  'vosk-model-small-de-0.15': 'vosk-model-small-de-0.15',
+  'vosk-model-small-en-us-0.15': 'vosk-model-small-en-us-0.15',
+})
+
+/** Registry key of the default (German) model. */
+export const DEFAULT_MODEL = 'vosk-model-small-de-0.15'
+
 /** Looks up a registry entry by persisted key. */
 export function getVoiceModel(key) {
   return VOICE_MODELS.find((model) => model.key === key) ?? null
+}
+
+/** Resolves a registry key or legacy alias (`vosk`) to its registry entry. */
+export function resolveVoiceModel(key) {
+  if (!key) return null
+  return getVoiceModel(ASR_MODELS[key] ?? key)
 }
 
 /** All available models in display order. */
@@ -75,6 +99,8 @@ export function getVoiceStateLabel(state) {
   switch (state) {
     case VOICE_STATES.LOADING:
       return t('voiceState.loading')
+    case VOICE_STATES.STARTING:
+      return t('voiceState.starting')
     case VOICE_STATES.LISTENING:
       return t('voiceState.listening')
     case VOICE_STATES.RECOGNIZING:

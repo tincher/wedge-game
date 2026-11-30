@@ -2,94 +2,94 @@
 
 ## Purpose
 
-Deklariert, validiert und typisiert die Projektkonfiguration (DB-Pfad, Host/Port, künftige Secrets) über eine committete `.env.schema`, sodass Werte nie im Klartext im Repo liegen und Konfigurationsfehler beim Start scheitern – nicht zur Laufzeit.
+Declares, validates and types the project configuration (DB path, host/port, future secrets) via a committed `.env.schema`, so that values never lie in plaintext in the repo and configuration errors fail at start – not at runtime.
 
 ## ADDED Requirements
 
-### Requirement: Deklarierte Konfigurationsoberfläche
+### Requirement: Declared configuration surface
 
-Alle Projekt-Umgebungsvariablen SHALL in einer committeten `.env.schema` deklariert sein – mit Name, Typ, Default (wo sinnvoll), Sensitivitäts-Markierung und Beschreibung. Neue Variablen SHALL dort ergänzt werden, bevor Code sie liest. Die Schema-Datei MUST keine geheimen Werte enthalten und MUST für Personen, Tools und AI-Agents lesbar im Repo liegen.
+All project environment variables SHALL be declared in a committed `.env.schema` – with name, type, default (where sensible), sensitivity marker and description. New variables SHALL be added there before code reads them. The schema file MUST contain no secret values and MUST lie readable in the repo for people, tools and AI agents.
 
-#### Scenario: Neue Variable ergänzen
+#### Scenario: Add a new variable
 
-- **WHEN** eine neue konfigurierbare Größe (z. B. `WEDGE_RATE_LIMIT`) eingeführt wird
-- **THEN** ist sie mit Typ und Beschreibung in der `.env.schema` deklariert, und der Server-Code greift über das typisierte Env-Modul darauf zu (Regeneration inklusive)
+- **WHEN** a new configurable value (e.g. `WEDGE_RATE_LIMIT`) is introduced
+- **THEN** it is declared with type and description in `.env.schema`, and the server code accesses it via the typed env module (regeneration included)
 
-#### Scenario: Agent-Kontext ohne Secret-Exposition
+#### Scenario: Agent context without secret exposure
 
-- **WHEN** ein AI-Agent (OpenCode) die Konfiguration des Projekts erkundet
-- **THEN** findet er Namen, Typen, Defaults und Beschreibungen aller Variablen in der `.env.schema`, aber keinen einzigen geheimen Wert
+- **WHEN** an AI agent (OpenCode) explores the project's configuration
+- **THEN** it finds names, types, defaults and descriptions of all variables in `.env.schema`, but not a single secret value
 
-### Requirement: Validierung scheitert früh beim Start
+### Requirement: Validation fails early at start
 
-Server-, Test- und Skript-Prozesse SHALL mit aufgelöster, validierter Konfiguration gestartet werden. Ein als `@required` deklarierter Wert, der fehlt, oder ein Wert, der gegen seinen deklarierten Typ verstößt, MUST den Prozessstart mit einer klaren, benannten Fehlermeldung verhindern – nicht erst zur Laufzeit auffallen.
+Server, test and script processes SHALL be started with resolved, validated configuration. A value declared as `@required` that is missing, or a value that violates its declared type, MUST prevent the process start with a clear, named error message – not only become noticeable at runtime.
 
-#### Scenario: Fehlender Pflichtwert
+#### Scenario: Missing required value
 
-- **WHEN** ein Prozess mit einer Schema-Validierung startet, in der ein als erforderlich deklarierter Wert nicht auflösbar ist
-- **THEN** bricht der Start ab und nennt die betroffene Variable und den Grund
+- **WHEN** a process starts with schema validation in which a value declared as required cannot be resolved
+- **THEN** the start aborts and names the affected variable and the reason
 
-#### Scenario: Typverstoß
+#### Scenario: Type violation
 
-- **WHEN** ein deklarierter Zahlenwert mit einem nicht-numerischen Inhalt belegt wird
-- **THEN** bricht der Start ab und meldet die Variable mit dem erwarteten Typ
+- **WHEN** a declared numeric value is assigned non-numeric content
+- **THEN** the start aborts and reports the variable with the expected type
 
-### Requirement: Kompatible Umgebungsvariablen-Injektion
+### Requirement: Compatible environment variable injection
 
-Jede deklarierte Variable SHALL dem gestarteten Prozess auch als plain Umgebungsvariable zur Verfügung stehen, sodass bestehendes Verhalten erhalten bleibt. Insbesondere bleibt `WEDGE_DB_PATH` wirksam mit unverändertem Default `server/data/wedge.db`.
+Every declared variable SHALL also be available to the started process as a plain environment variable so that existing behavior is preserved. In particular `WEDGE_DB_PATH` remains effective with the unchanged default `server/data/wedge.db`.
 
-#### Scenario: DB-Pfad ohne Überschreibung
+#### Scenario: DB path without override
 
-- **WHEN** der Server ohne Überschreibung von `WEDGE_DB_PATH` startet
-- **THEN** nutzt er wie bisher `server/data/wedge.db`
+- **WHEN** the server starts without overriding `WEDGE_DB_PATH`
+- **THEN** it uses `server/data/wedge.db` as before
 
-#### Scenario: DB-Pfad überschreibt weiter
+#### Scenario: DB path still overrides
 
-- **WHEN** der Server mit überschriebenem `WEDGE_DB_PATH` startet
-- **THEN** nutzt er den überschriebenen Pfad
+- **WHEN** the server starts with an overridden `WEDGE_DB_PATH`
+- **THEN** it uses the overridden path
 
-### Requirement: Keine Klartext-Secrets im Repo
+### Requirement: No plaintext secrets in the repo
 
-Werte lokaler Overrides SHALL verschlüsselt in der gitignored `.env.local` gespeichert werden; Klartext-Secret-Dateien MUST nicht existieren. Ein Commit, der einen aufgelösten Secret-Wert enthält, MUST durch einen Pre-Commit-Scan blockiert werden.
+Values of local overrides SHALL be stored encrypted in the gitignored `.env.local`; plaintext secret files MUST not exist. A commit that contains a resolved secret value MUST be blocked by a pre-commit scan.
 
-#### Scenario: Secret-Wert im Commit blockieren
+#### Scenario: Block secret value in commit
 
-- **WHEN** ein Commit einen im Schema als sensitiv deklarierten Wert im Klartext enthält
-- **THEN** verhindert der Pre-Commit-Hook den Commit mit Hinweis auf den Fund
+- **WHEN** a commit contains a value declared as sensitive in the schema in plaintext
+- **THEN** the pre-commit hook prevents the commit with a reference to the finding
 
-### Requirement: Redaktion sensibler Werte in Ausgaben
+### Requirement: Redaction of sensitive values in output
 
-Als sensitiv deklarierte Werte MUST aus der Standardausgabe (Logs, Konsole) der unter aufgelöster Konfiguration laufenden Prozesse redigiert werden, damit Transkripte und Terminal-Mitschnitte (z. B. OpenChamber-Browser-/Handy-Ansicht) keine Secrets enthalten.
+Values declared as sensitive MUST be redacted from the standard output (logs, console) of processes running under resolved configuration, so that transcripts and terminal recordings (e.g. OpenChamber browser/phone view) contain no secrets.
 
-#### Scenario: Kein Secret im Server-Log
+#### Scenario: No secret in the server log
 
-- **WHEN** ein unter aufgelöster Konfiguration laufender Prozess einen als sensitiv deklarierten Wert in seine Standardausgabe schreibt
-- **THEN** erscheint der Wert dort redigiert, nicht im Klartext
+- **WHEN** a process running under resolved configuration writes a value declared as sensitive to its standard output
+- **THEN** the value appears there redacted, not in plaintext
 
-### Requirement: Sync-Secret als sensitive Deklaration
+### Requirement: Sync secret as sensitive declaration
 
-Das Shared Secret des Sync-Endpunkts SHALL als `WEDGE_SYNC_SECRET` mit `@sensitive` in der `.env.schema` deklariert sein, und der Server SHALL es über das typisierte Env-Modul lesen. Der Wert MUST niemals im Klartext im Repo liegen; Dev- und Prod-Umgebung SHALL unterschiedliche Werte nutzen.
+The shared secret of the sync endpoint SHALL be declared as `WEDGE_SYNC_SECRET` with `@sensitive` in `.env.schema`, and the server SHALL read it via the typed env module. The value MUST never lie in plaintext in the repo; dev and prod environment SHALL use different values.
 
-#### Scenario: Secret deklariert ohne Klartext
+#### Scenario: Secret declared without plaintext
 
-- **WHEN** ein Agent oder Mensch die `.env.schema` liest
-- **THEN** findet er `WEDGE_SYNC_SECRET` mit Typ, Sensitivitäts-Markierung und Beschreibung, aber keinen geheimen Wert
+- **WHEN** an agent or human reads `.env.schema`
+- **THEN** it finds `WEDGE_SYNC_SECRET` with type, sensitivity marker and description, but no secret value
 
-#### Scenario: Server liest das Secret typisiert
+#### Scenario: Server reads the secret typed
 
-- **WHEN** der Server mit aufgelöster Konfiguration startet
-- **THEN** steht `WEDGE_SYNC_SECRET` über das typisierte Env-Modul zur Verfügung und wird zur Bearer-Prüfung des Sync-Endpunkts genutzt
+- **WHEN** the server starts with resolved configuration
+- **THEN** `WEDGE_SYNC_SECRET` is available via the typed env module and is used for the bearer check of the sync endpoint
 
-### Requirement: Container-Betrieb ohne varlock möglich
+### Requirement: Container operation possible without varlock
 
-Containerisierte Prozesse SHALL allein mit plain Umgebungsvariablen starten können (Self-Hoster-Default); varlock ist dort optional. Der optionale varlock-Modus (Entrypoint `varlock run --`) SHALL dieselben Variablen injizieren, sodass der App-Code in beiden Modi identisch bleibt, und SHALL Validierung sowie Redaktion sensibler Werte bieten.
+Containerized processes SHALL be able to start with plain environment variables alone (self-hoster default); varlock is optional there. The optional varlock mode (entrypoint `varlock run --`) SHALL inject the same variables so that the app code remains identical in both modes, and SHALL offer validation as well as redaction of sensitive values.
 
-#### Scenario: Self-Hoster ohne varlock
+#### Scenario: Self-hoster without varlock
 
-- **WHEN** ein Container nur mit gesetzten plain Umgebungsvariablen startet
-- **THEN** läuft der Prozess ohne varlock-Installation mit denselben Werten
+- **WHEN** a container starts only with set plain environment variables
+- **THEN** the process runs with the same values without a varlock installation
 
-#### Scenario: Optionaler varlock-Modus im Container
+#### Scenario: Optional varlock mode in the container
 
-- **WHEN** der Container über `varlock run --` gestartet wird
-- **THEN** wird die Konfiguration beim Start gegen die Schema validiert und sensitive Werte erscheinen redigiert in den Logs
+- **WHEN** the container is started via `varlock run --`
+- **THEN** the configuration is validated against the schema at start and sensitive values appear redacted in the logs

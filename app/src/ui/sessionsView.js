@@ -1,26 +1,58 @@
+/**
+ * The session history hub: live banner, KPI row, grouped session list and the
+ * footer actions.
+ *
+ * Running sessions are derived from `endedAt == null` – there is no stored
+ * status. The hub routes them itself: an open row resumes `#/session/<id>`, a
+ * completed row opens its review. The KPI values come from
+ * `computeHistoryStats` over the completed sessions only; the rows carry their
+ * own result.
+ *
+ * All copy and formats follow the active UI language; user data (club names,
+ * recorded values) stays as entered.
+ */
+
+import { t } from '../i18n/index.js'
+import { formatDate } from '../i18n/format.js'
 import { renderViewHeader } from './viewHeader.js'
 import { escapeHtml } from './escapeHtml.js'
 import { pluralShots } from '../logic/historyStats.js'
-import { formatDate } from '../i18n/format.js'
-import { t } from '../i18n/index.js'
 
-export function formatSessionDate(isoString) {
-  if (!isoString) return t('sessions.unknownDate')
-  const formatted = formatDate(isoString)
-  return formatted || t('sessions.unknownDate')
+const DAY_GROUPS = [
+  { key: 'today', titleKey: 'sessions.groups.today' },
+  { key: 'yesterday', titleKey: 'sessions.groups.yesterday' },
+  { key: 'week', titleKey: 'sessions.groups.week' },
+  { key: 'older', titleKey: 'sessions.groups.older' },
+]
+
+/** Club name shown for a session without one (localized, not user data). */
+function unknownClub() {
+  return t('common.unknownClub')
 }
 
-/** Local `HH:MM`, two digits each (the live banner names the start time). */
+/**
+ * Local date and time of a session start, or a placeholder for missing input.
+ *
+ * @param {string|null} isoString
+ * @returns {string}
+ */
+export function formatSessionDate(isoString) {
+  if (!isoString) return t('sessions.unknownDate')
+  return formatDate(isoString) || t('sessions.unknownDate')
+}
+
+/**
+ * Local `HH:MM`, two digits each (the live banner names the start time).
+ *
+ * @param {string|null} isoString
+ * @returns {string}
+ */
 export function formatClock(isoString) {
   if (!isoString) return ''
   const date = new Date(isoString)
   if (Number.isNaN(date.getTime())) return ''
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
-
-const DAY_GROUPS = ['today', 'yesterday', 'week', 'older']
-
-const UNKNOWN_CLUB = 'unknown-club'
 
 /** Local calendar days between `startedAt` and `now`; future dates are today. */
 function daysAgo(startedAt, now) {
@@ -41,12 +73,7 @@ function dayGroupKey(startedAt, now) {
 }
 
 function clubGroupKey(session) {
-  return session.clubName ? String(session.clubName) : UNKNOWN_CLUB
-}
-
-/** The visible title of a day group, resolved in the active language. */
-function dayGroupTitle(key) {
-  return t(`sessions.groups.${key}`)
+  return session.clubName ? String(session.clubName) : unknownClub()
 }
 
 /** Newest first; the app already sorts, this keeps the view self-contained. */
@@ -61,6 +88,11 @@ function newestFirst(sessions) {
  * (Heute/Gestern/Diese Woche/Älter), `Schläger` by club name; both keep the
  * newest session first inside a group and order the groups by their newest
  * session. This is a pure view derivation – nothing is persisted.
+ *
+ * @param {object[]} sessions
+ * @param {'recent'|'club'} [grouping]
+ * @param {number|Date} [now]
+ * @returns {{ key: string, title: string, sessions: object[] }[]}
  */
 export function groupSessions(sessions, grouping = 'recent', now = Date.now()) {
   const sorted = newestFirst(sessions)
@@ -72,16 +104,12 @@ export function groupSessions(sessions, grouping = 'recent', now = Date.now()) {
       if (!groups.has(key)) groups.set(key, [])
       groups.get(key).push(session)
     }
-    return Array.from(groups, ([key, rows]) => ({
-      key,
-      title: key === UNKNOWN_CLUB ? t('common.unknownClub') : key,
-      sessions: rows,
-    }))
+    return Array.from(groups, ([title, rows]) => ({ key: title, title, sessions: rows }))
   }
 
-  return DAY_GROUPS.map((key) => ({
+  return DAY_GROUPS.map(({ key, titleKey }) => ({
     key,
-    title: dayGroupTitle(key),
+    title: t(titleKey),
     sessions: sorted.filter((session) => dayGroupKey(session.startedAt, now) === key),
   })).filter((group) => group.sessions.length > 0)
 }
@@ -89,21 +117,18 @@ export function groupSessions(sessions, grouping = 'recent', now = Date.now()) {
 function sessionRow(session) {
   const unit = session.unit ?? 'yd'
   const isLive = !session.endedAt
-  const unknownClub = t('common.unknownClub')
-  const clubName = session.clubName ?? unknownClub
   const resultLabel = isLive
     ? t('sessions.live', { shots: pluralShots(session.shotCount ?? 0) })
     : (session.result?.label ?? t('sessions.noShots'))
   const resultClass = isLive ? 'session-item-result session-item-live' : 'session-item-result'
-  const mode = session.mode === 'carry' ? t('common.mode.carry') : t('common.mode.total')
 
   return `
     <li>
       <button type="button" class="session-item${isLive ? ' session-item-is-live' : ''}" data-session-id="${escapeHtml(session.id)}">
         <span class="session-item-main">
-          <span class="session-item-title">${escapeHtml(clubName)}</span>
+          <span class="session-item-title">${escapeHtml(session.clubName ?? unknownClub())}</span>
           <span class="session-item-meta">
-            ${formatSessionDate(session.startedAt)} · ${mode} · ${session.rangeMin}–${session.rangeMax} ${unit}
+            ${formatSessionDate(session.startedAt)} · ${session.mode === 'carry' ? t('common.mode.carry') : t('common.mode.total')} · ${session.rangeMin}–${session.rangeMax} ${unit}
           </span>
         </span>
         <span class="${resultClass}">${escapeHtml(resultLabel)}</span>
@@ -125,14 +150,165 @@ function groupsHtml(groups) {
     .join('')
 }
 
+function renderLiveBanner(newestOpen) {
+  if (!newestOpen) return ''
+  return `
+    <button type="button" class="history-live-banner" id="history-live-banner">
+      ${t('sessions.liveBanner', { time: formatClock(newestOpen.startedAt) })}
+    </button>
+  `
+}
+
+/** Basis and threshold lines of the hit-rate card. */
+function renderHitrateBasis(stats) {
+  if (stats.scorableShotCount === 0) {
+    return `<div class="stat-basis">${t('sessions.noScorableShots')}</div>`
+  }
+  const threshold =
+    stats.hasUniformTolerance && stats.toleranceLabel
+      ? escapeHtml(stats.toleranceLabel)
+      : t('sessions.mixedThresholds')
+  return `<div class="stat-basis">${t('sessions.basis', {
+    count: stats.scorableShotCount,
+    within: stats.withinCount,
+    scorable: stats.scorableShotCount,
+  })}</div>
+             <div class="stat-threshold">${threshold}</div>`
+}
+
+function renderHistoryStats(stats) {
+  if (!stats) return ''
+  const scope =
+    stats.openSessionCount > 0
+      ? `<p class="history-scope">${t('sessions.scope', {
+          done: stats.sessionCount,
+          open: stats.openSessionCount,
+        })}</p>`
+      : ''
+  return `
+    <div class="stats-cards-wrap history-stats-wrap">
+      ${scope}
+      <div class="stats-cards history-stats">
+        <div class="stat-card">
+          <div class="stat-label">${t('sessions.completed')}</div>
+          <div class="stat-value">${stats.sessionCount}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">${t('sessions.shots')}</div>
+          <div class="stat-value">${stats.shotCount}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">${t('sessions.hitrate')}</div>
+          <div class="stat-value">${stats.withinThresholdPercent === null ? '–' : `${stats.withinThresholdPercent} %`}</div>
+          ${renderHitrateBasis(stats)}
+        </div>
+      </div>
+      ${stats.unscoredShotCount > 0
+        ? `<p class="hint history-note">${t('sessions.legacyNote')}</p>`
+        : ''}
+    </div>
+  `
+}
+
+function renderEmptyState(hasClubs) {
+  if (!hasClubs) {
+    return `
+      <div class="empty-session history-empty">
+        <p>${t('sessions.noClubs')}</p>
+      </div>
+    `
+  }
+  return `
+    <div class="empty-session history-empty">
+      <h2 class="history-empty-title">${t('sessions.emptyTitle')}</h2>
+      <p>${t('sessions.emptyText')}</p>
+      <p>${t('sessions.emptyStart')}</p>
+    </div>
+  `
+}
+
+function renderGroupingControls() {
+  return `
+    <div class="history-grouping" role="group" aria-label="${t('sessions.groupingAria')}">
+      <button type="button" class="history-group-btn" data-grouping="recent" aria-pressed="true">${t('sessions.recent')}</button>
+      <button type="button" class="history-group-btn" data-grouping="club" aria-pressed="false">${t('sessions.byClub')}</button>
+    </div>
+    <div class="session-groups" id="history-list"></div>
+  `
+}
+
+function renderFooterActions(hasClubs) {
+  return `
+    <div class="stats-actions">
+      ${hasClubs
+        ? `<button type="button" class="btn btn-primary btn-large" id="new-session">${t('sessions.newSession')}</button>`
+        : `<button type="button" class="btn btn-primary btn-large" id="create-first-club">${t('sessions.createFirstClub')}</button>`
+      }
+      <button type="button" class="btn btn-secondary" id="open-config">${t('sessions.settings')}</button>
+    </div>
+  `
+}
+
+function renderSessionsMarkup({ newestOpen, stats, sessions, hasClubs }) {
+  const hasSessions = sessions.length > 0
+  return `
+    ${renderViewHeader({ title: t('sessions.title'), backId: 'back-to-setup' })}
+    ${renderLiveBanner(newestOpen)}
+    ${renderHistoryStats(stats)}
+    ${hasSessions ? renderGroupingControls() : renderEmptyState(hasClubs)}
+    ${renderFooterActions(hasClubs)}
+  `
+}
+
+/** Grouping switch and row routing of the re-rendered history list. */
+function wireHistoryList(el, { sessions, now, onOpenSession, onResumeSession }) {
+  const listEl = el.querySelector('#history-list')
+  if (!listEl) return
+
+  let grouping = 'recent'
+  const groupButtons = Array.from(el.querySelectorAll('.history-group-btn'))
+
+  const renderList = () => {
+    listEl.innerHTML = groupsHtml(groupSessions(sessions, grouping, now))
+    for (const button of groupButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.grouping === grouping))
+    }
+  }
+
+  for (const button of groupButtons) {
+    button.addEventListener('click', () => {
+      grouping = button.dataset.grouping
+      renderList()
+    })
+  }
+
+  // Delegated: the list body is re-rendered when the grouping changes.
+  listEl.addEventListener('click', (event) => {
+    const button = event.target.closest('.session-item')
+    if (!button) return
+    const session = sessions.find((candidate) => candidate.id === button.dataset.sessionId)
+    if (!session) return
+    if (session.endedAt) onOpenSession(session)
+    else onResumeSession(session)
+  })
+
+  renderList()
+}
+
 /**
- * The history hub: live banner, KPI row, grouped session list and the two
- * footer actions.
- *
- * Running sessions are derived from `endedAt == null` – no stored status. The
- * hub routes them itself: an open row resumes `#/session/<id>`, a completed row
- * opens its review. The KPI values come from `computeHistoryStats` over the
- * completed sessions only; the rows carry their own result.
+ * @param {Object} options
+ * @param {object[]} options.sessions
+ * @param {object|null} options.settings
+ * @param {object} [options.historyStats] - Completed-session KPIs from `computeHistoryStats`.
+ * @param {boolean} [options.hasClubs]
+ * @param {number|Date} [options.now] - Reference for the day groups.
+ * @param {(session: object) => void} options.onOpenSession
+ * @param {(session: object) => void} options.onResumeSession
+ * @param {() => void} options.onNewSession
+ * @param {() => void} options.onCreateClub
+ * @param {() => void} options.onOpenConfig
+ * @param {() => void} options.onBack
+ * @returns {HTMLElement}
  */
 export function renderSessionsView({
   sessions,
@@ -150,100 +326,10 @@ export function renderSessionsView({
   const el = document.createElement('section')
   el.className = 'view sessions-view'
 
-  const unit = settings?.unit ?? 'yd'
   const stats = historyStats?.sessionCount > 0 ? historyStats : null
   const newestOpen = newestFirst(sessions).find((session) => !session.endedAt) ?? null
 
-  const liveBanner = newestOpen
-    ? `
-      <button type="button" class="history-live-banner" id="history-live-banner">
-        ${t('sessions.liveBanner', { time: formatClock(newestOpen.startedAt) })}
-      </button>
-    `
-    : ''
-
-  const scope =
-    stats && stats.openSessionCount > 0
-      ? `<p class="history-scope">${t('sessions.scope', {
-          done: stats.sessionCount,
-          open: stats.openSessionCount,
-        })}</p>`
-      : ''
-
-  const historyStatsHtml = stats
-    ? `
-      <div class="stats-cards-wrap history-stats-wrap">
-        ${scope}
-        <div class="stats-cards history-stats">
-          <div class="stat-card">
-            <div class="stat-label">${t('sessions.completed')}</div>
-            <div class="stat-value">${stats.sessionCount}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">${t('sessions.shots')}</div>
-            <div class="stat-value">${stats.shotCount}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">${t('sessions.hitrate')}</div>
-            <div class="stat-value">${stats.withinThresholdPercent === null ? '–' : `${stats.withinThresholdPercent} %`}</div>
-            ${stats.scorableShotCount > 0
-              ? `<div class="stat-basis">${t('sessions.basis', {
-                  within: stats.withinCount,
-                  scorable: stats.scorableShotCount,
-                  count: stats.scorableShotCount,
-                })}</div>
-                 <div class="stat-threshold">${stats.hasUniformTolerance && stats.toleranceLabel ? escapeHtml(stats.toleranceLabel) : t('sessions.mixedThresholds')}</div>`
-              : `<div class="stat-basis">${t('sessions.noScorableShots')}</div>`}
-          </div>
-        </div>
-        ${stats.unscoredShotCount > 0
-          ? `<p class="hint history-note">${t('sessions.legacyNote')}</p>`
-          : ''}
-      </div>
-    `
-    : ''
-
-  const emptyHtml = hasClubs
-    ? `
-      <div class="empty-session history-empty">
-        <h2 class="history-empty-title">${t('sessions.emptyTitle')}</h2>
-        <p>${t('sessions.emptyText')}</p>
-        <p>${t('sessions.emptyStart')}</p>
-      </div>
-    `
-    : `
-      <div class="empty-session history-empty">
-        <p>${t('sessions.noClubs')}</p>
-      </div>
-    `
-
-  const hasSessions = sessions.length > 0
-
-  el.innerHTML = `
-    ${renderViewHeader({ title: t('sessions.title'), backId: 'back-to-setup' })}
-
-    ${liveBanner}
-    ${historyStatsHtml}
-
-    ${hasSessions
-      ? `
-        <div class="history-grouping" role="group" aria-label="${t('sessions.groupingAria')}">
-          <button type="button" class="history-group-btn" data-grouping="recent" aria-pressed="true">${t('sessions.recent')}</button>
-          <button type="button" class="history-group-btn" data-grouping="club" aria-pressed="false">${t('sessions.byClub')}</button>
-        </div>
-        <div class="session-groups" id="history-list"></div>
-      `
-      : emptyHtml
-    }
-
-    <div class="stats-actions">
-      ${hasClubs
-        ? `<button type="button" class="btn btn-primary btn-large" id="new-session">${t('sessions.newSession')}</button>`
-        : `<button type="button" class="btn btn-primary btn-large" id="create-first-club">${t('sessions.createFirstClub')}</button>`
-      }
-      <button type="button" class="btn btn-secondary" id="open-config">${t('sessions.settings')}</button>
-    </div>
-  `
+  el.innerHTML = renderSessionsMarkup({ newestOpen, stats, sessions, hasClubs })
 
   el.querySelector('#back-to-setup')?.addEventListener('click', onBack)
   el.querySelector('#new-session')?.addEventListener('click', onNewSession)
@@ -253,37 +339,6 @@ export function renderSessionsView({
     if (newestOpen) onResumeSession(newestOpen)
   })
 
-  const listEl = el.querySelector('#history-list')
-  if (listEl) {
-    let grouping = 'recent'
-    const groupButtons = Array.from(el.querySelectorAll('.history-group-btn'))
-
-    const renderList = () => {
-      listEl.innerHTML = groupsHtml(groupSessions(sessions, grouping, now))
-      for (const button of groupButtons) {
-        button.setAttribute('aria-pressed', String(button.dataset.grouping === grouping))
-      }
-    }
-
-    for (const button of groupButtons) {
-      button.addEventListener('click', () => {
-        grouping = button.dataset.grouping
-        renderList()
-      })
-    }
-
-    // Delegated: the list body is re-rendered when the grouping changes.
-    listEl.addEventListener('click', (event) => {
-      const button = event.target.closest('.session-item')
-      if (!button) return
-      const session = sessions.find((candidate) => candidate.id === button.dataset.sessionId)
-      if (!session) return
-      if (session.endedAt) onOpenSession(session)
-      else onResumeSession(session)
-    })
-
-    renderList()
-  }
-
+  wireHistoryList(el, { sessions, now, onOpenSession, onResumeSession })
   return el
 }

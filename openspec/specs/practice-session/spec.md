@@ -2,401 +2,401 @@
 
 ## Purpose
 
-Führt den Nutzer durch eine Übungseinheit: Schläger, Range und Modus wählen, Ziel-Distanz per Sprachansage erhalten, das tatsächliche Ergebnis erfassen, bei Bedarf korrigieren und die Session beenden – vollständig offline.
+Guides the user through a practice unit: choose club, range and mode, receive the target distance via voice announcement, capture the actual result, correct it if needed and end the session – fully offline.
 
 ## Requirements
 
-### Requirement: Session-Setup
+### Requirement: Session setup
 
-Beim Öffnen der App SHALL der Nutzer eine Pre-Shot-Karte sehen, die die startende Session in einem Blick zusammenfasst: Schläger, aktive Range in der Anzeige-Einheit als Display-Zahl, Modus Carry oder Total und die Toleranz. Die Karte SHALL genau eine primäre Aktion am unteren Ende der Spalte führen, die die Session startet; sie MUST ohne Scrollen erreichbar sein, solange die Karte vollständig sichtbar ist, und SHALL `env(safe-area-inset-bottom)` berücksichtigen.
+On opening the app, the user SHALL see a pre-shot card that summarizes the starting session at a glance: club, active range in the display unit as a display number, mode carry or total and the tolerance. The card SHALL carry exactly one primary action at the bottom end of the column that starts the session; it MUST be reachable without scrolling as long as the card is fully visible, and SHALL respect `env(safe-area-inset-bottom)`.
 
-Die Karte SHALL mit den Werten der zuletzt abgeschlossenen Session vorbelegt sein (Schläger, Range, Modus, Toleranz) und diese Herkunft sichtbar ausweisen (z. B. „Wie letzte Session“). Existiert keine abgeschlossene Session, SHALL der zuletzt benutzte Schläger vorbelegt werden, ersatzweise der erste konfigurierte Schläger, jeweils mit seiner gespeicherten Range und dem Modus Carry. Ein Tipp auf die primäre Aktion SHALL die angezeigte Session starten, ohne weiteren Bestätigungsschritt.
+The card SHALL be prefilled with the values of the last completed session (club, range, mode, tolerance) and visibly state this origin (e.g. „Wie letzte Session“). If no completed session exists, the last used club SHALL be prefilled, alternatively the first configured club, each with its stored range and the mode carry. A tap on the primary action SHALL start the displayed session, without a further confirmation step.
 
-Schläger, Range, Modus und Toleranz SHALL über benannte Änderungswege erreichbar sein („Schläger ändern“, „Range anpassen“, Segmentauswahl, „Toleranz ändern“). Die Range-Felder SHALL erst nach dem Öffnen von „Range anpassen“ sichtbar sein und mit der Range des gewählten Schlägers vorbelegt werden; eine geänderte Range SHALL als „angepasst“ markiert, mit „zurücksetzen“ auf die gespeicherte Schläger-Range rückführbar und ausdrücklich als nur für diese Session gültig gekennzeichnet sein. Die Toleranz SHALL als read-only Zeile mit Wert und Einheit erscheinen; ihre Felder (Modus und Wert) werden erst über „ändern“ eingeblendet.
+Club, range, mode and tolerance SHALL be reachable via named change paths („Schläger ändern“, „Range anpassen“, segment selection, „Toleranz ändern“). The range fields SHALL be visible only after opening „Range anpassen“ and be prefilled with the range of the selected club; a changed range SHALL be marked as „angepasst“, be returnable to the stored club range with „zurücksetzen“ and be explicitly labeled as valid only for this session. The tolerance SHALL appear as a read-only row with value and unit; its fields (mode and value) are shown only via „ändern“.
 
-Die Toleranz wird aus den Einstellungen vorbefüllt; ein absoluter Wert wird für die Session exakt in die Anzeige-Einheit übernommen (bei einer gespeicherten Session mit abweichender Einheit umgerechnet) und mit höchstens einer Nachkommastelle angezeigt, sodass die angezeigte Zahl dem gespeicherten Session-Wert entspricht. Ein Wechsel des Toleranz-Modus SHALL den Wert ausdrücklich umrechnen oder das Feld leeren; er MUST die Ziffer nicht stillschweigend mit neuer Bedeutung versehen. Die Session SHALL Toleranz-Modus, -Wert und -Einheit dauerhaft bei sich speichern; nach dem Start sind sie unveränderlich. Eine nachträgliche Anpassung der Toleranz in der Session-Zusammenfassung ist nicht vorgesehen.
+The tolerance is prefilled from the settings; an absolute value is taken over for the session exactly into the display unit (converted for a stored session with a deviating unit) and shown with at most one decimal place, so that the displayed number corresponds to the stored session value. A change of the tolerance mode SHALL explicitly convert the value or clear the field; it MUST not silently give the digit a new meaning. The session SHALL store tolerance mode, value and unit permanently with itself; after start they are immutable. A subsequent adjustment of the tolerance in the session summary is not intended.
 
-Beim Start SHALL die primäre Aktion in einen sichtbaren Startzustand wechseln (deaktiviert, `aria-busy`, Beschriftung „Startet …“), bis die Session angelegt und die erste Ziel-Distanz angesagt ist. Ein zweiter Tipp währenddessen MUST keine zweite Session anlegen.
+On start, the primary action SHALL switch into a visible start state (disabled, `aria-busy`, label „Startet …“) until the session is created and the first target distance has been announced. A second tap during this MUST not create a second session.
 
-#### Scenario: Session mit Standardwerten starten
+#### Scenario: Start a session with default values
 
-- **WHEN** der Nutzer das Setup öffnet und ohne Änderungen die primäre Aktion tippt
-- **THEN** startet die Session mit der vorbelegten Range, dem Modus Carry und der in den Einstellungen konfigurierten Toleranz
+- **WHEN** the user opens the setup and taps the primary action without changes
+- **THEN** the session starts with the prefilled range, the mode carry and the tolerance configured in the settings
 
-#### Scenario: Ein-Tipp-Start mit den Werten der letzten Session
+#### Scenario: One-tap start with the values of the last session
 
-- **WHEN** eine abgeschlossene Session mit Schläger „Eisen 7“, Range 130–145 yd, Modus Carry und Toleranz 5 yd existiert und der Nutzer das Setup öffnet
-- **THEN** zeigt die Karte „Eisen 7“, „130–145 yd“, „Carry“, „Toleranz ±5 yd“ und „Wie letzte Session“, und ein Tipp auf „Session starten“ startet genau diese Session
+- **WHEN** a completed session with club „Eisen 7“, range 130–145 yd, mode carry and tolerance 5 yd exists and the user opens the setup
+- **THEN** the card shows „Eisen 7“, „130–145 yd“, „Carry“, „Toleranz ±5 yd“ and „Wie letzte Session“, and a tap on „Session starten“ starts exactly this session
 
-#### Scenario: Erster Start ohne Historie
+#### Scenario: First start without history
 
-- **WHEN** kein Schläger konfiguriert ist
-- **THEN** zeigt die Karte keine deaktivierte Session-Aktion, sondern die primäre Aktion „Ersten Schläger anlegen“, die `#/einstellungen/schlaeger` öffnet, sowie einen Satz, der den Grund nennt
+- **WHEN** no club is configured
+- **THEN** the card shows no disabled session action, but the primary action „Ersten Schläger anlegen“, which opens `#/einstellungen/schlaeger`, as well as a sentence naming the reason
 
-#### Scenario: Vorbelegung ohne abgeschlossene Session
+#### Scenario: Prefill without a completed session
 
-- **WHEN** Schläger konfiguriert sind, aber keine abgeschlossene Session existiert
-- **THEN** ist der erste konfigurierte Schläger mit seiner gespeicherten Range und dem Modus Carry vorbelegt, und die Karte weist keine Herkunft „Wie letzte Session“ aus
+- **WHEN** clubs are configured, but no completed session exists
+- **THEN** the first configured club with its stored range and the mode carry is prefilled, and the card states no origin „Wie letzte Session“
 
-#### Scenario: Range nur für diese Session anpassen
+#### Scenario: Adjust the range only for this session
 
-- **WHEN** der Nutzer „Range anpassen“ öffnet, Min/Max ändert und die Session startet
-- **THEN** verwendet die Session die angepasste Range, die Karte zeigt „angepasst · zurücksetzen“, und die gespeicherte Schläger-Konfiguration bleibt unverändert
+- **WHEN** the user opens „Range anpassen“, changes min/max and starts the session
+- **THEN** the session uses the adjusted range, the card shows „angepasst · zurücksetzen“, and the stored club configuration stays unchanged
 
-#### Scenario: Angepasste Range zurücksetzen
+#### Scenario: Reset the adjusted range
 
-- **WHEN** der Nutzer eine angepasste Range mit „zurücksetzen“ zurückführt
-- **THEN** zeigen Min/Max und Karte wieder die gespeicherte Range des Schlägers, und „angepasst“ verschwindet
+- **WHEN** the user returns an adjusted range via „zurücksetzen“
+- **THEN** min/max and card again show the stored range of the club, and „angepasst“ disappears
 
-#### Scenario: Schwelle nur für diese Session anpassen
+#### Scenario: Adjust the threshold only for this session
 
-- **WHEN** der Nutzer „Toleranz ändern“ öffnet, Modus oder Wert ändert und die Session startet
-- **THEN** verwendet die Session die angepasste Toleranz, ohne die gespeicherten Einstellungen zu verändern
+- **WHEN** the user opens „Toleranz ändern“, changes mode or value and starts the session
+- **THEN** the session uses the adjusted tolerance, without changing the stored settings
 
-#### Scenario: Angezeigter Toleranz-Default entspricht dem gespeicherten Wert
+#### Scenario: Displayed tolerance default corresponds to the stored value
 
-- **WHEN** die Einstellungen eine absolute Schwelle von 5 in der Anzeige-Einheit Yards speichern und die Anzeige-Einheit Yards ist
-- **THEN** zeigt die Toleranzzeile `5 yd`, und die gestartete Session speichert genau diesen Wert; eine Umrechnung findet nicht statt
+- **WHEN** the settings store an absolute threshold of 5 in the display unit yards and the display unit is yards
+- **THEN** the tolerance row shows `5 yd`, and the started session stores exactly this value; no conversion takes place
 
-#### Scenario: Moduswechsel deutet den Wert nicht um
+#### Scenario: Mode change does not reinterpret the value
 
-- **WHEN** die Toleranz absolut 5 yd ist und der Nutzer den Modus auf prozentual wechselt
-- **THEN** wird der Wert ausdrücklich umgerechnet oder das Feld geleert, und die Ziffer 5 erscheint nicht unverändert als „5 %“
+- **WHEN** the tolerance is absolute 5 yd and the user changes the mode to percentage
+- **THEN** the value is explicitly converted or the field cleared, and the digit 5 does not appear unchanged as „5 %“
 
-#### Scenario: Schwelle wird Teil der Session
+#### Scenario: Threshold becomes part of the session
 
-- **WHEN** eine Session mit angepasster Toleranz gestartet und später erneut geöffnet wird
-- **THEN** ist die beim Start gewählte Toleranz (Modus, Wert, Einheit) unverändert mit der Session gespeichert
+- **WHEN** a session is started with an adjusted tolerance and opened again later
+- **THEN** the tolerance chosen at start (mode, value, unit) is stored unchanged with the session
 
-#### Scenario: Absolute Schwelle folgt der Session-Einheit
+#### Scenario: Absolute threshold follows the session unit
 
-- **WHEN** der Default 5 in der Anzeige-Einheit Yards beträgt und eine Session in der Einheit Yards gestartet wird
-- **THEN** wird die absolute Toleranz als 5 yd gespeichert (keine Umrechnung); trägt eine gespeicherte Session eine andere Einheit, wird ihr Wert weiterhin exakt in die Session-Einheit umgerechnet
+- **WHEN** the default is 5 in the display unit yards and a session is started in the unit yards
+- **THEN** the absolute tolerance is stored as 5 yd (no conversion); if a stored session carries another unit, its value is still converted exactly into the session unit
 
-#### Scenario: Start ist gegen Doppeltipp geschützt
+#### Scenario: Start is protected against double tap
 
-- **WHEN** der Nutzer „Session starten“ tippt, während die Ziel-Ansage noch läuft
-- **THEN** ist die Aktion deaktiviert und mit `aria-busy` markiert, und es entsteht genau eine Session
+- **WHEN** the user taps „Session starten“ while the target announcement is still running
+- **THEN** the action is disabled and marked with `aria-busy`, and exactly one session arises
 
-### Requirement: Ziel-Auswahl und -Ansage
+### Requirement: Target selection and announcement
 
-Die App SHALL die Ziel-Distanz gleichverteilt zufällig (uniform random) als ganze Zahl aus der aktiven Range ziehen, sofern kein adaptives Modell aktiv ist (vgl. Capability `model-guided-targets`). Die Ansage erfolgt per Sprachausgabe (TTS) auf Deutsch und zusätzlich visuell.
+The app SHALL draw the target distance uniformly at random (uniform random) as an integer from the active range, provided no adaptive model is active (cf. capability `model-guided-targets`). The announcement happens via speech output (TTS) in German and additionally visually.
 
-#### Scenario: Ziel-Distanz liegt in der Range
+#### Scenario: Target distance lies in the range
 
-- **WHEN** die App eine Ziel-Distanz aus der Range 60–110 ansagt
-- **THEN** liegt die angesagte Zahl zwischen 60 und 110 (einschließlich) und wird visuell angezeigt und per TTS angesagt
+- **WHEN** the app announces a target distance from the range 60–110
+- **THEN** the announced number lies between 60 and 110 (inclusive) and is shown visually and announced via TTS
 
-#### Scenario: TTS nicht verfügbar
+#### Scenario: TTS not available
 
-- **WHEN** die Sprachausgabe auf dem Gerät fehlschlägt oder nicht verfügbar ist
-- **THEN** zeigt die App die Ziel-Distanz weiterhin visuell an und der Spielflow bleibt vollständig nutzbar
+- **WHEN** the speech output fails on the device or is not available
+- **THEN** the app still shows the target distance visually and the play flow stays fully usable
 
-### Requirement: Ergebniserfassung mit Bestätigung
+### Requirement: Result capture with confirmation
 
-Die App SHALL die Eingabe der tatsächlichen Distanz über eine numerische Eingabe ermöglichen. Zusätzlich SHALL die App während der gesamten Session kontinuierlich auf gesprochene Distanzen hören. Nach Erkennung eines Werts oder nach einer manuellen Eingabe wartet die App 3 Sekunden auf eine Korrektur; bei Stille wird der Schlag mit Ziel-Distanz, Ist-Distanz, Einheit, Modus und Zeitpunkt automatisch gespeichert.
+The app SHALL enable entering the actual distance via a numeric input. In addition, the app SHALL continuously listen for spoken distances during the entire session. After recognizing a value or after a manual entry, the app waits 3 seconds for a correction; on silence, the shot is stored automatically with target distance, actual distance, unit, mode and timestamp.
 
-#### Scenario: Eingabe bestätigen speichert den Schlag
+#### Scenario: Confirming input stores the shot
 
-- **WHEN** die App das Ziel 80 ansagt, der Nutzer "dreiundsiebzig" sagt und 3 Sekunden still bleibt
-- **THEN** wird der Schlag mit Ziel-Distanz 80 und Ist-Distanz 73 gespeichert
+- **WHEN** the app announces the target 80, the user says "dreiundsiebzig" and stays silent for 3 seconds
+- **THEN** the shot is stored with target distance 80 and actual distance 73
 
-#### Scenario: Eingabe korrigieren verwirft den Entwurf
+#### Scenario: Correcting input discards the draft
 
-- **WHEN** die App den Wert 73 angesagt hat und der Nutzer während der Korrektur-Phase auf "Korrigieren" tippt
-- **THEN** wird der aktuelle Entwurf verworfen und eine neue Eingabe ist möglich
+- **WHEN** the app announced the value 73 and the user taps "Korrigieren" during the correction phase
+- **THEN** the current draft is discarded and a new input is possible
 
-#### Scenario: Manuelle Eingabe speichert Schlag
+#### Scenario: Manual input stores the shot
 
-- **WHEN** der Nutzer im Ergebnis-Schritt 73 über das Numpad eingibt und 3 Sekunden keine weitere Eingabe erfolgt
-- **THEN** wird der Schlag mit Ist-Distanz 73 gespeichert
+- **WHEN** the user enters 73 via the numpad in the result step and no further input follows for 3 seconds
+- **THEN** the shot is stored with actual distance 73
 
-### Requirement: Fortlaufender Spielflow
+### Requirement: Continuous play flow
 
-Nach dem Speichern eines Schlags SHALL die App unmittelbar die nächste Ziel-Distanz ansagen und die Spracherkennung fortsetzen, ohne dass Schläger, Range oder Modus erneut gewählt oder ein Button gedrückt werden muss.
+After storing a shot, the app SHALL immediately announce the next target distance and continue speech recognition, without club, range or mode having to be chosen again or a button pressed.
 
-#### Scenario: Nächster Schlag in derselben Session
+#### Scenario: Next shot in the same session
 
-- **WHEN** ein Schlag durch Auto-Bestätigung gespeichert wurde
-- **THEN** sagt die App eine neue Ziel-Distanz an und das Mikrofon bleibt aktiv
+- **WHEN** a shot was stored by auto-confirmation
+- **THEN** the app announces a new target distance and the microphone stays active
 
-### Requirement: Automatischer Wechsel in den Eingabe-Modus
+### Requirement: Automatic switch into input mode
 
-Nach der Ansage einer Ziel-Distanz SHALL die App automatisch in den Ergebnis-Erfassungs-Modus wechseln und die Spracherkennung aktivieren. Der "Eingeben"-Button bleibt als manuelle Alternative sichtbar.
+After announcing a target distance, the app SHALL automatically switch into the result capture mode and activate speech recognition. The "Eingeben" button remains visible as a manual alternative.
 
-#### Scenario: Ziel-Ansage aktiviert Eingabe-Modus
+#### Scenario: Target announcement activates input mode
 
-- **WHEN** die App eine neue Ziel-Distanz angesagt hat
-- **THEN** ist die Spracherkennung aktiv und der Nutzer kann sofort eine Distanz sprechen
+- **WHEN** the app announced a new target distance
+- **THEN** speech recognition is active and the user can speak a distance immediately
 
-#### Scenario: Manuelle Eingabe über "Eingeben"-Button
+#### Scenario: Manual input via the "Eingeben" button
 
-- **WHEN** der Nutzer nach einer Ziel-Ansage den "Eingeben"-Button tippt
-- **THEN** zeigt die App das Numpad an und die Spracherkennung läuft parallel
+- **WHEN** the user taps the "Eingeben" button after a target announcement
+- **THEN** the app shows the numpad and speech recognition runs in parallel
 
-### Requirement: Session jederzeit über Button beenden
+### Requirement: End the session at any time via button
 
-Die App SHALL in jedem Zustand der laufenden Session einen „Beenden“-Button anbieten, über den der Nutzer die Session abschließen kann. Der Button SHALL im Kopf der Session rechts als sekundäre Aktion mit mindestens 44 px Trefferfläche stehen und MUST NOT im unteren Aktionsblock der Schlag-Schleife liegen, damit ein Tipp auf die primäre Aktion („Weiter“, „Bestätigen“) die Session nicht beenden kann. Die Trefferzahl SHALL im Kopf sichtbar bleiben. Beim Beenden wird die laufende Aufnahme gestoppt.
+The app SHALL offer a „Beenden“ button in every state of the running session, via which the user can conclude the session. The button SHALL stand in the session header on the right as a secondary action with at least 44 px hit area and MUST NOT lie in the lower action block of the shot loop, so that a tap on the primary action („Weiter“, „Bestätigen“) cannot end the session. The hit count SHALL stay visible in the header. When ending, the running recording is stopped.
 
-#### Scenario: Beenden während Spracherkennung
+#### Scenario: End during speech recognition
 
-- **WHEN** der Nutzer während der Korrektur-Phase „Beenden“ tippt
-- **THEN** wird der aktuelle Entwurf verworfen, die Aufnahme gestoppt und die Session beendet
+- **WHEN** the user taps „Beenden“ during the correction phase
+- **THEN** the current draft is discarded, the recording stopped and the session ended
 
-#### Scenario: Beenden im Eingabemodus
+#### Scenario: End in input mode
 
-- **WHEN** die Session im Eingabemodus (`awaiting-result`) ist
-- **THEN** steht `#end-session` im Kopf oben rechts, „Weiter“ ist die primäre Aktion am unteren Ende, und „Beenden“ ist nicht Teil des unteren Aktionsblocks
+- **WHEN** the session is in input mode (`awaiting-result`)
+- **THEN** `#end-session` stands in the header at the top right, „Weiter“ is the primary action at the bottom end, and „Beenden“ is not part of the lower action block
 
-#### Scenario: Fehlgriff auf der primären Aktion beendet nichts
+#### Scenario: A slip on the primary action ends nothing
 
-- **WHEN** der Nutzer im Eingabemodus die primäre Aktion „Weiter“ tippt
-- **THEN** wechselt die Session in den Bestätigungs-Countdown und bleibt geöffnet
+- **WHEN** the user taps the primary action „Weiter“ in input mode
+- **THEN** the session switches into the confirmation countdown and stays open
 
-#### Scenario: Beenden im Countdown
+#### Scenario: End in the countdown
 
-- **WHEN** der Nutzer während des Bestätigungs-Countdowns „Beenden“ im Kopf tippt
-- **THEN** wird die Session beendet und die Zusammenfassung angezeigt
+- **WHEN** the user taps „Beenden“ in the header during the confirmation countdown
+- **THEN** the session is ended and the summary shown
 
-#### Scenario: Kopf-Aktion ist ausreichend groß
+#### Scenario: Header action is large enough
 
-- **WHEN** der Test die laufende Session bei 390×844 öffnet
-- **THEN** ist `#end-session` mindestens 44 px hoch, liegt vollständig im Kopf und ist vom unteren Aktionsblock getrennt
+- **WHEN** the test opens the running session at 390×844
+- **THEN** `#end-session` is at least 44 px high, lies fully in the header and is separated from the lower action block
 
-### Requirement: Session beenden
+### Requirement: End session
 
-Die App SHALL das Beenden der laufenden Session ermöglichen und dabei den Endzeitpunkt speichern. Nach dem Beenden wird die Zusammenfassung gemäß Capability `session-stats` angezeigt.
+The app SHALL enable ending the running session and store the end time in doing so. After ending, the summary according to capability `session-stats` is shown.
 
-#### Scenario: Session ordentlich beenden
+#### Scenario: End the session properly
 
-- **WHEN** der Nutzer "Session beenden" wählt
-- **THEN** wird die Session mit Endzeitpunkt abgeschlossen und die Session-Statistik angezeigt
+- **WHEN** the user chooses "Session beenden"
+- **THEN** the session is concluded with an end time and the session statistics shown
 
-### Requirement: Verwaiste Sessions werden nach 24 Stunden geschlossen
+### Requirement: Orphaned sessions are closed after 24 hours
 
-Die App SHALL beim Start und vor jedem Laden der Sessions-Übersicht jede Session ohne `endedAt` schließen, deren letzte Aktivität mehr als 24 Stunden zurückliegt. Letzte Aktivität ist der späteste `createdAt` ihrer Schläge, ersatzweise `startedAt`. `endedAt` SHALL genau dieser Zeitpunkt sein, nicht der Zeitpunkt des App-Starts, damit die Historie den tatsächlichen Zeitraum zeigt. Jüngere offene Sessions SHALL unverändert bleiben und per Reload oder Deep-Link fortsetzbar sein. Das Schließen MUST lokal ohne Netzwerk erfolgen und die Session wie eine regulär beendete behandeln: `syncStatus` wird `pending`, Statistik, Export und Kennzahlen verhalten sich unverändert. Sessions ohne verwertbaren Zeitstempel SHALL unangetastet bleiben; Schläge ohne gültiges `createdAt` werden ignoriert. Ein Deep-Link auf `#/session/<id>` einer so geschlossenen Session SHALL auf ihre Zusammenfassung umleiten.
+At startup and before every load of the sessions overview, the app SHALL close every session without `endedAt` whose last activity lies more than 24 hours back. Last activity is the latest `createdAt` of its shots, alternatively `startedAt`. `endedAt` SHALL be exactly this timestamp, not the time of the app start, so that the history shows the actual period. Younger open sessions SHALL stay unchanged and be continuable via reload or deep link. The closing MUST happen locally without a network and treat the session like a regularly ended one: `syncStatus` becomes `pending`, statistics, export and key figures behave unchanged. Sessions without a usable timestamp SHALL stay untouched; shots without a valid `createdAt` are ignored. A deep link to `#/session/<id>` of a session closed this way SHALL redirect to its summary.
 
-#### Scenario: Alte Session wird zum Zeitpunkt der letzten Aktivität geschlossen
+#### Scenario: Old session is closed at the time of the last activity
 
-- **WHEN** eine offene Session seit 25 Stunden keinen Schlag mehr hat und die App startet
-- **THEN** wird `endedAt` auf den Zeitpunkt des letzten Schlags gesetzt, die Session zählt als abgeschlossen und erscheint in der Sessions-Liste wie eine regulär beendete Session
+- **WHEN** an open session has had no shot for 25 hours and the app starts
+- **THEN** `endedAt` is set to the time of the last shot, the session counts as completed and appears in the sessions list like a regularly ended session
 
-#### Scenario: Alte Session ohne Schläge nutzt den Startzeitpunkt
+#### Scenario: Old session without shots uses the start time
 
-- **WHEN** eine offene Session ohne Schläge vor 25 Stunden gestartet wurde
-- **THEN** wird `endedAt` auf `startedAt` gesetzt und die Session als leere abgeschlossene Session geführt
+- **WHEN** an open session without shots was started 25 hours ago
+- **THEN** `endedAt` is set to `startedAt` and the session is kept as an empty completed session
 
-#### Scenario: Junge offene Session bleibt offen
+#### Scenario: Young open session stays open
 
-- **WHEN** eine offene Session ihre letzte Aktivität vor 23 Stunden hatte
-- **THEN** bleibt `endedAt` leer, die Session zählt nicht in den Verlaufs-Kennzahlen und ein Reload oder Deep-Link setzt sie fort
+- **WHEN** an open session had its last activity 23 hours ago
+- **THEN** `endedAt` stays empty, the session does not count in the history key figures and a reload or deep link continues it
 
-#### Scenario: Ungültige Zeitstempel bleiben unangetastet
+#### Scenario: Invalid timestamps stay untouched
 
-- **WHEN** eine offene Session weder ein gültiges `startedAt` noch einen Schlag mit gültigem `createdAt` besitzt
-- **THEN** bleibt sie offen und wird nicht automatisch geschlossen
+- **WHEN** an open session has neither a valid `startedAt` nor a shot with a valid `createdAt`
+- **THEN** it stays open and is not closed automatically
 
-#### Scenario: Schließen funktioniert offline
+#### Scenario: Closing works offline
 
-- **WHEN** die App im Flugmodus startet und eine verwaiste Session existiert
-- **THEN** wird sie lokal geschlossen, und der nächste Sync überträgt sie mit gesetztem `endedAt`
+- **WHEN** the app starts in airplane mode and an orphaned session exists
+- **THEN** it is closed locally, and the next sync transfers it with `endedAt` set
 
-#### Scenario: Geschlossene Session ist nicht mehr fortsetzbar
+#### Scenario: Closed session is no longer continuable
 
-- **WHEN** der Test `#/session/<id>` einer automatisch geschlossenen Session öffnet
-- **THEN** zeigt die App `#/statistik/<id>` statt einer laufenden Session
+- **WHEN** the test opens `#/session/<id>` of an automatically closed session
+- **THEN** the app shows `#/statistik/<id>` instead of a running session
 
-### Requirement: Vollständiger Offline-Betrieb
+### Requirement: Complete offline operation
 
-Der gesamte Spielflow (Setup, Ansage, Erfassung, Beenden) MUST ohne Netzwerkverbindung funktionieren, sobald die App einmal geladen und vom Service-Worker gecacht wurde. Für iOS/Safari ist dafür ein sicherer Kontext (HTTPS) erforderlich, damit der Service-Worker überhaupt registriert wird. Der Service-Worker SHALL mit `updateViaCache: 'none'` registriert werden, damit iOS `sw.js` bei Update-Checks nicht aus dem HTTP-Cache bezieht.
+The entire play flow (setup, announcement, capture, end) MUST work without a network connection once the app has been loaded once and cached by the service worker. For iOS/Safari, a secure context (HTTPS) is required for this, so that the service worker is registered at all. The service worker SHALL be registered with `updateViaCache: 'none'`, so that iOS does not take `sw.js` from the HTTP cache on update checks.
 
-#### Scenario: Spielen im Flugmodus
+#### Scenario: Playing in airplane mode
 
-- **WHEN** das Gerät im Flugmodus ist und der Nutzer eine komplette Session durchspielt
-- **THEN** werden alle Schläge lokal gespeichert und keine Funktion ist eingeschränkt
+- **WHEN** the device is in airplane mode and the user plays through a complete session
+- **THEN** all shots are stored locally and no function is restricted
 
-#### Scenario: iOS erfordert HTTPS für Service-Worker
+#### Scenario: iOS requires HTTPS for the service worker
 
-- **WHEN** die App auf einem iPhone über HTTP (nicht localhost) geöffnet wird
-- **THEN** registriert Safari keinen Service-Worker und der Offline-Betrieb steht nicht zur Verfügung
+- **WHEN** the app is opened on an iPhone via HTTP (not localhost)
+- **THEN** Safari registers no service worker and offline operation is not available
 
-### Requirement: Kaltstart der Home-Screen-PWA im Flugmodus nach Neustart
+### Requirement: Cold start of the home screen PWA in airplane mode after restart
 
-Die App-Shell (HTML, JS-Bundle, CSS, Manifest, Icons) MUST beim Kaltstart der installierten iPhone-PWA vollständig aus dem Service-Worker-Precache geladen werden – auch wenn die App zuvor aus dem Task-Manager entfernt und das Gerät neu gestartet wurde und keine Netzwerkverbindung besteht. Der Service Worker SHALL dazu als einzelne, importScripts-freie Datei ausgeliefert werden (iOS cached importScripts in PWAs nicht zuverlässig), und die Start-URL (`/`) SHALL explizit in der Precache-Liste enthalten sein.
+The app shell (HTML, JS bundle, CSS, manifest, icons) MUST be loaded fully from the service worker precache on a cold start of the installed iPhone PWA – also when the app was previously removed from the task manager, the device was restarted and no network connection exists. For this, the service worker SHALL be delivered as a single file free of importScripts (iOS does not reliably cache importScripts in PWAs), and the start URL (`/`) SHALL be explicitly contained in the precache list.
 
-#### Scenario: Flugmodus nach App-Kill und Gerät-Neustart
+#### Scenario: Airplane mode after app kill and device restart
 
-- **WHEN** die PWA einmal geladen und vom Service-Worker gecacht wurde, die App danach komplett beendet und das iPhone neu gestartet wurde, und das Gerät anschließend im Flugmodus ist
-- **THEN** lädt die App beim Öffnen über den Home-Bildschirm die App-Shell aus dem Precache und der Spielflow ist uneingeschränkt nutzbar
+- **WHEN** the PWA was loaded once and cached by the service worker, the app was then fully closed and the iPhone restarted, and the device is subsequently in airplane mode
+- **THEN** the app loads the app shell from the precache when opened via the home screen and the play flow is fully usable
 
-#### Scenario: Service-Worker-Datei ohne externe Importe
+#### Scenario: Service worker file without external imports
 
-- **WHEN** `dist/sw.js` nach dem Build inspiziert wird
-- **THEN** enthält die Datei kein `importScripts` und lädt die Workbox-Runtime inline (`inlineWorkboxRuntime: true`)
+- **WHEN** `dist/sw.js` is inspected after the build
+- **THEN** the file contains no `importScripts` and loads the Workbox runtime inline (`inlineWorkboxRuntime: true`)
 
-#### Scenario: Start-URL im Precache
+#### Scenario: Start URL in the precache
 
-- **WHEN** der generierte Service Worker die Precache-Liste enthält
-- **THEN** ist sowohl `index.html` als auch `/` (die `start_url` aus dem Manifest) als Precache-Eintrag vorhanden
+- **WHEN** the generated service worker contains the precache list
+- **THEN** both `index.html` and `/` (the `start_url` from the manifest) are present as precache entries
 
-### Requirement: Gültige Eingaben vor dem Start
+### Requirement: Valid inputs before the start
 
-Die Karte SHALL Min/Max und Toleranz vor dem Start validieren und Fehler inline an der betroffenen Zeile zeigen: deutscher Text, `aria-invalid` am Feld, Fokus im Feld, und die primäre Aktion bleibt gesperrt, bis der Fehler behoben ist. `window.alert` MUST NOT zur Validierung verwendet werden. Die Range MUST ganzzahlig und `Min < Max` sein; beide Werte MUST größer als 0 sein. Ist Spracheingabe aktiv, MUST die Range innerhalb von 1–250 liegen (die Grammatik der Spracherkennung kennt nur diese Zahlen); ist sie aus, gilt 1–999. Die absolute Toleranz MUST eine ganze Zahl größer als 0 sein, die prozentuale eine Dezimalzahl größer als 0. Ein Dezimalkomma SHALL als Dezimaltrennzeichen akzeptiert oder mit Fehler abgewiesen werden; es MUST NOT stillschweigend entfernt werden („12,5“ darf nicht zu 125 werden). Ein nicht erreichbarer Grund für eine gesperrte Aktion SHALL über `aria-describedby` mit der Aktion verknüpft sein.
+The card SHALL validate min/max and tolerance before the start and show errors inline at the affected row: German text, `aria-invalid` on the field, focus in the field, and the primary action stays locked until the error is fixed. `window.alert` MUST NOT be used for validation. The range MUST be integer and `Min < Max`; both values MUST be greater than 0. If voice input is active, the range MUST lie within 1–250 (the grammar of speech recognition knows only these numbers); if it is off, 1–999 applies. The absolute tolerance MUST be an integer greater than 0, the percentage one a decimal greater than 0. A decimal comma SHALL be accepted as decimal separator or rejected with an error; it MUST NOT be silently removed („12,5“ must not become 125). An unreachable reason for a locked action SHALL be linked to the action via `aria-describedby`.
 
-#### Scenario: Ungültige Range zeigt Inline-Fehler
+#### Scenario: Invalid range shows an inline error
 
-- **WHEN** der Nutzer Min 200 und Max 150 eingibt und „Session starten“ tippt
-- **THEN** erscheint ein Fehlertext unter der Range-Zeile, beide Felder sind als ungültig markiert, der Fokus steht im betroffenen Feld, und es startet keine Session
+- **WHEN** the user enters min 200 and max 150 and taps „Session starten“
+- **THEN** an error text appears below the range row, both fields are marked as invalid, focus stands in the affected field, and no session starts
 
-#### Scenario: Range über 250 bei aktiver Sprache
+#### Scenario: Range above 250 with active voice
 
-- **WHEN** Spracheingabe aktiv ist und der Nutzer Max 300 eingibt
-- **THEN** zeigt die Karte einen Fehler, der die Obergrenze 250 nennt, und der Start bleibt gesperrt
+- **WHEN** voice input is active and the user enters max 300
+- **THEN** the card shows an error naming the upper bound 250, and the start stays locked
 
-#### Scenario: Dezimalkomma wird nicht stillschweigend entfernt
+#### Scenario: Decimal comma is not silently removed
 
-- **WHEN** der Nutzer im prozentualen Toleranzfeld „12,5“ eingibt
-- **THEN** wird der Wert als 12,5 übernommen oder mit einem Inline-Fehler abgewiesen, nie als 125 gespeichert
+- **WHEN** the user enters „12,5“ in the percentage tolerance field
+- **THEN** the value is taken over as 12.5 or rejected with an inline error, never stored as 125
 
-### Requirement: Setup-Zustand ist für Hilfstechnologie zugänglich
+### Requirement: Setup state is accessible for assistive technology
 
-Die Karte SHALL ihre Einheiten programmatisch mit den zugehörigen Feldern verknüpfen (Range-Einheit mit Min/Max, Toleranz-Einheit mit dem Toleranzwert), sodass Screenreader „Min, 120 Yards“ statt „Min“ lesen. Die read-only Toleranzzeile SHALL als Text mit zugänglichem Namen verfügbar sein, und „ändern“ SHALL ein benannter Button sein, der die Felder einblendet und den Fokus in das erste Feld setzt. Die Segmentauswahl für Carry/Total SHALL als Radiogruppe mit zugänglichem Gruppennamen und genau einem ausgewählten Zustand erscheinen, und jede Option SHALL eine Trefferfläche von mindestens 44 px Höhe haben.
+The card SHALL programmatically link its units with the associated fields (range unit with min/max, tolerance unit with the tolerance value), so that screen readers read „Min, 120 Yards“ instead of „Min“. The read-only tolerance row SHALL be available as text with an accessible name, and „ändern“ SHALL be a named button that shows the fields and sets focus into the first field. The segment selection for carry/total SHALL appear as a radio group with an accessible group name and exactly one selected state, and every option SHALL have a hit area of at least 44 px height.
 
-#### Scenario: Einheiten werden mitgelesen
+#### Scenario: Units are read along
 
-- **WHEN** ein Screenreader das Setup mit Anzeige-Einheit Yards liest
-- **THEN** nennt er die Range-Felder mit der Einheit Yards und den Toleranzwert mit seiner Einheit
+- **WHEN** a screen reader reads the setup with display unit yards
+- **THEN** it names the range fields with the unit yards and the tolerance value with its unit
 
-#### Scenario: Segmentauswahl ist bedienbar
+#### Scenario: Segment selection is operable
 
-- **WHEN** der Nutzer die Carry/Total-Auswahl per Tastatur oder Screenreader bedient
-- **THEN** ist genau eine Option ausgewählt, die Gruppe trägt den Namen „Modus“, und jede Option ist mindestens 44 px hoch
+- **WHEN** the user operates the carry/total selection via keyboard or screen reader
+- **THEN** exactly one option is selected, the group carries the name „Modus“, and every option is at least 44 px high
 
-### Requirement: Ziel und Ist sind in jedem Zustand getrennt sichtbar
+### Requirement: Target and actual are separately visible in every state
 
-In jedem Zustand der laufenden Session, in dem ein Schlag erfasst oder bestätigt wird (`awaiting-result`, `confirming-countdown` und die Anzeige nach dem Speichern), SHALL die zuletzt angesagte Ziel-Distanz als eigene, dauerhaft sichtbare Zeile über der großen Zahl stehen: Label „Ziel“, Wert und Session-Einheit, z. B. `Ziel 76 yd` (`.target-line`). Die große Zahl SHALL ausschließlich die Ist-Distanz zeigen und ein eigenes Label tragen: „Ist“ in der Eingabe (`.display-label`), „Erkannte Distanz“ für einen per Sprache erkannten Wert und „Eingegebene Distanz“ für einen manuell bestätigten Wert (bestehende `.confirm-label`). Ziel und Ist MUST NOT dasselbe Element sein.
+In every state of the running session in which a shot is captured or confirmed (`awaiting-result`, `confirming-countdown` and the display after storing), the last announced target distance SHALL stand as its own, permanently visible row above the large number: label „Ziel“, value and session unit, e.g. `Ziel 76 yd` (`.target-line`). The large number SHALL show exclusively the actual distance and carry its own label: „Ist“ in the input (`.display-label`), „Erkannte Distanz“ for a value recognized via voice and „Eingegebene Distanz“ for a manually confirmed value (existing `.confirm-label`). Target and actual MUST NOT be the same element.
 
-Die Ziel-Zeile MUST beim ersten Zifferntipp, bei `⌫`, bei `C`, beim Nudgen mit ±1/±5 und während des Countdowns unverändert sichtbar bleiben. Ist die Ist-Eingabe mit dem Ziel vorbelegt, SHALL die App das ausdrücklich mit `Ziel übernommen` benennen, solange der Wert unverändert ist; die erste Änderung des Werts SHALL den Hinweis entfernen. `C` SHALL die Ist-Eingabe leeren (Anzeige `0`, „Weiter“ gesperrt) und MUST das Ziel nicht wiederherstellen. Beide Werte SHALL für Hilfstechnologie getrennt benannt sein: die Ziel-Zeile mit `aria-label` `Ziel-Distanz 76 yd`, die große Zahl mit `aria-label` `Ist-Distanz 80 yd` (jeweils aktueller Wert und Einheit). Die Ziel-Zeile MUST NOT in einer Live-Region liegen, damit Zustandswechsel sie nicht erneut vorlesen.
+The target row MUST stay visible unchanged on the first digit tap, on `⌫`, on `C`, when nudging with ±1/±5 and during the countdown. If the actual input is prefilled with the target, the app SHALL explicitly name this with `Ziel übernommen` as long as the value is unchanged; the first change of the value SHALL remove the hint. `C` SHALL clear the actual input (display `0`, „Weiter“ locked) and MUST not restore the target. Both values SHALL be named separately for assistive technology: the target row with `aria-label` `Ziel-Distanz 76 yd`, the large number with `aria-label` `Ist-Distanz 80 yd` (current value and unit each). The target row MUST NOT lie in a live region, so that state changes do not read it out again.
 
-#### Scenario: Ziel bleibt beim Tippen stehen
+#### Scenario: Target stays while typing
 
-- **WHEN** die Session mit Ziel 76 yd in `awaiting-result` steht und der Nutzer die Ziffern 8 und 0 tippt
-- **THEN** zeigt die Ziel-Zeile weiterhin `Ziel 76 yd`, die große Zahl zeigt `80`, ihr Label lautet `Ist`, und der Hinweis `Ziel übernommen` ist verschwunden
+- **WHEN** the session stands with target 76 yd in `awaiting-result` and the user taps the digits 8 and 0
+- **THEN** the target row still shows `Ziel 76 yd`, the large number shows `80`, its label reads `Ist`, and the hint `Ziel übernommen` has disappeared
 
-#### Scenario: Ziel bleibt im Countdown stehen
+#### Scenario: Target stays in the countdown
 
-- **WHEN** die App das Ziel 76 yd angesagt hat und der Nutzer den Wert 80 bestätigt oder per Sprache erkennt
-- **THEN** zeigt der `confirming-countdown`-Zustand die Ziel-Zeile `Ziel 76 yd`, die große Zahl `80` und das Label `Erkannte Distanz` bzw. `Eingegebene Distanz`
+- **WHEN** the app announced the target 76 yd and the user confirms the value 80 or recognizes it via voice
+- **THEN** the `confirming-countdown` state shows the target row `Ziel 76 yd`, the large number `80` and the label `Erkannte Distanz` or `Eingegebene Distanz`
 
-#### Scenario: Vorbelegung ist benannt
+#### Scenario: Prefill is named
 
-- **WHEN** die Session in `awaiting-result` mit dem vorbelegten Ziel 76 yd öffnet
-- **THEN** zeigt die große Zahl `76`, ihr Label lautet `Ist`, darunter steht `Ziel übernommen`, und die Ziel-Zeile zeigt ebenfalls `Ziel 76 yd`
+- **WHEN** the session opens in `awaiting-result` with the prefilled target 76 yd
+- **THEN** the large number shows `76`, its label reads `Ist`, below it reads `Ziel übernommen`, and the target row likewise shows `Ziel 76 yd`
 
-#### Scenario: C leert nur die Ist-Eingabe
+#### Scenario: C clears only the actual input
 
-- **WHEN** der Nutzer 118 eingibt und anschließend `C` tippt
-- **THEN** zeigt die große Zahl `0`, „Weiter“ ist gesperrt, und die Ziel-Zeile zeigt unverändert `Ziel 114 yd`
+- **WHEN** the user enters 118 and then taps `C`
+- **THEN** the large number shows `0`, „Weiter“ is locked, and the target row still shows `Ziel 114 yd`
 
-#### Scenario: Screenreader trennt Ziel und Ist
+#### Scenario: Screen reader separates target and actual
 
-- **WHEN** ein Screenreader die Anzeige bei Ziel 76 yd und Ist 80 yd liest
-- **THEN** nennt er `Ziel-Distanz 76 yd` und `Ist-Distanz 80 yd` als getrennte Werte und nicht eine unbenannte Zahl
+- **WHEN** a screen reader reads the display with target 76 yd and actual 80 yd
+- **THEN** it names `Ziel-Distanz 76 yd` and `Ist-Distanz 80 yd` as separate values and not one unnamed number
 
-### Requirement: Voice-Status ist im Display-Block sichtbar und über der Falz
+### Requirement: Voice status is visible in the display block and above the fold
 
-Ist Spracheingabe für die Session aktiviert, SHALL der Voice-Status in jedem Zustand innerhalb des Display-Blocks direkt unter der großen Zahl stehen (`.voice-status`), nicht am unteren Rand der Ansicht und nicht nach der primären Aktion. Er SHALL mit 1rem gesetzt sein, auf dem Hintergrund mindestens 7:1 Kontrast erreichen, `role="status"` und `aria-live="polite"` tragen und den aktuellen Zustand benennen: `Hört zu …` bei aktiver Aufnahme, `Erkennt …`, `Modell wird geladen …`, `Fehler`; ist Sprache aktiviert, aber keine Aufnahme aktiv, SHALL `Sprache bereit` stehen. Bei deaktivierter Spracheingabe MUST die Zeile entfallen.
+If voice input is enabled for the session, the voice status SHALL stand in every state within the display block directly below the large number (`.voice-status`), not at the bottom edge of the view and not after the primary action. It SHALL be set in 1rem, reach at least 7:1 contrast on the background, carry `role="status"` and `aria-live="polite"` and name the current state: `Hört zu …` with active recording, `Erkennt …`, `Modell wird geladen …`, `Fehler`; if voice is enabled but no recording is active, `Sprache bereit` SHALL stand. With voice input disabled, the row MUST be omitted.
 
-Der Status SHALL einen zweiten, nicht rein farblichen Hinweis tragen (`.voice-dot`, Punkt oder Ring), der bei aktiver Aufnahme pulsiert und bei `prefers-reduced-motion: reduce` nicht animiert. Seine Höhe SHALL in jedem Zustand reserviert sein, sodass Ziel-Zeile, große Zahl und primäre Aktion beim Wechsel zwischen `Hört zu …`, `Sprache bereit` und `Erkennt …` nicht springen. Die Zeile MUST bei 375×667 und 320×568 ohne Scrollen vollständig im Viewport liegen.
+The status SHALL carry a second, not purely color-based hint (`.voice-dot`, dot or ring), which pulses with active recording and does not animate with `prefers-reduced-motion: reduce`. Its height SHALL be reserved in every state, so that target row, large number and primary action do not jump when switching between `Hört zu …`, `Sprache bereit` and `Erkennt …`. The row MUST lie fully within the viewport without scrolling at 375×667 and 320×568.
 
-#### Scenario: Status steht unter der Zahl
+#### Scenario: Status stands below the number
 
-- **WHEN** der Test eine Session mit aktivierter Sprache bei 390×844 startet
-- **THEN** liegt `.voice-status` unterhalb der großen Zahl und oberhalb der primären Aktion, zeigt `Hört zu …` und trägt `role="status"` sowie `aria-live="polite"`
+- **WHEN** the test starts a session with voice enabled at 390×844
+- **THEN** `.voice-status` lies below the large number and above the primary action, shows `Hört zu …` and carries `role="status"` as well as `aria-live="polite"`
 
-#### Scenario: Status bleibt auf kleinen iPhones sichtbar
+#### Scenario: Status stays visible on small iPhones
 
-- **WHEN** der Test die Session bei 375×667 und bei 320×568 öffnet
-- **THEN** liegt `.voice-status` vollständig innerhalb des Viewports (Unterkante ≤ Viewport-Höhe) und ist ohne Scrollen sichtbar
+- **WHEN** the test opens the session at 375×667 and at 320×568
+- **THEN** `.voice-status` lies fully within the viewport (bottom edge ≤ viewport height) and is visible without scrolling
 
-#### Scenario: Zustandswechsel verschiebt nichts
+#### Scenario: State changes shift nothing
 
-- **WHEN** der Status von `Hört zu …` über `Erkennt …` zurück zu `Hört zu …` wechselt
-- **THEN** bleibt die vertikale Position von Ziel-Zeile, großer Zahl und `.voice-status` jeweils innerhalb von 1 px gleich
+- **WHEN** the status switches from `Hört zu …` via `Erkennt …` back to `Hört zu …`
+- **THEN** the vertical position of target row, large number and `.voice-status` stays the same within 1 px each
 
-#### Scenario: Sprache aus und Sprache bereit sind unterscheidbar
+#### Scenario: Voice off and voice ready are distinguishable
 
-- **WHEN** der Test eine Session mit deaktivierter Sprache und eine mit aktivierter, aber ruhender Aufnahme vergleicht
-- **THEN** fehlt `.voice-status` bei deaktivierter Sprache vollständig, und bei aktivierter Sprache steht `Sprache bereit`
+- **WHEN** the test compares a session with voice disabled and one with voice enabled but idle recording
+- **THEN** `.voice-status` is fully missing with voice disabled, and with voice enabled `Sprache bereit` stands
 
-#### Scenario: Punkt ist kein reiner Farbunterschied
+#### Scenario: Dot is not a pure color difference
 
-- **WHEN** der Test die Session mit `prefers-reduced-motion: reduce` rendert
-- **THEN** ist `.voice-dot` vorhanden, und seine berechnete Animation ist `none`; der Zustand bleibt über den Text lesbar
+- **WHEN** the test renders the session with `prefers-reduced-motion: reduce`
+- **THEN** `.voice-dot` is present, and its computed animation is `none`; the state stays readable via the text
 
-### Requirement: Jeder gespeicherte Schlag ist beurteilbar und rückgängig zu machen
+### Requirement: Every stored shot is assessable and undoable
 
-Nach jedem automatisch oder manuell gespeicherten Schlag SHALL die App im `.shot-feedback`-Block unter der großen Zahl ein Urteil für genau diesen Schlag anzeigen: bei einem Treffer `✓ Innerhalb · <Abweichung> <Einheit>` (bei Abweichung 0: `✓ Innerhalb · genau`), sonst `– <Abweichung> <Einheit> daneben`. Die Abweichung ist `|Ist − Ziel|` in der Session-Einheit, kaufmännisch gerundet; die Trefferentscheidung MUST exakt der Session-Schwelle folgen (Capability `session-tolerance`, keine Rundung der Entscheidung). Das Urteil (`.shot-verdict`) SHALL eine `role="status"`-Live-Region sein.
+After every automatically or manually stored shot, the app SHALL show in the `.shot-feedback` block below the large number a verdict for exactly this shot: on a hit `✓ Innerhalb · <Abweichung> <Einheit>` (with deviation 0: `✓ Innerhalb · genau`), otherwise `– <Abweichung> <Einheit> daneben`. The deviation is `|Ist − Ziel|` in the session unit, rounded half up; the hit decision MUST follow the session threshold exactly (capability `session-tolerance`, no rounding of the decision). The verdict (`.shot-verdict`) SHALL be a `role="status"` live region.
 
-Zusammen mit dem Urteil SHALL eine sekundäre Aktion `Rückgängig` (`#undo-shot`, mindestens 44 px hoch, zugänglicher Name `Letzten Schlag rückgängig machen`) den zuletzt gespeicherten Schlag anbieten. In `awaiting-result` SHALL das Urteil sichtbar bleiben, bis der nächste Schlag gespeichert oder die Session beendet wird; es MUST NOT nach einer festen Zeit verschwinden. Im Bestätigungs-Countdown sowie vor dem ersten gespeicherten Schlag MUST `#undo-shot` nicht sichtbar sein.
+Together with the verdict, a secondary action `Rückgängig` (`#undo-shot`, at least 44 px high, accessible name `Letzten Schlag rückgängig machen`) SHALL offer the last stored shot. In `awaiting-result`, the verdict SHALL stay visible until the next shot is stored or the session ended; it MUST NOT disappear after a fixed time. In the confirmation countdown as well as before the first stored shot, `#undo-shot` MUST not be visible.
 
-Ein Tipp auf `#undo-shot` SHALL genau den zuletzt gespeicherten Schlag löschen (auch in der Datenbank), die Trefferzahl im Kopf um eins verringern, das Urteil entfernen und die Session offen auf `#/session/<id>` lassen. Anschließend SHALL die App wieder die Ziel-Distanz des gelöschten Schlags als Ziel-Zeile zeigen, die gelöschte Ist-Distanz als vorbelegte Eingabe anbieten und dieses Ziel erneut ansagen, ohne ein neues Ziel zu ziehen. Ein neues Ziel wird erst mit dem nächsten Speichern gezogen. Nach dem Rückgängigmachen MUST der Schlag in Zusammenfassung, Export und Kennzahlen fehlen.
+A tap on `#undo-shot` SHALL delete exactly the last stored shot (also in the database), decrease the hit count in the header by one, remove the verdict and leave the session open on `#/session/<id>`. Afterwards, the app SHALL again show the target distance of the deleted shot as the target row, offer the deleted actual distance as the prefilled input and announce this target again, without drawing a new target. A new target is drawn only with the next storing. After undoing, the shot MUST be missing in summary, export and key figures.
 
-#### Scenario: Treffer wird benannt
+#### Scenario: A hit is named
 
-- **WHEN** ein Schlag mit Ziel 80 yd und Ist 78 yd bei einer absoluten Schwelle von 5 yd gespeichert wird
-- **THEN** zeigt `.shot-verdict` `✓ Innerhalb · 2 yd` und `#undo-shot` ist sichtbar
+- **WHEN** a shot with target 80 yd and actual 78 yd is stored with an absolute threshold of 5 yd
+- **THEN** `.shot-verdict` shows `✓ Innerhalb · 2 yd` and `#undo-shot` is visible
 
-#### Scenario: Fehlschlag wird benannt
+#### Scenario: A miss is named
 
-- **WHEN** ein Schlag mit Ziel 80 yd und Ist 70 yd bei einer absoluten Schwelle von 5 yd gespeichert wird
-- **THEN** zeigt `.shot-verdict` `– 10 yd daneben` und `#undo-shot` ist sichtbar
+- **WHEN** a shot with target 80 yd and actual 70 yd is stored with an absolute threshold of 5 yd
+- **THEN** `.shot-verdict` shows `– 10 yd daneben` and `#undo-shot` is visible
 
-#### Scenario: Urteil bleibt bis zum nächsten Schlag
+#### Scenario: Verdict stays until the next shot
 
-- **WHEN** der Test nach dem Speichern 5 Sekunden wartet
-- **THEN** sind `.shot-verdict` und `#undo-shot` weiterhin sichtbar; nach dem Speichern des nächsten Schlags nennt das Urteil den neuen Schlag
+- **WHEN** the test waits 5 seconds after storing
+- **THEN** `.shot-verdict` and `#undo-shot` are still visible; after storing the next shot, the verdict names the new shot
 
-#### Scenario: Rückgängig entfernt genau den letzten Schlag
+#### Scenario: Undo removes exactly the last shot
 
-- **WHEN** zwei Schläge gespeichert sind und der Nutzer `#undo-shot` tippt
-- **THEN** zeigt der Kopf `1 Schläge`, das Urteil ist entfernt, die URL ist weiterhin `#/session/<id>`, und in IndexedDB existiert nur noch der erste Schlag
+- **WHEN** two shots are stored and the user taps `#undo-shot`
+- **THEN** the header shows `1 Schläge`, the verdict is removed, the URL is still `#/session/<id>`, and only the first shot exists in IndexedDB
 
-#### Scenario: Rückgängig stellt Ziel und Wert wieder her
+#### Scenario: Undo restores target and value
 
-- **WHEN** ein Schlag mit Ziel 76 yd und Ist 80 yd gespeichert und anschließend `#undo-shot` getippt wird
-- **THEN** zeigt die Ziel-Zeile wieder `Ziel 76 yd`, die große Zahl zeigt vorbelegt `80`, und der nächste gespeicherte Schlag zieht ein neues Ziel
+- **WHEN** a shot with target 76 yd and actual 80 yd is stored and `#undo-shot` is tapped afterwards
+- **THEN** the target row again shows `Ziel 76 yd`, the large number shows the prefilled `80`, and the next stored shot draws a new target
 
-#### Scenario: Kein Rückgängig vor dem ersten Schlag oder im Countdown
+#### Scenario: No undo before the first shot or in the countdown
 
-- **WHEN** die Session vor dem ersten Speichern oder im `confirming-countdown` steht
-- **THEN** existiert `#undo-shot` nicht, und es ist keine Rückgängig-Aktion sichtbar
+- **WHEN** the session stands before the first storing or in `confirming-countdown`
+- **THEN** `#undo-shot` does not exist, and no undo action is visible
 
-#### Scenario: Rückgängig wirkt auf die Zusammenfassung
+#### Scenario: Undo affects the summary
 
-- **WHEN** der Nutzer den einzigen gespeicherten Schlag rückgängig macht und die Session beendet
-- **THEN** zeigt die Zusammenfassung keine Schläge, und die Kennzahlen zählen die Session ohne diesen Schlag
+- **WHEN** the user undoes the only stored shot and ends the session
+- **THEN** the summary shows no shots, and the key figures count the session without this shot
 
-### Requirement: Primäre Aktion bleibt bei kleinen Screens und großer Schrift erreichbar
+### Requirement: Primary action stays reachable on small screens and with large text
 
-In jedem Zustand der laufenden Session SHALL die primäre Aktion („Weiter“ bzw. „Bestätigen“) vollständig innerhalb des Viewports liegen und mindestens 44 px hoch sein, auch bei 375×667, 320×568 und bei 200 % Wurzel-Schriftgröße (32 px). Sie SHALL oberhalb von `env(safe-area-inset-bottom)` am unteren Rand verankert sein. Die große Zahl SHALL gegen die Viewport-Höhe gedeckelt werden, und das Numpad SHALL eine maximale Höhe statt eines festen Seitenverhältnisses erhalten; der Inhalt oberhalb der Aktion darf scrollen, ohne die Aktion zu verschieben oder zu überdecken. Es MUST keinen horizontalen Überlauf geben (`document.documentElement.scrollWidth === clientWidth`). Ziel-Zeile und Voice-Status SHALL ohne Scrollen sichtbar bleiben.
+In every state of the running session, the primary action („Weiter“ or „Bestätigen“) SHALL lie fully within the viewport and be at least 44 px high, also at 375×667, 320×568 and at 200 % root font size (32 px). It SHALL be anchored at the bottom edge above `env(safe-area-inset-bottom)`. The large number SHALL be capped against the viewport height, and the numpad SHALL receive a maximum height instead of a fixed aspect ratio; the content above the action may scroll without shifting or covering the action. There MUST be no horizontal overflow (`document.documentElement.scrollWidth === clientWidth`). Target row and voice status SHALL stay visible without scrolling.
 
-#### Scenario: 375×667 hält die Aktion im Blick
+#### Scenario: 375×667 keeps the action in view
 
-- **WHEN** der Test die Session bei 375×667 öffnet
-- **THEN** liegt `#submit-input` vollständig im Viewport (Unterkante ≤ 667), ist mindestens 44 px hoch, und Ziel-Zeile sowie `.voice-status` sind ohne Scrollen sichtbar
+- **WHEN** the test opens the session at 375×667
+- **THEN** `#submit-input` lies fully within the viewport (bottom edge ≤ 667), is at least 44 px high, and target row as well as `.voice-status` are visible without scrolling
 
-#### Scenario: 320×568 hält die Aktion im Blick
+#### Scenario: 320×568 keeps the action in view
 
-- **WHEN** der Test die Session bei 320×568 öffnet
-- **THEN** liegt `#submit-input` vollständig im Viewport (Unterkante ≤ 568), ist mindestens 44 px hoch, und es gibt keinen horizontalen Überlauf
+- **WHEN** the test opens the session at 320×568
+- **THEN** `#submit-input` lies fully within the viewport (bottom edge ≤ 568), is at least 44 px high, and there is no horizontal overflow
 
-#### Scenario: 200 % Text verdrängt die Aktion nicht
+#### Scenario: 200 % text does not displace the action
 
-- **WHEN** der Test die Session mit 32 px Wurzel-Schriftgröße bei 390×844 öffnet
-- **THEN** liegt `#submit-input` vollständig im Viewport, ist mindestens 44 px hoch, und `scrollWidth` ist nicht größer als `clientWidth`
+- **WHEN** the test opens the session with 32 px root font size at 390×844
+- **THEN** `#submit-input` lies fully within the viewport, is at least 44 px high, and `scrollWidth` is not larger than `clientWidth`
 
-#### Scenario: Countdown-Aktionen bleiben erreichbar
+#### Scenario: Countdown actions stay reachable
 
-- **WHEN** der Test den `confirming-countdown` bei 320×568 öffnet
-- **THEN** liegt `#confirm-shot` vollständig im Viewport und ist mindestens 44 px hoch, und `#correct-shot` ist ohne Scrollen erreichbar, während die Ziel-Zeile sichtbar bleibt
+- **WHEN** the test opens the `confirming-countdown` at 320×568
+- **THEN** `#confirm-shot` lies fully within the viewport and is at least 44 px high, and `#correct-shot` is reachable without scrolling, while the target row stays visible

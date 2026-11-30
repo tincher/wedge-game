@@ -2,37 +2,37 @@
 
 ## ADDED Requirements
 
-### Requirement: Kaltstart der Home-Screen-PWA im Flugmodus nach Neustart
+### Requirement: Cold start of the home-screen PWA in airplane mode after restart
 
-Die App-Shell (HTML, JS-Bundle, CSS, Manifest, Icons) MUST beim Kaltstart der installierten iPhone-PWA vollständig aus dem Service-Worker-Precache geladen werden – auch wenn die App zuvor aus dem Task-Manager entfernt und das Gerät neu gestartet wurde und keine Netzwerkverbindung besteht. Der Service Worker SHALL dazu als einzelne, importScripts-freie Datei ausgeliefert werden (iOS cached importScripts in PWAs nicht zuverlässig), und die Start-URL (`/`) SHALL explizit in der Precache-Liste enthalten sein.
+The app shell (HTML, JS bundle, CSS, manifest, icons) MUST be loaded completely from the service-worker precache on cold start of the installed iPhone PWA – even if the app was previously removed from the task manager and the device was restarted and no network connection exists. For this, the service worker SHALL be delivered as a single, importScripts-free file (iOS does not cache importScripts reliably in PWAs), and the start URL (`/`) SHALL be contained explicitly in the precache list.
 
-#### Scenario: Flugmodus nach App-Kill und Gerät-Neustart
+#### Scenario: Airplane mode after app kill and device restart
 
-- **WHEN** die PWA einmal geladen und vom Service-Worker gecacht wurde, die App danach komplett beendet und das iPhone neu gestartet wurde, und das Gerät anschließend im Flugmodus ist
-- **THEN** lädt die App beim Öffnen über den Home-Bildschirm die App-Shell aus dem Precache und der Spielflow ist uneingeschränkt nutzbar
+- **WHEN** the PWA has been loaded once and cached by the service worker, the app was afterwards ended completely and the iPhone restarted, and the device is subsequently in airplane mode
+- **THEN** on opening via the home screen the app loads the app shell from the precache and the game flow is usable without restriction
 
-#### Scenario: Service-Worker-Datei ohne externe Importe
+#### Scenario: Service-worker file without external imports
 
-- **WHEN** `dist/sw.js` nach dem Build inspiziert wird
-- **THEN** enthält die Datei kein `importScripts` und lädt die Workbox-Runtime inline (`inlineWorkboxRuntime: true`)
+- **WHEN** `dist/sw.js` is inspected after the build
+- **THEN** the file contains no `importScripts` and loads the Workbox runtime inline (`inlineWorkboxRuntime: true`)
 
-#### Scenario: Start-URL im Precache
+#### Scenario: Start URL in the precache
 
-- **WHEN** der generierte Service Worker die Precache-Liste enthält
-- **THEN** ist sowohl `index.html` als auch `/` (die `start_url` aus dem Manifest) als Precache-Eintrag vorhanden
+- **WHEN** the generated service worker contains the precache list
+- **THEN** both `index.html` and `/` (the `start_url` from the manifest) are present as precache entries
 
 ## MODIFIED Requirements
 
-### Requirement: Vollständiger Offline-Betrieb
+### Requirement: Full offline operation
 
-Der gesamte Spielflow (Setup, Ansage, Erfassung, Undo, Beenden) MUST ohne Netzwerkverbindung funktionieren, sobald die App einmal geladen und vom Service-Worker gecacht wurde. Für iOS/Safari ist dafür ein sicherer Kontext (HTTPS) erforderlich, damit der Service-Worker überhaupt registriert wird. Der Service-Worker SHALL mit `updateViaCache: 'none'` registriert werden, damit iOS `sw.js` bei Update-Checks nicht aus dem HTTP-Cache bezieht.
+The entire game flow (setup, announcement, entry, undo, end) MUST work without a network connection once the app has been loaded once and cached by the service worker. For iOS/Safari a secure context (HTTPS) is required for this so that the service worker is registered at all. The service worker SHALL be registered with `updateViaCache: 'none'` so that iOS does not take `sw.js` from the HTTP cache on update checks.
 
-#### Scenario: Spielen im Flugmodus
+#### Scenario: Playing in airplane mode
 
-- **WHEN** das Gerät im Flugmodus ist und der Nutzer eine komplette Session durchspielt
-- **THEN** werden alle Schläge lokal gespeichert und keine Funktion ist eingeschränkt
+- **WHEN** the device is in airplane mode and the user plays through a complete session
+- **THEN** all shots are stored locally and no function is restricted
 
-#### Scenario: iOS erfordert HTTPS für Service-Worker
+#### Scenario: iOS requires HTTPS for service workers
 
-- **WHEN** die App auf einem iPhone über HTTP (nicht localhost) geöffnet wird
-- **THEN** registriert Safari keinen Service-Worker und der Offline-Betrieb steht nicht zur Verfügung
+- **WHEN** the app is opened on an iPhone via HTTP (not localhost)
+- **THEN** Safari registers no service worker and offline operation is not available

@@ -1,26 +1,26 @@
 # Tasks
 
-## 1. Service Worker single-file (iOS importScripts-Problem)
+## 1. Service Worker Single-File (iOS importScripts Problem)
 
-- [x] 1.1 `inlineWorkboxRuntime: true` in `app/vite.config.js` (workbox-Config). Verify: `npm run build` erzeugt `dist/sw.js` ohne `importScripts` und ohne separates `workbox-*.js`
-- [x] 1.2 `additionalManifestEntries: [{ url: '/', revision: null }]` setzen, damit `/` explizit precached wird. Verify: `dist/sw.js` enthält `{url:"/",revision:null}`
+- [x] 1.1 `inlineWorkboxRuntime: true` in `app/vite.config.js` (workbox config). Verify: `npm run build` produces `dist/sw.js` without `importScripts` and without a separate `workbox-*.js`
+- [x] 1.2 Set `additionalManifestEntries: [{ url: '/', revision: null }]` so that `/` is precached explicitly. Verify: `dist/sw.js` contains `{url:"/",revision:null}`
 
-## 2. Registrierung & Update-Verhalten
+## 2. Registration & Update Behavior
 
-- [x] 2.1 `injectRegister: false` in der VitePWA-Config; eigene Registrierung in `app/src/main.js`: `navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })`. Verify: `dist/index.html` enthält kein `registerSW.js` mehr; `dist/sw.js` existiert trotzdem
-- [x] 2.2 `controllerchange`-Listener in `app/src/ui/app.js`: einmaliger `location.reload()` bei neuem Controller (Guard gegen Schleife). Verify: Unit-Tests grün
-- [x] 2.3 Statusanzeige „Offline-fähig" über `serviceWorker.ready` / `getRegistration().active` statt nur `navigator.serviceWorker.controller` – iOS-Home-Screen-PWAs melden `controller` oft als `null`, obwohl der Worker aktiv ist (Status hing auf „Initialisieren …“, obwohl Flugmodus funktionierte). Verify: Unit-Tests grün, Gerätetest
+- [x] 2.1 `injectRegister: false` in the VitePWA config; own registration in `app/src/main.js`: `navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })`. Verify: `dist/index.html` no longer contains `registerSW.js`; `dist/sw.js` still exists
+- [x] 2.2 `controllerchange` listener in `app/src/ui/app.js`: one-time `location.reload()` on a new controller (guard against a loop). Verify: unit tests green
+- [x] 2.3 Status display „Offline-fähig" via `serviceWorker.ready` / `getRegistration().active` instead of only `navigator.serviceWorker.controller` – iOS home-screen PWAs often report `controller` as `null` although the worker is active (status hung on „Initialisieren …", although airplane mode worked). Verify: unit tests green, device test
 
-## 3. Build-Robustheit (browserslist EPERM)
+## 3. Build Robustness (browserslist EPERM)
 
-- [x] 3.1 `process.env.BROWSERSLIST` in `app/vite.config.js` pinnen (`'>= 0.5%, last 2 versions, not dead'`) und zusätzlich im `build`-Script in `app/package.json`. Verify: `npm run build` auch ohne gesetztes Env fehlerfrei, `dist/sw.js` wird geschrieben
+- [x] 3.1 Pin `process.env.BROWSERSLIST` in `app/vite.config.js` (`'>= 0.5%, last 2 versions, not dead'`) and additionally in the `build` script in `app/package.json`. Verify: `npm run build` error-free even without a set env, `dist/sw.js` is written
 
-## 4. Tests & Doku
+## 4. Tests & Docs
 
-- [x] 4.1 `npm test` (vitest) grün. Verify: 121 Tests passed
-- [x] 4.2 Manueller Verify: HTTPS-Preview (`npm run preview:https -- --host 0.0.0.0 --port 4173`) liefert `sw.js` mit 200, 0 importScripts, Precache enthält `/`
-- [x] 4.3 Gerätetest iPhone: PWA löschen + Safari-Daten leeren → neu installieren → „Offline-fähig" abwarten → App killen → Flugmodus → öffnen (muss laden) → **iPhone neu starten** → Flugmodus → öffnen (muss laden). Protokoll in `device-test.md` – bestanden am 2026-11-06
+- [x] 4.1 `npm test` (vitest) green. Verify: 121 tests passed
+- [x] 4.2 Manual verify: HTTPS preview (`npm run preview:https -- --host 0.0.0.0 --port 4173`) serves `sw.js` with 200, 0 importScripts, precache contains `/`
+- [x] 4.3 Device test iPhone: delete PWA + clear Safari data → reinstall → wait for „Offline-fähig" → kill app → airplane mode → open (must load) → **restart iPhone** → airplane mode → open (must load). Log in `device-test.md` – passed on 2026-11-06
 
 ## Workflow follow-up
 
-- Nach Gerätetest (4.3): Change archivieren (`/opsx-archive`)
+- After the device test (4.3): archive the change (`/opsx-archive`)

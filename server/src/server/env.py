@@ -17,43 +17,43 @@ if TYPE_CHECKING:
 class Env(TypedDict):
     """Coerced env schema (matches varlock coercion) — values are typed, not raw strings."""
     WEDGE_DB_PATH: str
-    """Pfad zur SQLite-Datenbank, relativ zum Repo-Root (Server-Kommandos laufen
-    aus dem Repo-Root). Der Default entspricht dem historischen Verhalten
+    """Path to the SQLite database, relative to the repo root (server commands run
+    from the repo root). The default matches the historical behaviour
     (server/data/wedge.db).
     """
     WEDGE_HOST: str
-    """Host, an den der API-Server bindet. 127.0.0.1 = nur lokal,
-    0.0.0.0 = im LAN erreichbar (z. B. für das iPhone im Heimnetz).
+    """Host the API server binds to. 127.0.0.1 = local only,
+    0.0.0.0 = reachable in the LAN (e.g. for the iPhone on the home network).
     """
     WEDGE_PORT: int
-    """TCP-Port des API-Servers."""
+    """TCP port of the API server."""
     WEDGE_ENV: Literal["development", "production"]
-    """Laufzeitumgebung. Steuert Dev-/Prod-Unterschiede (z. B. getrennte
-    Sync-Secrets); Dev und Prod nutzen nie denselben Secret-Wert.
+    """Runtime environment. Controls dev/prod differences (e.g. separate
+    sync secrets); dev and prod never use the same secret value.
 
     Valid values: \"development\" | \"production\"
     """
     WEDGE_HTTP_PORT: int
-    """HTTP-Port des Static-Containers (Caddy) im Docker-Deployment. Der Port wird
-    ausschließlich an 127.0.0.1 gebunden (lokale Prüfungen, E2E); die öffentliche
-    Erreichbarkeit kommt über den Tunnel-Container. Der Server-Container bleibt
-    intern, TLS terminiert extern (Cloudflare Tunnel).
+    """HTTP port of the static container (Caddy) in the Docker deployment. The port is
+    bound exclusively to 127.0.0.1 (local checks, E2E); public
+    reachability comes through the tunnel container. The server container stays
+    internal, TLS terminates externally (Cloudflare Tunnel).
     """
     WEDGE_TUNNEL_TOKEN: NotRequired[str]
-    """Token des remotely-managed Cloudflare-Tunnels (Compose-Profil `tunnel`).
-    Kein Default: ohne Wert startet der Tunnel-Container nicht, der Stack selbst
-    (web + server) läuft unverändert weiter. Der Wert wird ausschließlich zur
-    Laufzeit als Umgebungsvariable in den Container gegeben und steht im
-    Host-Workflow in der verschlüsselten .env.local; im Container-Deployment in
-    der gitignorierten .env neben dem Compose-File.
+    """Token of the remotely managed Cloudflare tunnel (Compose profile `tunnel`).
+    No default: without a value the tunnel container does not start, the stack itself
+    (web + server) keeps running unchanged. The value is passed into the container
+    exclusively at runtime as an environment variable and, in the
+    host workflow, lives in the encrypted .env.local; in the container deployment in
+    the gitignored .env next to the Compose file.
 
     🔐 Sensitive
     """
     WEDGE_SYNC_SECRET: NotRequired[str]
-    """Shared Secret für die Bearer-Prüfung des Sync-Endpunkts (server-sync).
-    Kein Default: im Host-Workflow aus der verschlüsselten .env.local
-    (`varlock encrypt`), im Container aus einer plain Umgebungsvariable oder
-    der read-only gemounteten plaintext .env.local (Prod, eigener Wert).
+    """Shared secret for the bearer check of the sync endpoint (server-sync).
+    No default: in the host workflow from the encrypted .env.local
+    (`varlock encrypt`), in the container from a plain environment variable or
+    the read-only mounted plaintext .env.local (prod, its own value).
 
     🔐 Sensitive
     """
@@ -72,28 +72,28 @@ class EnvAttrs:
 
     @property
     def WEDGE_DB_PATH(self) -> str:
-        """Pfad zur SQLite-Datenbank, relativ zum Repo-Root (Server-Kommandos laufen
-        aus dem Repo-Root). Der Default entspricht dem historischen Verhalten
+        """Path to the SQLite database, relative to the repo root (server commands run
+        from the repo root). The default matches the historical behaviour
         (server/data/wedge.db).
         """
         return self._values["WEDGE_DB_PATH"]
 
     @property
     def WEDGE_HOST(self) -> str:
-        """Host, an den der API-Server bindet. 127.0.0.1 = nur lokal,
-        0.0.0.0 = im LAN erreichbar (z. B. für das iPhone im Heimnetz).
+        """Host the API server binds to. 127.0.0.1 = local only,
+        0.0.0.0 = reachable in the LAN (e.g. for the iPhone on the home network).
         """
         return self._values["WEDGE_HOST"]
 
     @property
     def WEDGE_PORT(self) -> int:
-        """TCP-Port des API-Servers."""
+        """TCP port of the API server."""
         return self._values["WEDGE_PORT"]
 
     @property
     def WEDGE_ENV(self) -> Literal["development", "production"]:
-        """Laufzeitumgebung. Steuert Dev-/Prod-Unterschiede (z. B. getrennte
-        Sync-Secrets); Dev und Prod nutzen nie denselben Secret-Wert.
+        """Runtime environment. Controls dev/prod differences (e.g. separate
+        sync secrets); dev and prod never use the same secret value.
 
         Valid values: \"development\" | \"production\"
         """
@@ -101,21 +101,21 @@ class EnvAttrs:
 
     @property
     def WEDGE_HTTP_PORT(self) -> int:
-        """HTTP-Port des Static-Containers (Caddy) im Docker-Deployment. Der Port wird
-        ausschließlich an 127.0.0.1 gebunden (lokale Prüfungen, E2E); die öffentliche
-        Erreichbarkeit kommt über den Tunnel-Container. Der Server-Container bleibt
-        intern, TLS terminiert extern (Cloudflare Tunnel).
+        """HTTP port of the static container (Caddy) in the Docker deployment. The port is
+        bound exclusively to 127.0.0.1 (local checks, E2E); public
+        reachability comes through the tunnel container. The server container stays
+        internal, TLS terminates externally (Cloudflare Tunnel).
         """
         return self._values["WEDGE_HTTP_PORT"]
 
     @property
     def WEDGE_TUNNEL_TOKEN(self) -> str | None:
-        """Token des remotely-managed Cloudflare-Tunnels (Compose-Profil `tunnel`).
-        Kein Default: ohne Wert startet der Tunnel-Container nicht, der Stack selbst
-        (web + server) läuft unverändert weiter. Der Wert wird ausschließlich zur
-        Laufzeit als Umgebungsvariable in den Container gegeben und steht im
-        Host-Workflow in der verschlüsselten .env.local; im Container-Deployment in
-        der gitignorierten .env neben dem Compose-File.
+        """Token of the remotely managed Cloudflare tunnel (Compose profile `tunnel`).
+        No default: without a value the tunnel container does not start, the stack itself
+        (web + server) keeps running unchanged. The value is passed into the container
+        exclusively at runtime as an environment variable and, in the
+        host workflow, lives in the encrypted .env.local; in the container deployment in
+        the gitignored .env next to the Compose file.
 
         🔐 Sensitive
         """
@@ -123,10 +123,10 @@ class EnvAttrs:
 
     @property
     def WEDGE_SYNC_SECRET(self) -> str | None:
-        """Shared Secret für die Bearer-Prüfung des Sync-Endpunkts (server-sync).
-        Kein Default: im Host-Workflow aus der verschlüsselten .env.local
-        (`varlock encrypt`), im Container aus einer plain Umgebungsvariable oder
-        der read-only gemounteten plaintext .env.local (Prod, eigener Wert).
+        """Shared secret for the bearer check of the sync endpoint (server-sync).
+        No default: in the host workflow from the encrypted .env.local
+        (`varlock encrypt`), in the container from a plain environment variable or
+        the read-only mounted plaintext .env.local (prod, its own value).
 
         🔐 Sensitive
         """

@@ -1,27 +1,36 @@
 /**
- * Generates a UUID v4.
- * Falls back to a manual implementation when crypto.randomUUID is unavailable
- * (e.g. non-secure contexts like http://192.168.x.x on iOS).
+ * UUID v4 generation for local record ids, with a manual fallback where
+ * `crypto.randomUUID` is unavailable (non-secure contexts such as
+ * http://192.168.x.x on iOS).
  */
+
+function fillRandomBytes(bytes) {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes)
+    return
+  }
+  for (let i = 0; i < bytes.length; i += 1) {
+    bytes[i] = Math.floor(Math.random() * 256)
+  }
+}
+
+function formatUuid(bytes) {
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0'))
+  return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10, 16).join('')}`
+}
+
+/** Generates a UUID v4. */
 export function generateUUID() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
   }
 
-  // Manual UUID v4 fallback.
   const bytes = new Uint8Array(16)
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes)
-  } else {
-    for (let i = 0; i < 16; i++) {
-      bytes[i] = Math.floor(Math.random() * 256)
-    }
-  }
+  fillRandomBytes(bytes)
 
-  // Set version (4) and variant bits.
+  // Version (4) and variant bits.
   bytes[6] = (bytes[6] & 0x0f) | 0x40
   bytes[8] = (bytes[8] & 0x3f) | 0x80
 
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0'))
-  return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10, 16).join('')}`
+  return formatUuid(bytes)
 }

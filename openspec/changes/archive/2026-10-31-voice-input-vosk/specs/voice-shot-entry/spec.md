@@ -2,54 +2,54 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Vollständig lokale Erkennung
+### Requirement: Fully local recognition
 
-Die Spracherkennung SHALL ausschließlich auf dem Gerät stattfinden. Während Aufnahme und Erkennung MUST keine Netzwerkverbindung erforderlich sein und Audio MUST das Gerät nicht verlassen. Der einmalige Download der Modell-Dateien ist der einzige erlaubte Netzwerkzugriff dieser Funktion. Die Erkennung SHALL mittels einer grammatik-beschränkten Spracherkennung (Vosk, WebAssembly) erfolgen, deren erlaubte Phrasen genau die deutschen Zahlenwörter 1–250 und das Token `[unk]` umfassen.
+Speech recognition SHALL take place exclusively on the device. During recording and recognition no network connection MUST be required and audio MUST not leave the device. The one-time download of the model files is the only permitted network access of this feature. Recognition SHALL be performed via grammar-restricted speech recognition (Vosk, WebAssembly) whose permitted phrases comprise exactly the German number words 1–250 and the token `[unk]`.
 
-#### Scenario: Erkennung im Flugmodus
+#### Scenario: Recognition in airplane mode
 
-- **WHEN** das Sprachmodell einmal geladen wurde und das Gerät im Flugmodus ist
-- **THEN** funktioniert Aufnahme und Erkennung einer Distanz ohne Einschränkung
+- **WHEN** the speech model has been loaded once and the device is in airplane mode
+- **THEN** recording and recognition of a distance work without restriction
 
-#### Scenario: Grammatik-beschränkte Erkennung einer Distanz
+#### Scenario: Grammar-restricted recognition of a distance
 
-- **WHEN** der Nutzer "dreiundsiebzig" sagt und die Grammatik auf Zahlenwörter 1–250 beschränkt ist
-- **THEN** liefert die Erkennung "dreiundsiebzig" als Transkript
+- **WHEN** the user says "dreiundsiebzig" and the grammar is restricted to number words 1–250
+- **THEN** recognition returns "dreiundsiebzig" as the transcript
 
-#### Scenario: Eingabe außerhalb der Grammatik
+#### Scenario: Input outside the grammar
 
-- **WHEN** der Nutzer etwas sagt, das keinem Zahlenwort 1–250 entspricht (z. B. "hallo")
-- **THEN** liefert die Erkennung `[unk]` oder ein leeres Transkript, und die App meldet "nicht verstanden" mit Angebot zur erneuten Eingabe
+- **WHEN** the user says something that does not correspond to a number word 1–250 (e.g. "hallo")
+- **THEN** recognition returns `[unk]` or an empty transcript, and the app reports "nicht verstanden" with an offer to enter again
 
-### Requirement: Deutsches Zahlen-Parsing
+### Requirement: German number parsing
 
-Die App SHALL aus dem Transkript die gesprochene Distanz als Zahl extrahieren – sowohl aus deutschen Zahlenwörtern (z. B. "dreiundsiebzig", "hundertfünf") als auch aus Ziffern. Unterstützt werden ausschließlich Werte von **1 bis 250**. Erkannte Werte außerhalb der plausiblen Range werden nicht übernommen.
+The app SHALL extract the spoken distance as a number from the transcript – both from German number words (e.g. "dreiundsiebzig", "hundertfünf") and from digits. Only values from **1 to 250** are supported. Recognized values outside the plausible range are not adopted.
 
-#### Scenario: Zahlenwort wird erkannt
+#### Scenario: Number word is recognized
 
-- **WHEN** das Transkript "dreiundsiebzig" enthält und die aktive Range 60–110 ist
-- **THEN** wird der Wert 73 im Bestätigungsdialog angezeigt
+- **WHEN** the transcript contains "dreiundsiebzig" and the active range is 60–110
+- **THEN** the value 73 is shown in the confirmation dialog
 
-#### Scenario: Zahl außerhalb von 1–250
+#### Scenario: Number outside 1–250
 
-- **WHEN** das Transkript eine Zahl größer als 250 oder 0 enthält (z. B. "dreihundert")
-- **THEN** wird kein Wert übernommen und die App meldet "nicht verstanden" mit Angebot zur erneuten Eingabe
+- **WHEN** the transcript contains a number greater than 250 or 0 (e.g. "dreihundert")
+- **THEN** no value is adopted and the app reports "nicht verstanden" with an offer to enter again
 
-#### Scenario: Unverständliche Eingabe
+#### Scenario: Incomprehensible input
 
-- **WHEN** aus dem Transkript keine plausible Zahl extrahiert werden kann
-- **THEN** zeigt die App eine Meldung und bietet erneute Spracheingabe oder manuelle Eingabe an
+- **WHEN** no plausible number can be extracted from the transcript
+- **THEN** the app shows a message and offers renewed voice input or manual input
 
-### Requirement: Modell-Management
+### Requirement: Model management
 
-Beim ersten Start der Sprachfunktion SHALL die App die Modell-Dateien (Vosk-Sprachmodell, ~45 MB, plus WebAssembly-Binaries) vom eigenen App-Host herunterladen, den Fortschritt anzeigen und die Dateien so cachen, dass sie danach offline verfügbar sind. Der Download erfolgt nur auf ausdrücklichen Nutzerwunsch.
+On the first start of the voice feature, the app SHALL download the model files (Vosk speech model, ~45 MB, plus WebAssembly binaries) from the own app host, show the progress and cache the files so that they are available offline afterwards. The download happens only on explicit user request.
 
-#### Scenario: Erstmaliger Modell-Download
+#### Scenario: First model download
 
-- **WHEN** der Nutzer die Sprachfunktion zum ersten Mal aktiviert und dem Download zustimmt
-- **THEN** lädt die App die Modell-Dateien mit sichtbarem Fortschritt und meldet die Bereitschaft danach
+- **WHEN** the user activates the voice feature for the first time and agrees to the download
+- **THEN** the app downloads the model files with visible progress and reports readiness afterwards
 
-#### Scenario: Modell ist gecacht
+#### Scenario: Model is cached
 
-- **WHEN** der Nutzer die Sprachfunktion nach erfolgreichem Download erneut nutzt
-- **THEN** steht die Erkennung ohne erneuten Download bereit
+- **WHEN** the user uses the voice feature again after a successful download
+- **THEN** recognition is ready without a renewed download

@@ -2,156 +2,233 @@
 
 ## Purpose
 
-Ermöglicht die Erfassung der tatsächlich geschlagenen Distanz per Sprache – vollständig offline auf dem Gerät, ohne dass Audio jemals das Gerät verlässt, ohne Kosten und mit verbindlicher Bestätigung des erkannten Werts.
+Enables capturing the distance actually hit by voice – fully offline on the device, without audio ever leaving the device, without cost and with binding confirmation of the recognized value.
 
 ## Requirements
 
-### Requirement: Sprachaufnahme per Push-to-Talk
+### Requirement: Voice recording via push-to-talk
 
-Während einer laufenden Session SHALL die App das Mikrofon dauerhaft aktiv halten und den Audiostream fortlaufend auf gültige Distanz-Zahlen prüfen. Die Aufnahme startet automatisch nach Session-Start (ausgelöst durch den Start-Button als Nutzer-Geste); ein separater Mikrofon-Button ist nicht erforderlich. Die Mikrofon-Berechtigung wird beim ersten Zugriff angefragt.
+During a running session, the app SHALL keep the microphone permanently active and continuously check the audio stream for valid distance numbers. Recording starts automatically after session start (triggered by the start button as a user gesture); a separate microphone button is not required. Microphone permission is requested on first access.
 
-#### Scenario: Aufnahme starten und stoppen
+#### Scenario: Start and stop recording
 
-- **WHEN** der Nutzer eine Session startet
-- **THEN** beginnt die Aufnahme automatisch und läuft kontinuierlich, bis die Session beendet wird
+- **WHEN** the user starts a session
+- **THEN** recording begins automatically and runs continuously until the session is ended
 
-#### Scenario: Verweigerte Mikrofon-Berechtigung
+#### Scenario: Denied microphone permission
 
-- **WHEN** der Nutzer die Mikrofon-Berechtigung verweigert
-- **THEN** zeigt die App einen verständlichen Hinweis und die manuelle Eingabe bleibt vollumfänglich nutzbar
+- **WHEN** the user denies microphone permission
+- **THEN** the app shows an understandable hint and manual entry remains fully usable
 
-#### Scenario: Spracheingabe ohne Button-Druck
+#### Scenario: Voice input without pressing a button
 
-- **WHEN** die Session läuft und der Nutzer nach der Ziel-Ansage "dreiundsiebzig" sagt, ohne einen Button zu drücken
-- **THEN** erkennt die App den Wert 73 und beginnt die 3-Sekunden-Korrektur-Phase
+- **WHEN** the session runs and the user says "dreiundsiebzig" after the target announcement, without pressing a button
+- **THEN** the app recognizes the value 73 and begins the 3-second correction phase
 
-#### Scenario: Dauerhaftes Zuhören zwischen Schlägen
+#### Scenario: Continuous listening between shots
 
-- **WHEN** ein Schlag auto-bestätigt wurde und die App das nächste Ziel ansagt
-- **THEN** bleibt die Spracherkennung aktiv und wartet auf die nächste Eingabe
+- **WHEN** a shot was auto-confirmed and the app announces the next target
+- **THEN** speech recognition stays active and waits for the next input
 
-### Requirement: Vollständig lokale Erkennung
+### Requirement: Fully local recognition
 
-Die Spracherkennung SHALL ausschließlich auf dem Gerät stattfinden. Während Aufnahme und Erkennung MUST keine Netzwerkverbindung erforderlich sein und Audio MUST das Gerät nicht verlassen. Der einmalige Download der Modell-Dateien ist der einzige erlaubte Netzwerkzugriff dieser Funktion. Die Erkennung SHALL mittels einer grammatik-beschränkten Spracherkennung (Vosk, WebAssembly) erfolgen, deren erlaubte Phrasen genau die deutschen Zahlenwörter 1–250 und das Token `[unk]` umfassen.
+Speech recognition SHALL take place exclusively on the device. During recording and recognition, no network connection MUST be required and audio MUST not leave the device. The one-time download of the model files is the only permitted network access of this function. Recognition SHALL happen via grammar-restricted speech recognition (Vosk, WebAssembly), whose permitted phrases comprise exactly the German number words 1–250 and the token `[unk]`.
 
-#### Scenario: Erkennung im Flugmodus
+#### Scenario: Recognition in airplane mode
 
-- **WHEN** das Sprachmodell einmal geladen wurde und das Gerät im Flugmodus ist
-- **THEN** funktioniert Aufnahme und Erkennung einer Distanz ohne Einschränkung
+- **WHEN** the voice model was loaded once and the device is in airplane mode
+- **THEN** recording and recognition of a distance work without restriction
 
-#### Scenario: Grammatik-beschränkte Erkennung einer Distanz
+#### Scenario: Grammar-restricted recognition of a distance
 
-- **WHEN** der Nutzer "dreiundsiebzig" sagt und die Grammatik auf Zahlenwörter 1–250 beschränkt ist
-- **THEN** liefert die Erkennung "dreiundsiebzig" als Transkript
+- **WHEN** the user says "dreiundsiebzig" and the grammar is restricted to number words 1–250
+- **THEN** recognition returns "dreiundsiebzig" as transcript
 
-#### Scenario: Eingabe außerhalb der Grammatik
+#### Scenario: Input outside the grammar
 
-- **WHEN** der Nutzer etwas sagt, das keinem Zahlenwort 1–250 entspricht (z. B. "hallo")
-- **THEN** liefert die Erkennung `[unk]` oder ein leeres Transkript, und die App meldet "nicht verstanden" mit Angebot zur erneuten Eingabe
+- **WHEN** the user says something that corresponds to no number word 1–250 (e.g. "hallo")
+- **THEN** recognition returns `[unk]` or an empty transcript, and the app reports "nicht verstanden" with an offer for renewed input
 
-### Requirement: Deutsches Zahlen-Parsing
+### Requirement: German number parsing
 
-Die App SHALL aus dem Transkript die gesprochene Distanz als Zahl extrahieren – sowohl aus deutschen Zahlenwörtern (z. B. "dreiundsiebzig", "hundertfünf") als auch aus Ziffern. Unterstützt werden ausschließlich Werte von **1 bis 250**. Erkannte Werte außerhalb der plausiblen Range werden nicht übernommen.
+The app SHALL extract the spoken distance as a number from the transcript – both from German number words (e.g. "dreiundsiebzig", "hundertfünf") and from digits. Exclusively values from **1 to 250** are supported. Recognized values outside the plausible range are not adopted.
 
-#### Scenario: Zahlenwort wird erkannt
+#### Scenario: Number word is recognized
 
-- **WHEN** das Transkript "dreiundsiebzig" enthält und die aktive Range 60–110 ist
-- **THEN** wird der Wert 73 im Bestätigungsdialog angezeigt
+- **WHEN** the transcript contains "dreiundsiebzig" and the active range is 60–110
+- **THEN** the value 73 is shown in the confirmation dialog
 
-#### Scenario: Zahl außerhalb von 1–250
+#### Scenario: Number outside 1–250
 
-- **WHEN** das Transkript eine Zahl größer als 250 oder 0 enthält (z. B. "dreihundert")
-- **THEN** wird kein Wert übernommen und die App meldet "nicht verstanden" mit Angebot zur erneuten Eingabe
+- **WHEN** the transcript contains a number greater than 250 or 0 (e.g. "dreihundert")
+- **THEN** no value is adopted and the app reports "nicht verstanden" with an offer for renewed input
 
-#### Scenario: Unverständliche Eingabe
+#### Scenario: Incomprehensible input
 
-- **WHEN** aus dem Transkript keine plausible Zahl extrahiert werden kann
-- **THEN** zeigt die App eine Meldung und bietet erneute Spracheingabe oder manuelle Eingabe an
+- **WHEN** no plausible number can be extracted from the transcript
+- **THEN** the app shows a message and offers renewed voice input or manual entry
 
-### Requirement: Bestätigungspflicht
+### Requirement: Confirmation obligation
 
-Der erkannte Wert SHALL nach einer 3-Sekunden-Korrektur-Phase automatisch gespeichert werden, sofern der Nutzer keine andere gültige Zahl spricht und keine manuelle Eingabe vornimmt. Die App sagt den erkannten Wert per TTS an und bestätigt die Speicherung mit einem kurzen tiefen Ton, gefolgt von der Ansage der nächsten Ziel-Distanz. Manuelle Eingaben überschreiben den erkannten Wert jederzeit.
+The recognized value SHALL be stored automatically after a 3-second correction phase, provided the user speaks no other valid number and makes no manual entry. The app announces the recognized value via TTS and confirms the storage with a short low tone, followed by the announcement of the next target distance. Manual entries overwrite the recognized value at any time.
 
-#### Scenario: Erkannten Wert bestätigen
+#### Scenario: Confirm the recognized value
 
-- **WHEN** die App den Wert 73 angesagt hat und der Nutzer 3 Sekunden lang nichts sagt
-- **THEN** wird der Schlag mit dem Wert 73 gespeichert, gefolgt von einem kurzen Bestätigungston und der Ansage des nächsten Ziels
+- **WHEN** the app announced the value 73 and the user says nothing for 3 seconds
+- **THEN** the shot is stored with the value 73, followed by a short confirmation tone and the announcement of the next target
 
-#### Scenario: Erkannten Wert verwerfen
+#### Scenario: Discard the recognized value
 
-- **WHEN** die App den Wert 73 angesagt hat und der Nutzer innerhalb von 3 Sekunden "fünfundachtzig" sagt
-- **THEN** wird 73 verworfen, die App sagt "85" an und startet die 3-Sekunden-Phase neu
+- **WHEN** the app announced the value 73 and the user says "fünfundachtzig" within 3 seconds
+- **THEN** 73 is discarded, the app announces "85" and restarts the 3-second phase
 
-#### Scenario: Erkannten Wert durch manuelle Eingabe überschreiben
+#### Scenario: Overwrite the recognized value by manual entry
 
-- **WHEN** die App den Wert 73 angesagt hat und der Nutzer im Numpad 88 eingibt
-- **THEN** wird 73 durch 88 ersetzt und nach 3 Sekunden Stille der Schlag mit 88 gespeichert
+- **WHEN** the app announced the value 73 and the user enters 88 in the numpad
+- **THEN** 73 is replaced by 88 and after 3 seconds of silence the shot is stored with 88
 
-### Requirement: Audio-Feedback für erkannte Werte
+### Requirement: Audio feedback for recognized values
 
-Die App SHALL jeden erkannten gültigen Wert sofort per TTS ansagen, damit der Nutzer weiß, was verstanden wurde.
+The app SHALL announce every recognized valid value immediately via TTS, so that the user knows what was understood.
 
-#### Scenario: Erkannten Wert vorlesen
+#### Scenario: Read out the recognized value
 
-- **WHEN** die App den Wert 73 aus dem Audiostream erkannt hat
-- **THEN** sagt sie "73 Yards" (bzw. die aktive Einheit) an, bevor die 3-Sekunden-Phase beginnt
+- **WHEN** the app recognized the value 73 from the audio stream
+- **THEN** it announces "73 Yards" (or the active unit) before the 3-second phase begins
 
-### Requirement: Audio-Feedback für Auto-Bestätigung
+### Requirement: Audio feedback for auto-confirmation
 
-Die App SHALL die Auto-Bestätigung eines Schlags mit einem kurzen tiefen Ton signalisieren, statt eine gesprochene Bestätigung auszugeben.
+The app SHALL signal the auto-confirmation of a shot with a short low tone, instead of giving a spoken confirmation.
 
-#### Scenario: Bestätigungston nach Stille
+#### Scenario: Confirmation tone after silence
 
-- **WHEN** die 3-Sekunden-Korrektur-Phase ohne neue Eingabe endet
-- **THEN** gibt die App einen kurzen tiefen Ton aus und sagt anschließend die nächste Ziel-Distanz an
+- **WHEN** the 3-second correction phase ends without new input
+- **THEN** the app emits a short low tone and subsequently announces the next target distance
 
-### Requirement: Manuelle Eingabe hat Vorrang vor Sprache
+### Requirement: Manual entry takes precedence over voice
 
-Während der Korrektur-Phase SHALL eine manuelle Eingabe jede erkannte Spracheingabe überschreiben. Die App verwendet den zuletzt manuell eingegebenen Wert als Grundlage für die Auto-Bestätigung.
+During the correction phase, a manual entry SHALL overwrite every recognized voice input. The app uses the most recently manually entered value as the basis for the auto-confirmation.
 
-#### Scenario: Manuelle Korrektur während Spracherkennung
+#### Scenario: Manual correction during speech recognition
 
-- **WHEN** die App den Wert 73 erkannt hat und der Nutzer anschließend "+5" tippt
-- **THEN** zeigt die App 78 an und speichert nach Stille den Wert 78
+- **WHEN** the app recognized the value 73 and the user then taps "+5"
+- **THEN** the app shows 78 and stores the value 78 after silence
 
-### Requirement: TTS-Stummschaltung während Spracherkennung
+### Requirement: TTS muting during speech recognition
 
-Während die App selbst per TTS spricht (Ziel-Ansage oder Wert-Rückmeldung) SHALL die Spracherkennung keine eigenen Ausgaben als Nutzer-Eingabe interpretieren. Die Aufnahme läuft währenddessen weiter oder wird kurzzeitig stummgeschaltet.
+While the app itself speaks via TTS (target announcement or value feedback), speech recognition SHALL not interpret its own outputs as user input. Recording continues during this or is briefly muted.
 
-#### Scenario: TTS-Ausgabe wird nicht als Eingabe erkannt
+#### Scenario: TTS output is not recognized as input
 
-- **WHEN** die App "85 Yards" ansagt
-- **THEN** wird diese eigene TTS-Ausgabe nicht als Schlageingabe interpretiert
+- **WHEN** the app announces "85 Yards"
+- **THEN** this own TTS output is not interpreted as a shot entry
 
-### Requirement: Modell-Management
+### Requirement: Model management
 
-Beim ersten Start der Sprachfunktion SHALL die App die Modell-Dateien (Vosk-Sprachmodell, ~45 MB, plus WebAssembly-Binaries) vom eigenen App-Host herunterladen, den Fortschritt anzeigen und die Dateien so cachen, dass sie danach offline verfügbar sind. Der Download erfolgt nur auf ausdrücklichen Nutzerwunsch. Davon getrennt SHALL der ausführbare ASR-Code (das `vosk-browser`-Bündel) erst geladen werden, wenn die Sprachfunktion aktiviert ist oder eine Session mit aktivierter Sprache startet; ein bloßer Aufruf des Setups mit deaktivierter Sprache MUST diesen Code nicht anfordern. Nach dem ersten Laden SHALL der Code wie die übrigen App-Assets aus dem Service-Worker-Precache kommen, damit die Erkennung im Flugmodus ohne Netzwerk startet. Das Laden des Codes MUST die TTS-Ansage beim Session-Start nicht verzögern.
+On first start of the voice function, the app SHALL download the model files (Vosk voice model, ~45 MB, plus WebAssembly binaries) from its own app host, show the progress and cache the files so that they are offline available afterwards. The download happens only on explicit user request. Separately from this, the executable ASR code (the `vosk-browser` bundle) SHALL be loaded only when the voice function is enabled or a session starts with voice enabled; a mere call of the setup with voice disabled MUST not request this code. After the first load, the code SHALL come from the service worker precache like the other app assets, so that recognition starts in airplane mode without a network. Loading the code MUST not delay the TTS announcement at session start.
 
-#### Scenario: Erstmaliger Modell-Download
+#### Scenario: First model download
 
-- **WHEN** der Nutzer die Sprachfunktion zum ersten Mal aktiviert und dem Download zustimmt
-- **THEN** lädt die App die Modell-Dateien mit sichtbarem Fortschritt und meldet die Bereitschaft danach
+- **WHEN** the user enables the voice function for the first time and consents to the download
+- **THEN** the app downloads the model files with visible progress and reports readiness afterwards
 
-#### Scenario: Modell ist gecacht
+#### Scenario: Model is cached
 
-- **WHEN** der Nutzer die Sprachfunktion nach erfolgreichem Download erneut nutzt
-- **THEN** steht die Erkennung ohne erneuten Download bereit
+- **WHEN** the user uses the voice function again after a successful download
+- **THEN** recognition is ready without a renewed download
 
-#### Scenario: Setup ohne Sprache lädt keinen ASR-Code
+#### Scenario: Setup without voice loads no ASR code
 
-- **WHEN** die App mit deaktivierter Spracheingabe geöffnet wird
-- **THEN** wird das `vosk-browser`-Bündel nicht angefordert
+- **WHEN** the app is opened with voice input disabled
+- **THEN** the `vosk-browser` bundle is not requested
 
-#### Scenario: ASR-Code kommt aus dem Precache
+#### Scenario: ASR code comes from the precache
 
-- **WHEN** die installierte PWA im Flugmodus eine Session mit aktivierter Sprache startet
-- **THEN** lädt der ASR-Code aus dem Service-Worker-Precache und die Erkennung startet ohne Netzwerk
+- **WHEN** the installed PWA starts a session with voice enabled in airplane mode
+- **THEN** the ASR code loads from the service worker precache and recognition starts without a network
 
-### Requirement: Manueller Fallback
+### Requirement: Manual fallback
 
-Die manuelle Zahleneingabe SHALL jederzeit gleichwertig neben der Spracheingabe erreichbar sein.
+Manual number entry SHALL be reachable at any time as an equal alternative next to voice input.
 
-#### Scenario: Wechsel zur manuellen Eingabe
+#### Scenario: Switch to manual entry
 
-- **WHEN** der Nutzer im Ergebnis-Schritt statt des Mikrofon-Buttons die Zifferntastatur nutzt
-- **THEN** funktioniert die Erfassung exakt wie ohne Sprachfunktion
+- **WHEN** the user uses the number keypad in the result step instead of the microphone button
+- **THEN** capture works exactly as without the voice function
+
+### Requirement: A speech start that cannot finish becomes a visible, actionable error
+
+The app SHALL bound the wait for the speech recognizer worker becoming ready
+(about 20 s) instead of waiting indefinitely. When the worker, the model or the
+microphone cannot start within that bound, the app MUST leave the loading state
+and report an error in both the settings voice status and the running session
+(error banner). The message SHALL be written for the user: it names what
+happened, what the user can do (reload or update the app) and that manual entry
+via the numpad keeps working. It MUST NOT be a raw stack trace or expose policy
+internals. The app MUST NOT claim to listen while the recorder is not running.
+
+#### Scenario: Dead recognizer worker surfaces in the settings
+
+- **WHEN** the recognizer worker never answers (e.g. blocked by the effective
+  Content Security Policy) and voice input is enabled
+- **THEN** within the bounded wait the voice status reads `Fehler: …` with the
+  actionable text instead of `Wird geladen …` forever, and the entry names the
+  reload/update step and the numpad alternative
+
+#### Scenario: Dead recognizer worker surfaces in the session
+
+- **WHEN** a session with voice enabled starts and the recognizer cannot start
+- **THEN** an error banner with the same actionable text appears, the voice line
+  does not read „Hört zu …“, and the numpad stays fully usable
+
+#### Scenario: Message contains no implementation detail
+
+- **WHEN** the bounded failure is rendered
+- **THEN** the text contains neither a stack trace nor `EvalError`,
+  `unsafe-eval` or `Content Security Policy`
+
+### Requirement: The voice state reflects reality
+
+The running session SHALL show a starting state („Sprache wird gestartet …“)
+while the speech runtime, the model and the microphone permission are being
+prepared, and SHALL show the listening state („Hört zu …“) only after the
+recorder is actually running. A failed or denied start MUST not leave the
+session claiming to listen.
+
+#### Scenario: Waiting for the microphone is not listening
+
+- **WHEN** a session starts with voice enabled and `getUserMedia` has not
+  resolved yet
+- **THEN** the voice line reads „Sprache wird gestartet …“ without the listening
+  marker, and it switches to „Hört zu …“ only after the recorder starts
+
+#### Scenario: Denied microphone never claims to listen
+
+- **WHEN** `getUserMedia` rejects or the recorder cannot be created
+- **THEN** the session shows the error state and never shows „Hört zu …“
+
+#### Scenario: Listening after a recorder restart
+
+- **WHEN** iOS interrupts the recorder and the capture restarts successfully
+- **THEN** the session returns to the listening state only once the new recorder
+  runs
+
+### Requirement: Partial transcripts arrive with the worker's event shape
+
+The streaming bridge SHALL consume partial transcripts from the recognizer's
+`partialresult` event, the name the Vosk worker actually emits, and SHALL ignore
+the legacy `partial` shape. The unit test SHALL assert the real wire shape, so a
+rename in the bridge cannot silently drop partials again.
+
+#### Scenario: Partial transcript reaches the session
+
+- **WHEN** the worker emits `{ event: 'partialresult', result: { partial:
+  'dreiund' } }` during an utterance
+- **THEN** the streaming bridge forwards it and the session keeps its listening
+  state; the final `result` still confirms the shot
+
+#### Scenario: Wrong legacy shape is rejected
+
+- **WHEN** a recognizer emits `{ event: 'partial', result: { partial: '…' } }`
+- **THEN** the bridge does not forward it, and the unit test fails if the real
+  shape stops being forwarded

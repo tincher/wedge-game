@@ -2,38 +2,38 @@
 
 ## Why
 
-Die aufgezeichneten Schläge sollen dauerhaft auf einem Server gespeichert werden – künftig öffentlich erreichbar via Cloudflare, nicht mehr nur im Heimnetz. Der Sync soll automatisch laufen (App-Öffnen, Session-Ende), standardmäßig aus sein und von jedem Self-Hoster mit eigener Server-URL genutzt werden können. Datenverlust ist in jedem Pfad ausgeschlossen; die lokale Historie bleibt offline-first erhalten.
+The recorded shots should be stored permanently on a server – in future publicly reachable via Cloudflare, no longer only in the home network. The sync should run automatically (app open, session end), be off by default and be usable by every self-hoster with their own server URL. Data loss is excluded in every path; the local history remains offline-first.
 
-**Revision des ursprünglichen Proposals:** Heimnetz-Annahme ("Kein Auth", `wedge.internal`) und manueller Upload mit Delete-after-ACK sind überholt. Entscheidungen: öffentlicher Betrieb mit Shared Secret (User-Management kommt später), Auto-Sync, Keep-and-Mark statt Löschung, konfigurierbare Aufbewahrung, Server-URL immer explizit (Default vorgefüllt mit der Cloudflare-Produktions-URL, kein leerer/leerer Default, kein same-origin-Fallback).
+**Revision of the original proposal:** the home-network assumption ("no auth", `wedge.internal`) and the manual upload with delete-after-ACK are outdated. Decisions: public operation with shared secret (user management comes later), auto-sync, keep-and-mark instead of deletion, configurable retention, server URL always explicit (default prefilled with the Cloudflare production URL, no empty/empty default, no same-origin fallback).
 
 ## What Changes
 
-- **Server: Sync-Endpunkt** `POST /api/sync` – Batch aus Clubs, Sessions (inkl. Toleranz-Feldern aus `session-tolerance`) und Schlägen; transaktional, idempotent über client-generierte IDs, ACK-Listen
-- **Server: Shared-Secret-Auth** – `Authorization: Bearer <secret>` gegen `WEDGE_SYNC_SECRET` (Umgebungsvariable, `@sensitive` in `.env.schema`); fail closed: ohne konfiguriertes Secret wird jeder Sync abgelehnt; `GET /api/health` bleibt offen. Dev und Prod nutzen unterschiedliche Secrets
-- **Server: SQLite-Schema** – `clubs`, `sessions` (inkl. `tolerance_mode`, `tolerance`, `tolerance_unit`), `shots`; Zugriff über eine dünne Storage-Schicht (austauschbar, z. B. später Postgres)
-- **App: Sync-Konfiguration** – Sync standardmäßig **aus**; aktivieren mit Server-URL (Default: vorgefüllt mit der öffentlichen Cloudflare-URL; Entwicklung: `tincher.de`; immer explizit, nie leer) + Secret; Verbindungstest; Speichermodus und Aufbewahrungsfrist konfigurierbar
-- **App: Auto-Sync** – bei App-Öffnen (online + konfiguriert) und am Session-Ende (online + konfiguriert); manueller Button bleibt als Alternative
-- **App: Keep-and-Mark statt Delete** – nach ACK werden Datensätze lokal als `synced` markiert, niemals durch den Sync gelöscht
-- **App: Aufbewahrung** – Speichermodus "local first" (Default: alles bleibt lokal) oder "minimal local" (synced Sessions älter als die Frist werden lokal entfernt); Frist Default 30 Tage, konfigurierbar; Entfernung nur nach erfolgreichem Server-Kontakt und nur für synced Sessions; bei Sync aus wird nichts entfernt
-- **App: Sichere Fehlerpfade** – bei jedem Fehler (Netz, 401, Serverfehler, unvollständige Antwort) bleibt alles lokal unverändert
+- **Server: sync endpoint** `POST /api/sync` – batch of clubs, sessions (incl. tolerance fields from `session-tolerance`) and shots; transactional, idempotent via client-generated IDs, ACK lists
+- **Server: shared secret auth** – `Authorization: Bearer <secret>` against `WEDGE_SYNC_SECRET` (environment variable, `@sensitive` in `.env.schema`); fail closed: without a configured secret every sync is rejected; `GET /api/health` remains open. Dev and prod use different secrets
+- **Server: SQLite schema** – `clubs`, `sessions` (incl. `tolerance_mode`, `tolerance`, `tolerance_unit`), `shots`; access via a thin storage layer (replaceable, e.g. Postgres later)
+- **App: sync configuration** – sync **off** by default; enable with server URL (default: prefilled with the public Cloudflare URL; development: `tincher.de`; always explicit, never empty) + secret; connection test; storage mode and retention period configurable
+- **App: auto-sync** – on app open (online + configured) and at session end (online + configured); manual button remains as an alternative
+- **App: keep-and-mark instead of delete** – after ACK, records are marked locally as `synced`, never deleted by the sync
+- **App: retention** – storage mode "local first" (default: everything stays local) or "minimal local" (synced sessions older than the period are removed locally); period default 30 days, configurable; removal only after successful server contact and only for synced sessions; with sync off nothing is removed
+- **App: safe error paths** – on every error (network, 401, server error, incomplete response) everything stays locally unchanged
 
 ## Capabilities
 
 ### New Capabilities
 
-- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+- `e2e-tests`: Playwright E2E coverage of the change (see `specs/e2e-tests/spec.md`)
 
-- `shot-store`: Serverseitige Annahme, Validierung und dauerhafte Speicherung der Übungsdaten in SQLite, secret-geschützt und öffentlich betreibbar
-- `shot-sync`: App-seitiger, verlustfreier Sync (Auto + manuell) mit Keep-and-Mark, konfigurierbarem Speichermodus/Aufbewahrung und Shared-Secret-Konfiguration
+- `shot-store`: server-side acceptance, validation and permanent storage of the practice data in SQLite, secret-protected and publicly operable
+- `shot-sync`: app-side, lossless sync (auto + manual) with keep-and-mark, configurable storage mode/retention and shared secret configuration
 
 ### Modified Capabilities
 
-- `session-history`: die Sessions-Übersicht zeigt alle **lokal gespeicherten** Sessions; bei "minimal local" können synced Sessions jenseits der Aufbewahrungsfrist nach erfolgreichem Server-Kontakt lokal entfallen (bei Sync aus / "local first" unverändert vollständig)
-- `local-shot-log`: der Sync-Status-Lebenszyklus wird von "Löschen nach ACK" auf "Markieren nach ACK + optionale Aufbewahrungs-Entfernung" umgestellt; `local-shot-log` löscht weiterhin nie selbstständig Daten
+- `session-history`: the sessions overview shows all **locally stored** sessions; with "minimal local", synced sessions beyond the retention period can drop out locally after successful server contact (with sync off / "local first" unchanged and complete)
+- `local-shot-log`: the sync status lifecycle is changed from "delete after ACK" to "mark after ACK + optional retention removal"; `local-shot-log` still never deletes data on its own
 
 ## Impact
 
-- **`server/`:** Endpunkte, DB-Schema/Storage-Schicht, Secret-Prüfung, Tests (FastAPI TestClient)
-- **`app/`:** Sync-Service (Snapshot, Upload, ACK-Markierung, Cleanup), Sync-Einstellungen (Toggle, URL, Secret, Speichermodus, Frist, Verbindungstest), Auto-Trigger in `app.js`/`sessionMachine`, Statusanzeige
-- **Abhängigkeiten:** `session-tolerance` (Toleranz-Felder im Session-Payload); Koordination mit `docker-deployment` (öffentlicher Stack, same-origin `/api`) und `varlock-env-config` (`WEDGE_SYNC_SECRET` `@sensitive`); `server-csv-export` baut auf diesem Change auf
-- **Später:** User-Management ersetzt das Shared Secret durch echte Per-User-Auth; Multi-User/Download-Sync sind Non-Goals dieser Revision
+- **`server/`:** endpoints, DB schema/storage layer, secret check, tests (FastAPI TestClient)
+- **`app/`:** sync service (snapshot, upload, ACK marking, cleanup), sync settings (toggle, URL, secret, storage mode, period, connection test), auto triggers in `app.js`/`sessionMachine`, status display
+- **Dependencies:** `session-tolerance` (tolerance fields in the session payload); coordination with `docker-deployment` (public stack, same-origin `/api`) and `varlock-env-config` (`WEDGE_SYNC_SECRET` `@sensitive`); `server-csv-export` builds on this change
+- **Later:** user management replaces the shared secret with real per-user auth; multi-user/download sync are non-goals of this revision

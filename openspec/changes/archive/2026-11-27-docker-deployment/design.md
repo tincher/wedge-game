@@ -2,54 +2,54 @@
 
 ## Context
 
-Monorepo aus `app/` (Vite-PWA, Vanilla-JS, Offline-first mit Service Worker + Vosk-Modellen) und `server/` (FastAPI via uv, heute nur `GET /api/health`, SQLite-Pfad über `WEDGE_DB_PATH`). Die App soll bald öffentlich via Cloudflare erreichbar sein; Multi-User ist die Richtung, User-Management kommt später. Siehe proposal.md – Why.
+Monorepo of `app/` (Vite PWA, vanilla JS, offline-first with service worker + Vosk models) and `server/` (FastAPI via uv, today only `GET /api/health`, SQLite path via `WEDGE_DB_PATH`). The app should soon be publicly reachable via Cloudflare; multi-user is the direction, user management comes later. See proposal.md – Why.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Reproduzierbares Deployment mit einem Befehl; ein öffentlicher Hostname, same-origin API
-- Persistente Datenhaltung; Konfiguration ohne Secrets im Image
-- Optionaler varlock-Modus für agent-sicheres Debugging (Schema statt Werte, redigierte Logs)
-- Cloudflare-ready: TLS terminiert extern, ein HTTP-Port
+- Reproducible deployment with one command; one public hostname, same-origin API
+- Persistent data storage; configuration without secrets in the image
+- Optional varlock mode for agent-safe debugging (schema instead of values, redacted logs)
+- Cloudflare-ready: TLS terminated externally, one HTTP port
 
 **Non-Goals:**
-- Cloudflare-Tunnel-/DNS-Konfiguration (Infrastruktur noch unklar; eigener späterer Schritt)
-- Auth/Multi-User (kommt mit `server-sync`-Revision bzw. User-Management-Change)
-- Postgres o. ä. als Datenbank (bewusst später; Layout muss den Wechsel erlauben)
-- Änderung des Dev-Workflows
+- Cloudflare tunnel/DNS configuration (infrastructure still unclear; separate later step)
+- Auth/multi-user (comes with the `server-sync` revision or user-management change)
+- Postgres or similar as database (deliberately later; the layout must allow the switch)
+- Change of the dev workflow
 
 ## Decisions
 
-1. **Zwei Container (Compose) statt kombiniertem Image.** Static-Container (Caddy) + Server-Container (FastAPI). *Alternativen:* (B) nur App-Container – verworfen, weil der Server öffentlich werden soll; (C) ein kombiniertes Image, FastAPI serviert StaticFiles – verworfen, weil die App bald öffentlich mit Multi-User-Richtung ist: getrennte Images erlauben unabhängige Rebuilds, einen schweren ML-Backend-Ausbau ohne PWA-Beeinträchtigung und saubere spätere Skalierung. Der Routing-Nachteil von A wird durch Entscheidung 3 aufgehoben.
+1. **Two containers (Compose) instead of a combined image.** Static container (Caddy) + server container (FastAPI). *Alternatives:* (B) app container only – rejected because the server is to become public; (C) one combined image, FastAPI serves StaticFiles – rejected because the app will soon be public with a multi-user direction: separate images allow independent rebuilds, a heavy ML backend expansion without impairing the PWA and clean later scaling. The routing disadvantage of A is removed by decision 3.
 
-2. **Caddy als Static-Server/Proxy.** *Alternative:* nginx – gleichwertig, aber Caddy hat die kleinere Konfiguration und sanfte Defaults. Wichtig hinter dem Tunnel: Site als `:80` (plain HTTP) konfigurieren, damit Caddys automatisches HTTPS keine ACME-Fehler oder Redirect-Loops mit Cloudflare ("Always Use HTTPS") produziert.
+2. **Caddy as static server/proxy.** *Alternative:* nginx – equivalent, but Caddy has the smaller configuration and gentle defaults. Important behind the tunnel: configure the site as `:80` (plain HTTP) so that Caddy's automatic HTTPS produces no ACME errors or redirect loops with Cloudflare ("Always Use HTTPS").
 
-3. **Ein Hostname, `/api/*`-Proxy im Static-Container** statt zwei Hostnames (`wedge.` + `api.`). Same-origin: kein CORS, eine Tunnel-Ingress-Regel, eine öffentliche Oberfläche für späteres Auth. Der `/api/*`-Proxy bleibt für interne Aufrufe (Health-Checks, spätere same-origin-Nutzung) bestehen; die App selbst nutzt für Sync/Modell-Download die explizit konfigurierte `serverUrl` (Default vorgefüllt mit der Cloudflare-URL, siehe `server-sync`-Revision) – kein leerer Default, kein clientseitiger `/api`-Fallback. *Alternative:* zwei Hostnames – verworfen (CORS-Konfiguration, zwei Ingress-Regeln, App muss API-URL kennen).
+3. **One hostname, `/api/*` proxy in the static container** instead of two hostnames (`wedge.` + `api.`). Same-origin: no CORS, one tunnel ingress rule, one public surface for later auth. The `/api/*` proxy remains for internal calls (health checks, later same-origin use); the app itself uses the explicitly configured `serverUrl` for sync/model download (default pre-filled with the Cloudflare URL, see `server-sync` revision) – no empty default, no client-side `/api` fallback. *Alternative:* two hostnames – rejected (CORS configuration, two ingress rules, app must know the API URL).
 
-4. **Multi-Stage-Builds.** App: Node-Build-Stage (`npm ci && npm run build`) → Caddy-Runtime mit `dist/`. Server: uv/Python-Stage → schlanke Runtime; kein Node im finalen Image. Das varlock-Binary wird aus versioniertem `ghcr.io/dmno-dev/varlock` in das Server-Image kopiert (kein curl/Node nötig; Alpine-Abhängigkeiten `ca-certificates`, `libstdc++` beachten).
+4. **Multi-stage builds.** App: Node build stage (`npm ci && npm run build`) → Caddy runtime with `dist/`. Server: uv/Python stage → lean runtime; no Node in the final image. The varlock binary is copied from the versioned `ghcr.io/dmno-dev/varlock` into the server image (no curl/Node needed; note Alpine dependencies `ca-certificates`, `libstdc++`).
 
-5. **SQLite jetzt, austauschbar später.** Datenbank in einem Volume, Pfad über `WEDGE_DB_PATH`. Der Server-Zugriff bleibt hinter einer dünnen Storage-Schicht (aus `server-sync`); ein späterer Postgres-Wechsel ist ein abgegrenzter Change: neuer Container/Adapter, gleiche API. Nichts im Docker-Layout hardcodet SQLite über Volume/Konfiguration hinaus. *Alternative:* sofort Postgres – verworfen (Overhead für einen Ein-Nutzer-Heimserver; Wechsel bleibt offen).
+5. **SQLite now, swappable later.** Database in a volume, path via `WEDGE_DB_PATH`. Server access remains behind a thin storage layer (from `server-sync`); a later Postgres switch is a contained change: new container/adapter, same API. Nothing in the Docker layout hardcodes SQLite beyond volume/configuration. *Alternative:* Postgres right away – rejected (overhead for a single-user home server; the switch stays open).
 
-6. **Plain env als Default, optionaler varlock-Modus per Compose-Override.** Standard: `environment:` in compose, Self-Hoster brauchen kein varlock. Optional: `docker-compose.varlock.yml` schaltet den Entrypoint auf `varlock run -- uvicorn …` und mountet `.env.schema` + verschlüsselte Env-Dateien; Validierung beim Start, Redaktion sensibler Werte in Logs, Agent-Debugging über die Schema ohne Secret-Exposition. *Alternativen (offizielle varlock-Docker-Pattern):* CI-only-Validation – verworfen, weil Agenten beim Debugging im Container Klartext-Secrets sähen; Deploy-time-Freeze – verworfen, weil kein varlock-Wrapper/Redaktion im Runtime läuft. Ehrliche Grenze: der Prozess hält das Sync-Secret im Speicher (unvermeidbar für ein inbound Secret); varlock schützt at-rest, in Logs und die Agent-Oberfläche. **Dev und Prod nutzen unterschiedliche Secrets**, damit das Restrisiko praktisch keines ist.
+6. **Plain env as default, optional varlock mode via compose override.** Standard: `environment:` in compose, self-hosters need no varlock. Optional: `docker-compose.varlock.yml` switches the entrypoint to `varlock run -- uvicorn …` and mounts `.env.schema` + encrypted env files; validation at start, redaction of sensitive values in logs, agent debugging via the schema without secret exposure. *Alternatives (official varlock Docker patterns):* CI-only validation – rejected because agents debugging in the container would see plaintext secrets; deploy-time freeze – rejected because no varlock wrapper/redaction runs at runtime. Honest limit: the process holds the sync secret in memory (unavoidable for an inbound secret); varlock protects at rest, in logs and the agent surface. **Dev and prod use different secrets**, so that the residual risk is practically none.
 
-7. **Cloudflare-ready, aber nicht konfiguriert.** Ein HTTP-Port; ein späterer Tunnel zeigt auf den Static-Container. Caddy `:80` vermeidet Auto-HTTPS/Redirect-Loops; reale Client-IPs später über `trusted_proxies` (Cloudflare-Ranges) – relevant erst mit Auth/Rate-Limiting.
+7. **Cloudflare-ready, but not configured.** One HTTP port; a later tunnel points to the static container. Caddy `:80` avoids auto-HTTPS/redirect loops; real client IPs later via `trusted_proxies` (Cloudflare ranges) – relevant only with auth/rate limiting.
 
 ## Risks / Trade-offs
 
-- [Caddy-Auto-HTTPS hinter Tunnel] → Site explizit als `:80` konfigurieren; Doku nennt den Redirect-Loop-Fall
-- [varlock-Binary vergrößert das Server-Image] → akzeptiert (wenige zig MB); versioniertes GHCR-Image, kein Node
-- [SQLite-Volume bindet das Layout an eine Datei-DB] → Storage-Schicht + env-Konfiguration halten den Postgres-Wechsel contained
-- [Öffentlicher Stack ohne Auth bis zum Sync-Change] → Stack wird erst mit `server-sync`-Revision (Shared Secret) öffentlich exponiert; bis dahin nur lokal/LAN betrieben
-- [Compose-Override drifted vom Haupt-Compose] → Override enthält nur Entrypoint/Mounts; gemeinsame Konfiguration bleibt in `docker-compose.yml`
+- [Caddy auto-HTTPS behind tunnel] → configure the site explicitly as `:80`; the docs mention the redirect loop case
+- [varlock binary enlarges the server image] → accepted (a few tens of MB); versioned GHCR image, no Node
+- [SQLite volume ties the layout to a file DB] → storage layer + env configuration keep the Postgres switch contained
+- [Public stack without auth until the sync change] → the stack is exposed publicly only with the `server-sync` revision (shared secret); until then it runs only locally/LAN
+- [Compose override drifts from the main compose] → the override contains only entrypoint/mounts; the shared configuration remains in `docker-compose.yml`
 
 ## Migration Plan
 
-1. Images bauen, `docker compose up -d` lokal starten; Health-Check über die App-Origin prüfen
-2. Datenpersistenz prüfen (Volume übersteht `--force-recreate`)
-3. Optionalen varlock-Modus mit dem Override testen (Validierung + Redaktion)
-4. Später: Cloudflare-Tunnel auf den Static-Port zeigen lassen (eigener Change)
-5. Rollback: `docker compose down`; Dev-Workflow ist unverändert nutzbar
+1. Build images, start `docker compose up -d` locally; check the health check via the app origin
+2. Check data persistence (volume survives `--force-recreate`)
+3. Test the optional varlock mode with the override (validation + redaction)
+4. Later: point the Cloudflare tunnel to the static port (separate change)
+5. Rollback: `docker compose down`; the dev workflow remains usable unchanged
 
 ## Open Questions
 
-- Konkrete Cloudflare-Infrastruktur (Tunnel vs. direkter Proxy, Domain, Access-Policies) – bewusst vertagt; ändert Specs/Approach/Tasks dieses Changes nicht (ein HTTP-Port genügt allen Varianten)
+- Concrete Cloudflare infrastructure (tunnel vs. direct proxy, domain, access policies) – deliberately deferred; does not change the specs/approach/tasks of this change (one HTTP port suffices for all variants)

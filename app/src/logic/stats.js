@@ -1,3 +1,8 @@
+/**
+ * Session statistics: per-shot verdicts and the summary (total plus per club)
+ * with the session's own failure threshold.
+ */
+
 import { convert, displayValue, formatDistance } from './units.js'
 
 function average(values) {
@@ -79,8 +84,8 @@ function buildStats(shots, tolerance) {
     }
   }
 
-  // The displayed Ø deviation stays rounded per shot, as before; the
-  // within/outside decision above uses the raw values.
+  // The displayed Ø deviation stays rounded per shot; the within/outside
+  // decision uses the raw values.
   const deviations = shots.map((shot) => Math.round(rawDeviation(shot, tolerance.displayUnit)))
   const withinThresholdCount = shots.filter((shot) => isWithinTolerance(shot, tolerance)).length
 

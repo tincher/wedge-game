@@ -2,31 +2,31 @@
 
 ## Why
 
-Die Session-Zusammenfassung zeigt auf der zweiten Kennzahl-Karte `Innerhalb Schwelle` mit einem Prozentwert, erklärt aber weder den Begriff noch die Schwelle. Der Verlauf-Hub nennt dieselbe Zahl bereits `Trefferquote` und zeigt Basis sowie Schwelle; die Zusammenfassung bleibt damit die einzige Stelle, an der eine Einsteigerin wie Lena eine Zahl ohne Bezug sieht. Die Impeccable-Kritik der Zusammenfassung (`docs/critiques/2026-11-28-stats.md`) hat den Punkt aufgeworfen; `summary-payoff` hat Umbenennen und Erklären ausdrücklich ausgeschlossen. Die Roadmap (`docs/critique-roadmap.md`, Abschnitt 7) führt ihn als offene Produktentscheidung. Der Nutzer hat sie jetzt entschieden und die Form festgelegt.
+On the second key figure card, the session summary shows `Innerhalb Schwelle` with a percentage value but explains neither the term nor the threshold. The history hub already calls the same number `Trefferquote` and shows base as well as threshold; the summary thus remains the only place where a beginner like Lena sees a number without a reference. The Impeccable critique of the summary (`docs/critiques/2026-11-28-stats.md`) raised the point; `summary-payoff` explicitly excluded renaming and explaining. The roadmap (`docs/critique-roadmap.md`, section 7) lists it as an open product decision. The user has now decided it and fixed the form.
 
 ## What Changes
 
-- **Ein Name für eine Zahl:** Die Karte heißt `Trefferquote` statt `Innerhalb Schwelle` und zieht damit zum Verlauf-Hub nach.
-- **Die Schwelle steht auf der Karte:** Der Prozentwert wird durch `innerhalb 5,5 yd` ergänzt, in der aktiven Anzeige-Einheit umgerechnet wie die übrige Anzeige. Im Prozent-Modus lautet die Zeile `innerhalb 10 % der Ziel-Distanz`.
-- **Ein Satz, einmal:** Beim ersten Anzeigen der Zusammenfassung erklärt ein einzelner Satz die Zahl in einfacher Sprache. Danach zeigt die Karte nur noch Label, Wert und Schwelle; der Satz bleibt als zugängliche Beschreibung der Karte im DOM und wird von Screenreadern weiterhin angesagt.
-- **Altdaten erfinden nichts:** Sessions ohne gespeicherte Schwelle zeigen `–` und `ohne Schwelle` in der bestehenden Wortwahl aus `summary-payoff`; keine 0-%-Quote und keine Erklärzeile ohne Schwelle.
-- **Kein Sync, keine Migration:** Der Merker für „schon einmal erklärt“ liegt ausschließlich lokal in `localStorage`; weder Datenmodell noch Server noch Export kennen ihn. Das Löschen der App-Daten setzt ihn zurück.
+- **One name for one number:** The card is called `Trefferquote` instead of `Innerhalb Schwelle` and thus follows the history hub.
+- **The threshold stands on the card:** The percentage value is supplemented by `innerhalb 5,5 yd`, converted into the active display unit like the rest of the display. In percent mode the line reads `innerhalb 10 % der Ziel-Distanz`.
+- **One sentence, once:** On the first display of the summary, a single sentence explains the number in plain language. Afterwards the card shows only label, value and threshold; the sentence stays in the DOM as the accessible description of the card and is still announced by screen readers.
+- **Legacy data invents nothing:** Sessions without a stored threshold show `–` and `ohne Schwelle` in the existing wording from `summary-payoff`; no 0 % rate and no explanatory line without a threshold.
+- **No sync, no migration:** The marker for "already explained once" lives exclusively locally in `localStorage`; neither the data model nor the server nor the export know it. Deleting the app data resets it.
 
 ## Capabilities
 
 ### New Capabilities
 
-- keine
+- none
 
 ### Modified Capabilities
 
-- `session-stats`: Die Trefferquote-Karte der Zusammenfassung trägt den Hub-Namen, nennt die session-eigene Schwelle in der Anzeige-Einheit und erklärt die Zahl beim ersten Mal in einem Satz; der Satz bleibt als `aria-describedby` der Karte zugänglich.
-- `e2e-tests`: neue Playwright-Spec `app/e2e/tolerance-explanation.spec.js` für Label, Schwellen-Wortlaut, Erklärung beim ersten Mal, Zustand nach dem ersten Mal und Altdaten.
+- `session-stats`: The hit rate card of the summary carries the hub name, names the session's own threshold in the display unit and explains the number in one sentence the first time; the sentence stays accessible as `aria-describedby` of the card.
+- `e2e-tests`: new Playwright spec `app/e2e/tolerance-explanation.spec.js` for label, threshold wording, explanation the first time, state after the first time and legacy data.
 
-`session-history` bleibt unverändert: Der Hub nennt die Zahl bereits `Trefferquote` und die Schwelle; eine weitere Anpassung wäre keine Konsistenz, sondern Scope-Ausweitung. `shot-store`, `local-shot-log`, `session-tolerance`, `session-export` und `server-export` bleiben unberührt – keine Schema-, Server-, Sync- oder Schwellen-Semantik-Änderung.
+`session-history` stays unchanged: the hub already calls the number `Trefferquote` and names the threshold; a further adjustment would not be consistency but scope expansion. `shot-store`, `local-shot-log`, `session-tolerance`, `session-export` and `server-export` remain untouched – no schema, server, sync or threshold semantics change.
 
 ## Impact
 
-- **App:** `app/src/ui/statsView.js` (Karten-Markup, Schwellenzeile, Erklärsatz, ARIA), neu `app/src/ui/firstRunHints.js` (lokaler Merker mit `try/catch`), `app/src/style.css` (Schwellen- und Erklärzeile in der Karte).
-- **Tests:** `app/src/ui/statsView.test.js`, neu `app/src/ui/firstRunHints.test.js`, neu `app/e2e/tolerance-explanation.spec.js`; die bestehenden `summary-payoff.spec.js`, `navigation-hub.spec.js`, `session-tolerance.spec.js` und `csv-export.spec.js` bleiben grün.
-- **Out of scope:** Trend-Diagramm, Bestätigung für „Beenden“, Session-Identität im Kopf, Setup/Einstellungen, Änderungen am Verlauf-Hub, an `computeStats`/`isWithinTolerance`, am Datenmodell, an Sync/Export sowie jede weitere Erklär- oder Onboarding-Fläche.
+- **App:** `app/src/ui/statsView.js` (card markup, threshold line, explanatory sentence, ARIA), new `app/src/ui/firstRunHints.js` (local marker with `try/catch`), `app/src/style.css` (threshold and explanatory line in the card).
+- **Tests:** `app/src/ui/statsView.test.js`, new `app/src/ui/firstRunHints.test.js`, new `app/e2e/tolerance-explanation.spec.js`; the existing `summary-payoff.spec.js`, `navigation-hub.spec.js`, `session-tolerance.spec.js` and `csv-export.spec.js` stay green.
+- **Out of scope:** trend chart, confirmation for „Beenden“, session identity in the header, setup/settings, changes to the history hub, to `computeStats`/`isWithinTolerance`, to the data model, to sync/export as well as any further explanation or onboarding surface.

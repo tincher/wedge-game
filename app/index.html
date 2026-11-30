@@ -5,10 +5,20 @@
     <!-- Second layer behind the render-boundary escaping (escape-untrusted-strings):
          no inline scripts or event handlers, narrow WASM/worker exceptions for
          Vosk, open connect-src for the user-configured sync URL. Applies in dev,
-         preview and the built image alike (index.html is the one shared shell). -->
+         preview and the built image alike (index.html is the one shared shell).
+
+         'unsafe-eval' is deliberate, not an oversight: vosk-browser builds its
+         recognizer worker from a blob: URL, and a blob worker inherits this
+         document policy. The vendored emscripten worker calls new Function, so
+         without 'unsafe-eval' the worker dies with EvalError and the model never
+         starts (voice input is silently deaf or shows the model-load error).
+         Do not tighten this back without hosting the worker same-origin under a
+         policy of its own (see openspec/changes/restore-voice-input/proposal.md):
+         'self' alone breaks voice input again, and
+         app/src/csp.test.js guards this pair on purpose. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' https: http: ws: wss:; manifest-src 'self'; object-src 'none'; base-uri 'self'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' https: http: ws: wss:; manifest-src 'self'; object-src 'none'; base-uri 'self'"
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />

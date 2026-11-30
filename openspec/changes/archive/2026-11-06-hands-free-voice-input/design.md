@@ -2,47 +2,47 @@
 
 ## Context
 
-Siehe `proposal.md` für die Motivation. Heute ist der Sprach-Input Push-to-Talk: `recorder.js` nimmt bis zu 6 Sekunden auf, `voiceInput.js` ruft die ASR einmalig auf und liefert ein Ergebnis. Der State-Machine kennt nur die Zustände `announcing`, `awaiting-result`, `confirming` und `session-ended`. Der Nutzer muss jeden Schritt aktiv durch Tippen vorantreiben.
+See `proposal.md` for the motivation. Today voice input is push-to-talk: `recorder.js` records up to 6 seconds, `voiceInput.js` calls the ASR once and delivers one result. The state machine knows only the states `announcing`, `awaiting-result`, `confirming` and `session-ended`. The user must actively drive every step by tapping.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Volle Hands-free-Eingabe nach Session-Start: Ziel ansagen → zuhören → Wert verstehen → 3 Sekunden warten → Bestätigen → nächstes Ziel.
-- Manuelle Eingabe bleibt erhalten und hat immer Vorrang.
-- TTS-Ausgaben der App werden nicht als Nutzer-Eingabe erkannt.
-- Nach Session-Ende können Schläge in der Übersicht korrigiert/gelöscht werden.
+- Full hands-free input after session start: announce target → listen → understand value → wait 3 seconds → confirm → next target.
+- Manual input is preserved and always takes precedence.
+- TTS outputs of the app are not recognized as user input.
+- After session end shots can be corrected/deleted in the overview.
 
 **Non-Goals:**
-- Wake-Word oder Sprachbefehle wie "korrigieren" / "beenden".
-- Hintergrund-Erkennung bei geschlossener App.
-- Adaptive Zielvorschläge durch ML (dafür gibt es andere Changes).
+- Wake word or voice commands such as "korrigieren" / "beenden".
+- Background recognition with the app closed.
+- Adaptive target suggestions through ML (there are other changes for that).
 
 ## Decisions
 
-### 1. Streaming-Recorder mit kurzen Chunks
+### 1. Streaming recorder with short chunks
 
-Statt einer einzelnen 6-Sekunden-Aufnahme liefert der Recorder einen kontinuierlichen Stream von Audio-Chunks (z. B. 500 ms). Jeder Chunk wird an die ASR übergeben. Das ermöglicht:
-- Erkennung während des Sprechens (partial results für Live-Feedback).
-- Erkennung von Phrasenenden (final results) für den Start der 3-Sekunden-Phase.
+Instead of a single 6-second recording, the recorder delivers a continuous stream of audio chunks (e.g. 500 ms). Every chunk is passed to the ASR. This enables:
+- Recognition while speaking (partial results for live feedback).
+- Detection of phrase ends (final results) for starting the 3-second phase.
 
-**Alternative:** Web Speech API (`SpeechRecognition` mit `continuous: true`). Abgelehnt, weil wir offline-first bleiben wollen und Vosk bereits lokal läuft.
+**Alternative:** Web Speech API (`SpeechRecognition` with `continuous: true`). Rejected because we want to stay offline-first and Vosk already runs locally.
 
-**Aufbau:**
-- `recorder.js` bekommt `startStreamingRecording({ onChunk, onError })`.
-- `MediaRecorder` sammelt weiterhin Blobs, ruft aber `onChunk` auf, sobald ein Chunk vorliegt (z. B. `requestData()` im Intervall oder `ondataavailable` mit `timeslice`).
-- Das Stream-Objekt und der Recorder bleiben so lange aktiv, bis Session beendet oder Fehler auftritt.
+**Structure:**
+- `recorder.js` gets `startStreamingRecording({ onChunk, onError })`.
+- `MediaRecorder` keeps collecting blobs, but calls `onChunk` as soon as a chunk is available (e.g. `requestData()` in the interval or `ondataavailable` with `timeslice`).
+- The stream object and the recorder stay active until the session is ended or an error occurs.
 
-### 2. Vosk-ASR im Streaming-Modus
+### 2. Vosk ASR in streaming mode
 
-Vosks `KaldiRecognizer` unterstützt Streaming via `acceptWaveformFloat` plus Events `partialresult` und `result`. Wir nutzen:
-- `partialresult`: Anzeige "Hört zu …" und optional Live-Transkript im Debug-Bereich.
-- `result`: Finalisierte Phrase. Daraus wird ein Wert extrahiert und die 3-Sekunden-Phase gestartet.
+Vosk's `KaldiRecognizer` supports streaming via `acceptWaveformFloat` plus the events `partialresult` and `result`. We use:
+- `partialresult`: display "Hört zu …" and optionally a live transcript in the debug area.
+- `result`: finalized phrase. A value is extracted from it and the 3-second phase is started.
 
-**Wichtig:** Der Vosk-Recognizer bleibt während der gesamten Session aktiv. Nach einem `result` wird kein neuer Recognizer erstellt – Vosk beginnt automatisch die nächste Phrase zu erkennen.
+**Important:** The Vosk recognizer stays active during the entire session. After a `result` no new recognizer is created – Vosk automatically begins recognizing the next phrase.
 
-### 3. State-Machine-Erweiterung
+### 3. State machine extension
 
-Der neue Zustand `confirming-countdown` wird eingeführt:
+The new state `confirming-countdown` is introduced:
 
 ```
 announcing ──startSession/auto──> awaiting-result
@@ -54,53 +54,53 @@ confirming-countdown ──correctShot──> awaiting-result
 confirming-countdown ──endSession──> session-ended
 ```
 
-`confirming` bleibt als reiner Bestätigungszustand optional erhalten, falls später wieder eine manuelle Bestätigung gewünscht wird. Für diesen Change wird er aber durch `confirming-countdown` ersetzt.
+`confirming` optionally remains as a pure confirmation state in case a manual confirmation is wanted again later. For this change, however, it is replaced by `confirming-countdown`.
 
-### 4. Countdown-Steuerung
+### 4. Countdown control
 
-Die 3-Sekunden-Phase wird in `app.js` über einen `setTimeout` realisiert. Bei jeder neuen Eingabe (Sprache oder manuell) wird der Timer zurückgesetzt. Der Timer wird ebenfalls zurückgesetzt, wenn der Nutzer während der TTS-Ansage war (siehe Decision 5).
+The 3-second phase is implemented in `app.js` via a `setTimeout`. On every new input (voice or manual) the timer is reset. The timer is also reset when the user's input occurred during the TTS announcement (see Decision 5).
 
-### 5. TTS-Stummschaltung
+### 5. TTS muting
 
-Während die App spricht, dürfen erkannte Werte nicht verarbeitet werden. Wir setzen einen `isSpeaking`-Flag:
-- Vor `speechSynthesis.speak()` → `isSpeaking = true`.
-- Im `onend`-Event des Utterance → `isSpeaking = false`.
-- Während `isSpeaking === true` werden ASR-`result`-Events ignoriert (nicht gespeichert, kein Timer-Start).
-- Optional: Mikrofon während TTS stummschalten (gain auf 0), um Rückkopplungen zu vermeiden. Das ist bevorzugt, solange es nicht zu Hörbarkeits-Lücken führt.
+While the app is speaking, recognized values must not be processed. We set an `isSpeaking` flag:
+- Before `speechSynthesis.speak()` → `isSpeaking = true`.
+- In the `onend` event of the utterance → `isSpeaking = false`.
+- While `isSpeaking === true`, ASR `result` events are ignored (not stored, no timer start).
+- Optional: mute the microphone during TTS (gain to 0) to avoid feedback. This is preferred as long as it does not lead to audibility gaps.
 
-### 6. Manuelle Eingabe gewinnt
+### 6. Manual input wins
 
-Wenn der Nutzer im Numpad tippt, wird `inputValue` sofort gesetzt und der Countdown-Timer neu gestartet. Jeder folgende Sprach-`result` überschreibt `inputValue` nur, wenn seit dem letzten manuellen Tipp mindestens ein kurzer Zeitraum vergangen ist (z. B. 500 ms) oder wenn der manuelle Wert nicht aktiv verändert wurde. Einfacher: Jede manuelle Aktion setzt ein Flag `manualOverride = true`; der nächste Sprach-`result` wird ignoriert, solange das Flag steht, und erst nach Ablauf des Countdowns gelöscht.
+When the user types on the numpad, `inputValue` is set immediately and the countdown timer restarted. Every following voice `result` only overrides `inputValue` if at least a short period has passed since the last manual tap (e.g. 500 ms) or if the manual value was not actively changed. Simpler: every manual action sets a flag `manualOverride = true`; the next voice `result` is ignored while the flag is set and only cleared after the countdown expires.
 
-Tatsächlich einfacher und robuster: Der zuletzt gesetzte Wert gewinnt, egal ob Sprache oder manuell. Der Countdown startet bei jeder Wert-Änderung neu. So verhält sich die App konsistent.
+Actually simpler and more robust: the value set last wins, regardless of voice or manual. The countdown restarts on every value change. That way the app behaves consistently.
 
-### 7. Audio-Feedback
+### 7. Audio feedback
 
-- Erkannter Wert: TTS-Ansage des Werts (z. B. "73 Yards").
-- Auto-Bestätigung: Kurzer tiefer Ton über Web Audio API (`OscillatorNode` mit niedriger Frequenz, kurzer Dauer).
-- Nächstes Ziel: TTS-Ansage der neuen Ziel-Distanz.
+- Recognized value: TTS announcement of the value (e.g. "73 Yards").
+- Auto-confirmation: short low tone via Web Audio API (`OscillatorNode` with low frequency, short duration).
+- Next target: TTS announcement of the new target distance.
 
-### 8. Post-Session Editing
+### 8. Post-session editing
 
-- `shotsRepo.js` bekommt `updateShot(id, updates)` und `deleteShot(id)` (letzteres existiert bereits).
-- `statsView.js` zeigt pro Schlag eine Editier-/Lösch-Option.
-- Nach Bearbeiten/Löschen werden die Metriken neu berechnet und die Ansicht aktualisiert.
+- `shotsRepo.js` gets `updateShot(id, updates)` and `deleteShot(id)` (the latter already exists).
+- `statsView.js` shows an edit/delete option per shot.
+- After editing/deleting the metrics are recalculated and the view updated.
 
 ## Risks / Trade-offs
 
-- **[Performance]** Dauerhaftes Aufnehmen und Streamen belastet Akku und CPU auf dem iPhone. → Mitigation: Recorder läuft nur innerhalb der Session; iOS schaltet den Prozessor nicht ab, solange `MediaRecorder` aktiv ist.
-- **[Falscherkennung]** Hintergrundgeräusche, Wind oder Gespräche können als Zahl erkannt werden. → Mitigation: Grammatik bleibt auf 1–250 beschränkt; plausibler Range-Filter bleibt; manuelle Eingabe kann korrigieren; nach Session kann der Nutzer Schläge editieren/löschen.
-- **[TTS-Rückkopplung]** Die App könnte ihre eigene Ansage als Eingabe erkennen. → Mitigation: `isSpeaking`-Flag ignoriert Ergebnisse während TTS; optional Mikrofon-Stummschaltung.
-- **[iOS-Berechtigung]** Audio-Aufnahme erfordert weiterhin einen User Gesture zum Starten. → Mitigation: Session-Start-Button dient als User Gesture; Mikrofon wird direkt danach initialisiert.
-- **[ASR-Streaming mit Vosk]** Vosk im Browser ist für das Projekt neu im Streaming-Betrieb; es könnte Latenz oder Memory-Probleme geben. → Mitigation: Chunk-Größe iterativ anpassen; Fallback auf Push-to-Talk könnte später wieder aktiviert werden.
+- **[Performance]** Permanent recording and streaming strains battery and CPU on the iPhone. → Mitigation: recorder runs only within the session; iOS does not shut down the processor while `MediaRecorder` is active.
+- **[Misrecognition]** Background noise, wind or conversations can be recognized as a number. → Mitigation: grammar remains restricted to 1–250; plausible range filter remains; manual input can correct; after the session the user can edit/delete shots.
+- **[TTS feedback]** The app could recognize its own announcement as input. → Mitigation: `isSpeaking` flag ignores results during TTS; optional microphone muting.
+- **[iOS permission]** Audio recording still requires a user gesture to start. → Mitigation: the session start button serves as the user gesture; the microphone is initialized directly afterwards.
+- **[ASR streaming with Vosk]** Vosk in the browser is new to streaming operation for the project; there could be latency or memory problems. → Mitigation: adjust chunk size iteratively; a fallback to push-to-talk could be re-enabled later.
 
 ## Migration Plan
 
-- Dies ist eine reine App-Änderung; keine Server-Migration oder Datenbank-Schema-Änderung nötig.
-- `deleteShot` existiert bereits; `updateShot` muss hinzugefügt werden.
-- Für bestehende Nutzer ändert sich das Verhalten der Spracheingabe; das ist beabsichtigt (siehe Proposal).
+- This is a pure app change; no server migration or database schema change needed.
+- `deleteShot` already exists; `updateShot` must be added.
+- For existing users the behavior of voice input changes; this is intended (see proposal).
 
 ## Open Questions
 
-- Soll die App während der Korrektur-Phase visuell einen Countdown anzeigen (z. B. "Speichere in 3…2…1") oder reicht der Bestätigungston?
-- Soll es eine Einstellung geben, um die Auto-Bestätigungszeit zu verändern (z. B. 2 s, 5 s)?
+- Should the app show a visual countdown during the correction phase (e.g. "Speichere in 3…2…1") or is the confirmation tone enough?
+- Should there be a setting to change the auto-confirmation time (e.g. 2 s, 5 s)?

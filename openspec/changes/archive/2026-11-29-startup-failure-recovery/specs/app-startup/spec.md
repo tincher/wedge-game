@@ -2,183 +2,183 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Fehlgeschlagener Start wird erklärt
+### Requirement: A failed start is explained
 
-Bleibt der erste Render aus, SHALL die App nach einer festen Wartezeit (etwa 10 s) die Ladezeile durch eine verständliche Fehlermeldung ersetzen und eine Aktion „Erneut laden“ anbieten. Schlägt `initApp` mit einem Fehler fehl, SHALL die App eine gestaltete Fehlerfläche mit einer deutschen Ursachenzeile, einer deutschen Handlungszeile und derselben Aktion rendern. Die Fehlerfläche MUST den technischen Fehlertext (`error.message`) nicht als Primärtext zeigen; er SHALL ausschließlich hinter einem Disclosure „Technische Details“ als Text (nicht als Markup) stehen. Die Fehlerfläche MUST NOT eine dauerhafte Ladeanzeige hinterlassen.
+If the first render does not happen, after a fixed wait (about 10 s) the app SHALL replace the loading line with an understandable error message and offer an action „Erneut laden“. If `initApp` fails with an error, the app SHALL render a styled error surface with a German cause line, a German action line and the same action. The error surface MUST not show the technical error text (`error.message`) as primary text; it SHALL stand exclusively behind a disclosure „Technische Details“ as text (not as markup). The error surface MUST NOT leave a permanent loading indicator.
 
-Die Ursachenzeile SHALL den Fehler in genau eine dieser Klassen einordnen:
+The cause line SHALL classify the error into exactly one of these classes:
 
-- fehlender oder blockierter IndexedDB-Speicher: „Der Speicher der App ist nicht verfügbar.“ mit der Handlungszeile „Schließe den Privatmodus oder gib Speicher frei und lade die App neu.“
-- `QuotaExceededError`: „Der Gerätespeicher ist voll.“ mit der Handlungszeile „Gib Speicher frei und lade die App neu.“
-- jede andere Ursache: „Ein unerwarteter Fehler ist aufgetreten.“ mit der Handlungszeile „Lade die App neu. Bleibt der Fehler, öffne Wedge Game außerhalb des Privatmodus.“
+- missing or blocked IndexedDB storage: „Der Speicher der App ist nicht verfügbar.“ with the action line „Schließe den Privatmodus oder gib Speicher frei und lade die App neu.“
+- `QuotaExceededError`: „Der Gerätespeicher ist voll.“ with the action line „Gib Speicher frei und lade die App neu.“
+- any other cause: „Ein unerwarteter Fehler ist aufgetreten.“ with the action line „Lade die App neu. Bleibt der Fehler, öffne Wedge Game außerhalb des Privatmodus.“
 
-Die Überschrift „Die App konnte nicht gestartet werden.“ und die Aktion „Erneut laden“ bleiben in allen drei Klassen unverändert.
+The heading „Die App konnte nicht gestartet werden.“ and the action „Erneut laden“ stay unchanged in all three classes.
 
-#### Scenario: Ausbleibender Start zeigt Wiederholen
+#### Scenario: Missing start shows retry
 
-- **WHEN** das App-Modul nicht geladen oder nicht ausgeführt wird und 10 s vergehen
-- **THEN** steht „Die App konnte nicht geladen werden.“ mit einer Aktion „Erneut laden“ auf dem Screen
+- **WHEN** the app module is not loaded or not executed and 10 s pass
+- **THEN** „Die App konnte nicht geladen werden.“ with an action „Erneut laden“ stands on the screen
 
-#### Scenario: Startfehler wird als Fläche gezeigt
+#### Scenario: Start error is shown as a surface
 
-- **WHEN** `initApp` mit einem Fehler ablehnt
-- **THEN** erscheint eine Fehlerfläche mit deutscher Ursachenzeile, deutscher Handlungszeile und „Erneut laden“, und kein Fehlertext wird als Markup interpretiert
+- **WHEN** `initApp` rejects with an error
+- **THEN** an error surface appears with a German cause line, a German action line and „Erneut laden“, and no error text is interpreted as markup
 
-#### Scenario: Erfolgreicher Start setzt den Wachhund zurück
+#### Scenario: Successful start resets the watchdog
 
-- **WHEN** der erste Screen erfolgreich gerendert wurde
-- **THEN** löst der Wachhund keine Fehlermeldung mehr aus, auch wenn er später feuert
+- **WHEN** the first screen has been rendered successfully
+- **THEN** the watchdog no longer triggers an error message, even if it fires later
 
-#### Scenario: Fehlender Speicher nennt den Privatmodus
+#### Scenario: Missing storage names private mode
 
-- **WHEN** `window.indexedDB` fehlt oder die Datenbank mit einem blockierten Speicherfehler ablehnt
-- **THEN** zeigt die Fehlerfläche „Der Speicher der App ist nicht verfügbar.“ und „Schließe den Privatmodus oder gib Speicher frei und lade die App neu.“
+- **WHEN** `window.indexedDB` is missing or the database rejects with a blocked storage error
+- **THEN** the error surface shows „Der Speicher der App ist nicht verfügbar.“ and „Schließe den Privatmodus oder gib Speicher frei und lade die App neu.“
 
-#### Scenario: Voller Speicher nennt das Freigeben
+#### Scenario: Full storage names freeing up
 
-- **WHEN** der Start mit einem `QuotaExceededError` ablehnt
-- **THEN** zeigt die Fehlerfläche „Der Gerätespeicher ist voll.“ und „Gib Speicher frei und lade die App neu.“
+- **WHEN** the start rejects with a `QuotaExceededError`
+- **THEN** the error surface shows „Der Gerätespeicher ist voll.“ and „Gib Speicher frei und lade die App neu.“
 
-#### Scenario: Unbekannter Fehler bleibt deutsch
+#### Scenario: Unknown error stays German
 
-- **WHEN** der Start mit einem Fehler ohne bekannte Klasse ablehnt
-- **THEN** zeigt die Fehlerfläche „Ein unerwarteter Fehler ist aufgetreten.“, und der rohe Fehlertext erscheint nur nach dem Öffnen von „Technische Details“
+- **WHEN** the start rejects with an error without a known class
+- **THEN** the error surface shows „Ein unerwarteter Fehler ist aufgetreten.“, and the raw error text only appears after opening „Technische Details“
 
-#### Scenario: Roher Fehlertext ist nie die Primärzeile
+#### Scenario: Raw error text is never the primary line
 
-- **WHEN** die Fehlerfläche für einen Fehler mit englischer `error.message` gerendert wird
-- **THEN** enthält die sichtbare Ursachenzeile keinen englischen Engine-Text, und `details` mit der Zusammenfassung „Technische Details“ enthält die Meldung als Textknoten
+- **WHEN** the error surface is rendered for an error with an English `error.message`
+- **THEN** the visible cause line contains no English engine text, and `details` with the summary „Technische Details“ contains the message as a text node
 
-### Requirement: Statuszeile nennt keinen technischen Zustand
+### Requirement: Status line names no technical state
 
-Die Statuszeile SHALL in allen Zuständen eine Aussage über die App machen, nicht über ihre Initialisierung: bereit „Offline-fähig“, offline „Offline – App funktioniert lokal weiter“, in Vorbereitung „Wird vorbereitet …“, nach gescheiterter Einrichtung „Offline-Modus konnte nicht eingerichtet werden.“. Sie SHALL `role="status"` mit `aria-live="polite"` behalten, als ein einziger Knoten über Renders und Screen-Wechsel hinweg bestehen und ihre Zustände ohne vollständigen Neuaufbau aktualisieren.
+In all states the status line SHALL make a statement about the app, not about its initialization: ready „Offline-fähig“, offline „Offline – App funktioniert lokal weiter“, preparing „Wird vorbereitet …“, after failed setup „Offline-Modus konnte nicht eingerichtet werden.“. It SHALL keep `role="status"` with `aria-live="polite"`, persist as a single node across renders and screen changes and update its states without a complete rebuild.
 
-Der Vorbereitungszustand MUST zeitlich begrenzt sein. Eine abgelehnte Service-Worker-Registrierung oder eine abgelehnte `navigator.serviceWorker.ready`-Zusage SHALL sofort in den Fehlerzustand wechseln. Ohne aktive, installierende oder wartende Registrierung SHALL die Statuszeile nach 15 s in den Fehlerzustand wechseln. Existiert eine installierende oder wartende Registrierung, SHALL „Wird vorbereitet …“ bestehen bleiben und die Prüfung erneut angesetzt werden. Der Fehlerzustand SHALL den Hinweis „Die App funktioniert weiter, ist aber nicht offline verfügbar.“ und die Aktion „Erneut versuchen“ zeigen; die Aktion setzt die Statuszeile auf „Wird vorbereitet …“ zurück und startet die Registrierung erneut. Wird ein Worker aktiv, SHALL die Statuszeile wieder „Offline-fähig“ zeigen.
+The preparation state MUST be time-limited. A rejected service worker registration or a rejected `navigator.serviceWorker.ready` promise SHALL switch to the error state immediately. Without an active, installing or waiting registration, the status line SHALL switch to the error state after 15 s. If an installing or waiting registration exists, „Wird vorbereitet …“ SHALL persist and the check SHALL be scheduled again. The error state SHALL show the notice „Die App funktioniert weiter, ist aber nicht offline verfügbar.“ and the action „Erneut versuchen“; the action resets the status line to „Wird vorbereitet …“ and starts the registration again. If a worker becomes active, the status line SHALL show „Offline-fähig“ again.
 
-#### Scenario: Vorbereitung klingt nicht nach Technik
+#### Scenario: Preparation does not sound technical
 
-- **WHEN** die App online ist, aber der Service Worker noch nicht bereit ist
-- **THEN** lautet der Status „Wird vorbereitet …“ und nicht „Initialisieren …“
+- **WHEN** the app is online but the service worker is not yet ready
+- **THEN** the status reads „Wird vorbereitet …“ and not „Initialisieren …“
 
-#### Scenario: Offline-Zustand bleibt unverändert
+#### Scenario: Offline state stays unchanged
 
-- **WHEN** das Gerät offline geht
-- **THEN** lautet der Status weiterhin „Offline – App funktioniert lokal weiter“ und wird ohne Voll-Render aktualisiert
+- **WHEN** the device goes offline
+- **THEN** the status still reads „Offline – App funktioniert lokal weiter“ and is updated without a full render
 
-#### Scenario: Abgelehnte Registrierung endet im Fehlerzustand
+#### Scenario: Rejected registration ends in the error state
 
-- **WHEN** die Service-Worker-Registrierung ablehnt
-- **THEN** zeigt die Statuszeile „Offline-Modus konnte nicht eingerichtet werden.“, den Hinweis „Die App funktioniert weiter, ist aber nicht offline verfügbar.“ und „Erneut versuchen“, statt dauerhaft „Wird vorbereitet …“ zu zeigen
+- **WHEN** the service worker registration rejects
+- **THEN** the status line shows „Offline-Modus konnte nicht eingerichtet werden.“, the notice „Die App funktioniert weiter, ist aber nicht offline verfügbar.“ and „Erneut versuchen“, instead of permanently showing „Wird vorbereitet …“
 
-#### Scenario: Hängende Registrierung endet nach 15 s
+#### Scenario: Hanging registration ends after 15 s
 
-- **WHEN** online keine Registrierung aktiv, installierend oder wartend ist und 15 s vergehen
-- **THEN** wechselt die Statuszeile in den Fehlerzustand
+- **WHEN** no registration is active, installing or waiting while online and 15 s pass
+- **THEN** the status line switches to the error state
 
-#### Scenario: Laufende Installation bleibt in Vorbereitung
+#### Scenario: Running installation stays in preparation
 
-- **WHEN** nach 15 s eine installierende oder wartende Registrierung existiert
-- **THEN** bleibt „Wird vorbereitet …“ stehen, und die Statuszeile meldet keinen Fehler
+- **WHEN** an installing or waiting registration exists after 15 s
+- **THEN** „Wird vorbereitet …“ persists, and the status line reports no error
 
-#### Scenario: Wiederholen versucht die Einrichtung erneut
+#### Scenario: Retry attempts the setup again
 
-- **WHEN** der Fehlerzustand sichtbar ist und „Erneut versuchen“ geklickt wird
-- **THEN** zeigt die Statuszeile wieder „Wird vorbereitet …“, und die Registrierung wird erneut gestartet
+- **WHEN** the error state is visible and „Erneut versuchen“ is clicked
+- **THEN** the status line shows „Wird vorbereitet …“ again, and the registration is started again
 
-#### Scenario: Aktiver Worker ersetzt den Fehlerzustand
+#### Scenario: Active worker replaces the error state
 
-- **WHEN** nach dem Fehlerzustand ein Worker aktiv wird
-- **THEN** zeigt die Statuszeile „Offline-fähig“
+- **WHEN** a worker becomes active after the error state
+- **THEN** the status line shows „Offline-fähig“
 
 ## ADDED Requirements
 
-### Requirement: Boot-Fehler ist eine handlungsfähige Fläche
+### Requirement: Boot failure is an actionable surface
 
-Der Boot-Watchdog SHALL den Ladezustand nach Ablauf der Wartezeit durch eine vollflächige Fehlerfläche ersetzen, nicht durch eine Statuszeile: eine Überschrift „Die App konnte nicht geladen werden.“, eine Ursachenzeile „Die App wurde nicht rechtzeitig geladen. Prüfe deine Verbindung und lade neu.“, ein Disclosure „Details“ mit Verbindungszustand und Versuchszahl sowie die primäre Aktion „Erneut laden“. Die Aktion MUST bei 320×568 und 390×844 vollständig sichtbar und im unteren Drittel der Fläche liegen.
+After the wait expires, the boot watchdog SHALL replace the loading state with a full-surface error surface, not with a status line: a heading „Die App konnte nicht geladen werden.“, a cause line „Die App wurde nicht rechtzeitig geladen. Prüfe deine Verbindung und lade neu.“, a disclosure „Details“ with connection state and attempt number as well as the primary action „Erneut laden“. At 320×568 and 390×844 the action MUST be fully visible and lie in the lower third of the surface.
 
-Jeder Klick auf „Erneut laden“ SHALL einen Versuchszähler in `sessionStorage` erhöhen. Ab dem zweiten Fehlschlag SHALL die Ursachenzeile eskalieren: „Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.“ Nach einem erfolgreichen Start (`wedge:booted`) SHALL der Zähler gelöscht sein.
+Every click on „Erneut laden“ SHALL increment an attempt counter in `sessionStorage`. From the second failure on, the cause line SHALL escalate: „Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.“ After a successful start (`wedge:booted`), the counter SHALL be cleared.
 
-Fehlerflächen SHALL ihre Aktion mindestens 16 px oberhalb des Home-Indikators halten. Dafür SHALL die Unterkante `calc(16px + var(--safe-bottom))` betragen, wobei `--safe-bottom` auf `env(safe-area-inset-bottom, 0px)` verweist. Das gilt für die Watchdog-Fläche und die Startfehler-Fläche aus `main.js` gleichermaßen.
+Error surfaces SHALL keep their action at least 16 px above the home indicator. For this, the lower edge SHALL be `calc(16px + var(--safe-bottom))`, where `--safe-bottom` refers to `env(safe-area-inset-bottom, 0px)`. This applies equally to the watchdog surface and the start error surface from `main.js`.
 
-#### Scenario: Watchdog wird zur Fehlerfläche
+#### Scenario: Watchdog becomes an error surface
 
-- **WHEN** das App-Modul nie rendert und die Wartezeit abläuft
-- **THEN** zeigt `#boot` eine Überschrift „Die App konnte nicht geladen werden.“, die Ursachenzeile, „Details“ und den Button „Erneut laden“, und die Ladezeile „Wird geladen …“ ist verschwunden
+- **WHEN** the app module never renders and the wait expires
+- **THEN** `#boot` shows a heading „Die App konnte nicht geladen werden.“, the cause line, „Details“ and the button „Erneut laden“, and the loading line „Wird geladen …“ has disappeared
 
-#### Scenario: Aktion liegt bei 320 px im unteren Drittel
+#### Scenario: Action lies in the lower third at 320 px
 
-- **WHEN** die Watchdog-Fehlerfläche bei 320×568 gerendert wird
-- **THEN** liegt die Oberkante des Buttons „Erneut laden“ unterhalb von 378 px und der Button ist vollständig im Viewport
+- **WHEN** the watchdog error surface is rendered at 320×568
+- **THEN** the top edge of the button „Erneut laden“ lies below 378 px and the button is fully within the viewport
 
-#### Scenario: Zweiter Fehlschlag eskaliert
+#### Scenario: Second failure escalates
 
-- **WHEN** die Watchdog-Fläche erscheint, der Nutzer „Erneut laden“ klickt und die App erneut nicht rendert
-- **THEN** lautet die Ursachenzeile „Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.“
+- **WHEN** the watchdog surface appears, the user clicks „Erneut laden“ and the app does not render again
+- **THEN** the cause line reads „Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.“
 
-#### Scenario: Erfolgreicher Start löscht den Versuchszähler
+#### Scenario: Successful start clears the attempt counter
 
-- **WHEN** die App nach einem oder mehreren Watchdog-Fehlschlägen erfolgreich rendert
-- **THEN** ist der `sessionStorage`-Eintrag für die Versuchszahl entfernt, und ein späterer Fehlschlag beginnt wieder mit der Basiserklärung
+- **WHEN** the app renders successfully after one or more watchdog failures
+- **THEN** the `sessionStorage` entry for the attempt number is removed, and a later failure starts again with the base explanation
 
-#### Scenario: Safe-Area hält die Aktion frei
+#### Scenario: Safe area keeps the action clear
 
-- **WHEN** `--safe-bottom` auf 34 px gesetzt ist und eine Fehlerfläche bei 390×844 gerendert wird
-- **THEN** endet der Button „Erneut laden“ mindestens 50 px über der Viewport-Unterkante, auf der Watchdog- und auf der Startfehler-Fläche
+- **WHEN** `--safe-bottom` is set to 34 px and an error surface is rendered at 390×844
+- **THEN** the button „Erneut laden“ ends at least 50 px above the viewport lower edge, on the watchdog and on the start error surface
 
-### Requirement: Sync-Fehler ist ein ruhiger, schließbarer Hinweis
+### Requirement: Sync failure is a quiet, dismissible notice
 
-Ein reiner Sync-Fehler SHALL als Hinweis im 16-px-Raster erscheinen, nicht randlos über die volle Viewport-Breite. Er SHALL die neutrale Fläche mit `--warning`-Akzent verwenden; die Gefahr-Fläche bleibt Fehlern vorbehalten, die den Datenzugriff betreffen. Der Hinweis SHALL `role="alert"` tragen, die Meldung „Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.“ zeigen, den HTTP-Code nicht im Meldungstext führen und die Aktionen „Erneut synchronisieren“ sowie „Schließen“ anbieten. „Erneut synchronisieren“ SHALL einen Sync auslösen; „Schließen“ SHALL nur die aktuell angezeigte Meldung ausblenden. Ein neuer Sync-Fehler SHALL nach dem Schließen wieder erscheinen.
+A pure sync error SHALL appear as a notice in the 16-px grid, not edge-to-edge across the full viewport width. It SHALL use the neutral surface with a `--warning` accent; the danger surface stays reserved for errors that affect data access. The notice SHALL carry `role="alert"`, show the message „Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.“, not carry the HTTP code in the message text and offer the actions „Erneut synchronisieren“ as well as „Schließen“. „Erneut synchronisieren“ SHALL trigger a sync; „Schließen“ SHALL only hide the currently displayed message. A new sync error SHALL appear again after dismissal.
 
-#### Scenario: Sync-Fehler sitzt im Raster und ist nicht rot
+#### Scenario: Sync error sits in the grid and is not red
 
-- **WHEN** ein Sync mit 401 ablehnt und der Setup-Screen gerendert wird
-- **THEN** hat der Hinweis links und rechts mindestens 16 px Abstand zum Viewport-Rand und verwendet nicht die Gefahr-Hintergrundfarbe
+- **WHEN** a sync rejects with 401 and the setup screen is rendered
+- **THEN** the notice has at least 16 px spacing to the viewport edge on the left and right and does not use the danger background color
 
-#### Scenario: Meldung führt mit der Handlung
+#### Scenario: Message leads with the action
 
-- **WHEN** der Sync-Hinweis erscheint
-- **THEN** lautet sein Text „Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.“, und er enthält weder „401“ noch eine englische Fehlermeldung
+- **WHEN** the sync notice appears
+- **THEN** its text reads „Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.“, and it contains neither „401“ nor an English error message
 
-#### Scenario: Schließen entfernt den Hinweis
+#### Scenario: Dismiss removes the notice
 
-- **WHEN** der Sync-Hinweis sichtbar ist und „Schließen“ geklickt wird
-- **THEN** ist der Hinweis nicht mehr im DOM, und die übrige Seite bleibt unverändert
+- **WHEN** the sync notice is visible and „Schließen“ is clicked
+- **THEN** the notice is no longer in the DOM, and the rest of the page stays unchanged
 
-#### Scenario: Neuer Fehler erscheint nach dem Schließen wieder
+#### Scenario: New error appears again after dismissal
 
-- **WHEN** der Hinweis geschlossen wurde und ein weiterer Sync mit 401 ablehnt
-- **THEN** erscheint der Hinweis erneut mit derselben Meldung
+- **WHEN** the notice was dismissed and another sync rejects with 401
+- **THEN** the notice appears again with the same message
 
-#### Scenario: Erneut synchronisieren startet einen Sync
+#### Scenario: Resync starts a sync
 
-- **WHEN** der Sync-Hinweis sichtbar ist und „Erneut synchronisieren“ geklickt wird
-- **THEN** geht genau ein weiterer `POST /api/sync` an den konfigurierten Server
+- **WHEN** the sync notice is visible and „Erneut synchronisieren“ is clicked
+- **THEN** exactly one more `POST /api/sync` goes to the configured server
 
-#### Scenario: Datenfehler bleibt eine Gefahr-Fläche
+#### Scenario: Data error remains a danger surface
 
-- **WHEN** ein Daten-/Ladefehler (nicht Sync) als Banner erscheint
-- **THEN** behält der Banner die Gefahr-Hintergrundfarbe und wird nicht als Sync-Hinweis gestaltet
+- **WHEN** a data/load error (not sync) appears as a banner
+- **THEN** the banner keeps the danger background color and is not styled as a sync notice
 
-### Requirement: Live-Regionen melden nur echte Änderungen
+### Requirement: Live regions report only real changes
 
-Statuszeile und Fehlerbanner SHALL bei einem Render oder Screen-Wechsel ohne Zustandsänderung nicht neu erzeugt werden. Die Statuszeile MUST über Navigation hinweg derselbe DOM-Knoten bleiben; ihr Text SHALL nur geschrieben werden, wenn sich der Zustand ändert. Der Fehlerbanner SHALL bei unveränderter Meldung stehen bleiben und nicht ersetzt werden; `role="alert"` SHALL nur für eine neu eingefügte Meldung wirken. Eine unveränderte Statuszeile MUST bei einem Screen-Wechsel nicht erneut angesagt werden.
+On a render or screen change without a state change, status line and error banner SHALL not be created again. The status line MUST remain the same DOM node across navigation; its text SHALL only be written when the state changes. With an unchanged message, the error banner SHALL stay and not be replaced; `role="alert"` SHALL only apply to a newly inserted message. An unchanged status line MUST not be announced again on a screen change.
 
-#### Scenario: Statuszeile überlebt den Screen-Wechsel
+#### Scenario: Status line survives the screen change
 
-- **WHEN** die App vom Setup in die Einstellungen und zurück navigiert
-- **THEN** ist `document.querySelector('.status-bar')` derselbe Knoten wie vor der Navigation
+- **WHEN** the app navigates from the setup into the settings and back
+- **THEN** `document.querySelector('.status-bar')` is the same node as before the navigation
 
-#### Scenario: Unveränderter Zustand wird nicht erneut angesagt
+#### Scenario: Unchanged state is not announced again
 
-- **WHEN** die Statuszeile „Offline-fähig“ zeigt und ein Screen-Wechsel ohne Statusänderung gerendert wird
-- **THEN** ändert sich der Textknoten der Statuszeile nicht
+- **WHEN** the status line shows „Offline-fähig“ and a screen change without a status change is rendered
+- **THEN** the text node of the status line does not change
 
-#### Scenario: Neuer Fehler wird angesagt
+#### Scenario: New error is announced
 
-- **WHEN** ein neuer Sync-Fehler eintrifft
-- **THEN** wird der Hinweis mit `role="alert"` neu in das DOM eingefügt
+- **WHEN** a new sync error arrives
+- **THEN** the notice is newly inserted into the DOM with `role="alert"`
 
-#### Scenario: Gleicher Fehler wird bei einem Render nicht erneut angesagt
+#### Scenario: Same error is not announced again on a render
 
-- **WHEN** derselbe Sync-Fehler bereits angezeigt wird und ein unrelated Render läuft
-- **THEN** bleibt derselbe Banner-Knoten im DOM, und es wird kein zweiter `role="alert"`-Knoten eingefügt
+- **WHEN** the same sync error is already displayed and an unrelated render runs
+- **THEN** the same banner node stays in the DOM, and no second `role="alert"` node is inserted

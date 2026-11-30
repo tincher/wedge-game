@@ -38,6 +38,7 @@
   },
   "voiceState": {
     "loading": "Modell wird geladen …",
+    "starting": "Sprache wird gestartet …",
     "listening": "Hört zu …",
     "recognizing": "Erkennt …",
     "error": "Fehler",

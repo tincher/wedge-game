@@ -2,33 +2,33 @@
 
 ## Why
 
-Zwei Probleme aus der Praxis nach einer Session:
+Two practical problems after a session:
 
-1. **Bug:** In der Session-Zusammenfassung (Rückblick) zeigt die Schläger-Tabelle `undefined` statt des Schlägernamens. Ursache: `createShot` speichert den Schläger nur als `clubId`, nie als `clubName` – die Statistik liest aber `shot.clubName`.
-2. **Fehlendes Feature:** Es gibt keine Möglichkeit, nachträglich auf die Zusammenfassung einer früheren Session zuzugreifen. Nach „Neue Session“ ist der Rückblick der alten Session nicht mehr erreichbar.
+1. **Bug:** In the session summary (review) the club table shows `undefined` instead of the club name. Cause: `createShot` stores the club only as `clubId`, never as `clubName` – but the statistics read `shot.clubName`.
+2. **Missing feature:** There is no way to access the summary of an earlier session afterwards. After „Neue Session" the review of the old session is no longer reachable.
 
 ## What Changes
 
-- **Bugfix:** Jeder gespeicherte Schlag enthält zusätzlich den Schlägernamen (`clubName`). Beim Anzeigen werden ältere Schläge ohne `clubName` mit dem Schläger der zugehörigen Session angereichert, sodass nie `undefined` angezeigt wird. In der Statistik-Anzeige gibt es außerdem einen Fallback („Unbekannter Schläger“).
-- **Sessions-Übersicht:** Neue Ansicht mit einer Liste aller bisherigen Sessions (neueste zuerst), jeweils mit Datum, Schläger, Modus, Range und Schlaganzahl. Erreichbar über einen „Sessions“-Button im Setup und „Alle Sessions“ in der Zusammenfassung. Ein Tippen auf einen Eintrag öffnet den Rückblick (Statistik + Schläge) genau dieser Session.
+- **Bugfix:** Every stored shot additionally contains the club name (`clubName`). When displaying, older shots without `clubName` are enriched with the club of the associated session so that `undefined` is never shown. The statistics view also has a fallback („Unbekannter Schläger").
+- **Sessions overview:** New view with a list of all previous sessions (newest first), each with date, club, mode, range and shot count. Reachable via a „Sessions" button in the setup and „Alle Sessions" in the summary. A tap on an entry opens the review (statistics + shots) of exactly this session.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `session-history`: Übersicht aller bisherigen Sessions mit Zugriff auf deren Rückblick.
+- `session-history`: overview of all previous sessions with access to their review.
 
 ### Modified Capabilities
 
-- `local-shot-log`: Schlagdatensatz enthält zusätzlich den Schlägernamen (`clubName`).
-- `session-stats`: Schlägername in der Statistik wird korrekt angezeigt (Fallback statt `undefined`); die Statistik-Ansicht ist auch für vergangene Sessions aus der Historie erreichbar.
+- `local-shot-log`: shot record additionally contains the club name (`clubName`).
+- `session-stats`: club name in the statistics is shown correctly (fallback instead of `undefined`); the statistics view is also reachable for past sessions from the history.
 
 ## Impact
 
-- `app/src/repos/shotsRepo.js`: `createShot` speichert `clubName`.
-- `app/src/ui/app.js`: `clubName` beim Shot-Speichern durchreichen; Anreicherung alter Shots; neue View „sessions“, Laden der Session-Liste mit Schlaganzahl, Öffnen vergangener Sessions im Rückblick.
-- `app/src/ui/sessionsView.js` (neu): Liste der Sessions.
-- `app/src/ui/setupView.js`, `app/src/ui/statsView.js`: Navigations-Buttons.
-- `app/src/ui/statsView.js`: Fallback für fehlenden Schlägernamen.
-- `app/src/style.css`: Styles für die Sessions-Liste.
-- Unit-Tests für alle betroffenen Stellen.
+- `app/src/repos/shotsRepo.js`: `createShot` stores `clubName`.
+- `app/src/ui/app.js`: pass `clubName` through when saving a shot; enrichment of old shots; new view „sessions", loading the session list with shot count, opening past sessions in the review.
+- `app/src/ui/sessionsView.js` (new): list of sessions.
+- `app/src/ui/setupView.js`, `app/src/ui/statsView.js`: navigation buttons.
+- `app/src/ui/statsView.js`: fallback for a missing club name.
+- `app/src/style.css`: styles for the sessions list.
+- Unit tests for all affected places.

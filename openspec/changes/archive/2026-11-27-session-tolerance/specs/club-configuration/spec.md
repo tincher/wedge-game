@@ -2,21 +2,21 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Fehlschlag-Schwelle konfigurieren
+### Requirement: Configure miss threshold
 
-Die App SHALL die Fehlschlag-Schwelle als Default für neue Sessions konfigurierbar machen – bestehend aus Modus und Wert. Modus `absolut`: eine Distanz in der aktiven Anzeige-Einheit (Default 5 m), ganzzahlig. Modus `prozentual`: ein Anteil der Ziel-Distanz in Prozent, Dezimalwerte erlaubt (z. B. 7.5 %). Die Schwelle dient der Statistik-Auswertung und später der Fehlschlag-Definition im Training. Jede Session erhält beim Start eine eigene, unveränderliche Kopie der Schwelle (Capability `practice-session`).
+The app SHALL make the miss threshold configurable as the default for new sessions – consisting of mode and value. Mode `absolut`: a distance in the active display unit (default 5 m), integer. Mode `prozentual`: a share of the target distance in percent, decimal values allowed (e.g. 7.5 %). The threshold serves the statistics evaluation and later the miss definition in training. Every session receives its own, unchangeable copy of the threshold at start (capability `practice-session`).
 
-#### Scenario: Schwelle ändern
+#### Scenario: Change threshold
 
-- **WHEN** der Nutzer den Default-Wert oder -Modus der Fehlschlag-Schwelle in den Einstellungen ändert
-- **THEN** verwendet jede neu gestartete Session die neue Schwelle als Vorbelegung; bereits laufende oder beendete Sessions behalten ihre gespeicherte Schwelle
+- **WHEN** the user changes the default value or mode of the miss threshold in the settings
+- **THEN** every newly started session uses the new threshold as pre-assignment; already running or ended sessions keep their stored threshold
 
-#### Scenario: Prozentuale Schwelle konfigurieren
+#### Scenario: Configure percentage threshold
 
-- **WHEN** der Nutzer den Modus auf prozentual setzt und 7.5 als Wert eingibt
-- **THEN** ist der Default für neue Sessions eine Toleranz von 7.5 % der Ziel-Distanz
+- **WHEN** the user sets the mode to percentage and enters 7.5 as the value
+- **THEN** the default for new sessions is a tolerance of 7.5 % of the target distance
 
-#### Scenario: Absolute Schwelle bleibt ganzzahlig
+#### Scenario: Absolute threshold remains integer
 
-- **WHEN** der Nutzer im absoluten Modus einen nicht-ganzzahligen Wert eingibt
-- **THEN** zeigt die App eine Fehlermeldung und speichert den Wert nicht
+- **WHEN** the user enters a non-integer value in absolute mode
+- **THEN** the app shows an error message and does not save the value

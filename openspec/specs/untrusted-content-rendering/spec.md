@@ -1,49 +1,105 @@
 # untrusted-content-rendering Specification
 
 ## Purpose
-Sichert jede Stelle ab, an der Daten aus der lokalen Datenbank oder vom Sync-Server in die Oberfläche gelangen, damit gespeicherter Text niemals als Markup oder ausführbarer Code interpretiert wird.
+Secures every place where data from the local database or from the sync server reaches the user interface, so that stored text is never interpreted as markup or executable code.
 
 ## Requirements
 
-### Requirement: Datenwerte werden als Text gerendert
+### Requirement: Data values are rendered as text
 
-Die App SHALL jeden Wert, der aus IndexedDB oder vom Sync-Server stammt, als Text rendern und MUST ihn nicht als Markup interpretieren. Das gilt für Schlägernamen, Session-`clubName`, Server-URLs, Fehlermeldungen und alle daraus abgeleiteten Attributwerte (`value`, `aria-label`, `data-id`, `title`). Beim Aufbau von Markup SHALL der Wert escaped werden; wo kein Markup nötig ist, SHALL das Element per DOM erzeugt oder `textContent` gesetzt werden. Ein Name MUST unverändert und vollständig sichtbar bleiben – Escaping darf den angezeigten Text nicht verändern.
+The app SHALL render every value originating from IndexedDB or from the sync server as text and MUST not interpret it as markup. This applies to club names, session `clubName`, server URLs, error messages and all attribute values derived from them (`value`, `aria-label`, `data-id`, `title`). When building markup, the value SHALL be escaped; where no markup is needed, the element SHALL be created via DOM or `textContent` set. A name MUST remain visible unchanged and in full – escaping must not change the displayed text.
 
-#### Scenario: Schlägername mit Markup wird nicht ausgeführt
+#### Scenario: Club name with markup is not executed
 
-- **WHEN** ein Schläger den Namen `<img src=x onerror="window.__xss=1">` trägt und die App startet
-- **THEN** bleibt `window.__xss` undefiniert, es entsteht kein `img`-Element aus dem Namen, und die Setup-Seite rendert normal
+- **WHEN** a club carries the name `<img src=x onerror="window.__xss=1">` and the app starts
+- **THEN** `window.__xss` stays undefined, no `img` element arises from the name, and the setup page renders normally
 
-#### Scenario: Schlägername bleibt als Literal sichtbar
+#### Scenario: Club name stays visible as a literal
 
-- **WHEN** ein Schläger den Namen `<b>Eisen</b>` trägt und Setup, Sessions-Liste, Session-Kopf oder Statistik gerendert werden
-- **THEN** erscheint der Name als Text `<b>Eisen</b>`, nicht als fett formatiertes „Eisen“
+- **WHEN** a club carries the name `<b>Eisen</b>` and setup, sessions list, session header or statistics are rendered
+- **THEN** the name appears as the text `<b>Eisen</b>`, not as bold formatted „Eisen“
 
-#### Scenario: Attributwert kann das Attribut nicht verlassen
+#### Scenario: An attribute value cannot leave the attribute
 
-- **WHEN** ein Schlägername `" onfocus="window.__xss=2` enthält und er in `aria-label` oder `data-id` eingesetzt wird
-- **THEN** bleibt `window.__xss` undefiniert und das Attribut enthält den vollständigen Namen als Wert
+- **WHEN** a club name contains `" onfocus="window.__xss=2` and it is inserted into `aria-label` or `data-id`
+- **THEN** `window.__xss` stays undefined and the attribute contains the full name as its value
 
-#### Scenario: Fehlermeldung beim Start ist Text
+#### Scenario: Start error message is text
 
-- **WHEN** `initApp` mit einer Fehlermeldung ablehnt, die `<img src=x onerror="window.__xss=3">` enthält
-- **THEN** erscheint die Meldung als Text im Fehlerabsatz und es wird kein Markup daraus ausgeführt
+- **WHEN** `initApp` rejects with an error message containing `<img src=x onerror="window.__xss=3">`
+- **THEN** the message appears as text in the error paragraph and no markup is executed from it
 
-### Requirement: Content-Security-Policy verbietet Inline-Code
+### Requirement: Content Security Policy forbids inline code
 
-Die App SHALL im Dokument eine Content-Security-Policy ausliefern, die Inline-Skripte und Inline-Event-Handler verbietet. Die Policy MUST `script-src 'self'` ohne `'unsafe-inline'` führen, `object-src 'none'` und `base-uri 'self'` setzen und die für die lokale Spracherkennung nötigen Ausnahmen (`'wasm-unsafe-eval'`, `worker-src` mit `blob:`) eng begrenzen. `connect-src` DARF die vom Nutzer konfigurierbare Server-URL abdecken, ohne die Skript-Ausführung zu öffnen. Die Policy MUST in Entwicklung, Preview und im gebauten Image wirksam sein und Spracheingabe, Sync und Offline-Betrieb unverändert zulassen.
+The app SHALL deliver a Content Security Policy in the document that forbids
+inline scripts and inline event handlers. The policy MUST carry `script-src
+'self'` without `'unsafe-inline'`, set `object-src 'none'` and `base-uri
+'self'`. `connect-src` MAY cover the user-configurable server URL without
+opening script execution. The policy MUST be effective in development, preview
+and in the built image.
 
-#### Scenario: Inline-Handler wird blockiert
+`script-src` MUST also carry both `'wasm-unsafe-eval'` and `'unsafe-eval'`. The
+Vosk recognizer runs as a Web Worker that `vosk-browser` creates from a `blob:`
+URL; a blob worker inherits this document policy, and the vendored emscripten
+worker calls `new Function`. Without `'unsafe-eval'` that worker fails with
+`EvalError`, `createModel()` never settles and voice input is silently broken.
 
-- **WHEN** ein Test einen `<img onerror>`-Payload in die Seite einschleust
-- **THEN** meldet die Konsole eine CSP-Verletzung und der Handler läuft nicht
+This document-level `'unsafe-eval'` is the chosen of two options and is a
+deliberate, reversible trade-off, not an oversight: it is one directive in the
+policy that already ships, and it needs no change to the vendored bundle. It
+relaxes exactly one thing – code that is already running in the page could
+evaluate generated strings. It MUST NOT be tightened back without moving the
+recognizer worker same-origin under a policy of its own and proving the
+opt-in real-model spec still green; `'self'` alone breaks voice input.
+`'unsafe-inline'` MUST stay absent and `object-src` MUST stay `'none'`, so
+stored or synced text still cannot become script; the render-boundary escaping
+remains the primary defence.
 
-#### Scenario: Spracheingabe bleibt funktionsfähig
+A unit test that runs with `npm test` (`app/src/csp.test.js`) SHALL read
+`app/index.html` and fail when either eval source disappears from `script-src`
+(or when `'unsafe-inline'`/remote sources appear there), so the regression is
+caught without the slow real-model run.
 
-- **WHEN** die E2E-Suite mit aktivierten Voice-Mocks eine Session startet
-- **THEN** laden Vosk/WASM und der Recorder ohne CSP-Fehler, und der Hands-Free-Flow läuft wie zuvor
+#### Scenario: Inline handler is blocked
 
-#### Scenario: Sync bleibt funktionsfähig
+- **WHEN** a test injects an `<img onerror>` payload into the page
+- **THEN** the console reports a CSP violation and the handler does not run
 
-- **WHEN** der Nutzer eine Sync-Server-URL konfiguriert und synchronisiert
-- **THEN** blockiert die CSP die Verbindung nicht
+#### Scenario: The recognizer worker starts under the committed policy
+
+- **WHEN** `cd app && npm run test:e2e:voice-model` runs against the production
+  build made from the committed `app/index.html` (no `dist/` patch)
+- **THEN** the Vosk worker loads, the settings status reaches „Bereit“,
+  `getUserMedia` is called, and a spoken „dreiundsiebzig“ becomes the confirm
+  value 73
+
+#### Scenario: A tightened policy is caught before it ships
+
+- **WHEN** `'unsafe-eval'` (or `'wasm-unsafe-eval'`) is removed from
+  `script-src` in `app/index.html` and `cd app && npm test` runs
+- **THEN** `app/src/csp.test.js` fails and names the missing source
+
+#### Scenario: Inline script stays forbidden
+
+- **WHEN** `'unsafe-inline'` is added to `script-src`, or a remote/wildcard
+  source appears there
+- **THEN** `app/src/csp.test.js` fails
+
+#### Scenario: A blocked recognizer is a visible error, not silence
+
+- **WHEN** the effective policy still forbids the recognizer worker's generated
+  code (e.g. a deployment that overrides the meta tag)
+- **THEN** the app reports the actionable error within the bounded wait, never
+  claims to listen, and manual entry keeps working
+
+#### Scenario: Voice input stays functional
+
+- **WHEN** a session runs with voice input enabled (real model or the
+  deterministic mocks) under the committed policy
+- **THEN** recording and recognition work as specified, without CSP errors on
+  the voice path
+
+#### Scenario: Sync stays functional
+
+- **WHEN** the user configures a sync server URL and syncs
+- **THEN** the CSP does not block the connection

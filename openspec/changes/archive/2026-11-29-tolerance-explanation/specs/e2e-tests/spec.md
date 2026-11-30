@@ -2,31 +2,31 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt die erklärte Trefferquote ab
+### Requirement: E2E suite covers the explained hit rate
 
-Die Playwright-Spec `app/e2e/tolerance-explanation.spec.js` SHALL am gebauten Bundle prüfen, dass die Session-Zusammenfassung die zweite Karte `Trefferquote` nennt, die session-eigene Schwelle in der Anzeige-Einheit zeigt, den Erklärsatz nur beim ersten Anzeigen sichtbar rendert und ihn danach als zugängliche Beschreibung behält. Sie nutzt `installVoiceMocks` und `startSession` aus `app/e2e/helpers/voiceMocks.js` und `seedSecurityData` aus `app/e2e/helpers/securityData.js` (App einmal laden, dann seeden, dann `#/statistik/<id>` öffnen). Sie setzt den Viewport pro Test auf 390 × 844 und misst per `boundingBox()`, `getComputedStyle()` und `document.documentElement.scrollWidth`; für 200 % Text setzt sie `document.documentElement.style.fontSize` wie `app/e2e/setup-card.spec.js`.
+On the built bundle, the Playwright spec `app/e2e/tolerance-explanation.spec.js` SHALL check that the session summary calls the second card `Trefferquote`, shows the session's own threshold in the display unit, renders the explanatory sentence visibly only on the first display and retains it afterwards as the accessible description. It uses `installVoiceMocks` and `startSession` from `app/e2e/helpers/voiceMocks.js` and `seedSecurityData` from `app/e2e/helpers/securityData.js` (load the app once, then seed, then open `#/statistik/<id>`). It sets the viewport to 390 × 844 per test and measures via `boundingBox()`, `getComputedStyle()` and `document.documentElement.scrollWidth`; for 200 % text it sets `document.documentElement.style.fontSize` like `app/e2e/setup-card.spec.js`.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `tolerance-explanation.spec.js` sowie der bestehenden `summary-payoff.spec.js`, `navigation-hub.spec.js`, `session-tolerance.spec.js` und `csv-export.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `tolerance-explanation.spec.js` as well as the existing `summary-payoff.spec.js`, `navigation-hub.spec.js`, `session-tolerance.spec.js` and `csv-export.spec.js`
 
-#### Scenario: Trefferquote nennt die umgerechnete Schwelle
+#### Scenario: Hit rate names the converted threshold
 
-- **WHEN** eine Session mit absoluter Schwelle 5 m bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** lautet das Label der zweiten Karte `Trefferquote` und die Schwellenzeile `innerhalb 5,5 yd`
+- **WHEN** a session with absolute threshold 5 m is opened with display unit yards
+- **THEN** the label of the second card reads `Trefferquote` and the threshold line `innerhalb 5,5 yd`
 
-#### Scenario: Erklärung nur beim ersten Mal, danach für Screenreader
+#### Scenario: Explanation only the first time, afterwards for screen readers
 
-- **WHEN** die Zusammenfassung im frischen Browser-Kontext geöffnet und anschließend neu geladen wird
-- **THEN** ist der Satz „Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.“ beim ersten Anzeigen sichtbar, nach dem Reload visuell nicht mehr sichtbar, aber weiterhin Inhalt des `aria-describedby`-Ziels der Karte
+- **WHEN** the summary is opened in a fresh browser context and then reloaded
+- **THEN** the sentence „Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.“ is visible on the first display, no longer visually visible after the reload, but still the content of the card's `aria-describedby` target
 
-#### Scenario: Altdaten ohne Schwelle zeigen keine erfundene Quote
+#### Scenario: Legacy data without threshold shows no invented rate
 
-- **WHEN** eine Session ohne gespeicherte Schwelle geöffnet wird
-- **THEN** zeigt die Karte `Trefferquote`, den Wert `–` und `ohne Schwelle`, aber weder einen Erklärsatz noch `0 %`
+- **WHEN** a session without a stored threshold is opened
+- **THEN** the card shows `Trefferquote`, the value `–` and `ohne Schwelle`, but neither an explanatory sentence nor `0 %`
 
-#### Scenario: Kein Überlauf bei 320 px und 200 % Text
+#### Scenario: No overflow at 320 px and 200 % text
 
-- **WHEN** die Zusammenfassung bei 320 × 568 mit 16 px Wurzel-Schrift sowie bei 390 × 844 mit 32 px Wurzel-Schrift geöffnet wird
-- **THEN** ist jeweils `document.documentElement.scrollWidth === clientWidth`, und die Karte bleibt vollständig sichtbar
+- **WHEN** the summary is opened at 320 × 568 with a 16 px root font as well as at 390 × 844 with a 32 px root font
+- **THEN** `document.documentElement.scrollWidth === clientWidth` each time, and the card stays fully visible

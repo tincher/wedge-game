@@ -4,26 +4,66 @@
  * - Grammar-restricted recognition: the phrase list is the number words 1–250
  *   of the model's language plus `[unk]` (see `numberWords.js`), so recognition
  *   is practically error-free for the narrow golf-distance vocabulary.
- * - Model archives are served from the app's own host (`/models/`) and are
- *   downloaded explicitly through the model list in the settings. They are
+ * - Registered model archives are served from the app's own host (`/models/`).
+ *   They are downloaded explicitly through the model list in the settings and
  *   stored in the runtime cache `vosk-models`; the service worker precaches the
  *   engine/WASM, but never a model archive (see vite.config.js). Recognition is
- *   offline-capable after the user downloaded a model.
+ *   offline-capable after the user downloaded a model and never downloads one
+ *   implicitly.
  * - Float32 audio (16 kHz mono from `recorder.js`) is converted to Int16 PCM
  *   before being passed to the recognizer.
+ *
+ * Errors are English in every UI language (see `server-message-localization`).
  */
 
+import { t } from '../i18n/index.js'
+import {
+  MODEL_CACHE_NAME,
+  deleteArchive,
+  downloadArchive,
+  isArchiveCached,
+  preloadModelArchive,
+} from './asrArchive.js'
 import { buildNumberGrammar } from './numberWords.js'
-import { getVoiceModel } from './voiceStates.js'
+import { recognizeOnce } from './oneShotRecognition.js'
+import { attachStreamingRecognizer } from './streamingRecognizer.js'
+import { ASR_MODELS, DEFAULT_MODEL, resolveVoiceModel } from './voiceStates.js'
 
-/** Cache name shared with the service worker's `/models/` runtime route. */
-export const MODEL_CACHE_NAME = 'vosk-models'
+// Backwards-compatible re-exports: voiceInput.js and older tests import the
+// model keys from here. The values themselves live in voiceStates.js so the
+// always loaded views never depend on this module.
+export { ASR_MODELS, DEFAULT_MODEL, MODEL_CACHE_NAME }
 
 // vosk-browser bundles the WASM recognizer (~13 MB unminified in dev). It is
 // imported on demand and memoised: merely importing this module (which the
 // app shell and the settings view do for `getAsrStatus`) must not trigger the
 // bundle. Only actually loading a model needs the code.
 let voskPromise = null
+
+// vosk-browser builds the recognizer worker from a `blob:` URL at model init.
+// A worker that cannot run (e.g. a document Content-Security-Policy that
+// forbids the code the worker generates) dies before it ever posts its 'load'
+// message – and vosk-browser's createModel() only listens for that message,
+// never for the worker's 'error' event. Without a bound, the promise stays
+// pending forever and the app looks like it is listening while the microphone
+// is never opened. The wait is therefore bounded, and the failure is reported
+// as an actionable message instead of silent deafness.
+const MODEL_INIT_TIMEOUT_MS = 20000
+
+export const MODEL_LOAD_FAILED_MESSAGE = t('errors.voice.modelLoadFailed')
+
+const status = {
+  state: 'uninitialized', // uninitialized | loading | ready | error
+  progress: 0,
+  model: null,
+  error: null,
+  phase: null, // 'download' | 'extract' | 'init' | null – what loading is doing now
+  timings: null, // { downloadMs, extractMs, totalMs } measured on last load
+}
+
+let model = null
+let recognizer = null
+let currentModel = null
 
 function loadVosk() {
   if (!voskPromise) {
@@ -39,21 +79,22 @@ function loadVosk() {
   return voskPromise
 }
 
-const status = {
-  state: 'uninitialized', // uninitialized | loading | ready | error
-  progress: 0,
-  model: null,
-  error: null,
-  phase: null, // 'download' | 'extract' | 'init' | null – what loading is doing now
-  timings: null, // { downloadMs, extractMs, totalMs } measured on last load
-}
-
-let model = null
-let recognizer = null
-let currentModel = null
-
 function updateStatus(updates) {
   Object.assign(status, updates)
+}
+
+/**
+ * Rejects with `message` when `promise` does not settle within `timeoutMs`.
+ * The timer is cleared when the promise wins, so a fast load leaves none.
+ */
+function withTimeout(promise, timeoutMs, message) {
+  let timer = null
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), timeoutMs)
+  })
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer)
+  })
 }
 
 function createModelRecognizer(entry) {
@@ -61,11 +102,10 @@ function createModelRecognizer(entry) {
   return new model.KaldiRecognizer(16000, grammar)
 }
 
-function modelCache() {
-  if (typeof caches === 'undefined' || typeof caches.open !== 'function') {
-    return Promise.resolve(null)
-  }
-  return caches.open(MODEL_CACHE_NAME).catch(() => null)
+function resetRecognizerState() {
+  model = null
+  recognizer = null
+  currentModel = null
 }
 
 function e2eMockEnabled() {
@@ -88,14 +128,50 @@ function e2eDownloadPlan(modelKey) {
   return { steps: Array.isArray(plan) ? plan : (plan.steps ?? [0.25, 0.5, 0.75, 1]), fail: false }
 }
 
+/**
+ * Loads the model archive with byte-level progress, then lets the Vosk worker
+ * extract it and build the recognizer.
+ * @param {{ key: string, url: string, lang: string }} entry registry entry
+ * @param {(progress: number) => void} [onProgress]
+ * @param {{ timeoutMs?: number, offlineOnly?: boolean }} [options]
+ */
+async function buildModel(entry, onProgress, options = {}) {
+  const timeoutMs = options.timeoutMs ?? MODEL_INIT_TIMEOUT_MS
+  await preloadModelArchive(entry.url, (progress) => {
+    updateStatus({ progress })
+    if (typeof onProgress === 'function') onProgress(progress)
+  }, { offlineOnly: Boolean(options.offlineOnly) })
+
+  const vosk = await loadVosk()
+  model = await withTimeout(vosk.createModel(entry.url), timeoutMs, MODEL_LOAD_FAILED_MESSAGE)
+  recognizer = createModelRecognizer(entry)
+  currentModel = entry.key
+}
+
+async function ensureRecognizerLoaded() {
+  if (recognizer && model) return
+  const loadResult = await loadAsrModel(currentModel ?? DEFAULT_MODEL, undefined, {
+    offlineOnly: true,
+  })
+  if (!loadResult.success) {
+    throw new Error(loadResult.error || t('errors.voice.modelLoadFailed'))
+  }
+}
+
+/**
+ * Duck-typing instead of instanceof: on iOS the Float32Array returned by
+ * AudioBuffer.getChannelData() may fail an instanceof check across realms.
+ */
+function toFloatSamples(audioData) {
+  return typeof audioData?.getChannelData === 'function' ? audioData.getChannelData(0) : audioData
+}
+
 export function getAsrStatus() {
   return { ...status }
 }
 
 export function resetAsrForTests() {
-  model = null
-  recognizer = null
-  currentModel = null
+  resetRecognizerState()
   updateStatus({ state: 'uninitialized', progress: 0, model: null, error: null, phase: null, timings: null })
 }
 
@@ -106,17 +182,11 @@ export function resetAsrForTests() {
  * @returns {Promise<boolean>}
  */
 export async function isVoiceModelCached(modelKey) {
-  const entry = getVoiceModel(modelKey)
+  const entry = resolveVoiceModel(modelKey)
   if (!entry) return false
   const mocked = e2eLoadedModels()
-  if (mocked) return mocked.includes(modelKey)
-  const cache = await modelCache()
-  if (!cache) return false
-  try {
-    return Boolean(await cache.match(entry.url))
-  } catch {
-    return false
-  }
+  if (mocked) return mocked.includes(entry.key)
+  return isArchiveCached(entry.url)
 }
 
 /**
@@ -131,15 +201,15 @@ export async function isVoiceModelCached(modelKey) {
  * @returns {Promise<{ success: true } | { success: false, error: string }>}
  */
 export async function downloadVoiceModel(modelKey, onProgress) {
-  const entry = getVoiceModel(modelKey)
+  const entry = resolveVoiceModel(modelKey)
   if (!entry) {
-    return { success: false, error: 'Unknown speech model.' }
+    return { success: false, error: t('errors.voice.unknownModel') }
   }
 
-  const plan = e2eDownloadPlan(modelKey)
+  const plan = e2eDownloadPlan(entry.key)
   if (plan) {
     if (plan.fail) {
-      return { success: false, error: 'The speech model could not be downloaded.' }
+      return { success: false, error: t('errors.voice.downloadFailed') }
     }
     for (const step of plan.steps) {
       await new Promise((resolve) => setTimeout(resolve, 0))
@@ -148,43 +218,7 @@ export async function downloadVoiceModel(modelKey, onProgress) {
     return { success: true }
   }
 
-  let response
-  try {
-    response = await fetch(entry.url)
-  } catch {
-    throw new Error(
-      'The speech model could not be downloaded. Check the connection and try again.'
-    )
-  }
-  if (!response.ok) {
-    throw new Error(`Model download failed (HTTP ${response.status})`)
-  }
-
-  const total = Number(response.headers.get('content-length')) || 0
-  const cache = await modelCache()
-  // Store the clone while the original stream reports progress: no second
-  // 40 MB buffer in memory. A cache failure must not fail the download – the
-  // service worker's `/models/` runtime route still caches the request.
-  const cacheWrite = cache && typeof response.clone === 'function'
-    ? cache.put(entry.url, response.clone()).catch(() => {})
-    : null
-
-  if (!response.body || total === 0) {
-    await response.arrayBuffer()
-    if (typeof onProgress === 'function') onProgress(1)
-  } else {
-    const reader = response.body.getReader()
-    let received = 0
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      received += value.length
-      const progress = Math.min(1, received / total)
-      if (typeof onProgress === 'function') onProgress(progress)
-    }
-  }
-  if (cacheWrite) await cacheWrite
-  if (typeof onProgress === 'function') onProgress(1)
+  await downloadArchive(entry.url, onProgress)
   return { success: true }
 }
 
@@ -196,100 +230,29 @@ export async function downloadVoiceModel(modelKey, onProgress) {
  * @returns {Promise<{ success: true }>}
  */
 export async function deleteVoiceModel(modelKey) {
-  const entry = getVoiceModel(modelKey)
+  const entry = resolveVoiceModel(modelKey)
   if (!entry) return { success: true }
-  const cache = await modelCache()
-  if (cache) {
-    try {
-      await cache.delete(entry.url)
-    } catch {
-      // Nothing to delete is not an error.
-    }
-  }
-  if (currentModel === modelKey) {
-    model = null
-    recognizer = null
-    currentModel = null
+  await deleteArchive(entry.url)
+  if (currentModel === entry.key) {
+    resetRecognizerState()
     updateStatus({ state: 'uninitialized', progress: 0, model: null, error: null, phase: null, timings: null })
   }
   return { success: true }
 }
 
 /**
- * Downloads the model archive through fetch with a byte-level progress
- * callback. The archive is normally served instantly from the runtime cache
- * after a successful download, so this also works without network. The Vosk
- * worker then re-fetches the same URL (again served from the SW cache) and
- * extracts it.
- * @param {{ url: string }} entry registry entry
- * @param {(progress: number) => void} [onProgress]
- */
-async function preloadModelArchive(entry, onProgress, { offlineOnly = false } = {}) {
-  let response
-  if (offlineOnly) {
-    // Recognition must never download a model implicitly: it only reads the
-    // archive the user downloaded explicitly.
-    const cache = await modelCache()
-    response = cache ? await cache.match(entry.url) : null
-    if (!response || !response.ok) {
-      const error = new Error(
-        'Speech model is not available offline. Download it in the voice settings first.'
-      )
-      error.code = 'model-missing'
-      throw error
-    }
-  } else {
-    try {
-      response = await fetch(entry.url)
-    } catch {
-      // Network error (server unreachable) AND no cached copy – without a
-      // cached archive there is no offline fallback. Explain the way out
-      // instead of leaking the raw Workbox "no-response" error.
-      const error = new Error(
-        'Speech model is not available offline and the server is unreachable. ' +
-        'Download the model in the voice settings while the app is online.'
-      )
-      error.code = 'model-missing'
-      throw error
-    }
-  }
-  if (!response.ok) {
-    throw new Error(`Model download failed (HTTP ${response.status})`)
-  }
-
-  const total = Number(response.headers.get('content-length')) || 0
-  if (!response.body || total === 0) {
-    // No streaming progress available – just drain the body.
-    await response.arrayBuffer()
-    updateStatus({ progress: 1 })
-    if (typeof onProgress === 'function') onProgress(1)
-    return
-  }
-
-  const reader = response.body.getReader()
-  let received = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    received += value.length
-    const progress = Math.min(1, received / total)
-    updateStatus({ progress })
-    if (typeof onProgress === 'function') onProgress(progress)
-  }
-}
-
-/**
  * Loads the Vosk model and creates a reusable grammar-restricted recognizer.
- * @param {string} modelKey - registry key (see voiceStates.VOICE_MODELS)
+ * @param {string} modelKey registry key (see voiceStates.VOICE_MODELS) or the
+ *   legacy `vosk` alias
  * @param {(progress: number) => void} [onProgress]
- * @param {{ offlineOnly?: boolean }} [options] offlineOnly never fetches the
- *   archive from the network (recognition path); it reads the cache only.
+ * @param {{ timeoutMs?: number, offlineOnly?: boolean }} [options] offlineOnly
+ *   never fetches the archive from the network (recognition path).
  * @returns {Promise<{ success: boolean, model?: string, error?: string, code?: string }>}
  */
-export async function loadAsrModel(modelKey, onProgress, { offlineOnly = false } = {}) {
-  const entry = getVoiceModel(modelKey)
+export async function loadAsrModel(modelKey = DEFAULT_MODEL, onProgress, options = {}) {
+  const entry = resolveVoiceModel(modelKey)
   if (!entry) {
-    const message = 'Unknown speech model.'
+    const message = t('errors.voice.unknownModel')
     updateStatus({ state: 'error', progress: 0, model: null, error: message })
     return { success: false, error: message }
   }
@@ -301,24 +264,17 @@ export async function loadAsrModel(modelKey, onProgress, { offlineOnly = false }
   updateStatus({ state: 'loading', progress: 0, model: entry.key, error: null })
 
   try {
-    // Preload the archive through fetch (byte-level progress + runtime cache),
-    // then hand the archive URL to the Vosk worker, which extracts it.
-    await preloadModelArchive(entry, onProgress, { offlineOnly })
-
-    const vosk = await loadVosk()
-    model = await vosk.createModel(entry.url)
-
-    recognizer = createModelRecognizer(entry)
-
-    currentModel = entry.key
+    await buildModel(entry, onProgress, options)
     updateStatus({ state: 'ready', progress: 1, model: entry.key, error: null })
     return { success: true, model: entry.key }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    // vosk-browser rejects createModel() without a reason when the worker
+    // reports a failed load. Fall back to the actionable message rather than
+    // leaking "undefined" into the settings status line.
+    const message =
+      error instanceof Error && error.message ? error.message : MODEL_LOAD_FAILED_MESSAGE
     updateStatus({ state: 'error', progress: 0, model: entry.key, error: message })
-    model = null
-    recognizer = null
-    currentModel = null
+    resetRecognizerState()
     return { success: false, error: message, code: error?.code }
   }
 }
@@ -335,61 +291,11 @@ export async function loadAsrModel(modelKey, onProgress, { offlineOnly = false }
  * }}
  */
 export function createStreamingRecognizer() {
-  const entry = getVoiceModel(currentModel)
+  const entry = resolveVoiceModel(currentModel)
   if (!model || !entry) {
-    throw new Error('ASR model is not loaded')
+    throw new Error(t('errors.voice.modelNotLoaded'))
   }
-
-  const instance = createModelRecognizer(entry)
-  const listeners = { partialresult: [], result: [], error: [] }
-
-  function emit(event, detail) {
-    listeners[event].forEach((cb) => cb(detail))
-  }
-
-  function onPartialResult(event) {
-    const detail = event?.detail ?? event
-    if (detail?.event !== 'partial') return
-    emit('partialresult', detail)
-  }
-
-  function onResult(event) {
-    const detail = event?.detail ?? event
-    if (detail?.event !== 'result') return
-    emit('result', detail)
-  }
-
-  function onError(event) {
-    const detail = event?.detail ?? event
-    if (detail?.event !== 'error') return
-    emit('error', detail)
-  }
-
-  instance.addEventListener('partialresult', onPartialResult)
-  instance.addEventListener('result', onResult)
-  instance.addEventListener('error', onError)
-
-  return {
-    acceptChunk({ audioData, sampleRate = 16000 }) {
-      instance.acceptWaveformFloat(audioData, sampleRate)
-    },
-    on(event, callback) {
-      listeners[event]?.push(callback)
-      return this
-    },
-    off(event, callback) {
-      listeners[event] = (listeners[event] ?? []).filter((cb) => cb !== callback)
-      return this
-    },
-    close() {
-      instance.removeEventListener('partialresult', onPartialResult)
-      instance.removeEventListener('result', onResult)
-      instance.removeEventListener('error', onError)
-      listeners.partialresult = []
-      listeners.result = []
-      listeners.error = []
-    },
-  }
+  return attachStreamingRecognizer(createModelRecognizer(entry))
 }
 
 /**
@@ -399,70 +305,15 @@ export function createStreamingRecognizer() {
  * @returns {Promise<string>}
  */
 export async function transcribe(audioData, sampleRate = 16000) {
-  if (!recognizer || !model) {
-    const loadResult = await loadAsrModel(currentModel)
-    if (!loadResult.success) {
-      throw new Error(loadResult.error || 'ASR model failed to load')
-    }
-  }
+  await ensureRecognizerLoaded()
   if (status.state !== 'ready') {
-    throw new Error('ASR model is not ready')
+    throw new Error(t('errors.voice.modelNotReady'))
   }
 
-  // Duck-typing instead of instanceof: on iOS the Float32Array returned by
-  // AudioBuffer.getChannelData() may fail an instanceof check across realms.
-  const floatData =
-    typeof audioData?.getChannelData === 'function'
-      ? audioData.getChannelData(0)
-      : audioData
-
+  const floatData = toFloatSamples(audioData)
   if (!floatData || typeof floatData.length !== 'number') {
-    throw new Error('Invalid audio data for recognition')
+    throw new Error(t('errors.voice.invalidAudio'))
   }
 
-  return new Promise((resolve, reject) => {
-    const t0 = performance.now()
-    // Safety net: a slow WASM worker or grammar hang should not block forever.
-    const TIMEOUT_MS = 6000
-    let timeoutId = null
-
-    function finish() {
-      if (timeoutId) clearTimeout(timeoutId)
-    }
-
-    const onResult = (event) => {
-      // vosk-browser dispatches CustomEvents; unit tests pass plain objects.
-      const detail = event?.detail ?? event
-      if (detail?.event !== 'result') return
-      finish()
-      recognizer.removeEventListener('result', onResult)
-      recognizer.removeEventListener('error', onError)
-      const text = (detail.result?.text ?? '').trim()
-      const ms = Math.round(performance.now() - t0)
-      if (typeof console !== 'undefined') {
-        console.info(`[asr] vosk inference: ${ms} ms for ${floatData.length} samples (${(floatData.length / sampleRate).toFixed(2)} s audio) → "${text}"`)
-      }
-      resolve(text)
-    }
-    const onError = (event) => {
-      const detail = event?.detail ?? event
-      finish()
-      recognizer.removeEventListener('result', onResult)
-      recognizer.removeEventListener('error', onError)
-      reject(new Error(detail?.error || 'Recognition failed'))
-    }
-    recognizer.addEventListener('result', onResult)
-    recognizer.addEventListener('error', onError)
-
-    timeoutId = setTimeout(() => {
-      recognizer.removeEventListener('result', onResult)
-      recognizer.removeEventListener('error', onError)
-      reject(new Error(`Recognition did not respond (timeout after ${TIMEOUT_MS} ms)`))
-    }, TIMEOUT_MS)
-
-    // Use acceptWaveformFloat: it takes raw Float32 samples directly and does
-    // not call getChannelData() (which is missing on some iOS AudioBuffers).
-    recognizer.acceptWaveformFloat(floatData, sampleRate)
-    recognizer.retrieveFinalResult()
-  })
+  return recognizeOnce(recognizer, floatData, sampleRate)
 }

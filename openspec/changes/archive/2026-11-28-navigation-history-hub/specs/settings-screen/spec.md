@@ -2,26 +2,26 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Navigation und Zurück-Ziel
+### Requirement: Navigation and back target
 
-Die App SHALL jede Gruppe als eigene Unterseite mit einem Zurück-Button zum Index öffnen. Der Zurück-Button SHALL ein kompakter, einzeiliger 44×44-px-Chevron (`←`) mit dem zugänglichen Namen „Zurück“ sein; er MUST bei 390 px Breite nicht umbrechen. Der Titel (`h1`) SHALL auf allen Einstellungs-Screens horizontal exakt zentriert und einzeilig bleiben; die Kopfzeile SHALL auf allen fünf Screens dieselbe Höhe (57 px, ±1 px) haben. Der Zurück-Button des Index SHALL zum Ausgangspunkt der Einstellungen führen: wurde die Einstellungen aus der Statistik geöffnet, landet der Nutzer wieder in der Statistik; aus der Sessions-Liste wieder in der Sessions-Liste; aus dem Setup im Setup. Der Zurück-Button einer Unterseite SHALL immer zum Index führen, nie direkt zum Setup.
+The app SHALL open every group as its own subpage with a back button to the index. The back button SHALL be a compact, single-line 44×44 px chevron (`←`) with the accessible name „Zurück“; it MUST not wrap at 390 px width. The title (`h1`) SHALL remain exactly horizontally centred and single-line on all settings screens; the header row SHALL have the same height (57 px, ±1 px) on all five screens. The back button of the index SHALL lead to the starting point of the settings: if the settings were opened from the statistics, the user lands in the statistics again; from the sessions list in the sessions list again; from the setup in the setup. The back button of a subpage SHALL always lead to the index, never directly to the setup.
 
-#### Scenario: Aus der Statistik geöffnet kehrt zur Statistik zurück
+#### Scenario: Opened from the statistics returns to the statistics
 
-- **WHEN** der Nutzer die Einstellungen aus der Statistik öffnet und im Index Zurück tippt
-- **THEN** landet er wieder in der Statistik, nicht im Setup
+- **WHEN** the user opens the settings from the statistics and taps back in the index
+- **THEN** they land in the statistics again, not in the setup
 
-#### Scenario: Aus der Sessions-Liste geöffnet kehrt zur Liste zurück
+#### Scenario: Opened from the sessions list returns to the list
 
-- **WHEN** der Nutzer die Einstellungen aus der Sessions-Liste öffnet und im Index Zurück tippt
-- **THEN** landet er wieder in der Sessions-Liste, nicht im Setup
+- **WHEN** the user opens the settings from the sessions list and taps back in the index
+- **THEN** they land in the sessions list again, not in the setup
 
-#### Scenario: Unterseite kehrt zum Index zurück
+#### Scenario: Subpage returns to the index
 
-- **WHEN** der Nutzer eine Unterseite (z. B. Einheit und Schwelle) öffnet und Zurück tippt
-- **THEN** landet er im Einstellungs-Index
+- **WHEN** the user opens a subpage (e.g. Unit and threshold) and taps back
+- **THEN** they land in the settings index
 
-#### Scenario: Header bleibt bei 390 px einzeilig und zentriert
+#### Scenario: Header stays single-line and centred at 390 px
 
-- **WHEN** der Nutzer bei 390×844 die Screens Einstellungen, Einheit und Schwelle, Spracheingabe, Daten, Sync und Schläger öffnet
-- **THEN** ist die Kopfzeile jeweils 57 px (±1 px) hoch, der Zurück-Chevron einzeilig und der Titel-Mittelpunkt innerhalb von 1 px um die Viewport-Mitte
+- **WHEN** the user opens the screens settings, unit and threshold, voice input, data, sync and clubs at 390×844
+- **THEN** the header row is 57 px (±1 px) high each time, the back chevron single-line and the title centre within 1 px around the viewport centre

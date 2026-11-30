@@ -2,131 +2,131 @@
 
 ## ADDED Requirements
 
-### Requirement: Ziel und Ist sind in jedem Zustand getrennt sichtbar
+### Requirement: Target and actual are separately visible in every state
 
-In jedem Zustand der laufenden Session, in dem ein Schlag erfasst oder bestätigt wird (`awaiting-result`, `confirming-countdown` und die Anzeige nach dem Speichern), SHALL die zuletzt angesagte Ziel-Distanz als eigene, dauerhaft sichtbare Zeile über der großen Zahl stehen: Label „Ziel“, Wert und Session-Einheit, z. B. `Ziel 76 yd` (`.target-line`). Die große Zahl SHALL ausschließlich die Ist-Distanz zeigen und ein eigenes Label tragen: „Ist“ in der Eingabe (`.display-label`), „Erkannte Distanz“ für einen per Sprache erkannten Wert und „Eingegebene Distanz“ für einen manuell bestätigten Wert (bestehende `.confirm-label`). Ziel und Ist MUST NOT dasselbe Element sein.
+In every state of the running session in which a shot is captured or confirmed (`awaiting-result`, `confirming-countdown` and the display after saving), the last announced target distance SHALL stand as its own, permanently visible line above the large number: label „Ziel“, value and session unit, e.g. `Ziel 76 yd` (`.target-line`). The large number SHALL show exclusively the actual distance and carry its own label: „Ist“ in the input (`.display-label`), „Erkannte Distanz“ for a value recognized by voice and „Eingegebene Distanz“ for a manually confirmed value (existing `.confirm-label`). Target and actual MUST NOT be the same element.
 
-Die Ziel-Zeile MUST beim ersten Zifferntipp, bei `⌫`, bei `C`, beim Nudgen mit ±1/±5 und während des Countdowns unverändert sichtbar bleiben. Ist die Ist-Eingabe mit dem Ziel vorbelegt, SHALL die App das ausdrücklich mit `Ziel übernommen` benennen, solange der Wert unverändert ist; die erste Änderung des Werts SHALL den Hinweis entfernen. `C` SHALL die Ist-Eingabe leeren (Anzeige `0`, „Weiter“ gesperrt) und MUST das Ziel nicht wiederherstellen. Beide Werte SHALL für Hilfstechnologie getrennt benannt sein: die Ziel-Zeile mit `aria-label` `Ziel-Distanz 76 yd`, die große Zahl mit `aria-label` `Ist-Distanz 80 yd` (jeweils aktueller Wert und Einheit). Die Ziel-Zeile MUST NOT in einer Live-Region liegen, damit Zustandswechsel sie nicht erneut vorlesen.
+The target line MUST stay visible unchanged on the first digit tap, on `⌫`, on `C`, when nudging with ±1/±5 and during the countdown. If the actual input is preselected with the target, the app SHALL explicitly name this with `Ziel übernommen` as long as the value is unchanged; the first change of the value SHALL remove the hint. `C` SHALL empty the actual input (display `0`, „Weiter“ blocked) and MUST not restore the target. Both values SHALL be named separately for assistive technology: the target line with `aria-label` `Ziel-Distanz 76 yd`, the large number with `aria-label` `Ist-Distanz 80 yd` (current value and unit each). The target line MUST NOT lie inside a live region, so that state changes do not read it again.
 
-#### Scenario: Ziel bleibt beim Tippen stehen
+#### Scenario: Target stays put while typing
 
-- **WHEN** die Session mit Ziel 76 yd in `awaiting-result` steht und der Nutzer die Ziffern 8 und 0 tippt
-- **THEN** zeigt die Ziel-Zeile weiterhin `Ziel 76 yd`, die große Zahl zeigt `80`, ihr Label lautet `Ist`, und der Hinweis `Ziel übernommen` ist verschwunden
+- **WHEN** the session stands in `awaiting-result` with target 76 yd and the user types the digits 8 and 0
+- **THEN** the target line still shows `Ziel 76 yd`, the large number shows `80`, its label reads `Ist`, and the hint `Ziel übernommen` has disappeared
 
-#### Scenario: Ziel bleibt im Countdown stehen
+#### Scenario: Target stays put in the countdown
 
-- **WHEN** die App das Ziel 76 yd angesagt hat und der Nutzer den Wert 80 bestätigt oder per Sprache erkennt
-- **THEN** zeigt der `confirming-countdown`-Zustand die Ziel-Zeile `Ziel 76 yd`, die große Zahl `80` und das Label `Erkannte Distanz` bzw. `Eingegebene Distanz`
+- **WHEN** the app has announced the target 76 yd and the user confirms the value 80 or it is recognized by voice
+- **THEN** the `confirming-countdown` state shows the target line `Ziel 76 yd`, the large number `80` and the label `Erkannte Distanz` or `Eingegebene Distanz`
 
-#### Scenario: Vorbelegung ist benannt
+#### Scenario: Preselection is named
 
-- **WHEN** die Session in `awaiting-result` mit dem vorbelegten Ziel 76 yd öffnet
-- **THEN** zeigt die große Zahl `76`, ihr Label lautet `Ist`, darunter steht `Ziel übernommen`, und die Ziel-Zeile zeigt ebenfalls `Ziel 76 yd`
+- **WHEN** the session opens in `awaiting-result` with the preselected target 76 yd
+- **THEN** the large number shows `76`, its label reads `Ist`, `Ziel übernommen` stands below it, and the target line likewise shows `Ziel 76 yd`
 
-#### Scenario: C leert nur die Ist-Eingabe
+#### Scenario: C empties only the actual input
 
-- **WHEN** der Nutzer 118 eingibt und anschließend `C` tippt
-- **THEN** zeigt die große Zahl `0`, „Weiter“ ist gesperrt, und die Ziel-Zeile zeigt unverändert `Ziel 114 yd`
+- **WHEN** the user enters 118 and then taps `C`
+- **THEN** the large number shows `0`, „Weiter“ is blocked, and the target line shows `Ziel 114 yd` unchanged
 
-#### Scenario: Screenreader trennt Ziel und Ist
+#### Scenario: Screen reader separates target and actual
 
-- **WHEN** ein Screenreader die Anzeige bei Ziel 76 yd und Ist 80 yd liest
-- **THEN** nennt er `Ziel-Distanz 76 yd` und `Ist-Distanz 80 yd` als getrennte Werte und nicht eine unbenannte Zahl
+- **WHEN** a screen reader reads the display with target 76 yd and actual 80 yd
+- **THEN** it names `Ziel-Distanz 76 yd` and `Ist-Distanz 80 yd` as separate values and not one unnamed number
 
-### Requirement: Voice-Status ist im Display-Block sichtbar und über der Falz
+### Requirement: Voice status is visible in the display block and above the fold
 
-Ist Spracheingabe für die Session aktiviert, SHALL der Voice-Status in jedem Zustand innerhalb des Display-Blocks direkt unter der großen Zahl stehen (`.voice-status`), nicht am unteren Rand der Ansicht und nicht nach der primären Aktion. Er SHALL mit 1rem gesetzt sein, auf dem Hintergrund mindestens 7:1 Kontrast erreichen, `role="status"` und `aria-live="polite"` tragen und den aktuellen Zustand benennen: `Hört zu …` bei aktiver Aufnahme, `Erkennt …`, `Modell wird geladen …`, `Fehler`; ist Sprache aktiviert, aber keine Aufnahme aktiv, SHALL `Sprache bereit` stehen. Bei deaktivierter Spracheingabe MUST die Zeile entfallen.
+If voice input is enabled for the session, the voice status SHALL stand in every state within the display block directly below the large number (`.voice-status`), not at the lower edge of the view and not after the primary action. It SHALL be set in 1rem, reach at least 7:1 contrast on the background, carry `role="status"` and `aria-live="polite"` and name the current state: `Hört zu …` during active capture, `Erkennt …`, `Modell wird geladen …`, `Fehler`; if voice is enabled but no capture is active, `Sprache bereit` SHALL stand there. With voice input disabled, the line MUST be dropped.
 
-Der Status SHALL einen zweiten, nicht rein farblichen Hinweis tragen (`.voice-dot`, Punkt oder Ring), der bei aktiver Aufnahme pulsiert und bei `prefers-reduced-motion: reduce` nicht animiert. Seine Höhe SHALL in jedem Zustand reserviert sein, sodass Ziel-Zeile, große Zahl und primäre Aktion beim Wechsel zwischen `Hört zu …`, `Sprache bereit` und `Erkennt …` nicht springen. Die Zeile MUST bei 375×667 und 320×568 ohne Scrollen vollständig im Viewport liegen.
+The status SHALL carry a second, not purely color-based cue (`.voice-dot`, dot or ring) that pulses during active capture and does not animate with `prefers-reduced-motion: reduce`. Its height SHALL be reserved in every state, so that target line, large number and primary action do not jump when switching between `Hört zu …`, `Sprache bereit` and `Erkennt …`. At 375×667 and 320×568 the line MUST lie fully within the viewport without scrolling.
 
-#### Scenario: Status steht unter der Zahl
+#### Scenario: Status stands below the number
 
-- **WHEN** der Test eine Session mit aktivierter Sprache bei 390×844 startet
-- **THEN** liegt `.voice-status` unterhalb der großen Zahl und oberhalb der primären Aktion, zeigt `Hört zu …` und trägt `role="status"` sowie `aria-live="polite"`
+- **WHEN** the test starts a session with enabled voice at 390×844
+- **THEN** `.voice-status` lies below the large number and above the primary action, shows `Hört zu …` and carries `role="status"` as well as `aria-live="polite"`
 
-#### Scenario: Status bleibt auf kleinen iPhones sichtbar
+#### Scenario: Status stays visible on small iPhones
 
-- **WHEN** der Test die Session bei 375×667 und bei 320×568 öffnet
-- **THEN** liegt `.voice-status` vollständig innerhalb des Viewports (Unterkante ≤ Viewport-Höhe) und ist ohne Scrollen sichtbar
+- **WHEN** the test opens the session at 375×667 and at 320×568
+- **THEN** `.voice-status` lies fully within the viewport (lower edge ≤ viewport height) and is visible without scrolling
 
-#### Scenario: Zustandswechsel verschiebt nichts
+#### Scenario: State changes shift nothing
 
-- **WHEN** der Status von `Hört zu …` über `Erkennt …` zurück zu `Hört zu …` wechselt
-- **THEN** bleibt die vertikale Position von Ziel-Zeile, großer Zahl und `.voice-status` jeweils innerhalb von 1 px gleich
+- **WHEN** the status changes from `Hört zu …` via `Erkennt …` back to `Hört zu …`
+- **THEN** the vertical position of target line, large number and `.voice-status` stays the same within 1 px each
 
-#### Scenario: Sprache aus und Sprache bereit sind unterscheidbar
+#### Scenario: Voice off and voice ready are distinguishable
 
-- **WHEN** der Test eine Session mit deaktivierter Sprache und eine mit aktivierter, aber ruhender Aufnahme vergleicht
-- **THEN** fehlt `.voice-status` bei deaktivierter Sprache vollständig, und bei aktivierter Sprache steht `Sprache bereit`
+- **WHEN** the test compares a session with disabled voice and one with enabled but idle capture
+- **THEN** `.voice-status` is missing entirely with disabled voice, and with enabled voice `Sprache bereit` stands there
 
-#### Scenario: Punkt ist kein reiner Farbunterschied
+#### Scenario: Dot is not a purely color difference
 
-- **WHEN** der Test die Session mit `prefers-reduced-motion: reduce` rendert
-- **THEN** ist `.voice-dot` vorhanden, und seine berechnete Animation ist `none`; der Zustand bleibt über den Text lesbar
+- **WHEN** the test renders the session with `prefers-reduced-motion: reduce`
+- **THEN** `.voice-dot` is present and its computed animation is `none`; the state stays legible via the text
 
-### Requirement: Jeder gespeicherte Schlag ist beurteilbar und rückgängig zu machen
+### Requirement: Every stored shot is assessable and can be undone
 
-Nach jedem automatisch oder manuell gespeicherten Schlag SHALL die App im `.shot-feedback`-Block unter der großen Zahl ein Urteil für genau diesen Schlag anzeigen: bei einem Treffer `✓ Innerhalb · <Abweichung> <Einheit>` (bei Abweichung 0: `✓ Innerhalb · genau`), sonst `– <Abweichung> <Einheit> daneben`. Die Abweichung ist `|Ist − Ziel|` in der Session-Einheit, kaufmännisch gerundet; die Trefferentscheidung MUST exakt der Session-Schwelle folgen (Capability `session-tolerance`, keine Rundung der Entscheidung). Das Urteil (`.shot-verdict`) SHALL eine `role="status"`-Live-Region sein.
+After every automatically or manually stored shot, the app SHALL show a verdict for exactly this shot in the `.shot-feedback` block below the large number: on a hit `✓ Innerhalb · <Abweichung> <Einheit>` (at deviation 0: `✓ Innerhalb · genau`), otherwise `– <Abweichung> <Einheit> daneben`. The deviation is `|Ist − Ziel|` in the session unit, rounded commercially; the hit decision MUST follow exactly the session threshold (capability `session-tolerance`, no rounding of the decision). The verdict (`.shot-verdict`) SHALL be a `role="status"` live region.
 
-Zusammen mit dem Urteil SHALL eine sekundäre Aktion `Rückgängig` (`#undo-shot`, mindestens 44 px hoch, zugänglicher Name `Letzten Schlag rückgängig machen`) den zuletzt gespeicherten Schlag anbieten. In `awaiting-result` SHALL das Urteil sichtbar bleiben, bis der nächste Schlag gespeichert oder die Session beendet wird; es MUST NOT nach einer festen Zeit verschwinden. Im Bestätigungs-Countdown sowie vor dem ersten gespeicherten Schlag MUST `#undo-shot` nicht sichtbar sein.
+Together with the verdict, a secondary action `Rückgängig` (`#undo-shot`, at least 44 px high, accessible name `Letzten Schlag rückgängig machen`) SHALL offer the last stored shot. In `awaiting-result`, the verdict SHALL stay visible until the next shot is stored or the session is ended; it MUST NOT disappear after a fixed time. In the confirmation countdown as well as before the first stored shot, `#undo-shot` MUST not be visible.
 
-Ein Tipp auf `#undo-shot` SHALL genau den zuletzt gespeicherten Schlag löschen (auch in der Datenbank), die Trefferzahl im Kopf um eins verringern, das Urteil entfernen und die Session offen auf `#/session/<id>` lassen. Anschließend SHALL die App wieder die Ziel-Distanz des gelöschten Schlags als Ziel-Zeile zeigen, die gelöschte Ist-Distanz als vorbelegte Eingabe anbieten und dieses Ziel erneut ansagen, ohne ein neues Ziel zu ziehen. Ein neues Ziel wird erst mit dem nächsten Speichern gezogen. Nach dem Rückgängigmachen MUST der Schlag in Zusammenfassung, Export und Kennzahlen fehlen.
+A tap on `#undo-shot` SHALL delete exactly the last stored shot (also in the database), decrease the hit count in the header by one, remove the verdict and leave the session open at `#/session/<id>`. Afterwards the app SHALL show the target distance of the deleted shot as the target line again, offer the deleted actual distance as the preselected input and announce this target again without drawing a new target. A new target is only drawn with the next save. After undoing, the shot MUST be missing from the summary, the export and the key figures.
 
-#### Scenario: Treffer wird benannt
+#### Scenario: A hit is named
 
-- **WHEN** ein Schlag mit Ziel 80 yd und Ist 78 yd bei einer absoluten Schwelle von 5 yd gespeichert wird
-- **THEN** zeigt `.shot-verdict` `✓ Innerhalb · 2 yd` und `#undo-shot` ist sichtbar
+- **WHEN** a shot with target 80 yd and actual 78 yd is stored with an absolute threshold of 5 yd
+- **THEN** `.shot-verdict` shows `✓ Innerhalb · 2 yd` and `#undo-shot` is visible
 
-#### Scenario: Fehlschlag wird benannt
+#### Scenario: A miss is named
 
-- **WHEN** ein Schlag mit Ziel 80 yd und Ist 70 yd bei einer absoluten Schwelle von 5 yd gespeichert wird
-- **THEN** zeigt `.shot-verdict` `– 10 yd daneben` und `#undo-shot` ist sichtbar
+- **WHEN** a shot with target 80 yd and actual 70 yd is stored with an absolute threshold of 5 yd
+- **THEN** `.shot-verdict` shows `– 10 yd daneben` and `#undo-shot` is visible
 
-#### Scenario: Urteil bleibt bis zum nächsten Schlag
+#### Scenario: Verdict stays until the next shot
 
-- **WHEN** der Test nach dem Speichern 5 Sekunden wartet
-- **THEN** sind `.shot-verdict` und `#undo-shot` weiterhin sichtbar; nach dem Speichern des nächsten Schlags nennt das Urteil den neuen Schlag
+- **WHEN** the test waits 5 seconds after saving
+- **THEN** `.shot-verdict` and `#undo-shot` are still visible; after storing the next shot, the verdict names the new shot
 
-#### Scenario: Rückgängig entfernt genau den letzten Schlag
+#### Scenario: Undo removes exactly the last shot
 
-- **WHEN** zwei Schläge gespeichert sind und der Nutzer `#undo-shot` tippt
-- **THEN** zeigt der Kopf `1 Schläge`, das Urteil ist entfernt, die URL ist weiterhin `#/session/<id>`, und in IndexedDB existiert nur noch der erste Schlag
+- **WHEN** two shots are stored and the user taps `#undo-shot`
+- **THEN** the header shows `1 Schläge`, the verdict is removed, the URL is still `#/session/<id>`, and only the first shot still exists in IndexedDB
 
-#### Scenario: Rückgängig stellt Ziel und Wert wieder her
+#### Scenario: Undo restores target and value
 
-- **WHEN** ein Schlag mit Ziel 76 yd und Ist 80 yd gespeichert und anschließend `#undo-shot` getippt wird
-- **THEN** zeigt die Ziel-Zeile wieder `Ziel 76 yd`, die große Zahl zeigt vorbelegt `80`, und der nächste gespeicherte Schlag zieht ein neues Ziel
+- **WHEN** a shot with target 76 yd and actual 80 yd is stored and `#undo-shot` is then tapped
+- **THEN** the target line shows `Ziel 76 yd` again, the large number shows the preselected `80`, and the next stored shot draws a new target
 
-#### Scenario: Kein Rückgängig vor dem ersten Schlag oder im Countdown
+#### Scenario: No undo before the first shot or in the countdown
 
-- **WHEN** die Session vor dem ersten Speichern oder im `confirming-countdown` steht
-- **THEN** existiert `#undo-shot` nicht, und es ist keine Rückgängig-Aktion sichtbar
+- **WHEN** the session stands before the first save or in the `confirming-countdown`
+- **THEN** `#undo-shot` does not exist, and no undo action is visible
 
-#### Scenario: Rückgängig wirkt auf die Zusammenfassung
+#### Scenario: Undo affects the summary
 
-- **WHEN** der Nutzer den einzigen gespeicherten Schlag rückgängig macht und die Session beendet
-- **THEN** zeigt die Zusammenfassung keine Schläge, und die Kennzahlen zählen die Session ohne diesen Schlag
+- **WHEN** the user undoes the only stored shot and ends the session
+- **THEN** the summary shows no shots, and the key figures count the session without this shot
 
-### Requirement: Primäre Aktion bleibt bei kleinen Screens und großer Schrift erreichbar
+### Requirement: Primary action stays reachable on small screens and with large text
 
-In jedem Zustand der laufenden Session SHALL die primäre Aktion („Weiter“ bzw. „Bestätigen“) vollständig innerhalb des Viewports liegen und mindestens 44 px hoch sein, auch bei 375×667, 320×568 und bei 200 % Wurzel-Schriftgröße (32 px). Sie SHALL oberhalb von `env(safe-area-inset-bottom)` am unteren Rand verankert sein. Die große Zahl SHALL gegen die Viewport-Höhe gedeckelt werden, und das Numpad SHALL eine maximale Höhe statt eines festen Seitenverhältnisses erhalten; der Inhalt oberhalb der Aktion darf scrollen, ohne die Aktion zu verschieben oder zu überdecken. Es MUST keinen horizontalen Überlauf geben (`document.documentElement.scrollWidth === clientWidth`). Ziel-Zeile und Voice-Status SHALL ohne Scrollen sichtbar bleiben.
+In every state of the running session, the primary action („Weiter“ or „Bestätigen“) SHALL lie fully within the viewport and be at least 44 px high, also at 375×667, 320×568 and at 200 % root font size (32 px). It SHALL be anchored at the lower edge above `env(safe-area-inset-bottom)`. The large number SHALL be capped against the viewport height, and the numpad SHALL receive a maximum height instead of a fixed aspect ratio; the content above the action may scroll without shifting or covering the action. There MUST be no horizontal overflow (`document.documentElement.scrollWidth === clientWidth`). Target line and voice status SHALL stay visible without scrolling.
 
-#### Scenario: 375×667 hält die Aktion im Blick
+#### Scenario: 375×667 keeps the action in view
 
-- **WHEN** der Test die Session bei 375×667 öffnet
-- **THEN** liegt `#submit-input` vollständig im Viewport (Unterkante ≤ 667), ist mindestens 44 px hoch, und Ziel-Zeile sowie `.voice-status` sind ohne Scrollen sichtbar
+- **WHEN** the test opens the session at 375×667
+- **THEN** `#submit-input` lies fully within the viewport (lower edge ≤ 667), is at least 44 px high, and target line as well as `.voice-status` are visible without scrolling
 
-#### Scenario: 320×568 hält die Aktion im Blick
+#### Scenario: 320×568 keeps the action in view
 
-- **WHEN** der Test die Session bei 320×568 öffnet
-- **THEN** liegt `#submit-input` vollständig im Viewport (Unterkante ≤ 568), ist mindestens 44 px hoch, und es gibt keinen horizontalen Überlauf
+- **WHEN** the test opens the session at 320×568
+- **THEN** `#submit-input` lies fully within the viewport (lower edge ≤ 568), is at least 44 px high, and there is no horizontal overflow
 
-#### Scenario: 200 % Text verdrängt die Aktion nicht
+#### Scenario: 200 % text does not displace the action
 
-- **WHEN** der Test die Session mit 32 px Wurzel-Schriftgröße bei 390×844 öffnet
-- **THEN** liegt `#submit-input` vollständig im Viewport, ist mindestens 44 px hoch, und `scrollWidth` ist nicht größer als `clientWidth`
+- **WHEN** the test opens the session with a 32 px root font size at 390×844
+- **THEN** `#submit-input` lies fully within the viewport, is at least 44 px high, and `scrollWidth` is not greater than `clientWidth`
 
-#### Scenario: Countdown-Aktionen bleiben erreichbar
+#### Scenario: Countdown actions stay reachable
 
-- **WHEN** der Test den `confirming-countdown` bei 320×568 öffnet
-- **THEN** liegt `#confirm-shot` vollständig im Viewport und ist mindestens 44 px hoch, und `#correct-shot` ist ohne Scrollen erreichbar, während die Ziel-Zeile sichtbar bleibt
+- **WHEN** the test opens the `confirming-countdown` at 320×568
+- **THEN** `#confirm-shot` lies fully within the viewport and is at least 44 px high, and `#correct-shot` is reachable without scrolling while the target line stays visible

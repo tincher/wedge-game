@@ -73,7 +73,36 @@
   "voice": {
     "status": "Error: {{error}}",
     "loadFailed": "Loading failed",
-    "modelMissing": "No speech model is loaded. Download a model in the voice settings to use voice input."
+    "modelMissing": "No speech model is loaded. Download a model in the voice settings to use voice input.",
+    "modelLoadFailed": "Voice input unavailable: the speech model did not start. Reload the page; if that does not help, update the app. The number pad keeps working.",
+    "modelNotLoaded": "No speech model is loaded.",
+    "modelNotReady": "The speech model is not ready.",
+    "unknownModel": "Unknown speech model.",
+    "modelMissingArchive": "The speech model is not available offline. Download it in the voice settings first.",
+    "archiveUnreachable": "The speech model is not available offline and the server is unreachable. Download the model in the voice settings while the app is online.",
+    "archiveHttp": "Loading the speech model failed (HTTP {{status}}).",
+    "downloadFailed": "The speech model could not be downloaded. Check the connection and try again.",
+    "downloadHttp": "Model download failed (HTTP {{status}}).",
+    "invalidAudio": "Invalid audio data for recognition.",
+    "recognitionFailed": "Recognition failed.",
+    "recognitionFailedWith": "Recognition failed: {{message}}",
+    "recognitionTimeout": "Recognition did not respond (timeout after {{ms}} ms).",
+    "noPlausibleNumber": "No plausible number recognized (\"{{transcript}}\"). Please try again.",
+    "nothingIntelligible": "nothing intelligible",
+    "captureAlreadyRunning": "Speech recognition is already running.",
+    "unsupported": "Voice input is not supported on this device.",
+    "resampleFailed": "Resampling is not possible (no audio channel available).",
+    "recorder": {
+      "interrupted": "Recording was interrupted (e.g. by system audio output).",
+      "busy": "Already recording.",
+      "processingFailed": "Processing the recording failed: {{message}}",
+      "failed": "Recording failed.",
+      "microphoneDenied": "Microphone access denied. Allow access in the settings.",
+      "audioContextFailed": "Audio context could not be created.",
+      "recorderFailed": "Audio recorder could not be created.",
+      "streamingFailed": "Streaming recording failed.",
+      "chunkFailed": "Chunk processing failed: {{message}}"
+    }
   },
   "offline": {
     "setupFailed": "Offline mode could not be set up.",

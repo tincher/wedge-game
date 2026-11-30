@@ -1,26 +1,26 @@
 ## Context
 
-`app/index.html` liefert nur `<main id="app">` plus `<noscript>`; sichtbar wird etwas erst, wenn `initApp` nach `loadData()`, `closeStaleSessionsSafely()`, `countPendingRecords()` und `router.start()` rendert. `main.js` registriert den Service Worker und fängt nur abgelehnte `initApp`-Promises, nicht ein fehlgeschlagenes Modul-Laden. `app/src/ui/app.js` importiert `voiceInput.js` statisch, das über `asr.js` statisch `vosk-browser` zieht (Dev: 13,2 MB). Der Build precacht `**/*.js` mit `maximumFileSizeToCacheInBytes: 48 MiB` und `inlineWorkboxRuntime` – getrennte Chunks sind also precache-fähig.
+`app/index.html` delivers only `<main id="app">` plus `<noscript>`; something becomes visible only when `initApp` renders after `loadData()`, `closeStaleSessionsSafely()`, `countPendingRecords()` and `router.start()`. `main.js` registers the service worker and catches only rejected `initApp` promises, not a failed module load. `app/src/ui/app.js` imports `voiceInput.js` statically, which pulls in `vosk-browser` statically via `asr.js` (dev: 13,2 MB). The build precaches `**/*.js` with `maximumFileSizeToCacheInBytes: 48 MiB` and `inlineWorkboxRuntime` – separate chunks are therefore precache-capable.
 
-`app/index.html` ist die einzige Datei, die in Dev, Preview und Image identisch ausgeliefert wird; `public/` wird unverändert nach `dist/` kopiert.
+`app/index.html` is the only file delivered identically in dev, preview and image; `public/` is copied unchanged to `dist/`.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Vom ersten Byte an eine ehrliche Aussage auf dem Screen; kein leerer dunkler Bildschirm.
-- Ein Start, der nach 10 s nicht „lädt“ lügt, sondern eine Wiederholen-Aktion anbietet.
-- Der Setup-Route lädt den Sprach-Stack nicht; Spracheingabe bleibt offline und gestensicher.
+- An honest statement on the screen from the first byte; no empty dark screen.
+- A start that does not lie "loading" after 10 s but offers a retry action.
+- The setup route does not load the voice stack; voice input stays offline and gesture-safe.
 
 **Non-Goals:**
-- Kein Code-Splitting der übrigen Views, kein Router-Umbau, kein SSR.
-- Kein Eingriff in Modell-Download, Sync, Statistik oder die Session-Ansicht.
-- Keine Änderung an Workbox-Strategie oder Precache-Umfang (nur Verifikation, dass dynamische Chunks enthalten sind).
+- No code splitting of the remaining views, no router rebuild, no SSR.
+- No intervention in model download, sync, statistics or the session view.
+- No change to the Workbox strategy or precache scope (only verification that dynamic chunks are included).
 
 ## Decisions
 
-### 1. Statische Boot-Shell + separates Wachhund-Skript
+### 1. Static boot shell + separate watchdog script
 
-`index.html` enthält in `#app`:
+`index.html` contains in `#app`:
 
 ```html
 <div id="boot" role="status" aria-live="polite">
@@ -29,51 +29,51 @@
 </div>
 ```
 
-`app/public/boot.js` (klassisch, `defer`, keine Importe) startet einen 10-s-Timer und prüft `window.__wedgeBooted`. Ist das Flag nicht gesetzt, setzt es `#boot-text` auf „Die App konnte nicht geladen werden.“, blendet `#boot-retry` ein und lädt bei Klick `location.reload()`. `main.js` setzt `window.__wedgeBooted = true` und dispatcht `wedge:booted` nach dem ersten erfolgreichen Render; `boot.js` räumt den Timer dann auf.
+`app/public/boot.js` (classic, `defer`, no imports) starts a 10-s timer and checks `window.__wedgeBooted`. If the flag is not set, it sets `#boot-text` to „Die App konnte nicht geladen werden.“, reveals `#boot-retry` and calls `location.reload()` on click. `main.js` sets `window.__wedgeBooted = true` and dispatches `wedge:booted` after the first successful render; `boot.js` then clears the timer.
 
-- **Warum nicht inline:** Die CSP verbietet Inline-Skripte; ein separates `public/`-Skript umgeht das und überlebt ohne Bundling.
-- **Warum nicht nur `main.js`:** Genau der Fall „Modul lädt nicht“ ist der, den `main.js` nicht behandeln kann.
-- **Alternative verworfen:** Endlos-Spinner – lügt bei kaputtem Deploy und lässt den Nutzer ohne Handlung.
+- **Why not inline:** The CSP forbids inline scripts; a separate `public/` script bypasses that and survives without bundling.
+- **Why not only `main.js`:** Precisely the case "module does not load" is the one `main.js` cannot handle.
+- **Alternative rejected:** endless spinner – lies on a broken deploy and leaves the user without an action.
 
-### 2. Fehlerfläche statt roher Fehlertext
+### 2. Error surface instead of raw error text
 
-`main.js` rendert im Catch eine `<section class="boot-error">` mit Überschrift, `err.message` als Textknoten und einem „Erneut laden“-Button. (Der Textknoten ist zugleich die Anforderung aus `untrusted-content-rendering`; dieser Change baut auf dem dort eingeführten `textContent`-Pfad auf und darf erst danach oder gemeinsam mit ihm umgesetzt werden.)
+In the catch, `main.js` renders a `<section class="boot-error">` with a heading, `err.message` as a text node and a „Erneut laden“ button. (The text node is at the same time the requirement from `untrusted-content-rendering`; this change builds on the `textContent` path introduced there and may only be implemented after or together with it.)
 
-- **Warum:** Ein nacktes `<p class="error">` ohne Aktion ist eine Sackgasse; die Fläche nutzt die vorhandene Fehlerfarbe und den Retry des Wachhunds.
+- **Why:** A bare `<p class="error">` without an action is a dead end; the surface uses the existing error color and the watchdog's retry.
 
-### 3. Voice-Stack: zwei Schnitte statt einem
+### 3. Voice stack: two cuts instead of one
 
-1. `app/src/voice/asr.js`: `import { createModel } from 'vosk-browser'` wird zu einem memoisierten `const voskPromise = import('vosk-browser')`, awaited in `loadAsrModel()`. Damit zieht schon der Import von `voiceInput.js` das 13-MB-Bündel nicht mehr.
-2. `app/src/ui/app.js` lädt `voiceInput.js` nur noch dynamisch über eine kleine Fassade `app/src/voice/voiceRuntime.js` (`loadVoiceRuntime()`, memoisiert). Die winzigen, überall gebrauchten Konstanten (`VOICE_STATES`, `getVoiceStateLabel`) ziehen in `app/src/voice/voiceStates.js` um und bleiben statisch importiert, ebenso `DEFAULT_MODEL`/`ASR_MODELS` (nach `asrModels.js` oder in `voiceStates.js`).
+1. `app/src/voice/asr.js`: `import { createModel } from 'vosk-browser'` becomes a memoized `const voskPromise = import('vosk-browser')`, awaited in `loadAsrModel()`. This means the import of `voiceInput.js` no longer pulls the 13-MB bundle either.
+2. `app/src/ui/app.js` loads `voiceInput.js` only dynamically via a small facade `app/src/voice/voiceRuntime.js` (`loadVoiceRuntime()`, memoized). The tiny constants used everywhere (`VOICE_STATES`, `getVoiceStateLabel`) move to `app/src/voice/voiceStates.js` and stay statically imported, as do `DEFAULT_MODEL`/`ASR_MODELS` (to `asrModels.js` or into `voiceStates.js`).
 
-Vorwärmen: Ist `settings.voiceEnabled` beim App-Start true, ruft `initApp` `loadVoiceRuntime()` ohne await auf. `startVoiceCaptureIfEnabled` wird intern async (Feuer-und-vergessen mit `state.voiceStarting`-Guard): Ansage läuft zuerst, danach wird das Modul erwartet und die Aufnahme gestartet. `stopContinuousVoiceCapture` wird zur No-op, wenn das Modul nie geladen wurde; `isContinuousVoiceCaptureActive` liefert dann false.
+Pre-warming: if `settings.voiceEnabled` is true at app start, `initApp` calls `loadVoiceRuntime()` without await. `startVoiceCaptureIfEnabled` becomes internally async (fire-and-forget with a `state.voiceStarting` guard): the announcement runs first, then the module is awaited and the recording started. `stopContinuousVoiceCapture` becomes a no-op if the module was never loaded; `isContinuousVoiceCaptureActive` then returns false.
 
-- **Warum zwei Schnitte:** Schnitt 1 allein entfernt das Gewicht schon im Default-Zustand (Sprache aus), Schnitt 2 vermeidet zusätzlich das Laden von `voiceInput.js`, wenn Sprache nie benutzt wird. Schnitt 1 ist der Pflichtteil, Schnitt 2 die Kür mit klarer Grenze.
-- **Alternative verworfen:** Nur den Modell-Download verzögern (ist bereits so) – löst das 13-MB-Problem nicht.
+- **Why two cuts:** Cut 1 alone already removes the weight in the default state (voice off), cut 2 additionally avoids loading `voiceInput.js` when voice is never used. Cut 1 is the mandatory part, cut 2 the optional extra with a clear boundary.
+- **Alternative rejected:** only delay the model download (already the case) – does not solve the 13-MB problem.
 
-### 4. Gesten-Reihenfolge bleibt unverändert
+### 4. Gesture order stays unchanged
 
-`handleStartSession` spricht zuerst (`announceTarget`) und wartet nicht auf einen Import. Erst nach der Ansage und nach dem Session-Anlegen startet die Aufnahme; dort ist ein `await loadVoiceRuntime()` erlaubt, weil die Geste bereits verbraucht ist und die Aufnahme ohnehin nach TTS beginnt (iOS-Audiokonflikt, siehe `announceWhileMuted`).
+`handleStartSession` speaks first (`announceTarget`) and does not wait for an import. Only after the announcement and after creating the session does the recording start; there an `await loadVoiceRuntime()` is allowed because the gesture has already been consumed and the recording begins after TTS anyway (iOS audio conflict, see `announceWhileMuted`).
 
-- **Warum:** Ein `await import()` vor `speechSynthesis.speak()` kann die iOS-Geste verlieren und die Ansage stumm machen.
+- **Why:** An `await import()` before `speechSynthesis.speak()` can lose the iOS gesture and mute the announcement.
 
-### 5. Precache unverändert, aber geprüft
+### 5. Precache unchanged, but checked
 
-Die bestehenden `globPatterns` (`**/*.{js,…}`) und das 48-MiB-Limit decken den dynamischen Chunk ab. Der Change fügt keine Workbox-Regel hinzu, sondern verifiziert im Build, dass `dist/sw.js` den `vosk-browser-*.js`-Chunk listet, und lässt `offline.spec.js` als Gate laufen.
+The existing `globPatterns` (`**/*.{js,…}`) and the 48-MiB limit cover the dynamic chunk. The change adds no Workbox rule but verifies in the build that `dist/sw.js` lists the `vosk-browser-*.js` chunk, and runs `offline.spec.js` as a gate.
 
 ## Risks / Trade-offs
 
-- **Dynamischer Import verliert die iOS-Geste** → Ansage bleibt vor jedem `await`; der Test `voice-session.spec.js` und ein manueller iPhone-Lauf prüfen die Reihenfolge.
-- **Der Vosk-Chunk landet nicht im Precache** → Build-Task prüft `dist/sw.js` auf den Chunk-Namen; `offline.spec.js` (Flugmodus) bleibt Gate.
-- **Chunk-Name/Hash ändert sich pro Build** → die Prüfung sucht nach dem Präfix `vosk-browser-` und einer `.js`-Endung, nicht nach einem festen Hash.
-- **`boot.js` wird von der CSP blockiert** → es liegt unter `self` und ist ein klassisches Skript ohne Inline-Code; der Startup-Spec prüft, dass es ausgeführt wird (Retry sichtbar).
-- **Zwei Changes fassen `main.js` an** (`escape-untrusted-strings` und dieser)** → der Escaping-Change wird zuerst umgesetzt; dieser baut auf `textContent` auf. Ist die Reihenfolge umgekehrt, bleibt der Textknoten trotzdem korrekt, nur der gemeinsame Helfer fehlt.
-- **Vitest-Mocks für `vosk-browser`** → `vi.mock('vosk-browser')` greift auch bei dynamischem Import; die bestehenden `asr.test.js`-Fälle bleiben unverändert grün.
+- **Dynamic import loses the iOS gesture** → the announcement stays before every `await`; the test `voice-session.spec.js` and a manual iPhone run check the order.
+- **The Vosk chunk does not land in the precache** → the build task checks `dist/sw.js` for the chunk name; `offline.spec.js` (airplane mode) remains the gate.
+- **Chunk name/hash changes per build** → the check searches for the prefix `vosk-browser-` and a `.js` ending, not for a fixed hash.
+- **`boot.js` is blocked by the CSP** → it lives under `self` and is a classic script without inline code; the startup spec checks that it executes (retry visible).
+- **Two changes touch `main.js`** (`escape-untrusted-strings` and this one)** → the escaping change is implemented first; this one builds on `textContent`. If the order is reversed, the text node is still correct, only the shared helper is missing.
+- **Vitest mocks for `vosk-browser`** → `vi.mock('vosk-browser')` also applies to dynamic import; the existing `asr.test.js` cases stay green unchanged.
 
 ## Migration Plan
 
-Keine Datenmigration. Ausrollen mit dem nächsten Build; Rollback ist ein Revert von `index.html`, `boot.js` und der Import-Umstellung. Offline-Verhalten ändert sich nicht, solange der Precache-Check grün ist.
+No data migration. Roll out with the next build; rollback is a revert of `index.html`, `boot.js` and the import changeover. Offline behavior does not change as long as the precache check is green.
 
 ## Open Questions
 
-Keine. Die 10-s-Wartezeit ist ein Designwert und in der Spec als „etwa 10 s“ festgehalten; sie darf ohne Spec-Änderung feinjustiert werden.
+None. The 10-s wait is a design value and is recorded in the spec as „etwa 10 s“; it may be fine-tuned without a spec change.

@@ -2,30 +2,30 @@
 
 ## Why
 
-Die auf dem Server trainierten Modelle sollen die Ziel-Ansagen in der App steuern: Distanzen mit hoher Fehlschlag-Häufigkeit werden häufiger angesagt. Das Modell läuft dabei ausschließlich lokal in der App – trainiert wird weiterhin nur auf dem Server; die App zeichnet alle Schläge unverändert auf, damit das nächste Training bessere Daten hat.
+The models trained on the server should control the target announcements in the app: distances with a high miss frequency are announced more often. The model runs exclusively locally in the app – training still happens only on the server; the app records all shots unchanged so that the next training has better data.
 
 ## What Changes
 
-- **Modell-Download per Knopfdruck**: Im Session-Setup kann für den gewählten Schläger das aktuelle Modell vom Server geladen werden (`GET /api/model/{club_id}`); es wird lokal in IndexedDB abgelegt (inkl. Abrufzeitpunkt)
-- **Modellgestützte Ziel-Ansage**: Ist ein Modell für den aktiven Schläger vorhanden, wird die Ziel-Distanz nach den Modell-Gewichten gezogen (Explorations-Anteil ist bereits im Modell enthalten); ohne Modell bleibt es bei uniform random
-- **Einheiten-Brücke**: Das Modell liefert Distanzen in Metern; die Ansage erfolgt in der aktiven Anzeige-Einheit (Umrechnung wie bisher)
-- **Modell-Status in der UI**: Anzeige, ob ein Modell aktiv ist, mit Erzeugungsdatum und Stichprobengröße; Hinweis, wenn die Modell-Range von der aktuell konfigurierten Range abweicht; erneutes Laden aktualisiert das Modell
-- **Aufzeichnung läuft weiter**: Jeder modellgestützte Schlag wird wie bisher lokal gespeichert (Sync-Status `pending`) – die App trainiert niemals selbst
+- **Model download at the push of a button**: In session setup, the current model can be loaded from the server for the selected club (`GET /api/model/{club_id}`); it is stored locally in IndexedDB (including the retrieval time)
+- **Model-guided target announcement**: If a model exists for the active club, the target distance is drawn according to the model weights (the exploration share is already contained in the model); without a model it stays uniform random
+- **Unit bridge**: The model delivers distances in meters; the announcement happens in the active display unit (conversion as before)
+- **Model status in the UI**: Display whether a model is active, with generation date and sample size; notice when the model range deviates from the currently configured range; loading again updates the model
+- **Recording continues**: Every model-guided shot is stored locally as before (sync status `pending`) – the app never trains itself
 
 ## Capabilities
 
 ### New Capabilities
 
-- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+- `e2e-tests`: Playwright E2E coverage of the change (see `specs/e2e-tests/spec.md`)
 
-- `model-guided-targets`: Modellgestützte Auswahl der Ziel-Distanz mit lokalem Modell-Cache, Random-Fallback und transparenter Statusanzeige
+- `model-guided-targets`: Model-guided selection of the target distance with local model cache, random fallback and transparent status display
 
 ### Modified Capabilities
 
-Keine – `practice-session` definiert die Ziel-Auswahl bereits mit der Einschränkung "sofern kein adaptives Modell aktiv ist"; diese Capability liefert genau diesen Modell-Fall.
+None – `practice-session` already defines the target selection with the restriction "provided no adaptive model is active"; this capability delivers exactly that model case.
 
 ## Impact
 
-- `app/`: Modul für Modell-Abruf/-Ablage (IndexedDB-Store `models`), Sampling-Modul, UI-Erweiterung im Session-Setup, Eingriff in die Ziel-Auswahl der State Machine
-- Keine Server-Änderungen (Endpunkte kommen aus `training-pipeline`)
-- Baut auf `app-core-game` (Spielflow, Einheiten) und `training-pipeline` (Modell-Contract) auf; Upload bleibt unverändert (`server-sync`)
+- `app/`: module for model retrieval/storage (IndexedDB store `models`), sampling module, UI extension in session setup, intervention in the target selection of the state machine
+- No server changes (endpoints come from `training-pipeline`)
+- Builds on `app-core-game` (game flow, units) and `training-pipeline` (model contract); upload remains unchanged (`server-sync`)

@@ -1,17 +1,17 @@
 # Tasks
 
-## 1. Schema-Kommentare und generiertes Modul
+## 1. Schema comments and generated module
 
-- [x] 1.1 `.env.schema` präzisieren: Header-Regeln trennen Host-Workflow (verschlüsselt via `varlock encrypt`) und Container-Deployment (plaintext, gitignored, read-only); `WEDGE_SYNC_SECRET`-Kommentar entsprechend formulieren. Verify: `grep -n "plaintext\|verschlüssel" .env.schema` zeigt beide Workflows, und `varlock load` validiert die Schema weiterhin fehlerfrei
-- [x] 1.2 `server/src/server/env.py` mit `varlock load` aus dem Repo-Root regenerieren und committen. Verify: `git diff` zeigt ausschließlich geänderte Doku-Strings (keine Logikänderung), und `varlock run -- uv run --project server pytest -q` bleibt grün
+- [x] 1.1 Make `.env.schema` precise: separate header rules for host workflow (encrypted via `varlock encrypt`) and container deployment (plaintext, gitignored, read-only); phrase the `WEDGE_SYNC_SECRET` comment accordingly. Verify: `grep -n "plaintext\|verschlüssel" .env.schema` shows both workflows, and `varlock load` still validates the schema without errors
+- [x] 1.2 Regenerate `server/src/server/env.py` with `varlock load` from the repo root and commit it. Verify: `git diff` shows exclusively changed doc strings (no logic change), and `varlock run -- uv run --project server pytest -q` stays green
 
-## 2. Verifikation
+## 2. Verification
 
-- [x] 2.1 Change strikt validieren. Verify: `openspec validate env-config-encryption-scope --strict` meldet 0 Fehler
-- [x] 2.2 Server-Suite unter aufgelöster Konfiguration prüfen. Verify: `varlock run -- uv run --project server pytest -q` grün; das generierte Env-Modul lädt ohne Fehler
-- [x] 2.3 App-Suite unverändert prüfen. Verify: `cd app && npm test` grün (Tail zeigt 0 failures)
-- [x] 2.4 E2E-/CI-Smoke gemäß e2e-tests-Delta: keine neue Playwright-Spec nötig, `app/e2e/env-config.spec.js` und die Helfer `app/e2e/helpers/voiceMocks.js` bleiben unverändert. Verify: `cd app && npm run test:e2e` grün; `git diff --exit-code scripts/git-hooks/pre-commit` bestätigt den unveränderten Pre-Commit-Scan, und der abschließende Commit läuft durch den Hook
+- [x] 2.1 Validate the change strictly. Verify: `openspec validate env-config-encryption-scope --strict` reports 0 errors
+- [x] 2.2 Check the server suite under the resolved configuration. Verify: `varlock run -- uv run --project server pytest -q` green; the generated env module loads without errors
+- [x] 2.3 Check the app suite unchanged. Verify: `cd app && npm test` green (tail shows 0 failures)
+- [x] 2.4 E2E/CI smoke according to the e2e-tests delta: no new Playwright spec needed, `app/e2e/env-config.spec.js` and the helpers `app/e2e/helpers/voiceMocks.js` remain unchanged. Verify: `cd app && npm run test:e2e` green; `git diff --exit-code scripts/git-hooks/pre-commit` confirms the unchanged pre-commit scan, and the final commit passes through the hook
 
-## 3. Archivierung
+## 3. Archiving
 
-- [x] 3.1 Change archivieren (`openspec archive env-config-encryption-scope`) und Gesamtstand prüfen. Verify: `openspec validate --all --strict` meldet 0 failed, der Change liegt unter `openspec/changes/archive/2026-11-28-env-config-encryption-scope`, und `git status --short` ist clean
+- [x] 3.1 Archive the change (`openspec archive env-config-encryption-scope`) and check the overall state. Verify: `openspec validate --all --strict` reports 0 failed, the change lies under `openspec/changes/archive/2026-11-28-env-config-encryption-scope`, and `git status --short` is clean

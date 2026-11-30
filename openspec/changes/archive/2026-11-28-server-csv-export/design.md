@@ -2,42 +2,42 @@
 
 ## Context
 
-Baut auf der `server-sync`-Revision auf: SQLite mit `clubs`/`sessions`/`shots` (inkl. Toleranz-Feldern der Session), Shared-Secret-Auth (`WEDGE_SYNC_SECRET`, Bearer, fail closed), Storage-Schicht. Der App-Export (`app-csv-export`) definiert das einheitliche Schema. Siehe proposal.md – Why.
+Builds on the `server-sync` revision: SQLite with `clubs`/`sessions`/`shots` (incl. the session's tolerance fields), shared secret auth (`WEDGE_SYNC_SECRET`, bearer, fail closed), storage layer. The app export (`app-csv-export`) defines the uniform schema. See proposal.md – Why.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Vollständiger, secret-geschützter Export des Server-Bestands (Alle + Einzel per API)
-- Identisches Schema und identische Treffer-Entscheidungen wie der App-Export
-- App-Button für den Alle-Export bei konfiguriertem Sync
+- Complete, secret-protected export of the server data set (all + single via API)
+- Identical schema and identical hit decisions as the app export
+- App button for the all-sessions export with configured sync
 
 **Non-Goals:**
-- App-UI für den Server-Einzel-Export (API-only; Sessions jenseits der Aufbewahrungsfrist sind in der App nicht browsbar)
-- Threshold-Query-Parameter (die Session-Schwelle ist gespeichert und wird mitgesynct – kein Bedarf)
-- Multi-User-Scoping (kommt mit User-Management; heute: ein Bestand, ein Secret)
+- App UI for the server single export (API-only; sessions beyond the retention period are not browsable in the app)
+- Threshold query parameters (the session threshold is stored and synced along – no need)
+- Multi-user scoping (comes with user management; today: one data set, one secret)
 
 ## Decisions
 
-1. **Einheitliches Schema, serverseitig berechnet.** Dieselben Spalten wie `app-csv-export` (design.md dort, Entscheidung 4); `within_threshold` wird aus der gespeicherten Session-Toleranz berechnet (exakter Check, absolut/prozentual). *Vorgeschichte:* Ursprünglich war ein Roh-Export ohne abgeleitete Spalten geplant (Option C), weil der Server die Schwelle nicht kannte; mit den session-eigenen, mitgesyncten Toleranz-Feldern wurde diese Entscheidung zurückgenommen – der Server exportiert jetzt alles inkl. Session-Settings. `synced` ist serverseitig immer `yes`.
+1. **Uniform schema, computed server-side.** The same columns as `app-csv-export` (design.md there, decision 4); `within_threshold` is computed from the stored session tolerance (exact check, absolute/percentage). *History:* originally a raw export without derived columns was planned (option C), because the server did not know the threshold; with the session-own, synced-along tolerance fields this decision was withdrawn – the server now exports everything incl. session settings. `synced` is always `yes` server-side.
 
-2. **Endpunkt-Form:** `GET /api/export` (Alle) und `GET /api/export?session=<id>` (Einzel, 404 bei unbekannter ID). CSV als `text/csv; charset=utf-8` mit `Content-Disposition`-Dateiname. In-Memory-Erzeugung (Datenmenge klein); Streaming kann später ergänzt werden, ohne den Contract zu ändern.
+2. **Endpoint shape:** `GET /api/export` (all) and `GET /api/export?session=<id>` (single, 404 for unknown ID). CSV as `text/csv; charset=utf-8` with `Content-Disposition` file name. In-memory generation (data volume small); streaming can be added later without changing the contract.
 
-3. **Auth wiederverwendet:** dieselbe Bearer-Prüfung wie `POST /api/sync` (Shared Secret, fail closed bei fehlendem `WEDGE_SYNC_SECRET`). Keine separate Export-Konfiguration.
+3. **Auth reused:** the same bearer check as `POST /api/sync` (shared secret, fail closed when `WEDGE_SYNC_SECRET` is missing). No separate export configuration.
 
-4. **App-Download über fetch + Blob.** Ein plain Link/Download kann keinen Authorization-Header senden; die App fetcht mit Bearer-Header, erzeugt einen Blob und lädt ihn herunter (wie App-Export). Fehler (Netz, 401, 404) → verständliche Meldung. Button nur bei konfiguriertem Sync sichtbar.
+4. **App download via fetch + blob.** A plain link/download cannot send an Authorization header; the app fetches with the bearer header, creates a blob and downloads it (like the app export). Errors (network, 401, 404) → understandable message. Button visible only with configured sync.
 
-5. **Sortierung:** Sessions neueste zuerst, Schläge nach `createdAt`/`shot_nr` – konsistent mit App-Export und `session-history`.
+5. **Sorting:** sessions newest first, shots by `createdAt`/`shot_nr` – consistent with the app export and `session-history`.
 
 ## Risks / Trade-offs
 
-- [Öffentlicher Endpunkt gibt bei Secret-Leak den Bestand preis] → Secret ist stopgap bis User-Management; dev/prod unterschiedliche Secrets; fail closed
-- [Schema-Drift App/Server] → beide Changes referenzieren dieselbe Spalten-Definition; Strukturgleichheits-Test als Verifikation
-- [Großer Bestand irgendwann] → In-Memory heute unkritisch; Streaming ohne Contract-Änderung nachrüstbar
-- [404 vs. leere Datei bei Einzel-Export] → 404 bei unbekannter ID, Header-only bei bekannter Session ohne Schläge (konsistent mit App-Export)
+- [Public endpoint reveals the data set if the secret leaks] → the secret is a stopgap until user management; different secrets for dev/prod; fail closed
+- [Schema drift app/server] → both changes reference the same column definition; structure-equality test as verification
+- [Large data set at some point] → in-memory uncritical today; streaming can be added without a contract change
+- [404 vs. empty file on single export] → 404 for an unknown ID, header-only for a known session without shots (consistent with the app export)
 
 ## Migration Plan
 
-1. Server: Export-Modul + Endpunkte + Auth-Tests (pytest)
-2. App: Service + Button + Fehlerbehandlung (vitest)
-3. End-to-End: Sync → Export → Strukturvergleich mit App-Export
-4. Rollback: Endpunkte/Button entfernen; keine Datenänderung
+1. Server: export module + endpoints + auth tests (pytest)
+2. App: service + button + error handling (vitest)
+3. End to end: sync → export → structure comparison with the app export
+4. Rollback: remove endpoints/button; no data change

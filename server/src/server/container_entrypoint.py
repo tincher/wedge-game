@@ -1,17 +1,15 @@
-"""Container-Launcher für den Plain-Env-Betrieb.
+"""Container launcher for the plain-env mode.
 
-Der Container ist per Default über plain Umgebungsvariablen konfiguriert
-(Self-Hoster ohne varlock). Die Anwendung selbst liest ihre typisierte
-Konfiguration über das generierte :mod:`server.env`-Modul, das den von
-``varlock run`` injizierten ``__VARLOCK_ENV``-Blob erwartet. Ohne den
-optionalen varlock-Override spielt dieses Modul den Adapter: Es validiert die
-plain Variablen nach denselben Regeln wie ``.env.schema`` und stellt den Blob
-bereit, bevor uvicorn startet.
+By default the container is configured through plain environment variables
+(self-hosters without varlock). The application itself reads its typed
+configuration through the generated :mod:`server.env` module, which expects the
+``__VARLOCK_ENV`` blob injected by ``varlock run``. Without the optional varlock
+override this module plays the adapter: it validates the plain variables by the
+same rules as ``.env.schema`` and provides the blob before uvicorn starts.
 
-Im varlock-Modus (``docker-compose.varlock.yml``) erkennt der Launcher den
-bereits gesetzten Blob, validiert nichts doppelt und startet uvicorn nur mit
-den von varlock aufgelösten Werten. Der App-Code bleibt in beiden Modi
-identisch.
+In varlock mode (``docker-compose.varlock.yml``) the launcher detects the
+already set blob, validates nothing twice and starts uvicorn with the values
+resolved by varlock. The application code stays identical in both modes.
 """
 
 from __future__ import annotations
@@ -22,8 +20,8 @@ import sys
 from collections.abc import Mapping
 from typing import Any
 
-# Defaults gelten nur im Container. Der Dev-Workflow startet uvicorn weiterhin
-# explizit über Kommandozeilen-Flags (siehe README/AGENTS.md).
+# Defaults only apply inside the container. The dev workflow still starts
+# uvicorn explicitly through command-line flags (see README/AGENTS.md).
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8000
 DEFAULT_DB_PATH = "/data/wedge.db"
@@ -31,40 +29,11 @@ DEFAULT_ENV = "production"
 
 VALID_ENVS = ("development", "production")
 
+_PORT_ERROR = "WEDGE_PORT must be an integer between 1 and 65535"
+
 
 class ConfigError(RuntimeError):
-    """Ein plain-env-Wert verletzt die Regeln aus ``.env.schema``."""
-
-
-def _string(name: str, raw: str | None, default: str) -> str:
-    value = default if raw is None or raw == "" else raw
-    if not value:
-        raise ConfigError(f"{name} must not be empty")
-    return value
-
-
-def _port(raw: str | None) -> int:
-    if raw is None or raw == "":
-        return DEFAULT_PORT
-    try:
-        value = int(raw)
-    except ValueError:
-        raise ConfigError(
-            f"WEDGE_PORT must be an integer between 1 and 65535 (got {raw!r})"
-        ) from None
-    if not 1 <= value <= 65535:
-        raise ConfigError(
-            f"WEDGE_PORT must be an integer between 1 and 65535 (got {raw!r})"
-        )
-    return value
-
-
-def _runtime_env(raw: str | None) -> str:
-    value = DEFAULT_ENV if raw is None or raw == "" else raw
-    if value not in VALID_ENVS:
-        allowed = " | ".join(VALID_ENVS)
-        raise ConfigError(f"WEDGE_ENV must be one of {allowed} (got {raw!r})")
-    return value
+    """A plain-env value violates the rules from ``.env.schema``."""
 
 
 def plain_env(environ: Mapping[str, str]) -> dict[str, Any]:
@@ -92,6 +61,8 @@ def plain_env(environ: Mapping[str, str]) -> dict[str, Any]:
 
 
 def build_command(environ: Mapping[str, str]) -> list[str]:
+    """Build the uvicorn command line from the host and port variables."""
+
     host = _string("WEDGE_HOST", environ.get("WEDGE_HOST"), DEFAULT_HOST)
     port = _port(environ.get("WEDGE_PORT"))
     return [
@@ -106,10 +77,12 @@ def build_command(environ: Mapping[str, str]) -> list[str]:
 
 
 def main(environ: Mapping[str, str] | None = None) -> None:
+    """Prepare the environment and replace this process with uvicorn."""
+
     env = os.environ if environ is None else environ
 
-    # Im varlock-Modus hat varlock den Blob bereits injiziert und die Werte
-    # validiert; im Plain-Modus bauen wir ihn aus den Umgebungsvariablen.
+    # In varlock mode varlock already injected the blob and validated the
+    # values; in plain mode we build it from the environment variables.
     if "__VARLOCK_ENV" not in env:
         try:
             blob = plain_env(env)
@@ -122,6 +95,39 @@ def main(environ: Mapping[str, str] | None = None) -> None:
         command = build_command(env)
 
     os.execvp(command[0], command)
+
+
+def _string(name: str, raw: str | None, default: str) -> str:
+    """Return ``raw`` or the default, rejecting an empty result."""
+
+    value = default if raw is None or raw == "" else raw
+    if not value:
+        raise ConfigError(f"{name} must not be empty")
+    return value
+
+
+def _port(raw: str | None) -> int:
+    """Parse ``WEDGE_PORT``; empty means the container default."""
+
+    if raw is None or raw == "":
+        return DEFAULT_PORT
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ConfigError(f"{_PORT_ERROR} (got {raw!r})") from None
+    if not 1 <= value <= 65535:
+        raise ConfigError(f"{_PORT_ERROR} (got {raw!r})")
+    return value
+
+
+def _runtime_env(raw: str | None) -> str:
+    """Parse ``WEDGE_ENV`` and accept only the schema's literals."""
+
+    value = DEFAULT_ENV if raw is None or raw == "" else raw
+    if value not in VALID_ENVS:
+        allowed = " | ".join(VALID_ENVS)
+        raise ConfigError(f"WEDGE_ENV must be one of {allowed} (got {raw!r})")
+    return value
 
 
 if __name__ == "__main__":

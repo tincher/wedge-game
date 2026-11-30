@@ -1,76 +1,76 @@
 ## Purpose
 
-Sorgt dafür, dass die App vom ersten Moment an etwas Ehrliches zeigt – eine Ladezeile, eine verständliche Fehlermeldung statt einer leeren Fläche – und dass der Start nicht mehr Code lädt, als der sichtbare Screen braucht.
+Ensures that the app shows something honest from the first moment – a loading line, an understandable error message instead of an empty surface – and that the start no longer loads more code than the visible screen needs.
 
 ## ADDED Requirements
 
-### Requirement: Sichtbarer Inhalt vor dem ersten Render
+### Requirement: Visible content before the first render
 
-Die App SHALL bereits vor dem Ausführen des App-Moduls sichtbaren Inhalt ausliefern: eine Statuszeile und eine knappe Ladezeile („Wird geladen …“) innerhalb des App-Containers. Dieser Inhalt SHALL aus dem ausgelieferten HTML stammen und MUST NOT von JavaScript abhängen. Sobald der erste Screen gerendert ist, SHALL die Boot-Anzeige vollständig ersetzt werden; ein Flackern oder doppelter Inhalt MUST nicht entstehen.
+The app SHALL deliver visible content already before executing the app module: a status line and a concise loading line („Wird geladen …“) inside the app container. This content SHALL come from the delivered HTML and MUST NOT depend on JavaScript. As soon as the first screen is rendered, the boot display SHALL be fully replaced; flicker or duplicated content MUST not arise.
 
-#### Scenario: Kaltstart zeigt sofort eine Ladezeile
+#### Scenario: Cold start immediately shows a loading line
 
-- **WHEN** die App geladen wird und das App-Modul noch nicht ausgeführt wurde
-- **THEN** zeigt der App-Container eine Ladezeile und die Statuszeile, nicht eine leere Fläche
+- **WHEN** the app is loaded and the app module has not yet executed
+- **THEN** the app container shows a loading line and the status line, not an empty surface
 
-#### Scenario: Boot-Anzeige verschwindet mit dem ersten Screen
+#### Scenario: Boot display disappears with the first screen
 
-- **WHEN** `initApp` das Setup gerendert hat
-- **THEN** ist die Boot-Anzeige nicht mehr im DOM und das Setup ist vollständig sichtbar
+- **WHEN** `initApp` has rendered the setup
+- **THEN** the boot display is no longer in the DOM and the setup is fully visible
 
-#### Scenario: Ohne JavaScript bleibt die Erklärung
+#### Scenario: Without JavaScript the explanation remains
 
-- **WHEN** JavaScript deaktiviert ist
-- **THEN** erklärt die Seite weiterhin, dass Wedge Game JavaScript benötigt
+- **WHEN** JavaScript is disabled
+- **THEN** the page still explains that Wedge Game requires JavaScript
 
-### Requirement: Fehlgeschlagener Start wird erklärt
+### Requirement: A failed start is explained
 
-Bleibt der erste Render aus, SHALL die App nach einer festen Wartezeit (etwa 10 s) die Ladezeile durch eine verständliche Fehlermeldung ersetzen und eine Aktion „Erneut laden“ anbieten. Schlägt `initApp` mit einem Fehler fehl, SHALL die App eine gestaltete Fehlerfläche mit dem Fehlertext als Text (nicht als Markup) und derselben Aktion rendern. Die Fehlerfläche MUST den technischen Zustand nicht als einzige Information zeigen und MUST NOT eine dauerhafte Ladeanzeige hinterlassen.
+If the first render does not happen, after a fixed wait (about 10 s) the app SHALL replace the loading line with an understandable error message and offer an action „Erneut laden“. If `initApp` fails with an error, the app SHALL render a styled error surface with the error text as text (not as markup) and the same action. The error surface MUST not show the technical state as the only information and MUST NOT leave a permanent loading indicator.
 
-#### Scenario: Ausbleibender Start zeigt Wiederholen
+#### Scenario: Missing start shows retry
 
-- **WHEN** das App-Modul nicht geladen oder nicht ausgeführt wird und 10 s vergehen
-- **THEN** steht „Die App konnte nicht geladen werden.“ mit einer Aktion „Erneut laden“ auf dem Screen
+- **WHEN** the app module is not loaded or not executed and 10 s pass
+- **THEN** „Die App konnte nicht geladen werden.“ with an action „Erneut laden“ stands on the screen
 
-#### Scenario: Startfehler wird als Fläche gezeigt
+#### Scenario: Start error is shown as a surface
 
-- **WHEN** `initApp` mit einem Fehler ablehnt
-- **THEN** erscheint eine Fehlerfläche mit dem Fehlertext und „Erneut laden“, und kein roher Fehlertext wird als Markup interpretiert
+- **WHEN** `initApp` rejects with an error
+- **THEN** an error surface appears with the error text and „Erneut laden“, and no raw error text is interpreted as markup
 
-#### Scenario: Erfolgreicher Start setzt den Wachhund zurück
+#### Scenario: Successful start resets the watchdog
 
-- **WHEN** der erste Screen erfolgreich gerendert wurde
-- **THEN** löst der Wachhund keine Fehlermeldung mehr aus, auch wenn er später feuert
+- **WHEN** the first screen has been rendered successfully
+- **THEN** the watchdog no longer triggers an error message, even if it fires later
 
-### Requirement: Statuszeile nennt keinen technischen Zustand
+### Requirement: Status line names no technical state
 
-Die Statuszeile SHALL in allen Zuständen eine Aussage über die App machen, nicht über ihre Initialisierung: bereit „Offline-fähig“, offline „Offline – App funktioniert lokal weiter“, in Vorbereitung „Wird vorbereitet …“. Sie SHALL `role="status"` mit `aria-live="polite"` behalten und ihre Zustände ohne vollständigen Neuaufbau aktualisieren.
+The status line SHALL make a statement about the app in all states, not about its initialization: ready „Offline-fähig“, offline „Offline – App funktioniert lokal weiter“, preparing „Wird vorbereitet …“. It SHALL keep `role="status"` with `aria-live="polite"` and update its states without a complete rebuild.
 
-#### Scenario: Vorbereitung klingt nicht nach Technik
+#### Scenario: Preparation does not sound technical
 
-- **WHEN** die App online ist, aber der Service Worker noch nicht bereit ist
-- **THEN** lautet der Status „Wird vorbereitet …“ und nicht „Initialisieren …“
+- **WHEN** the app is online but the service worker is not yet ready
+- **THEN** the status reads „Wird vorbereitet …“ and not „Initialisieren …“
 
-#### Scenario: Offline-Zustand bleibt unverändert
+#### Scenario: Offline state stays unchanged
 
-- **WHEN** das Gerät offline geht
-- **THEN** lautet der Status weiterhin „Offline – App funktioniert lokal weiter“ und wird ohne Voll-Render aktualisiert
+- **WHEN** the device goes offline
+- **THEN** the status still reads „Offline – App funktioniert lokal weiter“ and is updated without a full render
 
-### Requirement: Startgewicht folgt dem sichtbaren Bedarf
+### Requirement: Startup weight follows visible need
 
-Der Setup-Screen SHALL ohne aktivierte Spracheingabe weder das ASR-/Vosk-Codebündel noch das Sprachmodell anfordern. Der Sprach-Stack SHALL erst geladen werden, wenn Spracheingabe aktiviert ist oder eine Session mit aktivierter Sprache startet. Aktivieren der Sprache SHALL den Stack laden und den Modell-Download weiterhin nur nach ausdrücklichem Wunsch starten. Das Vorwärmen des Stacks MUST die TTS-Ansage beim Session-Start nicht verzögern; die Ansage läuft vor dem Warten auf den Stack.
+Without enabled voice input, the setup screen SHALL request neither the ASR/Vosk code bundle nor the language model. The voice stack SHALL only be loaded when voice input is enabled or a session with enabled voice starts. Enabling voice SHALL load the stack and still start the model download only on explicit request. Pre-warming the stack MUST not delay the TTS announcement at session start; the announcement runs before waiting for the stack.
 
-#### Scenario: Setup lädt kein Vosk
+#### Scenario: Setup does not load Vosk
 
-- **WHEN** die App mit deaktivierter Spracheingabe auf `/` geöffnet wird
-- **THEN** entstehen keine Anfragen an das `vosk-browser`-Bündel und keine Anfrage an die Modell-Datei
+- **WHEN** the app is opened on `/` with voice input disabled
+- **THEN** no requests to the `vosk-browser` bundle and no request to the model file arise
 
-#### Scenario: Aktivieren lädt den Stack
+#### Scenario: Enabling loads the stack
 
-- **WHEN** der Nutzer die Spracheingabe in den Einstellungen aktiviert
-- **THEN** wird der Sprach-Stack geladen, der Modell-Download startet nur nach Zustimmung, und der Fortschritt bleibt sichtbar
+- **WHEN** the user enables voice input in the settings
+- **THEN** the voice stack is loaded, the model download starts only after consent, and the progress stays visible
 
-#### Scenario: Ansage bleibt in der Nutzer-Geste
+#### Scenario: Announcement stays in the user gesture
 
-- **WHEN** der Nutzer eine Session mit aktivierter Sprache startet
-- **THEN** beginnt die Ziel-Ansage, bevor auf das Laden des Sprach-Stacks gewartet wird, und die Aufnahme startet danach
+- **WHEN** the user starts a session with enabled voice
+- **THEN** the target announcement begins before waiting for the loading of the voice stack, and the recording starts afterwards

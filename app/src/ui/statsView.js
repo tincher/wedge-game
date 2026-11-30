@@ -1,9 +1,20 @@
+/**
+ * The session summary: identity line, tolerance in the session's own threshold,
+ * KPI cards, per-club table, shot table with verdicts and the footer actions.
+ *
+ * The session carries its own immutable failure threshold; the settings are
+ * only the default for new sessions and must not be used for scoring here.
+ * `renderStatsView` is the screen's entry point in `app.js`. Dates, numbers and
+ * copy follow the active language; user data stays as recorded.
+ */
+
+import { t } from '../i18n/index.js'
+import { formatDate } from '../i18n/format.js'
 import { computeStats, shotVerdict } from '../logic/stats.js'
-import { convert, displayValue, formatDistance } from '../logic/units.js'
+import { displayValue, formatDistance } from '../logic/units.js'
 import { renderViewHeader } from './viewHeader.js'
 import { escapeHtml } from './escapeHtml.js'
-import { formatDate } from '../i18n/format.js'
-import { t } from '../i18n/index.js'
+import { wireShotEditors } from './shotEditor.js'
 import {
   rememberHitrateExplanation,
   wasHitrateExplanationShown,
@@ -74,6 +85,9 @@ function identityDuration(session) {
  * `html` is the visible line; `label` is its full-word version for the group's
  * `aria-label`. Every part is derived from the stored session – nothing is
  * estimated, and missing data simply removes its segment.
+ *
+ * @param {object} session
+ * @returns {{ html: string, label: string }}
  */
 export function sessionIdentity(session) {
   const clubName = String(session?.clubName ?? '').trim() || t('common.unknownClub')
@@ -117,117 +131,98 @@ function distanceCell(value, fromUnit, unit) {
   return `<span class="distance"><span class="value">${distanceText(value, fromUnit, unit)}</span> <span class="unit">${unit}</span></span>`
 }
 
-export function renderStatsView({ session, shots, settings, undoShot, onNewSession, onConfig, onBack, onUpdateShot, onDeleteShot, onUndoDelete, onExportCsv, hintStorage }) {
-  const el = document.createElement('section')
-  el.className = 'view stats-view'
-
-  const unit = settings?.unit ?? 'yd'
-  // The session carries its own immutable failure threshold; the settings are
-  // only the default for new sessions and must not be used here.
-  const toleranceMode = session?.toleranceMode ?? 'absolute'
-  const tolerance = Number(session?.tolerance)
-  const hasTolerance = Number.isFinite(tolerance) && tolerance > 0
-  const toleranceUnit = session?.toleranceUnit ?? session?.unit ?? unit
-  const stats = computeStats(shots, {
-    toleranceMode,
-    tolerance,
-    toleranceUnit,
-    displayUnit: unit,
-  })
-
-  const unitName = t(unit === 'm' ? 'common.units.mDative' : 'common.units.ydDative')
-
-  // The stored threshold stays visible with its own unit; the converted value
-  // is added only when the display unit differs. Percent keeps no unit.
-  let toleranceLabel
-  if (!hasTolerance) {
-    toleranceLabel = t('stats.toleranceNotStored')
-  } else if (toleranceMode === 'percent') {
+/** Threshold of the session as the summary names it. */
+function toleranceLabelFor({ hasTolerance, toleranceMode, tolerance, toleranceUnit, unit }) {
+  if (!hasTolerance) return t('stats.toleranceNotStored')
+  if (toleranceMode === 'percent') {
     // Same-unit formatting: the percent value never converts.
-    toleranceLabel = t('stats.tolerancePercent', {
+    return t('stats.tolerancePercent', {
       value: formatDistance(tolerance, toleranceUnit, toleranceUnit),
     })
-  } else {
-    const stored = `${formatDistance(tolerance, toleranceUnit, toleranceUnit)} ${toleranceUnit}`
-    toleranceLabel =
-      toleranceUnit === unit
-        ? t('stats.toleranceAbsolute', { stored })
-        : t('stats.toleranceAbsoluteConverted', {
-            stored,
-            converted: formatDistance(tolerance, toleranceUnit, unit),
-            unit,
-          })
   }
+  const stored = `${formatDistance(tolerance, toleranceUnit, toleranceUnit)} ${toleranceUnit}`
+  return toleranceUnit === unit
+    ? t('stats.toleranceAbsolute', { stored })
+    : t('stats.toleranceAbsoluteConverted', {
+        stored,
+        converted: formatDistance(tolerance, toleranceUnit, unit),
+        unit,
+      })
+}
 
-  // The card names the same threshold the shots were scored against, in the
-  // active display unit. Legacy sessions without one say so instead of pretending
-  // a 0 % hit rate.
-  let hitrateThreshold
-  if (!hasTolerance) {
-    hitrateThreshold = t('stats.hitrateNoThreshold')
-  } else if (toleranceMode === 'percent') {
-    hitrateThreshold = t('stats.hitrateWithinPercent', {
+/** The same threshold, worded for the hit-rate card. */
+function hitrateThresholdFor({ hasTolerance, toleranceMode, tolerance, toleranceUnit, unit }) {
+  if (!hasTolerance) return t('stats.hitrateNoThreshold')
+  if (toleranceMode === 'percent') {
+    return t('stats.hitrateWithinPercent', {
       value: formatDistance(tolerance, toleranceUnit, toleranceUnit),
     })
-  } else {
-    hitrateThreshold = t('stats.hitrateWithinAbsolute', {
-      distance: formatDistance(tolerance, toleranceUnit, unit),
-      unit,
-    })
+  }
+  return t('stats.hitrateWithinAbsolute', {
+    distance: formatDistance(tolerance, toleranceUnit, unit),
+    unit,
+  })
+}
+
+/**
+ * Ergebnis cell: mark + amount + direction, the judgement also as text.
+ * `hasTolerance` gates the verdict so legacy sessions show "–" instead of a
+ * made-up result.
+ */
+function renderVerdictCell(shot, view) {
+  const verdict = view.hasTolerance
+    ? shotVerdict(shot, {
+        toleranceMode: view.toleranceMode,
+        tolerance: view.tolerance,
+        toleranceUnit: view.toleranceUnit,
+        displayUnit: view.unit,
+      })
+    : null
+  if (!verdict) {
+    return `
+      <span class="verdict-mark is-unknown" aria-hidden="true">–</span>
+      <span class="sr-only">${t('stats.noThresholdSaved')}</span>
+    `
   }
 
-  // Explain the number once per device. The marker is local-only; without a
-  // threshold there is no number to explain and no marker is written.
-  const showExplanation = hasTolerance && !wasHitrateExplanationShown(hintStorage)
-  if (showExplanation) rememberHitrateExplanation(hintStorage)
+  const mark = verdict.within ? '✓' : '×'
+  const judgement = verdict.within ? t('stats.within') : t('stats.outside')
+  const amount = `${verdict.amount} ${view.unit}`
+  const direction = verdict.direction
+    ? t(verdict.direction === 'far' ? 'stats.directionFar' : 'stats.directionShort')
+    : ''
+  const text = direction ? `${amount} ${direction}` : amount
 
-  const byClubRows = stats.byClub
+  return `
+    <span class="verdict-mark ${verdict.within ? 'is-within' : 'is-outside'}" aria-hidden="true">${mark}</span>
+    <span class="verdict-text">${escapeHtml(text)}</span>
+    <span class="sr-only">${judgement}</span>
+  `
+}
+
+function renderByClubRows(byClub, unit) {
+  return byClub
     .map(
-      (c) => `
+      (club) => `
         <tr>
-          <td>${escapeHtml(c.clubName ?? t('common.unknownClub'))}</td>
-          <td>${c.count}</td>
-          <td>${c.withinThresholdPercent} %</td>
-          <td>${c.averageDeviation} ${unit}</td>
+          <td>${escapeHtml(club.clubName ?? t('common.unknownClub'))}</td>
+          <td>${club.count}</td>
+          <td>${club.withinThresholdPercent} %</td>
+          <td>${club.averageDeviation} ${unit}</td>
         </tr>
       `
     )
     .join('')
+}
 
-  /** Ergebnis cell: mark + amount + direction, the judgement also as text. */
-  function verdictCell(shot) {
-    const verdict = hasTolerance
-      ? shotVerdict(shot, { toleranceMode, tolerance, toleranceUnit, displayUnit: unit })
-      : null
-    if (!verdict) {
-      return `
-        <span class="verdict-mark is-unknown" aria-hidden="true">–</span>
-        <span class="sr-only">${t('stats.noThresholdSaved')}</span>
-      `
-    }
-
-    const mark = verdict.within ? '✓' : '×'
-    const judgement = verdict.within ? t('stats.within') : t('stats.outside')
-    const amount = `${verdict.amount} ${unit}`
-    const direction = verdict.direction
-      ? t(verdict.direction === 'far' ? 'stats.directionFar' : 'stats.directionShort')
-      : ''
-    const text = direction ? `${amount} ${direction}` : amount
-
-    return `
-      <span class="verdict-mark ${verdict.within ? 'is-within' : 'is-outside'}" aria-hidden="true">${mark}</span>
-      <span class="verdict-text">${escapeHtml(text)}</span>
-      <span class="sr-only">${judgement}</span>
-    `
-  }
-
-  const shotRows = shots
+function renderShotRows(view) {
+  return view.shots
     .map(
       (shot, index) => `
         <tr class="shot-row" data-shot-id="${escapeHtml(shot.id)}" data-shot-index="${index + 1}">
-          <td class="shot-target">${distanceCell(shot.targetDistance, shot.unit, unit)}</td>
-          <td class="shot-actual"><span class="shot-arrow" aria-hidden="true">→ </span>${distanceCell(shot.actualDistance, shot.unit, unit)}</td>
-          <td class="shot-verdict">${verdictCell(shot)}</td>
+          <td class="shot-target">${distanceCell(shot.targetDistance, shot.unit, view.unit)}</td>
+          <td class="shot-actual"><span class="shot-arrow" aria-hidden="true">→ </span>${distanceCell(shot.actualDistance, shot.unit, view.unit)}</td>
+          <td class="shot-verdict">${renderVerdictCell(shot, view)}</td>
           <td class="shot-actions">
             <button type="button" class="btn btn-secondary btn-small" data-action="edit" aria-label="${t('stats.editShotAria', { count: index + 1 })}">${t('common.edit')}</button>
           </td>
@@ -235,189 +230,235 @@ export function renderStatsView({ session, shots, settings, undoShot, onNewSessi
       `
     )
     .join('')
+}
 
-  const identity = sessionIdentity(session)
+function renderSummaryHeader(view) {
+  return `
+    <p class="summary-identity" id="summary-identity" role="group" aria-label="${escapeHtml(view.identity.label)}">${view.identity.html}</p>
+    <p class="stats-unit">${t('stats.distancesIn', { unit: view.unit === 'm' ? t('common.units.mDative') : t('common.units.ydDative') })}</p>
+    <p class="session-tolerance">${t('stats.toleranceLine', { value: view.toleranceLabel })}</p>
+  `
+}
 
-  el.innerHTML = `
-    ${renderViewHeader({ title: t('stats.title'), backId: 'stats-back' })}
+function renderUndoSnackbar(undoShot) {
+  if (!undoShot) return ''
+  return `
+    <div class="undo-snackbar" role="status" aria-live="polite">
+      <span>${t('stats.deletedShot', { count: undoShot.position })}</span>
+      <button type="button" class="btn btn-secondary" id="undo-delete-shot">${t('common.undo')}</button>
+    </div>
+  `
+}
 
-    <p class="summary-identity" id="summary-identity" role="group" aria-label="${escapeHtml(identity.label)}">${identity.html}</p>
-    <p class="stats-unit">${t('stats.distancesIn', { unit: unitName })}</p>
-    <p class="session-tolerance">${t('stats.toleranceLine', { value: toleranceLabel })}</p>
-
-    ${undoShot ? `
-      <div class="undo-snackbar" role="status" aria-live="polite">
-        <span>${t('stats.deletedShot', { count: undoShot.position })}</span>
-        <button type="button" class="btn btn-secondary" id="undo-delete-shot">${t('common.undo')}</button>
+function renderStatCards(view) {
+  const { stats, hasTolerance, hitrateThreshold, showExplanation } = view
+  return `
+    <div class="stats-cards-wrap">
+      <div class="stats-cards">
+        <div class="stat-card">
+          <div class="stat-label">${t('stats.totalShots')}</div>
+          <div class="stat-value">${stats.total.count}</div>
+        </div>
+        <div class="stat-card stat-card-hitrate" role="group" aria-labelledby="hitrate-label"${hasTolerance ? ' aria-describedby="hitrate-explanation"' : ''}>
+          <div class="stat-label" id="hitrate-label">${t('stats.hitrate')}</div>
+          <div class="stat-value">${hasTolerance ? `${stats.total.withinThresholdPercent} %` : '–'}</div>
+          <div class="stat-threshold">${escapeHtml(hitrateThreshold)}</div>
+          ${hasTolerance
+            ? `<p class="stat-explanation${showExplanation ? '' : ' sr-only'}" id="hitrate-explanation">${hitrateExplanation()}</p>`
+            : ''}
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">${t('stats.averageDeviation')}</div>
+          <div class="stat-value">${stats.total.averageDeviation} ${view.unit}</div>
+        </div>
       </div>
-    ` : ''}
+    </div>
+  `
+}
 
-    ${shots.length === 0
-      ? `<p class="empty-session">${t('stats.noShots')}</p>`
-      : `
-        <div class="stats-cards-wrap">
-          <div class="stats-cards">
-            <div class="stat-card">
-              <div class="stat-label">${t('stats.totalShots')}</div>
-              <div class="stat-value">${stats.total.count}</div>
-            </div>
-            <div class="stat-card stat-card-hitrate" role="group" aria-labelledby="hitrate-label"${hasTolerance ? ' aria-describedby="hitrate-explanation"' : ''}>
-              <div class="stat-label" id="hitrate-label">${t('stats.hitrate')}</div>
-              <div class="stat-value">${hasTolerance ? `${stats.total.withinThresholdPercent} %` : '–'}</div>
-              <div class="stat-threshold">${escapeHtml(hitrateThreshold)}</div>
-              ${hasTolerance
-                ? `<p class="stat-explanation${showExplanation ? '' : ' sr-only'}" id="hitrate-explanation">${escapeHtml(hitrateExplanation())}</p>`
-                : ''}
-            </div>
-            <div class="stat-card">
-              <div class="stat-label">${t('stats.averageDeviation')}</div>
-              <div class="stat-value">${stats.total.averageDeviation} ${unit}</div>
-            </div>
-          </div>
-        </div>
+function renderClubTable(view) {
+  return `
+    <div class="stats-table-wrap">
+      <table class="stats-table">
+        <thead>
+          <tr>
+            <th>${t('stats.tableClub')}</th>
+            <th>${t('stats.tableShots')}</th>
+            <th>${t('stats.tableWithin')}</th>
+            <th>${t('stats.averageDeviation')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${renderByClubRows(view.stats.byClub, view.unit)}
+        </tbody>
+      </table>
+    </div>
+  `
+}
 
-        <div class="stats-table-wrap">
-          <table class="stats-table">
-            <thead>
-              <tr>
-                <th>${t('stats.tableClub')}</th>
-                <th>${t('stats.tableShots')}</th>
-                <th>${t('stats.tableWithin')}</th>
-                <th>${t('stats.averageDeviation')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${byClubRows}
-            </tbody>
-          </table>
-        </div>
+function renderShotsTable(view) {
+  return `
+    <div class="shots-table-wrap">
+      <table class="shots-table">
+        <thead>
+          <tr>
+            <th>${t('stats.tableTarget')}</th>
+            <th>${t('stats.tableActual')}</th>
+            <th>${t('stats.tableResult')}</th>
+            <th>${t('stats.tableAction')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${renderShotRows(view)}
+        </tbody>
+      </table>
+    </div>
+  `
+}
 
-        <h2 class="shots-heading">${t('stats.shotsHeading')}</h2>
-        <div class="shots-table-wrap">
-          <table class="shots-table">
-            <thead>
-              <tr>
-                <th>${t('stats.tableTarget')}</th>
-                <th>${t('stats.tableActual')}</th>
-                <th>${t('stats.tableResult')}</th>
-                <th>${t('stats.tableAction')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${shotRows}
-            </tbody>
-          </table>
-        </div>
-      `
-    }
+function renderResultsSection(view) {
+  if (view.shots.length === 0) {
+    return `<p class="empty-session">${t('stats.noShots')}</p>`
+  }
+  return `
+    ${renderStatCards(view)}
+    ${renderClubTable(view)}
+    <h2 class="shots-heading">${t('stats.shotsHeading')}</h2>
+    ${renderShotsTable(view)}
+  `
+}
 
+function renderFooterActions() {
+  return `
     <div class="stats-actions">
       <button type="button" class="btn btn-primary btn-large" id="new-session">${t('stats.newSession')}</button>
       <button type="button" class="btn btn-secondary" id="export-session-csv">${t('stats.exportCsv')}</button>
       <button type="button" class="btn btn-secondary" id="open-config">${t('stats.settings')}</button>
     </div>
   `
+}
 
-  el.querySelector('#stats-back')?.addEventListener('click', onBack)
+function renderStatsMarkup(view) {
+  return `
+    ${renderViewHeader({ title: t('stats.title'), backId: 'stats-back' })}
+    ${renderSummaryHeader(view)}
+    ${renderUndoSnackbar(view.undoShot)}
+    ${renderResultsSection(view)}
+    ${renderFooterActions()}
+  `
+}
+
+/**
+ * The session's threshold in the display unit. Percent values never convert;
+ * absolute values are read in the unit they were stored with.
+ */
+function resolveTolerance(session, settings) {
+  const unit = settings?.unit ?? 'yd'
+  const toleranceMode = session?.toleranceMode ?? 'absolute'
+  const tolerance = Number(session?.tolerance)
+  const hasTolerance = Number.isFinite(tolerance) && tolerance > 0
+  const toleranceUnit = session?.toleranceUnit ?? session?.unit ?? unit
+  return { unit, toleranceMode, tolerance, hasTolerance, toleranceUnit }
+}
+
+/** Derives every value the summary shows from the session, shots and settings. */
+function createStatsView(options) {
+  const { session, shots, settings, hintStorage } = options
+  const tolerance = resolveTolerance(session, settings)
+  const stats = computeStats(shots, {
+    toleranceMode: tolerance.toleranceMode,
+    tolerance: tolerance.tolerance,
+    toleranceUnit: tolerance.toleranceUnit,
+    displayUnit: tolerance.unit,
+  })
+
+  // Explain the number once per device. The marker is local-only; without a
+  // threshold there is no number to explain and no marker is written.
+  const showExplanation =
+    tolerance.hasTolerance && !wasHitrateExplanationShown(hintStorage)
+  if (showExplanation) rememberHitrateExplanation(hintStorage)
+
+  return {
+    ...options,
+    ...tolerance,
+    stats,
+    showExplanation,
+    identity: sessionIdentity(session),
+    toleranceLabel: toleranceLabelFor(tolerance),
+    hitrateThreshold: hitrateThresholdFor(tolerance),
+  }
+}
+
+function wireStatsActions(el, view) {
+  el.querySelector('#stats-back')?.addEventListener('click', view.onBack)
   // The shared header stays untouched; the summary only adds its own
   // description, so the focused heading names the session it belongs to.
   el.querySelector('.view-header h1')?.setAttribute('aria-describedby', 'summary-identity')
-  el.querySelector('#new-session')?.addEventListener('click', onNewSession)
+  el.querySelector('#new-session')?.addEventListener('click', view.onNewSession)
   el.querySelector('#export-session-csv')?.addEventListener('click', () => {
-    if (session?.id) onExportCsv?.(session.id)
+    if (view.session?.id) view.onExportCsv?.(view.session.id)
   })
-  el.querySelector('#open-config')?.addEventListener('click', onConfig)
+  el.querySelector('#open-config')?.addEventListener('click', view.onConfig)
   el.querySelector('#undo-delete-shot')?.addEventListener('click', () => {
-    onUndoDelete?.()
+    view.onUndoDelete?.()
+  })
+}
+
+/**
+ * @param {Object} options
+ * @param {object} options.session
+ * @param {object[]} options.shots
+ * @param {object|null} options.settings
+ * @param {{ position: number }|null} [options.undoShot] - Deleted shot for the snackbar.
+ * @param {() => void} options.onNewSession
+ * @param {() => void} options.onConfig
+ * @param {() => void} options.onBack
+ * @param {(shotId: string, patch: object) => void} [options.onUpdateShot]
+ * @param {(shotId: string) => void} [options.onDeleteShot]
+ * @param {() => void} [options.onUndoDelete]
+ * @param {(sessionId: string) => void} [options.onExportCsv]
+ * @param {Storage|null} [options.hintStorage]
+ * @returns {HTMLElement}
+ */
+export function renderStatsView({
+  session,
+  shots,
+  settings,
+  undoShot,
+  onNewSession,
+  onConfig,
+  onBack,
+  onUpdateShot,
+  onDeleteShot,
+  onUndoDelete,
+  onExportCsv,
+  hintStorage,
+}) {
+  const el = document.createElement('section')
+  el.className = 'view stats-view'
+
+  const view = createStatsView({
+    session,
+    shots,
+    settings,
+    undoShot,
+    onNewSession,
+    onConfig,
+    onBack,
+    onUpdateShot,
+    onDeleteShot,
+    onUndoDelete,
+    onExportCsv,
+    hintStorage,
   })
 
-  // Only one shot is edited at a time; the editor is its own row below the
-  // data row, so the data row and its neighbours keep their height.
-  let openEditorRow = null
-
-  function closeEditor() {
-    openEditorRow?.remove()
-    openEditorRow = null
-  }
-
-  el.querySelectorAll('.shot-row').forEach((row) => {
-    const shotId = row.dataset.shotId
-    const shot = shots.find((s) => s.id === shotId)
-    if (!shot) return
-
-    const editButton = row.querySelector('[data-action="edit"]')
-    const position = Number(row.dataset.shotIndex)
-
-    editButton?.addEventListener('click', () => {
-      closeEditor()
-
-      const editorId = `shot-edit-${position}`
-      const editRow = document.createElement('tr')
-      editRow.className = 'shot-edit-row'
-      editRow.innerHTML = `
-        <td colspan="4" class="shot-edit-cell">
-          <div class="shot-edit">
-            <label class="sr-only" for="${editorId}">${t('stats.editDistanceAria', { count: position, unit })}</label>
-            <div class="shot-edit-field">
-              <input id="${editorId}" class="shot-edit-input" type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(shot.actualDistance)}" />
-              <span class="shot-edit-unit" aria-hidden="true">${unit}</span>
-            </div>
-            <p class="shot-edit-error error" role="alert"></p>
-            <div class="shot-edit-actions">
-              <button type="button" class="btn btn-primary" data-action="save">${t('common.save')}</button>
-              <button type="button" class="btn btn-secondary" data-action="cancel">${t('common.cancel')}</button>
-              <button type="button" class="btn btn-danger" data-action="delete">${t('common.delete')}</button>
-            </div>
-          </div>
-        </td>
-      `
-      row.after(editRow)
-      openEditorRow = editRow
-
-      const input = editRow.querySelector('.shot-edit-input')
-      const error = editRow.querySelector('.shot-edit-error')
-      input.focus()
-      input.select?.()
-
-      input.addEventListener('input', () => {
-        input.setAttribute('aria-invalid', 'false')
-        error.textContent = ''
-      })
-
-      const save = () => {
-        const entered = Number(String(input.value).trim().replace(',', '.'))
-        if (!Number.isFinite(entered) || entered <= 0) {
-          input.setAttribute('aria-invalid', 'true')
-          error.textContent = t('errors.form.distancePositive')
-          input.focus()
-          return
-        }
-        // The field shows the display unit; stored data keeps the shot's unit.
-        const actualDistance = convert(entered, unit, shot.unit)
-        closeEditor()
-        editButton?.focus()
-        onUpdateShot?.(shotId, { actualDistance })
-      }
-
-      editRow.querySelector('[data-action="save"]')?.addEventListener('click', save)
-      input.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          save()
-        }
-      })
-
-      editRow.querySelector('[data-action="cancel"]')?.addEventListener('click', () => {
-        closeEditor()
-        editButton?.focus()
-      })
-
-      editRow.querySelector('[data-action="delete"]')?.addEventListener('click', () => {
-        closeEditor()
-        onDeleteShot?.(shotId)
-      })
-    })
+  el.innerHTML = renderStatsMarkup(view)
+  wireStatsActions(el, view)
+  wireShotEditors(el, {
+    shots: view.shots,
+    unit: view.unit,
+    onUpdateShot,
+    onDeleteShot,
   })
-
   return el
 }

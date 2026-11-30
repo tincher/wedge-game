@@ -2,84 +2,84 @@
 
 ## Purpose
 
-Führt den Nutzer durch eine Übungseinheit: Schläger, Range und Modus wählen, Ziel-Distanz per Sprachansage erhalten, das tatsächliche Ergebnis erfassen, bei Bedarf korrigieren und die Session beenden – vollständig offline.
+Guides the user through a practice session: choose club, range and mode, receive the target distance as a voice announcement, record the actual result, correct it if needed and end the session – completely offline.
 
 ## ADDED Requirements
 
-### Requirement: Session-Setup
+### Requirement: Session setup
 
-Beim Öffnen der App SHALL der Nutzer einen Schläger auswählen, die Distanz-Range bestätigen oder anpassen (vorbefüllt aus der Schläger-Konfiguration) und den Modus Carry oder Total wählen (Default: Carry). Danach beginnt die Session.
+When opening the app, the user SHALL select a club, confirm or adjust the distance range (pre-filled from the club configuration) and choose the mode Carry or Total (default: Carry). After that the session begins.
 
-#### Scenario: Session mit Standardwerten starten
+#### Scenario: Start session with defaults
 
-- **WHEN** der Nutzer einen Schläger auswählt und ohne Änderungen bestätigt
-- **THEN** startet die Session mit der konfigurierten Range des Schlägers und dem Modus Carry
+- **WHEN** the user selects a club and confirms without changes
+- **THEN** the session starts with the configured range of the club and the mode Carry
 
-#### Scenario: Range nur für diese Session anpassen
+#### Scenario: Adjust range only for this session
 
-- **WHEN** der Nutzer im Setup die Range-Werte ändert, bevor er die Session startet
-- **THEN** verwendet die Session die angepasste Range, ohne die gespeicherte Schläger-Konfiguration zu verändern
+- **WHEN** the user changes the range values in the setup before starting the session
+- **THEN** the session uses the adjusted range without changing the stored club configuration
 
-### Requirement: Ziel-Auswahl und -Ansage
+### Requirement: Target selection and announcement
 
-Die App SHALL die Ziel-Distanz gleichverteilt zufällig (uniform random) als ganze Zahl aus der aktiven Range ziehen, sofern kein adaptives Modell aktiv ist (vgl. Capability `model-guided-targets`). Die Ansage erfolgt per Sprachausgabe (TTS) auf Deutsch und zusätzlich visuell.
+The app SHALL draw the target distance uniformly at random (uniform random) as an integer from the active range, provided no adaptive model is active (cf. capability `model-guided-targets`). The announcement is made via speech output (TTS) in German and additionally visually.
 
-#### Scenario: Ziel-Distanz liegt in der Range
+#### Scenario: Target distance is within the range
 
-- **WHEN** die App eine Ziel-Distanz aus der Range 60–110 ansagt
-- **THEN** liegt die angesagte Zahl zwischen 60 und 110 (einschließlich) und wird visuell angezeigt und per TTS angesagt
+- **WHEN** the app announces a target distance from the range 60–110
+- **THEN** the announced number is between 60 and 110 (inclusive) and is shown visually and announced via TTS
 
-#### Scenario: TTS nicht verfügbar
+#### Scenario: TTS not available
 
-- **WHEN** die Sprachausgabe auf dem Gerät fehlschlägt oder nicht verfügbar ist
-- **THEN** zeigt die App die Ziel-Distanz weiterhin visuell an und der Spielflow bleibt vollständig nutzbar
+- **WHEN** speech output on the device fails or is not available
+- **THEN** the app still shows the target distance visually and the game flow remains fully usable
 
-### Requirement: Ergebniserfassung mit Bestätigung
+### Requirement: Result entry with confirmation
 
-Die App SHALL die Eingabe der tatsächlichen Distanz über eine numerische Eingabe ermöglichen und den eingegebenen Wert vor dem Speichern zur Bestätigung anzeigen. Erst nach expliziter Bestätigung wird der Schlag mit Ziel-Distanz, Ist-Distanz, Einheit, Modus und Zeitpunkt gespeichert.
+The app SHALL enable entering the actual distance via a numeric input and show the entered value for confirmation before saving. Only after explicit confirmation is the shot stored with target distance, actual distance, unit, mode and timestamp.
 
-#### Scenario: Eingabe bestätigen speichert den Schlag
+#### Scenario: Confirming the entry saves the shot
 
-- **WHEN** der Nutzer 73 eingibt und den Bestätigungsdialog bestätigt
-- **THEN** ist der Schlag mit Ziel- und Ist-Distanz dauerhaft gespeichert
+- **WHEN** the user enters 73 and confirms the confirmation dialog
+- **THEN** the shot is permanently stored with target and actual distance
 
-#### Scenario: Eingabe korrigieren verwirft den Entwurf
+#### Scenario: Correcting the entry discards the draft
 
-- **WHEN** der Nutzer im Bestätigungsdialog auf "Korrigieren" tippt
-- **THEN** wird nichts gespeichert und die Eingabe kann erneut erfolgen
+- **WHEN** the user taps "Korrigieren" in the confirmation dialog
+- **THEN** nothing is stored and the entry can be made again
 
-### Requirement: Fortlaufender Spielflow
+### Requirement: Continuous game flow
 
-Nach dem Speichern eines Schlags SHALL die App unmittelbar die nächste Ziel-Distanz ansagen, ohne dass Schläger, Range oder Modus erneut gewählt werden müssen.
+After storing a shot, the app SHALL immediately announce the next target distance without club, range or mode having to be chosen again.
 
-#### Scenario: Nächster Schlag in derselben Session
+#### Scenario: Next shot in the same session
 
-- **WHEN** ein Schlag gespeichert wurde
-- **THEN** sagt die App eine neue Ziel-Distanz aus derselben Range an und wartet auf das nächste Ergebnis
+- **WHEN** a shot has been stored
+- **THEN** the app announces a new target distance from the same range and waits for the next result
 
-### Requirement: Letzten Schlag rückgängig machen
+### Requirement: Undo the last shot
 
-Die App SHALL das Löschen des zuletzt gespeicherten Schlags der laufenden Session ermöglichen (Undo).
+The app SHALL enable deleting the last stored shot of the running session (undo).
 
-#### Scenario: Undo entfernt den letzten Schlag
+#### Scenario: Undo removes the last shot
 
-- **WHEN** der Nutzer direkt nach dem Speichern eines Schlags die Undo-Funktion auslöst
-- **THEN** ist dieser Schlag nicht mehr gespeichert und taucht in keiner Auswertung auf
+- **WHEN** the user triggers the undo function directly after storing a shot
+- **THEN** this shot is no longer stored and does not appear in any evaluation
 
-### Requirement: Session beenden
+### Requirement: End session
 
-Die App SHALL das Beenden der laufenden Session ermöglichen und dabei den Endzeitpunkt speichern. Nach dem Beenden wird die Zusammenfassung gemäß Capability `session-stats` angezeigt.
+The app SHALL enable ending the running session and thereby store the end time. After ending, the summary according to capability `session-stats` is shown.
 
-#### Scenario: Session ordentlich beenden
+#### Scenario: End session properly
 
-- **WHEN** der Nutzer "Session beenden" wählt
-- **THEN** wird die Session mit Endzeitpunkt abgeschlossen und die Session-Statistik angezeigt
+- **WHEN** the user chooses "Session beenden"
+- **THEN** the session is completed with the end time and the session statistics are shown
 
-### Requirement: Vollständiger Offline-Betrieb
+### Requirement: Full offline operation
 
-Der gesamte Spielflow (Setup, Ansage, Erfassung, Undo, Beenden) MUST ohne Netzwerkverbindung funktionieren.
+The entire game flow (setup, announcement, entry, undo, end) MUST work without a network connection.
 
-#### Scenario: Spielen im Flugmodus
+#### Scenario: Playing in airplane mode
 
-- **WHEN** das Gerät im Flugmodus ist und der Nutzer eine komplette Session durchspielt
-- **THEN** werden alle Schläge lokal gespeichert und keine Funktion ist eingeschränkt
+- **WHEN** the device is in airplane mode and the user plays through a complete session
+- **THEN** all shots are stored locally and no function is restricted

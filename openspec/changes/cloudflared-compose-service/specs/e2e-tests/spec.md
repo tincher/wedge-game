@@ -1,35 +1,35 @@
 ## ADDED Requirements
 
-### Requirement: Deployment-Smoke belegt Loopback-Bindung und Tunnel-Service
+### Requirement: Deployment smoke proves loopback binding and tunnel service
 
-Da dieser Change nur Deployment-Konfiguration ändert und kein neues browser-sichtbares Verhalten einführt, erfolgt die E2E-Abdeckung als Smoke-Schritt in der bestehenden Playwright-Spec `app/e2e/deployment.spec.js` – es wird keine neue Spec angelegt. Die Spec SHALL das aufgelöste Compose-Modell prüfen, statt eine laufende Tunnel-Verbindung zu Cloudflare vorauszusetzen: Sie liest `docker compose --profile tunnel config --format json` und belegt daran die Loopback-Bindung des Static-Containers sowie die Konfiguration des Tunnel-Containers. Die bestehenden Szenarien (App-Shell, Service Worker, Vosk-Modell, same-origin `/api/health`, Persistenz über Container-Neuerstellung) MUST unverändert bestehen bleiben. Wie bisher gilt der `E2E_BASE_URL`-Guard: Ohne gesetzte Variable bleibt `npm run test:e2e` unverändert grün.
+Since this change only modifies deployment configuration and introduces no new browser-visible behavior, the E2E coverage happens as a smoke step in the existing Playwright spec `app/e2e/deployment.spec.js` – no new spec is created. The spec SHALL check the resolved compose model instead of presupposing a running tunnel connection to Cloudflare: it reads `docker compose --profile tunnel config --format json` and proves on it the loopback binding of the static container as well as the configuration of the tunnel container. The existing scenarios (app shell, service worker, Vosk model, same-origin `/api/health`, persistence across container recreation) MUST remain unchanged. As before, the `E2E_BASE_URL` guard applies: without the variable set, `npm run test:e2e` stays green unchanged.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), und `app/e2e/deployment.spec.js` wird wie bisher ohne `E2E_BASE_URL` übersprungen
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), and `app/e2e/deployment.spec.js` is skipped without `E2E_BASE_URL` as before
 
-#### Scenario: Static-Container bindet nur an Loopback
+#### Scenario: Static container binds only to loopback
 
-- **WHEN** der Stack läuft und `app/e2e/deployment.spec.js` das aufgelöste Compose-Modell liest
-- **THEN** ist die einzige Host-Bindung des `web`-Service eine `127.0.0.1:<WEDGE_HTTP_PORT>`-Zuordnung auf Container-Port `80`, und es existiert keine `0.0.0.0`-Bindung
+- **WHEN** the stack runs and `app/e2e/deployment.spec.js` reads the resolved compose model
+- **THEN** the only host binding of the `web` service is a `127.0.0.1:<WEDGE_HTTP_PORT>` mapping to container port `80`, and no `0.0.0.0` binding exists
 
-#### Scenario: Tunnel-Service ist im Profil und ohne Ports konfiguriert
+#### Scenario: Tunnel service is configured in the profile and without ports
 
-- **WHEN** die Spec `docker compose --profile tunnel config --format json` ausführt
-- **THEN** enthält das Modell einen Service `cloudflared` mit dem Profil `tunnel`, einem gepinnten Image-Tag (nicht `latest`), ohne `ports`-Eintrag und mit `restart: unless-stopped`
+- **WHEN** the spec executes `docker compose --profile tunnel config --format json`
+- **THEN** the model contains a `cloudflared` service with the profile `tunnel`, a pinned image tag (not `latest`), without a `ports` entry and with `restart: unless-stopped`
 
-#### Scenario: Tunnel-Ingress zielt auf den internen Service
+#### Scenario: Tunnel ingress targets the internal service
 
-- **WHEN** die Spec die Compose-Konfiguration des Tunnel-Service prüft
-- **THEN** nennt das Label `wedge.tunnel.ingress` den internen Servicenamen des Static-Containers (`http://web:80`) und keinen Host-Port wie `localhost:8080`
+- **WHEN** the spec checks the compose configuration of the tunnel service
+- **THEN** the label `wedge.tunnel.ingress` names the internal service name of the static container (`http://web:80`) and no host port such as `localhost:8080`
 
-#### Scenario: Laufender Tunnel-Container ohne veröffentlichte Ports
+#### Scenario: Running tunnel container without published ports
 
-- **WHEN** der Stack mit gesetztem `WEDGE_TUNNEL_TOKEN` über das Profil `tunnel` gestartet ist und die Spec `docker compose --profile tunnel ps --format json` liest
-- **THEN** ist der Tunnel-Container `running` und meldet keine veröffentlichten Ports; ohne gesetzten Token überspringt die Spec dieses Szenario statt zu scheitern
+- **WHEN** the stack is started via the profile `tunnel` with `WEDGE_TUNNEL_TOKEN` set and the spec reads `docker compose --profile tunnel ps --format json`
+- **THEN** the tunnel container is `running` and reports no published ports; without the token set the spec skips this scenario instead of failing
 
-#### Scenario: Bestehende Deployment-Szenarien bleiben bestehen
+#### Scenario: Existing deployment scenarios remain
 
-- **WHEN** `E2E_BASE_URL=http://localhost:8080 npx playwright test e2e/deployment.spec.js` gegen den gestarteten Stack ausgeführt wird
-- **THEN** bestehen die bisherigen Szenarien zu App-Shell, Service Worker, Vosk-Modell, same-origin `/api/health` und Persistenz unverändert
+- **WHEN** `E2E_BASE_URL=http://localhost:8080 npx playwright test e2e/deployment.spec.js` is executed against the started stack
+- **THEN** the previous scenarios for app shell, service worker, Vosk model, same-origin `/api/health` and persistence pass unchanged

@@ -12,189 +12,22 @@
  *
  * The parser is intentionally deterministic and runs locally. It does not
  * handle arbitrary spoken language beyond numbers and a small set of filler
- * words that are stripped during normalisation.
+ * words that are stripped during normalisation (see `numberLexicon.js`).
  */
 
-const FILLERS = new Set([
-  // German filler words.
-  'ich',
-  'du',
-  'er',
-  'sie',
-  'es',
-  'wir',
-  'ihr',
-  'habe',
-  'hat',
-  'haben',
-  'war',
-  'ist',
-  'sind',
-  'waren',
-  'geschlagen',
-  'gespielt',
-  'gemacht',
-  'meter',
-  'metern',
-  'ungefähr',
-  'ca',
-  'circa',
-  'etwa',
-  'fast',
-  'knapp',
-  'ganze',
-  'vielleicht',
-  'glaube',
-  'denke',
-  'denken',
-  'meine',
-  'nämlich',
-  'also',
-  'schon',
-  'noch',
-  'mal',
-  'hier',
-  'da',
-  'dort',
-  'bei',
-  'mit',
-  'von',
-  'zu',
-  'auf',
-  'unter',
-  'über',
-  'um',
-  'an',
-  'in',
-  'für',
-  'durch',
-  'gegen',
-  'ohne',
-  'bis',
-  // English filler words.
-  'i',
-  'you',
-  'he',
-  'she',
-  'it',
-  'we',
-  'they',
-  'have',
-  'has',
-  'had',
-  'was',
-  'were',
-  'hit',
-  'played',
-  'made',
-  'yard',
-  'yards',
-  'yd',
-  'roughly',
-  'about',
-  'around',
-  'maybe',
-  'like',
-  'think',
-  'mean',
-  'well',
-  'just',
-  'still',
-  'here',
-  'there',
-  'at',
-  'with',
-  'from',
-  'to',
-  'on',
-  'under',
-  'over',
-  'for',
-  'through',
-  'against',
-  'without',
-  'until',
-])
+import {
+  EN_TEENS,
+  EN_TENS,
+  EN_UNITS,
+  FILLERS,
+  MAX_VALUE,
+  ORDINAL_SUFFIX,
+  TEENS,
+  TENS,
+  UNITS,
+} from './numberLexicon.js'
 
-const UNITS = {
-  null: 0,
-  ein: 1,
-  eins: 1,
-  eine: 1,
-  zwei: 2,
-  drei: 3,
-  vier: 4,
-  fünf: 5,
-  sechs: 6,
-  sieben: 7,
-  acht: 8,
-  neun: 9,
-}
-
-const TEENS = {
-  zehn: 10,
-  elf: 11,
-  zwölf: 12,
-  dreizehn: 13,
-  vierzehn: 14,
-  fünfzehn: 15,
-  sechzehn: 16,
-  siebzehn: 17,
-  achtzehn: 18,
-  neunzehn: 19,
-}
-
-const TENS = {
-  zwanzig: 20,
-  dreißig: 30,
-  dreissig: 30,
-  vierzig: 40,
-  fünfzig: 50,
-  sechzig: 60,
-  siebzig: 70,
-  achtzig: 80,
-  neunzig: 90,
-}
-
-const EN_UNITS = {
-  one: 1,
-  two: 2,
-  three: 3,
-  four: 4,
-  five: 5,
-  six: 6,
-  seven: 7,
-  eight: 8,
-  nine: 9,
-}
-
-const EN_TEENS = {
-  ten: 10,
-  eleven: 11,
-  twelve: 12,
-  thirteen: 13,
-  fourteen: 14,
-  fifteen: 15,
-  sixteen: 16,
-  seventeen: 17,
-  eighteen: 18,
-  nineteen: 19,
-}
-
-const EN_TENS = {
-  twenty: 20,
-  thirty: 30,
-  forty: 40,
-  fifty: 50,
-  sixty: 60,
-  seventy: 70,
-  eighty: 80,
-  ninety: 90,
-}
-
-const ORDINAL_SUFFIX = /(te|ste)$/i
-
-const MAX_VALUE = 250
+const TOKEN_EDGE_PUNCTUATION = /^[.,;:!?]+|[.,;:!?]+$/g
 
 function normalize(transcript) {
   return transcript
@@ -207,37 +40,45 @@ function normalize(transcript) {
     .join(' ')
 }
 
+function limitToMax(value) {
+  return value <= MAX_VALUE ? value : null
+}
+
+function isCandidateValue(value) {
+  return value !== null && value > 0 && value <= MAX_VALUE
+}
+
+/** Parses compounds with "hundert", e.g. "hundertfünf" → 105. */
+function parseHundreds(base) {
+  const hundertIndex = base.indexOf('hundert')
+  const before = base.slice(0, hundertIndex)
+  const after = base.slice(hundertIndex + 'hundert'.length)
+  const hundreds = before.length === 0 ? 1 : parseWord(before)
+  const remainder = after.length === 0 ? 0 : parseWord(after)
+  if (hundreds === null || remainder === null) return null
+  return limitToMax(hundreds * 100 + remainder)
+}
+
+/** Parses "unit und tens", e.g. "dreiundsiebzig" → 73. */
+function parseCompound(base) {
+  const undIndex = base.indexOf('und')
+  const low = parseWord(base.slice(0, undIndex))
+  const high = parseWord(base.slice(undIndex + 'und'.length))
+  if (low === null || high === null) return null
+  return limitToMax(low + high)
+}
+
 function parseWord(word) {
   if (!word || word.length === 0) return null
 
-  // Strip common ordinal suffixes so "dreizehnte" still parses as 13.
   const base = word.replace(ORDINAL_SUFFIX, '')
 
   if (UNITS[base] !== undefined) return UNITS[base]
   if (TEENS[base] !== undefined) return TEENS[base]
   if (TENS[base] !== undefined) return TENS[base]
 
-  if (base.includes('hundert')) {
-    const hundertIndex = base.indexOf('hundert')
-    const before = base.slice(0, hundertIndex)
-    const after = base.slice(hundertIndex + 'hundert'.length)
-    const hundreds = before.length === 0 ? 1 : parseWord(before)
-    const remainder = after.length === 0 ? 0 : parseWord(after)
-    if (hundreds === null || remainder === null) return null
-    const value = hundreds * 100 + remainder
-    return value <= MAX_VALUE ? value : null
-  }
-
-  if (base.includes('und')) {
-    const undIndex = base.indexOf('und')
-    const before = base.slice(0, undIndex)
-    const after = base.slice(undIndex + 'und'.length)
-    const low = parseWord(before)
-    const high = parseWord(after)
-    if (low === null || high === null) return null
-    const value = low + high
-    return value <= MAX_VALUE ? value : null
-  }
+  if (base.includes('hundert')) return parseHundreds(base)
+  if (base.includes('und')) return parseCompound(base)
 
   return null
 }
@@ -315,43 +156,57 @@ function parseEnglishPhrase(tokens, start) {
   return { value: first.value, consumed: 1 }
 }
 
+/** Reads one token as a distance; digits win over word parsing. */
+function readToken(token) {
+  const digitMatch = token.match(/\d+/)
+  if (digitMatch) {
+    const value = Number(digitMatch[0])
+    return isCandidateValue(value) ? value : null
+  }
+  const parsed = parseWord(token)
+  return isCandidateValue(parsed) ? parsed : null
+}
+
+function extendedRange(rangeMin, rangeMax) {
+  const min = Math.min(rangeMin, rangeMax)
+  const max = Math.max(rangeMin, rangeMax)
+  return {
+    min: Math.max(1, Math.floor(min * 0.8)),
+    max: Math.ceil(max * 1.2),
+  }
+}
+
 /**
  * Extracts all candidate numbers from a transcript.
  * @param {string} transcript
  * @param {'de'|'en'} [lang='de'] language of the loaded speech model
  * @returns {number[]} candidate values in the order they appear
  */
-export function extractCandidates(transcript, lang = 'de') {  const normalized = normalize(transcript)
-  const tokens = normalized.split(/\s+/)
+export function extractCandidates(transcript, lang = 'de') {
+  const tokens = normalize(transcript).split(/\s+/)
   const candidates = []
 
   for (let i = 0; i < tokens.length; i += 1) {
-    const token = tokens[i].replace(/^[.,;:!?]+|[.,;:!?]+$/g, '')
+    const token = tokens[i].replace(TOKEN_EDGE_PUNCTUATION, '')
     if (token.length === 0) continue
 
     const digitMatch = token.match(/\d+/)
     if (digitMatch) {
       const value = Number(digitMatch[0])
-      if (value > 0 && value <= MAX_VALUE) {
-        candidates.push(value)
-      }
+      if (isCandidateValue(value)) candidates.push(value)
       continue
     }
 
     if (lang === 'en') {
       const phrase = parseEnglishPhrase(tokens, i)
       if (!phrase) continue
-      if (phrase.value > 0 && phrase.value <= MAX_VALUE) {
-        candidates.push(phrase.value)
-      }
+      if (isCandidateValue(phrase.value)) candidates.push(phrase.value)
       i += phrase.consumed - 1
       continue
     }
 
-    const parsed = parseWord(token)
-    if (parsed !== null && parsed > 0 && parsed <= MAX_VALUE) {
-      candidates.push(parsed)
-    }
+    const value = readToken(token)
+    if (value !== null) candidates.push(value)
   }
 
   return candidates
@@ -378,13 +233,10 @@ export function parseTranscript(transcript, lang = 'de') {
  */
 export function filterPlausible(candidates, rangeMin, rangeMax) {
   if (!Array.isArray(candidates) || candidates.length === 0) return null
-  const min = Math.min(rangeMin, rangeMax)
-  const max = Math.max(rangeMin, rangeMax)
-  const extendedMin = Math.max(1, Math.floor(min * 0.8))
-  const extendedMax = Math.ceil(max * 1.2)
+  const range = extendedRange(rangeMin, rangeMax)
 
   for (const value of candidates) {
-    if (value >= extendedMin && value <= extendedMax) {
+    if (value >= range.min && value <= range.max) {
       return value
     }
   }

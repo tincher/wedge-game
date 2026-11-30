@@ -1,109 +1,165 @@
+/**
+ * One-shot upload sync: tests the server connection, uploads pending clubs,
+ * sessions and shots and marks the acknowledged IDs as synced. Never deletes
+ * local data; concurrent calls share a single in-flight run.
+ */
+
 import { getSettings, updateSettings } from '../repos/settingsRepo.js'
-import { getAllClubs, markClubsSynced } from '../repos/clubsRepo.js'
-import { getAllSessions, markSessionsSynced } from '../repos/sessionsRepo.js'
-import { getAllShots, markShotsSynced } from '../repos/shotsRepo.js'
+import { markClubsSynced } from '../repos/clubsRepo.js'
+import { markSessionsSynced } from '../repos/sessionsRepo.js'
+import { markShotsSynced } from '../repos/shotsRepo.js'
 import { runRetentionCleanup } from './retention.js'
+import { authHeaders, fetchWithTimeout, normalizeServerUrl } from './httpClient.js'
+import { describeError } from './syncErrors.js'
+import { buildSnapshot } from './syncPayload.js'
 import { t } from '../i18n/index.js'
+
+export { buildSnapshot, isPending } from './syncPayload.js'
+export { normalizeServerUrl } from './httpClient.js'
 
 const SYNC_TIMEOUT_MS = 15000
 const HEALTH_TIMEOUT_MS = 15000
 
+let inflight = null
+
 /**
- * Returns the explicit sync base URL or `null` when it is not configured.
- * There is deliberately no same-origin `/api` fallback: an empty URL means
- * "not configured", and only http(s) URLs are accepted.
+ * The result that stops a sync before any network contact, or `null` when the
+ * settings allow one.
  */
-export function normalizeServerUrl(value) {
-  const raw = (value ?? '').trim()
-  if (!raw) return null
-  try {
-    const url = new URL(raw)
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
-    return raw.replace(/\/+$/, '')
-  } catch {
-    return null
+function blockedSyncResult(settings) {
+  if (!settings.syncEnabled) {
+    return { status: 'disabled', message: t('sync.disabled') }
   }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { status: 'offline', message: t('errors.sync.offline') }
+  }
+  if (!normalizeServerUrl(settings.serverUrl)) {
+    return { status: 'unconfigured', message: t('errors.sync.noServerUrl') }
+  }
+  return null
 }
 
-export function isPending(record) {
-  return (record?.syncStatus ?? 'pending') !== 'synced'
+function hasAckShape(ack) {
+  return (
+    ack &&
+    Array.isArray(ack.ackedClubIds) &&
+    Array.isArray(ack.ackedSessionIds) &&
+    Array.isArray(ack.ackedShotIds)
+  )
+}
+
+function invalidAckResult() {
+  return { status: 'error', message: t('errors.sync.invalidResponse') }
 }
 
 /**
- * Snapshot of everything that still needs an upload, in FK order:
- * clubs → sessions → shots. Records are mapped to the server payload without
- * local-only fields. New shots recorded during an upload are not part of this
- * snapshot and stay pending.
+ * POSTs the batch to `/api/sync`.
+ *
+ * @returns {Promise<{ack: Object}|{failure: Object}>} the parsed acknowledgement
+ *   or the user-facing failure result.
  */
-export async function buildSnapshot() {
-  const [clubs, sessions, shots, settings] = await Promise.all([
-    getAllClubs(),
-    getAllSessions(),
-    getAllShots(),
-    getSettings(),
-  ])
+async function uploadBatch(baseUrl, settings, batch) {
+  let response
+  try {
+    response = await fetchWithTimeout(
+      `${baseUrl}/api/sync`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders(settings.syncSecret),
+        },
+        body: JSON.stringify(batch),
+      },
+      SYNC_TIMEOUT_MS
+    )
+  } catch (error) {
+    return { failure: { status: 'error', message: describeError(error) } }
+  }
+
+  if (!response.ok) {
+    return {
+      failure: {
+        status: 'error',
+        code: response.status,
+        message: describeError(null, response.status),
+      },
+    }
+  }
+
+  let ack
+  try {
+    ack = await response.json()
+  } catch {
+    ack = null
+  }
+  return { ack }
+}
+
+/** Keeps only IDs that were part of this snapshot AND acknowledged by the server. */
+function acknowledgedIds(batch, ack) {
+  const sentClubIds = new Set(batch.clubs.map((club) => club.id))
+  const sentSessionIds = new Set(batch.sessions.map((session) => session.id))
+  const sentShotIds = new Set(batch.shots.map((shot) => shot.id))
 
   return {
-    // Settings are push-only: the language is sent so a server can mirror the
-    // device's choice, but nothing here is ever read back over it.
-    settings: {
-      language: settings.language ?? null,
+    clubs: ack.ackedClubIds.filter((id) => sentClubIds.has(id)),
+    sessions: ack.ackedSessionIds.filter((id) => sentSessionIds.has(id)),
+    shots: ack.ackedShotIds.filter((id) => sentShotIds.has(id)),
+  }
+}
+
+/** Marks the acknowledged records as synced, records the run and cleans up. */
+async function finishSync(settings, batch, ack) {
+  const acked = acknowledgedIds(batch, ack)
+  await Promise.all([
+    markClubsSynced(acked.clubs),
+    markSessionsSynced(acked.sessions),
+    markShotsSynced(acked.shots),
+  ])
+
+  const count = acked.clubs.length + acked.sessions.length + acked.shots.length
+  await updateSettings({
+    lastSyncAt: new Date().toISOString(),
+    lastSyncCount: count,
+  })
+
+  // Cleanup is only reachable after a successful server contact; the retention
+  // module additionally requires "minimal-local".
+  const cleanup = await runRetentionCleanup({ settings })
+
+  return {
+    status: 'success',
+    count,
+    acked: {
+      clubs: acked.clubs.length,
+      sessions: acked.sessions.length,
+      shots: acked.shots.length,
     },
-    clubs: clubs.filter(isPending).map((club) => ({
-      id: club.id,
-      name: club.name,
-      minDistance: club.minDistance,
-      maxDistance: club.maxDistance,
-      unit: club.unit,
-    })),
-    sessions: sessions.filter(isPending).map((session) => ({
-      id: session.id,
-      clubId: session.clubId,
-      clubName: session.clubName,
-      mode: session.mode,
-      rangeMin: session.rangeMin,
-      rangeMax: session.rangeMax,
-      unit: session.unit,
-      toleranceMode: session.toleranceMode,
-      tolerance: session.tolerance,
-      toleranceUnit: session.toleranceUnit,
-      startedAt: session.startedAt,
-      endedAt: session.endedAt ?? null,
-    })),
-    shots: shots.filter(isPending).map((shot) => ({
-      id: shot.id,
-      sessionId: shot.sessionId,
-      clubId: shot.clubId,
-      clubName: shot.clubName,
-      targetDistance: shot.targetDistance,
-      actualDistance: shot.actualDistance,
-      unit: shot.unit,
-      mode: shot.mode,
-      createdAt: shot.createdAt,
-    })),
+    cleanup,
+    message: count === 0 ? t('sync.noPending') : t('sync.synced', { count }),
   }
 }
 
-async function fetchWithTimeout(url, options, timeoutMs) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
-  try {
-    return await fetch(url, { ...options, signal: controller.signal })
-  } finally {
-    clearTimeout(timer)
-  }
+async function runSync() {
+  const settings = await getSettings()
+
+  const blocked = blockedSyncResult(settings)
+  if (blocked) return blocked
+
+  const baseUrl = normalizeServerUrl(settings.serverUrl)
+  const batch = await buildSnapshot()
+
+  const upload = await uploadBatch(baseUrl, settings, batch)
+  if (upload.failure) return upload.failure
+  if (!hasAckShape(upload.ack)) return invalidAckResult()
+
+  return finishSync(settings, batch, upload.ack)
 }
 
-/**
- * Headers shared by every server request (sync, health, export): the Bearer
- * secret when one is configured. There is no `Accept-Language`: server error
- * texts are English for every request (see server-message-localization).
- *
- * @param {string} [secret]
- * @returns {Record<string, string>}
- */
-export function serverHeaders(secret) {
-  return secret ? { Authorization: `Bearer ${secret}` } : {}
+/** Whether a sync run is currently in flight. */
+export function isSyncInflight() {
+  return inflight !== null
 }
 
 /**
@@ -120,7 +176,7 @@ export async function testConnection({ serverUrl, syncSecret } = {}) {
   try {
     response = await fetchWithTimeout(
       `${baseUrl}/api/health`,
-      { method: 'GET', headers: serverHeaders(syncSecret) },
+      { method: 'GET', headers: authHeaders(syncSecret) },
       HEALTH_TIMEOUT_MS
     )
   } catch (error) {
@@ -141,42 +197,6 @@ export async function testConnection({ serverUrl, syncSecret } = {}) {
   return true
 }
 
-function describeError(error, responseStatus) {
-  if (responseStatus === 401 || responseStatus === 403) {
-    // No HTTP code in the lead: the action is the message (app-startup,
-    // "Sync-Fehler ist ein ruhiger, schließbarer Hinweis").
-    return t('errors.sync.rejected')
-  }
-  if (responseStatus) {
-    return t('errors.sync.serverError', { status: responseStatus })
-  }
-  if (error?.name === 'AbortError') {
-    return t('errors.sync.syncTimeout')
-  }
-  if (error instanceof TypeError) {
-    return t('errors.sync.syncUnreachable')
-  }
-  if (error instanceof Error && error.message) {
-    return t('errors.sync.withDetail', { message: error.message })
-  }
-  return t('errors.sync.failed')
-}
-
-function assertAckShape(ack) {
-  return (
-    ack &&
-    Array.isArray(ack.ackedClubIds) &&
-    Array.isArray(ack.ackedSessionIds) &&
-    Array.isArray(ack.ackedShotIds)
-  )
-}
-
-let inflight = null
-
-export function isSyncInflight() {
-  return inflight !== null
-}
-
 /**
  * Runs one sync. Concurrent calls share the in-flight run (inflight guard).
  *
@@ -190,100 +210,4 @@ export function syncNow() {
     inflight = null
   })
   return inflight
-}
-
-async function runSync() {
-  const settings = await getSettings()
-
-  if (!settings.syncEnabled) {
-    return { status: 'disabled', message: t('sync.disabled') }
-  }
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return { status: 'offline', message: t('errors.sync.offline') }
-  }
-
-  const baseUrl = normalizeServerUrl(settings.serverUrl)
-  if (!baseUrl) {
-    return { status: 'unconfigured', message: t('errors.sync.noServerUrl') }
-  }
-
-  const batch = await buildSnapshot()
-  let response
-  try {
-    response = await fetchWithTimeout(
-      `${baseUrl}/api/sync`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...serverHeaders(settings.syncSecret),
-        },
-        body: JSON.stringify(batch),
-      },
-      SYNC_TIMEOUT_MS
-    )
-  } catch (error) {
-    return { status: 'error', message: describeError(error) }
-  }
-
-  if (!response.ok) {
-    return {
-      status: 'error',
-      code: response.status,
-      message: describeError(null, response.status),
-    }
-  }
-
-  let ack
-  try {
-    ack = await response.json()
-  } catch {
-    ack = null
-  }
-  if (!assertAckShape(ack)) {
-    return {
-      status: 'error',
-      message: t('errors.sync.invalidResponse'),
-    }
-  }
-
-  // Mark only IDs that were part of this snapshot AND acknowledged by the
-  // server – never anything else.
-  const sentClubIds = new Set(batch.clubs.map((club) => club.id))
-  const sentSessionIds = new Set(batch.sessions.map((session) => session.id))
-  const sentShotIds = new Set(batch.shots.map((shot) => shot.id))
-  const ackedClubIds = ack.ackedClubIds.filter((id) => sentClubIds.has(id))
-  const ackedSessionIds = ack.ackedSessionIds.filter((id) => sentSessionIds.has(id))
-  const ackedShotIds = ack.ackedShotIds.filter((id) => sentShotIds.has(id))
-
-  await Promise.all([
-    markClubsSynced(ackedClubIds),
-    markSessionsSynced(ackedSessionIds),
-    markShotsSynced(ackedShotIds),
-  ])
-
-  const count = ackedClubIds.length + ackedSessionIds.length + ackedShotIds.length
-  await updateSettings({
-    lastSyncAt: new Date().toISOString(),
-    lastSyncCount: count,
-  })
-
-  // Cleanup is only reachable after a successful server contact and the
-  // retention module additionally requires "minimal-local".
-  const cleanup = await runRetentionCleanup({ settings })
-
-  return {
-    status: 'success',
-    count,
-    acked: {
-      clubs: ackedClubIds.length,
-      sessions: ackedSessionIds.length,
-      shots: ackedShotIds.length,
-    },
-    cleanup,
-    message:
-      count === 0
-        ? t('sync.noPending')
-        : t('sync.synced', { count }),
-  }
 }

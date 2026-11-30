@@ -10,7 +10,6 @@ import {
   focusViewHeading,
   focusClubRow,
 } from './configView.js'
-import { changeLanguage } from '../i18n/index.js'
 
 const baseSettings = {
   unit: 'yd',
@@ -170,48 +169,6 @@ describe('unit threshold screen (autosave + validation gate)', () => {
     expect(el.querySelector('#settings-threshold-hint').textContent).toContain('Metern')
     expect(el.querySelector('#settings-threshold-hint').textContent).toContain('wie deine Anzeige-Einheit')
     expect(el.querySelector('#settings-threshold-converted')).toBeNull()
-  })
-
-  it('offers the display language with native option names and autosaves it', () => {
-    const onChangeLanguage = vi.fn(() => Promise.resolve())
-    const el = renderUnit({
-      onChangeLanguage,
-      settings: { ...baseSettings, language: 'de' },
-    })
-
-    const select = el.querySelector('#settings-language')
-    expect(select).not.toBeNull()
-    expect(select.value).toBe('de')
-    expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
-      'Deutsch',
-      'English',
-    ])
-
-    select.value = 'en'
-    select.dispatchEvent(new Event('change'))
-    // No save button and no immediate save: the debounce runs first.
-    expect(onChangeLanguage).not.toHaveBeenCalled()
-    vi.advanceTimersByTime(400)
-    expect(onChangeLanguage).toHaveBeenCalledWith('en')
-  })
-
-  it('keeps the endonyms in English and shows the active language in the index', async () => {
-    await changeLanguage('en')
-    const el = renderUnit({ settings: { ...baseSettings, language: 'en' } })
-
-    expect(el.querySelector('#settings-language').value).toBe('en')
-    expect(Array.from(el.querySelectorAll('#settings-language option')).map((o) => o.textContent)).toEqual(
-      ['Deutsch', 'English']
-    )
-    expect(el.querySelector('#unit-threshold-form label[for="settings-unit"]').textContent).toBe(
-      'Display unit'
-    )
-
-    const index = render({ settings: { ...baseSettings, language: 'en' } })
-    expect(index.querySelector('#settings-row-unit .settings-row-summary').textContent).toContain(
-      'English'
-    )
-    expect(index.querySelector('h1').textContent).toBe('Settings')
   })
 
   it('shows percent and allows decimals in percent mode', () => {
@@ -874,7 +831,7 @@ describe('data screen server CSV export', () => {
 
   it('shows a readable error and no success notice when the server export fails', async () => {
     const onExportServer = vi.fn(() =>
-      Promise.reject(new Error('Export nicht autorisiert (401) – Shared Secret prüfen.'))
+      Promise.reject(new Error('Export not authorized (401) – check the shared secret.'))
     )
     const el = renderData({ settings: configured, onExportServer })
 
@@ -888,7 +845,7 @@ describe('data screen server CSV export', () => {
     const notice = el.querySelector('#export-server-notice')
     expect(notice.classList.contains('error')).toBe(true)
     expect(notice.textContent).toContain('Export failed')
-    expect(notice.textContent).toContain('nicht autorisiert')
+    expect(notice.textContent).toContain('not authorized')
     expect(el.querySelector('#export-server-csv').disabled).toBe(false)
   })
 })
@@ -946,61 +903,17 @@ describe('voice screen status', () => {
     const el = render({ screen: 'voice', settings: { ...baseSettings, voiceEnabled: true }, voiceStatus: { state: 'ready' } })
     expect(el.querySelector('#voice-status').textContent).toBe('Bereit')
   })
-})
 
-describe('voice model list', () => {
-  const DE_KEY = 'vosk-model-small-de-0.15'
-  const EN_KEY = 'vosk-model-small-en-us-0.15'
-
-  function voice(overrides = {}) {
-    return render({ screen: 'voice', settings: { ...baseSettings }, ...overrides })
-  }
-
-  it('lists both models with native names, status and the download action', () => {
-    const el = voice()
-
-    const rows = el.querySelectorAll('.voice-model-row')
-    expect(rows).toHaveLength(2)
-    expect(el.textContent).toContain('Deutsch')
-    expect(el.textContent).toContain('English')
-    expect(el.querySelector('[data-voice-model="' + DE_KEY + '"]').textContent).toContain('Nicht geladen')
-    expect(el.querySelectorAll('[data-voice-action="download"]')).toHaveLength(2)
-    expect(el.querySelectorAll('[data-voice-action="delete"]')).toHaveLength(0)
-  })
-
-  it('shows a loaded model with its size and a delete action', () => {
-    const el = voice({ settings: { ...baseSettings, voiceModels: [DE_KEY] } })
-
-    const deRow = el.querySelector(`[data-voice-model="${DE_KEY}"]`)
-    expect(deRow.textContent).toContain('Geladen')
-    expect(deRow.textContent).toContain('MB')
-    expect(deRow.querySelector('[data-voice-action="delete"]')).not.toBeNull()
-    const enRow = el.querySelector(`[data-voice-model="${EN_KEY}"]`)
-    expect(enRow.querySelector('[data-voice-action="download"]')).not.toBeNull()
-  })
-
-  it('shows download progress instead of the action while loading', () => {
-    const el = voice({ voiceDownloads: { [EN_KEY]: 0.42 } })
-
-    const enRow = el.querySelector(`[data-voice-model="${EN_KEY}"]`)
-    expect(enRow.textContent).toContain('Wird geladen … 42 %')
-    expect(enRow.querySelector('.voice-model-progress')).not.toBeNull()
-    expect(enRow.querySelector('[data-voice-action]')).toBeNull()
-  })
-
-  it('calls the download and delete handlers with the model key', () => {
-    const onDownloadVoiceModel = vi.fn()
-    const onDeleteVoiceModel = vi.fn()
-    const el = voice({
-      settings: { ...baseSettings, voiceModels: [DE_KEY] },
-      onDownloadVoiceModel,
-      onDeleteVoiceModel,
+  it('shows the actionable model failure on the voice screen', () => {
+    const message =
+      'Voice input unavailable: the speech model did not start. Reload the page; if that does not help, update the app. The number pad keeps working.'
+    const el = render({
+      screen: 'voice',
+      settings: { ...baseSettings, voiceEnabled: true },
+      voiceStatus: { state: 'error', error: message },
     })
-
-    el.querySelector(`[data-voice-model="${EN_KEY}"] [data-voice-action="download"]`).click()
-    expect(onDownloadVoiceModel).toHaveBeenCalledWith(EN_KEY)
-
-    el.querySelector(`[data-voice-model="${DE_KEY}"] [data-voice-action="delete"]`).click()
-    expect(onDeleteVoiceModel).toHaveBeenCalledWith(DE_KEY)
+    const status = el.querySelector('#voice-status')
+    expect(status.textContent).toBe(`Error: ${message}`)
+    expect(status.classList.contains('error')).toBe(true)
   })
 })

@@ -2,21 +2,21 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Vollständigkeit der Schlagdaten
+### Requirement: Completeness of the shot data
 
-Die App SHALL jeden Schlag vollständig speichern mit: Schlag-ID, Session-ID, Schläger-ID, Schlägername, Ziel-Distanz, Ist-Distanz, Einheit der Distanzen, Modus (Carry/Total), Zeitpunkt und Sync-Status.
+The app SHALL store every shot completely with: shot ID, session ID, club ID, club name, target distance, actual distance, unit of the distances, mode (Carry/Total), timestamp and sync status.
 
-#### Scenario: Gespeicherter Schlag ist vollständig
+#### Scenario: Stored shot is complete
 
-- **WHEN** ein bestätigter Schlag gespeichert wird
-- **THEN** enthält der Datensatz alle genannten Felder mit korrekten Werten, einschließlich des Schlägernamens (z. B. "SW")
+- **WHEN** a confirmed shot is stored
+- **THEN** the record contains all the named fields with correct values, including the club name (e.g. "SW")
 
-#### Scenario: Schlägername in der Statistik
+#### Scenario: Club name in the statistics
 
-- **WHEN** eine Session mit Schläger SW beendet und die Zusammenfassung angezeigt wird
-- **THEN** zeigt die Statistik pro Schläger "SW" an, niemals "undefined"
+- **WHEN** a session with club SW is ended and the summary is shown
+- **THEN** the statistics show "SW" per club, never "undefined"
 
-#### Scenario: Alte Schläge ohne Schlägernamen
+#### Scenario: Old shots without club name
 
-- **WHEN** ein Schlag vor Einführung des Schlägernamens gespeichert wurde und dessen Session angezeigt wird
-- **THEN** wird der Schlägername aus der zugehörigen Session ergänzt, sodass kein "undefined" angezeigt wird
+- **WHEN** a shot was stored before the introduction of the club name and its session is displayed
+- **THEN** the club name is supplemented from the associated session so that no "undefined" is shown

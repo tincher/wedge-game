@@ -1,6 +1,74 @@
+/**
+ * History scoring: rates every session against its own immutable threshold and
+ * produces the KPI row plus the per-row result of the history view.
+ */
+
 import { isWithinTolerance } from './stats.js'
 import { formatDistance } from './units.js'
 import { t } from '../i18n/index.js'
+
+/** The identity of a threshold, used to decide whether it is uniform. */
+function toleranceKey(tolerance) {
+  return `${tolerance.toleranceMode}|${tolerance.tolerance}|${tolerance.toleranceUnit}`
+}
+
+function groupShotsBySession(shots) {
+  const bySession = new Map()
+  for (const shot of shots ?? []) {
+    if (!shot?.sessionId) continue
+    if (!bySession.has(shot.sessionId)) bySession.set(shot.sessionId, [])
+    bySession.get(shot.sessionId).push(shot)
+  }
+  return bySession
+}
+
+/** Splits sessions into completed ones and a count of the still open ones. */
+function splitByEnded(sessions) {
+  const completed = []
+  let openSessionCount = 0
+  for (const session of sessions ?? []) {
+    if (!session) continue
+    if (session.endedAt) completed.push(session)
+    else openSessionCount += 1
+  }
+  return { completed, openSessionCount }
+}
+
+/** Adds up the scores of all completed sessions and resolves their threshold. */
+function summarizeCompleted(completed, shotsBySession, displayUnit) {
+  const toleranceKeys = new Set()
+  let representativeTolerance = null
+  const totals = {
+    shotCount: 0,
+    scorableShotCount: 0,
+    withinCount: 0,
+    unscoredShotCount: 0,
+  }
+
+  for (const session of completed) {
+    const score = scoreSessionShots(session, shotsBySession.get(session.id) ?? [], displayUnit)
+    totals.shotCount += score.shotCount
+    totals.scorableShotCount += score.scorableShotCount
+    totals.withinCount += score.withinCount
+    totals.unscoredShotCount += score.unscoredShotCount
+    // Only a session that actually contributes a scorable shot can make the
+    // threshold mixed; an empty session with an old threshold must not.
+    if (score.scorableShotCount > 0 && score.tolerance) {
+      toleranceKeys.add(toleranceKey(score.tolerance))
+      representativeTolerance ??= score.tolerance
+    }
+  }
+
+  const hasUniformTolerance = toleranceKeys.size === 1
+  return {
+    ...totals,
+    hasUniformTolerance,
+    toleranceLabel:
+      hasUniformTolerance && representativeTolerance
+        ? formatTolerance(representativeTolerance, displayUnit)
+        : null,
+  }
+}
 
 /**
  * The tolerance a session was played with, or `null` when it is missing or
@@ -22,11 +90,6 @@ export function pluralShots(count) {
   return t('common.shots', { count })
 }
 
-/** The identity of a threshold, used to decide whether it is uniform. */
-function toleranceKey(tolerance) {
-  return `${tolerance.toleranceMode}|${tolerance.tolerance}|${tolerance.toleranceUnit}`
-}
-
 /**
  * `± 5,5 yd` for an absolute threshold, `± 5 %` for a relative one. The value is
  * converted into the active display unit for display only, exactly like a
@@ -39,16 +102,6 @@ export function formatTolerance(tolerance, displayUnit) {
   }
   const unit = displayUnit ?? toleranceUnit
   return `± ${formatDistance(value, toleranceUnit, unit)} ${unit}`
-}
-
-function groupShotsBySession(shots) {
-  const bySession = new Map()
-  for (const shot of shots ?? []) {
-    if (!shot?.sessionId) continue
-    if (!bySession.has(shot.sessionId)) bySession.set(shot.sessionId, [])
-    bySession.get(shot.sessionId).push(shot)
-  }
-  return bySession
 }
 
 /**
@@ -123,53 +176,22 @@ export function scoreSessionShots(session, sessionShots, displayUnit) {
  * }}
  */
 export function computeHistoryStats(sessions, shots, displayUnit) {
-  const completed = []
-  let openSessionCount = 0
-  for (const session of sessions ?? []) {
-    if (!session) continue
-    if (session.endedAt) completed.push(session)
-    else openSessionCount += 1
-  }
-
-  const shotsBySession = groupShotsBySession(shots)
-  const toleranceKeys = new Set()
-  let representativeTolerance = null
-
-  let shotCount = 0
-  let scorableShotCount = 0
-  let withinCount = 0
-  let unscoredShotCount = 0
-
-  for (const session of completed) {
-    const score = scoreSessionShots(session, shotsBySession.get(session.id) ?? [], displayUnit)
-    shotCount += score.shotCount
-    scorableShotCount += score.scorableShotCount
-    withinCount += score.withinCount
-    unscoredShotCount += score.unscoredShotCount
-    // Only a session that actually contributes a scorable shot can make the
-    // threshold mixed; an empty session with an old threshold must not.
-    if (score.scorableShotCount > 0 && score.tolerance) {
-      toleranceKeys.add(toleranceKey(score.tolerance))
-      representativeTolerance ??= score.tolerance
-    }
-  }
-
-  const hasUniformTolerance = toleranceKeys.size === 1
+  const { completed, openSessionCount } = splitByEnded(sessions)
+  const summary = summarizeCompleted(completed, groupShotsBySession(shots), displayUnit)
 
   return {
     sessionCount: completed.length,
-    shotCount,
-    scorableShotCount,
-    withinCount,
+    shotCount: summary.shotCount,
+    scorableShotCount: summary.scorableShotCount,
+    withinCount: summary.withinCount,
     withinThresholdPercent:
-      scorableShotCount === 0 ? null : Math.round((withinCount / scorableShotCount) * 100),
-    unscoredShotCount,
+      summary.scorableShotCount === 0
+        ? null
+        : Math.round((summary.withinCount / summary.scorableShotCount) * 100),
+    unscoredShotCount: summary.unscoredShotCount,
     openSessionCount,
-    hasUniformTolerance,
-    toleranceLabel:
-      hasUniformTolerance && representativeTolerance
-        ? formatTolerance(representativeTolerance, displayUnit)
-        : null,
+    hasUniformTolerance: summary.hasUniformTolerance,
+    toleranceLabel: summary.toleranceLabel,
   }
 }
 

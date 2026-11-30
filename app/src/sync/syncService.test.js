@@ -10,10 +10,10 @@ import {
   isPending,
   isSyncInflight,
   normalizeServerUrl,
-  serverHeaders,
   syncNow,
   testConnection,
 } from './syncService.js'
+import { authHeaders } from './httpClient.js'
 
 const ACK_ALL = (batch) => ({
   ackedClubIds: batch.clubs.map((club) => club.id),
@@ -88,8 +88,8 @@ describe('syncService', () => {
   it('builds headers without a language: only the Bearer secret is added', () => {
     // Server error texts are English for every request, so there is no
     // language negotiation header (see server-message-localization).
-    expect(serverHeaders()).toEqual({})
-    expect(serverHeaders('secret')).toEqual({ Authorization: 'Bearer secret' })
+    expect(authHeaders()).toEqual({})
+    expect(authHeaders('secret')).toEqual({ Authorization: 'Bearer secret' })
   })
 
   it.each(['de', 'en'])('sends no Accept-Language with the sync request (%s UI)', async (language) => {

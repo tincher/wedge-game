@@ -9,7 +9,7 @@ vi.mock('./recorder.js', () => ({
   startStreamingRecording: vi.fn(({ onChunk, onError }) => {
     streamingActive = true
     streamingCallbacks.push({ onChunk, onError })
-    return Promise.resolve()
+    return Promise.resolve(true)
   }),
   stopStreamingRecording: vi.fn(() => {
     streamingActive = false
@@ -181,6 +181,50 @@ describe('voiceInput continuous capture', () => {
 
     stopContinuousVoiceCapture()
     expect(isContinuousVoiceCaptureActive()).toBe(false)
+  })
+
+  it('claims listening only after the recorder actually started', async () => {
+    const recorder = await import('./recorder.js')
+    let finishStart
+    recorder.startStreamingRecording.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishStart = resolve
+        })
+    )
+    const onListening = vi.fn()
+
+    startContinuousVoiceCapture({
+      rangeMin: 1,
+      rangeMax: 250,
+      onResult: vi.fn(),
+      onError: vi.fn(),
+      onListening,
+    })
+
+    await vi.waitFor(() => expect(finishStart).toBeTypeOf('function'))
+    expect(onListening).not.toHaveBeenCalled()
+
+    finishStart(true)
+    await vi.waitFor(() => expect(onListening).toHaveBeenCalledTimes(1))
+  })
+
+  it('never claims listening when the recorder did not start', async () => {
+    const recorder = await import('./recorder.js')
+    recorder.startStreamingRecording.mockImplementationOnce(() => Promise.resolve(false))
+    const onListening = vi.fn()
+
+    startContinuousVoiceCapture({
+      rangeMin: 1,
+      rangeMax: 250,
+      onResult: vi.fn(),
+      onError: vi.fn(),
+      onListening,
+    })
+
+    await vi.waitFor(() => expect(recorder.startStreamingRecording).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onListening).not.toHaveBeenCalled()
   })
 
   it('restarts the recorder after an interruption and keeps listening', async () => {

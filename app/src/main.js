@@ -1,3 +1,7 @@
+/**
+ * Browser entry point: loads the styles, boots the app shell and, when that
+ * fails, renders the classified start error surface instead of a raw error.
+ */
 import './style.css'
 import { initApp } from './ui/app.js'
 import { getBuildStamp } from './buildInfo.js'
@@ -7,9 +11,9 @@ import { t } from './i18n/index.js'
 // is running (see src/buildInfo.js and the stamp in the settings footer).
 console.log(`[wedge] build ${getBuildStamp()}`)
 
-// The service worker is registered by ui/app.js: the status line owns the
-// "Offline-Modus konnte nicht eingerichtet werden." state and its retry, so the
-// registration and its error path live in one place (see initApp).
+// The service worker is registered by ui/appStatusBar.js: the status line owns
+// the "Offline-Modus konnte nicht eingerichtet werden." state and its retry, so
+// the registration and its error path live in one place.
 
 /**
  * The three start failures the app can actually meet on an iPhone: a blocked
@@ -70,10 +74,38 @@ function markBooted() {
 }
 
 /**
+ * The raw engine message behind the localized "technical details" summary.
+ * Always a text node, never markup (see escape-untrusted-strings).
+ */
+function createDetails(raw) {
+  const details = document.createElement('details')
+  details.className = 'boot-error-details'
+  const summary = document.createElement('summary')
+  summary.textContent = t('common.technicalDetails')
+  const rawText = document.createElement('p')
+  rawText.className = 'boot-error-details-text'
+  rawText.textContent = raw
+  details.appendChild(summary)
+  details.appendChild(rawText)
+  return details
+}
+
+/** The same retry action the boot watchdog offers. */
+function createRetryButton() {
+  const retry = document.createElement('button')
+  retry.type = 'button'
+  retry.className = 'btn btn-primary boot-error-retry'
+  retry.textContent = t('common.reload')
+  retry.addEventListener('click', () => {
+    window.location.reload()
+  })
+  return retry
+}
+
+/**
  * Start error surface instead of a raw paragraph: heading, the classified
- * German cause and next step, the raw error message behind "Technische
- * Details" (always a text node, never markup, see escape-untrusted-strings)
- * and the same retry action the watchdog offers.
+ * localized cause and next step, the raw error message behind the details
+ * disclosure and the retry action.
  */
 function renderStartError(container, error) {
   const { message: cause, hint } = classifyStartError(error)
@@ -94,25 +126,7 @@ function renderStartError(container, error) {
   hintLine.className = 'boot-error-hint'
   hintLine.textContent = hint
 
-  const details = document.createElement('details')
-  details.className = 'boot-error-details'
-  const summary = document.createElement('summary')
-  summary.textContent = t('common.technicalDetails')
-  const rawText = document.createElement('p')
-  rawText.className = 'boot-error-details-text'
-  rawText.textContent = raw
-  details.appendChild(summary)
-  details.appendChild(rawText)
-
-  const retry = document.createElement('button')
-  retry.type = 'button'
-  retry.className = 'btn btn-primary boot-error-retry'
-  retry.textContent = t('common.reload')
-  retry.addEventListener('click', () => {
-    window.location.reload()
-  })
-
-  section.replaceChildren(heading, message, hintLine, details, retry)
+  section.replaceChildren(heading, message, hintLine, createDetails(raw), createRetryButton())
   container.replaceChildren(section)
 }
 

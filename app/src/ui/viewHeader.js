@@ -1,25 +1,28 @@
 import { t } from '../i18n/index.js'
 
 /**
- * Shared header for every sub-screen (Sessions, Session-Zusammenfassung and all
- * settings screens). The settings header is the reference: a 44x44 chevron on
- * the left, a centred one-line title as the only in-flow child and an optional
- * header action on the right.
+ * Markup of the shared header for every sub-screen (Sessions, session summary
+ * and all settings screens).
  *
- * The title is the only in-flow element; back and action sit absolutely in the
- * side columns. A visible "← Zurück" cannot coexist with the centred title at
- * 390 px (the label needs ~103 px, the side column only ~76 px), so the back
- * control is a 44x44 chevron with an accessible name. The header keeps one
+ * The settings header is the reference: a 44x44 chevron on the left, a centred
+ * one-line title as the only in-flow child and an optional header action on the
+ * right. The title is the only in-flow element; back and action sit absolutely
+ * in the side columns. A visible "← Zurück" cannot coexist with the centred
+ * title at 390 px (the label needs ~103 px, the side column only ~76 px), so the
+ * back control is a 44x44 chevron with an accessible name. The header keeps one
  * height on all screens instead of growing to 75 px on three.
  *
  * Each screen passes its own `backId` (`#config-back`, `#back-to-setup`,
  * `#stats-back`) so E2E helpers never click the wrong screen's chevron. The
  * `h1` is `tabindex="-1"` so `focusViewHeading` can focus it after navigation.
- *
+ */
+
+/**
  * @param {Object} options
  * @param {string} options.title - Visible, single-line heading text.
  * @param {string} options.backId - Id of the back chevron.
  * @param {string} [options.actionHtml] - Right header slot; a spacer when absent.
+ * @returns {string} Header markup.
  */
 export function renderViewHeader({ title, backId, actionHtml }) {
   const action = actionHtml ?? '<span class="settings-header-spacer" aria-hidden="true"></span>'

@@ -1,35 +1,35 @@
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt die Pre-Shot-Karte ab
+### Requirement: E2E suite covers the pre-shot card
 
-Die Playwright-Suite SHALL die Setup-Pre-Shot-Karte als eigene Browser-Regression in `app/e2e/setup-card.spec.js` prüfen. Sie SHALL die gemeinsamen Helfer `app/e2e/helpers/settings.js` (Schläger anlegen, Einstellungen) und – für den Start mit Spracheingabe – `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `enableVoice`, `startSession`) verwenden, damit kein echtes Mikrofon, keine TTS und kein ASR-Modell nötig sind. Die Spec SHALL nachweisen: Ein-Tipp-Start mit den Werten der letzten Session, Vorbelegung ohne Historie, Range-Disclosure mit „angepasst · zurücksetzen“, Toleranz-Disclosure mit exaktem Anzeigewert, Inline-Validierung ohne `window.alert`, Erster-Start-Pfad ohne Schläger, Trefferflächen ≥44 px, daumen-verankerte Start-Aktion sowie Reflow bei 320 px und 200 % Textgröße. Bestehende Specs, die Setup-Selektoren oder Kopfaktionen verwenden, SHALL auf die neuen Fußaktionen und Disclosure-Selektoren angepasst werden, ohne ihre bisherigen Zusicherungen zu verlieren.
+The Playwright suite SHALL check the setup pre-shot card as its own browser regression in `app/e2e/setup-card.spec.js`. It SHALL use the shared helpers `app/e2e/helpers/settings.js` (create clubs, settings) and – for starting with voice input – `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `enableVoice`, `startSession`), so that no real microphone, no TTS and no ASR model are needed. The spec SHALL prove: one-tap start with the values of the last session, preselection without history, range disclosure with „angepasst · zurücksetzen“, tolerance disclosure with the exact display value, inline validation without `window.alert`, first-start path without clubs, hit areas ≥44 px, thumb-anchored start action as well as reflow at 320 px and 200 % text size. Existing specs that use setup selectors or header actions SHALL be adapted to the new footer actions and disclosure selectors without losing their previous assurances.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `app/e2e/setup-card.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `app/e2e/setup-card.spec.js`
 
-#### Scenario: Ein-Tipp-Start wiederholt die letzte Session
+#### Scenario: One-tap start repeats the last session
 
-- **WHEN** `app/e2e/setup-card.spec.js` eine Session über die Karte beendet und das Setup erneut öffnet
-- **THEN** zeigt die Karte Schläger, Range, Modus und Toleranz der letzten Session und „Wie letzte Session“, und ein Tipp auf die primäre Aktion startet die Session mit genau diesen Werten
+- **WHEN** `app/e2e/setup-card.spec.js` ends a session via the card and opens the setup again
+- **THEN** the card shows club, range, mode and tolerance of the last session and „Wie letzte Session“, and a tap on the primary action starts the session with exactly these values
 
-#### Scenario: Validierungsfehler erscheint inline und blockiert den Start
+#### Scenario: Validation error appears inline and blocks the start
 
-- **WHEN** der Test Min 200 und Max 150 eingibt und die primäre Aktion tippt
-- **THEN** erscheint ein Fehlertext in der Karte, es öffnet sich kein nativer Dialog, und die URL bleibt `/`
+- **WHEN** the test enters min 200 and max 150 and taps the primary action
+- **THEN** an error text appears in the card, no native dialog opens, and the URL stays `/`
 
-#### Scenario: Erster Start führt zum Schläger-Screen
+#### Scenario: First start leads to the club screen
 
-- **WHEN** der Test das Setup ohne konfigurierten Schläger öffnet und die primäre Aktion tippt
-- **THEN** öffnet sich `#/einstellungen/schlaeger`
+- **WHEN** the test opens the setup without a configured club and taps the primary action
+- **THEN** `#/einstellungen/schlaeger` opens
 
-#### Scenario: Trefferflächen und Fuß-Verankerung
+#### Scenario: Hit areas and footer anchoring
 
-- **WHEN** der Test das Setup bei 390×844 und 320×700 öffnet
-- **THEN** sind `#open-sessions`, `#open-config`, die Segmentoptionen und „Toleranz ändern“ mindestens 44 px hoch, und die primäre Aktion liegt am unteren Ende der Spalte
+- **WHEN** the test opens the setup at 390×844 and 320×700
+- **THEN** `#open-sessions`, `#open-config`, the segment options and „Toleranz ändern“ are at least 44 px high, and the primary action lies at the lower end of the column
 
-#### Scenario: Kein Überlauf bei 320 px und 200 % Text
+#### Scenario: No overflow at 320 px and 200 % text
 
-- **WHEN** der Test das Setup bei 320 px Breite mit 32 px Wurzel-Schriftgröße öffnet
-- **THEN** ist `document.documentElement.scrollWidth` nicht größer als `clientWidth`, und der Titel „Neue Session“ ist vollständig sichtbar
+- **WHEN** the test opens the setup at 320 px width with a 32 px root font size
+- **THEN** `document.documentElement.scrollWidth` is not greater than `clientWidth`, and the title „Neue Session“ is fully visible

@@ -2,33 +2,33 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Build-Stempel folgt dem gebauten Commit auch ohne Git-Metadaten
+### Requirement: Build stamp follows the built commit also without git metadata
 
-Der Build-Stempel (`__WEDGE_BUILD__`, angezeigt als `#build-stamp`) SHALL aus folgender Rangfolge entstehen: (1) `WEDGE_BUILD_STAMP` aus der Build-Umgebung, getrimmt und unverändert als Stempel übernommen; (2) sonst `<kurzer Git-HEAD> <UTC-Build-Zeit>` aus dem Checkout; (3) sonst `unknown`. Ein leerer oder nur aus Leerzeichen bestehender `WEDGE_BUILD_STAMP` MUST wie „nicht gesetzt“ behandelt werden. Damit nennt der Footer auch in einem Container-Build, dessen Kontext kein `.git` enthält, den Commit, aus dem das Image gebaut wurde.
+The build stamp (`__WEDGE_BUILD__`, shown as `#build-stamp`) SHALL arise from the following precedence: (1) `WEDGE_BUILD_STAMP` from the build environment, trimmed and taken over unchanged as the stamp; (2) otherwise `<short git HEAD> <UTC build time>` from the checkout; (3) otherwise `unknown`. An empty `WEDGE_BUILD_STAMP` or one consisting only of whitespace MUST be treated as „not set“. This way the footer names the commit the image was built from also in a container build whose context contains no `.git`.
 
-Ein Web-Image-Build ohne Stempel MUST abbrechen, bevor `npm run build` läuft, sofern `WEDGE_ALLOW_UNSTAMPED=1` den ungestempelten Build nicht ausdrücklich erlaubt. Die Abbruchmeldung MUST `scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED` und die Folge nennen: Der Footer zeigt „Build: unknown“, das Image ist keinem Commit zuzuordnen, und veraltete precaches sind nicht mehr vom aktuellen Build zu unterscheiden. `scripts/docker-build.sh` MUST `WEDGE_ALLOW_UNSTAMPED=0` explizit exportieren, ohne git-Checkout warnen und ebenfalls abbrechen, sofern `WEDGE_ALLOW_UNSTAMPED=1` den Build nicht bewusst erlaubt. Das Stempelformat und die Anzeige im Footer („Build: <Stempel>“, ≥12 px, gedämpft, zusätzlich einmal in der Konsole) bleiben unverändert.
+A web image build without a stamp MUST abort before `npm run build` runs, unless `WEDGE_ALLOW_UNSTAMPED=1` expressly allows the unstamped build. The abort message MUST name `scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED` and the consequence: the footer shows „Build: unknown“, the image cannot be assigned to any commit, and stale precaches can no longer be distinguished from the current build. `scripts/docker-build.sh` MUST explicitly export `WEDGE_ALLOW_UNSTAMPED=0`, warn without a git checkout and likewise abort, unless `WEDGE_ALLOW_UNSTAMPED=1` deliberately allows the build. The stamp format and the display in the footer („Build: <stamp>“, ≥12 px, muted, additionally once in the console) remain unchanged.
 
-#### Scenario: Build-Env gewinnt gegen den Git-Fallback
+#### Scenario: Build env wins against the git fallback
 
-- **WHEN** der Build mit `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z"` ausgeführt wird
-- **THEN** enthält das gebaute Bundle genau diesen Stempel, und der Footer zeigt „Build: deadbeef 2026-11-28T00:00:00Z“ – auch wenn im Build-Kontext ein anderer HEAD oder gar kein `.git` vorhanden ist
+- **WHEN** the build is executed with `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z"`
+- **THEN** the built bundle contains exactly this stamp, and the footer shows „Build: deadbeef 2026-11-28T00:00:00Z“ – even if the build context has a different HEAD or no `.git` at all
 
-#### Scenario: Ohne Env-Wert bleibt der lokale Git-Fallback
+#### Scenario: Without env value the local git fallback remains
 
-- **WHEN** `npm run build` ohne `WEDGE_BUILD_STAMP` ausgeführt wird
-- **THEN** besteht der Stempel aus dem kurzen HEAD des Checkouts und der UTC-Build-Zeit
+- **WHEN** `npm run build` is executed without `WEDGE_BUILD_STAMP`
+- **THEN** the stamp consists of the short HEAD of the checkout and the UTC build time
 
-#### Scenario: Container-Build ohne Stempel wird abgelehnt
+#### Scenario: Container build without a stamp is rejected
 
-- **WHEN** ein Docker-Build ohne `WEDGE_BUILD_STAMP` und ohne `WEDGE_ALLOW_UNSTAMPED=1` läuft (Kontext ohne `.git`)
-- **THEN** bricht der Build mit Exit 1 ab, bevor `npm run build` das Bundle erzeugt, und die Meldung nennt `sh scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED=1` sowie „Build: unknown“ und die nicht mehr unterscheidbaren veralteten precaches
+- **WHEN** a Docker build runs without `WEDGE_BUILD_STAMP` and without `WEDGE_ALLOW_UNSTAMPED=1` (context without `.git`)
+- **THEN** the build aborts with exit 1 before `npm run build` produces the bundle, and the message names `sh scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED=1` as well as „Build: unknown“ and the stale precaches that can no longer be distinguished
 
-#### Scenario: Container ohne Stempel und ohne Git bleibt „unknown“
+#### Scenario: Container without stamp and without git stays „unknown“
 
-- **WHEN** ein Docker-Build ohne `WEDGE_BUILD_STAMP`, aber mit `WEDGE_ALLOW_UNSTAMPED=1` läuft (Kontext ohne `.git`)
-- **THEN** bricht der Build nicht ab, warnt vor dem bewusst ungestempelten Image, und der Footer zeigt „Build: unknown <UTC-Build-Zeit>“
+- **WHEN** a Docker build runs without `WEDGE_BUILD_STAMP` but with `WEDGE_ALLOW_UNSTAMPED=1` (context without `.git`)
+- **THEN** the build does not abort, warns about the deliberately unstamped image, and the footer shows „Build: unknown <UTC build time>“
 
-#### Scenario: Wrapper ohne git bricht ohne Opt-in ab
+#### Scenario: Wrapper without git aborts without opt-in
 
-- **WHEN** `sh scripts/docker-build.sh` in einem Checkout ohne git-Metadaten läuft und `WEDGE_ALLOW_UNSTAMPED` nicht 1 ist
-- **THEN** warnt das Skript, dass nicht gestempelt werden kann, und bricht ab, ohne `docker compose build` aufzurufen
+- **WHEN** `sh scripts/docker-build.sh` runs in a checkout without git metadata and `WEDGE_ALLOW_UNSTAMPED` is not 1
+- **THEN** the script warns that it cannot stamp and aborts without calling `docker compose build`

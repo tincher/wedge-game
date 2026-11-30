@@ -2,33 +2,33 @@
 
 ## Why
 
-Heute muss der Nutzer im Spielflow für jede Eingabe zuerst den "Eingeben"-Button drücken und bei Sprache den Mikrofon-Button gedrückt halten (Push-to-Talk). Auf dem iPhone beim Golftraining ist das unpraktisch: Hände sind voller Schläger, Gras, Handschuh. Der Flow soll vollständig hands-free sein, sobald die Session läuft.
+Today, in the game flow the user must first press the "Eingeben" button for every entry and, for voice, hold the microphone button down (push-to-talk). On the iPhone during golf training this is impractical: hands are full of club, grass, glove. The flow should be fully hands-free as soon as the session is running.
 
 ## What Changes
 
-- **Spracheingabe wird kontinuierlich**: Statt Push-to-Talk hört die App während der Session dauerhaft zu und erkennt Distanzen aus dem laufenden Audiostream.
-- **Automatische Bestätigung**: Nachdem die App einen Wert verstanden hat, wartet sie 3 Sekunden auf eine Korrektur. Bleibt es still, bestätigt sie den Schlag mit einem kurzen tiefen Ton und sagt das nächste Ziel an.
-- **Manuelle Eingabe bleibt Fallback**: Numpad, ±-Buttons und der "Eingeben"-Button bleiben erhalten. Manuelle Eingaben überschreiben jederzeit einen erkannten Sprachwert.
-- **Audio-Feedback**: Verstandene Werte werden vorgelesen; die Auto-Bestätigung erfolgt per kurzem tiefem Ton statt Sprachausgabe.
-- **Session-Übersicht zum Nachbearbeiten**: Nach Session-Ende kann der Nutzer einzelne Schläge in der Übersicht korrigieren oder löschen.
-- **BREAKING**: `voice-shot-entry` ändert von Push-to-Talk auf Continuous-Listening; die bisherige explizite Bestätigungspflicht per Knopfdruck entfällt für die Spracheingabe.
+- **Voice input becomes continuous**: Instead of push-to-talk, the app listens permanently during the session and recognizes distances from the running audio stream.
+- **Automatic confirmation**: After the app has understood a value, it waits 3 seconds for a correction. If it stays silent, it confirms the shot with a short low tone and announces the next target.
+- **Manual input remains the fallback**: numpad, ± buttons and the "Eingeben" button are kept. Manual entries override a recognized voice value at any time.
+- **Audio feedback**: Understood values are read out; auto-confirmation happens via a short low tone instead of speech output.
+- **Session overview for post-editing**: After session end the user can correct or delete individual shots in the overview.
+- **BREAKING**: `voice-shot-entry` changes from push-to-talk to continuous listening; the previous mandatory confirmation per button press is dropped for voice input.
 
 ## Capabilities
 
 ### New Capabilities
 
-- (keine neuen Capabilities)
+- (no new capabilities)
 
 ### Modified Capabilities
 
-- `voice-shot-entry`: Eingabe-Modus ändert von Push-to-Talk auf kontinuierliches, hands-free Listening inkl. automatischer Bestätigung durch Bestätigungston.
-- `practice-session`: Flow wechselt in den Eingabe-Modus automatisch nach der Ziel-Ansage; Spracheingabe läuft während der gesamten Session im Hintergrund.
-- `session-stats`: Übersicht nach Session-Ende ermöglicht das nachträgliche Bearbeiten und Löschen einzelner Schläge.
+- `voice-shot-entry`: input mode changes from push-to-talk to continuous, hands-free listening incl. automatic confirmation by confirmation tone.
+- `practice-session`: flow switches to input mode automatically after the target announcement; voice input runs in the background during the entire session.
+- `session-stats`: overview after session end enables subsequent editing and deleting of individual shots.
 
 ## Impact
 
-- `app/src/voice/*`: Recorder muss streamen/chunken können; ASR muss Partial- und Final-Results liefern.
-- `app/src/state/sessionMachine.js`: Neuer Zustand/Countdown für "Wert gehört, warte auf Korrektur oder Stille".
-- `app/src/ui/app.js` und `app/src/ui/sessionView.js`: Steuerung des kontinuierlichen Mikrofons, Audio-Feedback, Countdown-Anzeige.
-- `app/src/ui/statsView.js`: Editier-UI für Schläge in der Session-Übersicht.
-- `app/src/repos/shotsRepo.js`: Update/Delete-Operationen für einzelne Schläge.
+- `app/src/voice/*`: recorder must be able to stream/chunk; ASR must deliver partial and final results.
+- `app/src/state/sessionMachine.js`: new state/countdown for "value heard, waiting for correction or silence".
+- `app/src/ui/app.js` and `app/src/ui/sessionView.js`: control of the continuous microphone, audio feedback, countdown display.
+- `app/src/ui/statsView.js`: editing UI for shots in the session overview.
+- `app/src/repos/shotsRepo.js`: update/delete operations for individual shots.

@@ -1,47 +1,47 @@
-# Offline-Verifikation: Spracheingabe im Flugmodus
+# Offline verification: voice input in airplane mode
 
-## Voraussetzungen
+## Prerequisites
 
-- iPhone mit Safari
-- App ist installiert / als PWA zum Home Screen hinzugefügt
-- Sprachmodell wurde vorab geladen (Einstellungen → "Sprachmodell laden" aktivieren und warten, bis Status "Bereit" anzeigt)
-- Gerät wird vor dem Test in den Flugmodus geschaltet
+- iPhone with Safari
+- App is installed / added to the home screen as a PWA
+- The speech model was loaded in advance (settings → activate "Sprachmodell laden" and wait until the status shows "Bereit")
+- The device is switched to airplane mode before the test
 
-## Ablauf
+## Procedure
 
-1. **Modell vorab laden:**
-   - App öffnen → Einstellungen → "Sprachmodell laden" einschalten
-   - Warten, bis Status "Bereit" anzeigt
-   - Falls gewünscht: Netzwerk-Tab prüfen – es werden Modell-Dateien von `huggingface.co` und die `ort-wasm-*.wasm` geladen
+1. **Load the model in advance:**
+   - Open the app → settings → switch on "Sprachmodell laden"
+   - Wait until the status shows "Bereit"
+   - If desired: check the network tab – model files are downloaded from `huggingface.co` and the `ort-wasm-*.wasm`
 
-2. **Flugmodus aktivieren:**
-   - iPhone in den Flugmodus schalten
-   - Sicherstellen, dass WLAN und Mobilfunk aus sind
+2. **Activate airplane mode:**
+   - Switch the iPhone to airplane mode
+   - Make sure WLAN and cellular are off
 
-3. **Session starten:**
-   - In der App "Session starten" wählen
-   - Einen Schläger mit Range wählen (z. B. 60–110)
+3. **Start the session:**
+   - Choose "Session starten" in the app
+   - Choose a club with a range (e.g. 60–110)
 
-4. **Drei Distanzen per Sprache eingeben:**
-   - Im Ergebnis-Schritt auf "Spracheingabe" tippen
-   - Eine Distanz sprechen (z. B. "dreiundsiebzig")
-   - Nach Auto-Stop oder erneutem Tippen wartet die App auf die Erkennung
-   - Den erkannten Wert im Bestätigungs-View prüfen
-   - "Bestätigen" tippen
-   - Vorgang für zwei weitere Distanzen wiederholen
+4. **Enter three distances by voice:**
+   - Tap "Spracheingabe" in the result step
+   - Speak a distance (e.g. "dreiundsiebzig")
+   - After auto-stop or another tap the app waits for recognition
+   - Check the recognized value in the confirmation view
+   - Tap "Bestätigen"
+   - Repeat the process for two more distances
 
-5. **Ergebnis prüfen:**
-   - Session beenden
-   - In der Statistik müssen alle drei Schläge mit den erkannten Distanzen erscheinen
+5. **Check the result:**
+   - End the session
+   - All three shots must appear in the statistics with the recognized distances
 
-## Erwartete Netzwerk-Aktivität
+## Expected network activity
 
-- Während Schritt 4 und 5 darf **keine** Netzwerk-Anfrage im Safari-Entwickler-Tools-Netzwerk-Tab erscheinen.
-- Audio verlässt das Gerät nicht – die Erkennung läuft lokal im Browser.
+- During step 4 and 5 **no** network request may appear in the Safari developer tools network tab.
+- Audio does not leave the device – recognition runs locally in the browser.
 
-## Akzeptanzkriterien
+## Acceptance criteria
 
-- [ ] Alle drei gesprochenen Distanzen werden korrekt erkannt oder liegen innerhalb der Bestätigungs-Routine korrigierbar
-- [ ] Alle drei Schläge werden nach Bestätigung gespeichert
-- [ ] Der Netzwerk-Tab bleibt während der Spracheingabe leer
-- [ ] Die App zeigt keinen "Offline"-Fehler an, der den Flow blockiert
+- [ ] All three spoken distances are recognized correctly or lie within the confirmation routine and can be corrected
+- [ ] All three shots are stored after confirmation
+- [ ] The network tab stays empty during voice input
+- [ ] The app shows no "Offline" error that blocks the flow

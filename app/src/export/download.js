@@ -1,13 +1,14 @@
 /**
- * Downloads CSV text as a file via a Blob + anchor click.
- *
- * This is the iOS-Safari-taugliche Weg: no server, no ZIP, a single file.
- * Returns the created blob/url so tests can inspect the MIME type.
+ * Hands CSV text to the browser as a file download (Blob + anchor click). One
+ * file, no server and no ZIP, so it works in iOS Safari.
  */
+
+/** The CSV blob with the MIME type browsers expect. */
 export function createCsvBlob(content) {
   return new Blob([content], { type: 'text/csv;charset=utf-8' })
 }
 
+/** Downloads `content` as `fileName`; returns the blob and URL for inspection. */
 export function downloadCsv(content, fileName) {
   const blob = createCsvBlob(content)
   const url = URL.createObjectURL(blob)
