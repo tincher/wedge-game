@@ -1,38 +1,38 @@
 # Tasks
 
-## 1. Setup & Abhängigkeiten
+## 1. Setup & Dependencies
 
-- [x] 1.1 `vosk-browser` in `app/package.json` installieren und `@huggingface/transformers` entfernen; Verifikation: `npm install` läuft fehlerfrei und `npm ls vosk-browser` zeigt das Paket
-- [x] 1.2 Vosk-Modell `vosk-model-small-de-0.15` (~45 MB) herunterladen, Lizenz verifizieren (Apache 2.0 bevorzugt, CC-BY-NC-SA dokumentieren) und nach `app/public/models/vosk-model-small-de-0.15/` entpacken; Verifikation: Modellverzeichnis liegt im Build (`npm run build` listet die Dateien im dist-Output)
+- [x] 1.1 Install `vosk-browser` in `app/package.json` and remove `@huggingface/transformers`; verification: `npm install` runs without errors and `npm ls vosk-browser` shows the package
+- [x] 1.2 Download the Vosk model `vosk-model-small-de-0.15` (~45 MB), verify the license (Apache 2.0 preferred, document CC-BY-NC-SA) and unpack it into `app/public/models/vosk-model-small-de-0.15/`; verification: the model directory is in the build (`npm run build` lists the files in the dist output)
 
-## 2. Grammatik-Generator (Zahlenwörter 1–250)
+## 2. Grammar Generator (number words 1–250)
 
-- [x] 2.1 `app/src/voice/numberWords.js` erstellen: generiert die Phrasenliste aller deutschen Zahlenwörter 1–250 + `[unk]` (gleiche Wörter wie `numberParser.js`); Verifikation: `numberWords.test.js` (vitest) prüft Länge = 251, Enthaltensein von Grenzfällen (eins, neun, zehn, elf, zwölf, zwanzig, einundzwanzig, hundert, hundertfünf, zweihundertfünfzig) und JSON-Serialisierbarkeit
-- [x] 2.2 `numberParser.js` von 1–999 auf 1–250 begrenzen (Parser + FILLERS/Plausibilität); Verifikation: `numberParser.test.js` angepasst und grün – Werte > 250 und 0 liefern `null`
+- [x] 2.1 Create `app/src/voice/numberWords.js`: generates the phrase list of all German number words 1–250 + `[unk]` (same words as `numberParser.js`); verification: `numberWords.test.js` (vitest) checks length = 251, inclusion of edge cases (eins, neun, zehn, elf, zwölf, zwanzig, einundzwanzig, hundert, hundertfünf, zweihundertfünfzig) and JSON serializability
+- [x] 2.2 Limit `numberParser.js` from 1–999 to 1–250 (parser + FILLERS/plausibility); verification: `numberParser.test.js` adjusted and green – values > 250 and 0 return `null`
 
-## 3. ASR-Modul auf Vosk umbauen
+## 3. Rebuild the ASR Module on Vosk
 
-- [x] 3.1 `app/src/voice/asr.js` auf `vosk-browser` umbauen: gleiche exports `loadAsrModel(modelKey, onProgress)`, `transcribe(audioData, sampleRate)`, `getAsrStatus()`, `resetAsrForTests()`; intern Web Worker + `setGrammar(numberWords)`; Float32→Int16-PCM-Konvertierung; Verifikation: `asr.test.js` mit gemocktem Vosk grün (Load, Transcribe, Status, Fehlerpfad)
-- [x] 3.2 Modell-Laden aus `public/models/` mit Fortschritts-Callback (Progress über Fetch-Stream); Verifikation: Unit-Test mit gemocktem Fetch meldet progress 0→1 und state `ready`
-- [x] 3.3 `voiceInput.js` und `recorder.js` nicht verändern (Schnittstelle kompatibel); Verifikation: bestehende vitest-Suite für `voiceInput`/`recorder` bleibt grün ohne Änderungen
+- [x] 3.1 Rebuild `app/src/voice/asr.js` on `vosk-browser`: same exports `loadAsrModel(modelKey, onProgress)`, `transcribe(audioData, sampleRate)`, `getAsrStatus()`, `resetAsrForTests()`; internally Web Worker + `setGrammar(numberWords)`; Float32→Int16 PCM conversion; verification: `asr.test.js` with mocked Vosk green (load, transcribe, status, error path)
+- [x] 3.2 Model loading from `public/models/` with progress callback (progress via fetch stream); verification: unit test with mocked fetch reports progress 0→1 and state `ready`
+- [x] 3.3 Do not change `voiceInput.js` and `recorder.js` (interface compatible); verification: the existing vitest suite for `voiceInput`/`recorder` stays green without changes
 
-## 4. Service-Worker-Cache
+## 4. Service Worker Cache
 
-- [x] 4.1 `app/vite.config.js`: Runtime-Cache-Regel für `huggingface.co` entfernen, CacheFirst-Regel für `/models/*` (1 Jahr, ~10 Entries) ergänzen; `*.wasm`-Regel bleibt; Verifikation: `npm run build` erzeugt SW mit der neuen Regel (dist/sw.js prüfen)
+- [x] 4.1 `app/vite.config.js`: remove the runtime cache rule for `huggingface.co`, add a CacheFirst rule for `/models/*` (1 year, ~10 entries); the `*.wasm` rule stays; verification: `npm run build` produces a SW with the new rule (check dist/sw.js)
 
-## 5. UI & Einstellungen
+## 5. UI & Settings
 
-- [x] 5.1 Einstellungs-View: Modell-Label von „Whisper tiny/base" auf „Vosk de (1–250)“ umstellen, Modellwahl-Dropdown entfernen falls nur ein Modell; Verifikation: `npm run build` fehlerfrei, Einstellungen rendern
-- [x] 5.2 Status-Texte in `voiceInput.js` (`getVoiceStateLabel`) bleiben; ggf. „Modell wird geladen …“ beibehalten; Verifikation: Playwright-E2E `e2e/voice-input.spec.js` mit `__E2E_VOICE_MOCK__` grün (14/14)
+- [x] 5.1 Settings view: change the model label from „Whisper tiny/base" to „Vosk de (1–250)“, remove the model selection dropdown if there is only one model; verification: `npm run build` error-free, settings render
+- [x] 5.2 Status texts in `voiceInput.js` (`getVoiceStateLabel`) stay; keep „Modell wird geladen …“ if applicable; verification: Playwright E2E `e2e/voice-input.spec.js` with `__E2E_VOICE_MOCK__` green (14/14)
 
-## 6. Tests & Verifikation
+## 6. Tests & Verification
 
-- [x] 6.1 Alle Unit-Tests grün: `cd app && npm test`; Verifikation: 0 fehlgeschlagene Tests (inkl. neuer numberWords/asr-Tests)
-- [x] 6.2 `npm run build` fehlerfrei; Verifikation: dist-Build ohne Fehler, Modell-Dateien im dist-Verzeichnis
-- [x] 6.3 E2E: `cd app && npm run test:e2e`; Verifikation: alle Playwright-Tests grün
-- [x] 6.4 Gerätetest auf dem iPhone (HTTPS-Preview `npm run preview:https`): 20 Zufallszahlen 1–250 sprechen, Trefferquote ≥ 95 % und Latenz < 2 s pro Clip messen, Flugmodus-Test (Modell gecacht → Erkennung ohne Netzwerk) durchführen; Verifikation: Protokoll in `openspec/changes/voice-input-vosk/device-test.md` mit Tabelle der 20 Zahlen
+- [x] 6.1 All unit tests green: `cd app && npm test`; verification: 0 failed tests (incl. new numberWords/asr tests)
+- [x] 6.2 `npm run build` error-free; verification: dist build without errors, model files in the dist directory
+- [x] 6.3 E2E: `cd app && npm run test:e2e`; verification: all Playwright tests green
+- [x] 6.4 Device test on the iPhone (HTTPS preview `npm run preview:https`): speak 20 random numbers 1–250, measure hit rate ≥ 95 % and latency < 2 s per clip, perform airplane-mode test (model cached → recognition without network); verification: record in `openspec/changes/voice-input-vosk/device-test.md` with a table of the 20 numbers
 
 ## Workflow follow-up
 
-- Change nach erfolgreichem Gerätetest archivieren (`/opsx-archive`).
-- `SPRACHERKENNUNG-RECHERCHE-ERGEBNISSE.md` bleibt als Entscheidungsdokument im Repo.
+- Archive the change after a successful device test (`/opsx-archive`).
+- `SPRACHERKENNUNG-RECHERCHE-ERGEBNISSE.md` remains in the repo as a decision document.
