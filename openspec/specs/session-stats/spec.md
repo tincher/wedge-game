@@ -2,388 +2,388 @@
 
 ## Purpose
 
-Zeigt am Ende einer Übungseinheit die Treffergüte des Tages: Anteil der Schläge innerhalb der Fehlschlag-Schwelle und durchschnittliche absolute Abweichung – jeweils über alle Schläge und aufgeschlüsselt pro Schläger.
+Shows the hit quality of the day at the end of a practice unit: share of shots within the failure threshold and mean absolute deviation – each across all shots and broken down per club.
 
 ## Requirements
 
-### Requirement: Statistik nach Session-Ende
+### Requirement: Statistics after session end
 
-Nach dem Beenden einer Session SHALL die App automatisch die Zusammenfassung dieser Session anzeigen. Die Übersicht SHALL dem Nutzer ermöglichen, jeden einzelnen Schlag nachträglich zu korrigieren oder zu löschen.
+After ending a session, the app SHALL automatically show the summary of this session. The overview SHALL enable the user to correct or delete every single shot afterwards.
 
-#### Scenario: Zusammenfassung erscheint
+#### Scenario: Summary appears
 
-- **WHEN** der Nutzer eine laufende Session beendet
-- **THEN** wird ohne weiteren Nutzerschritt die Statistik-Ansicht der Session gezeigt
+- **WHEN** the user ends a running session
+- **THEN** the statistics view of the session is shown without a further user step
 
-#### Scenario: Schlag in der Übersicht korrigieren
+#### Scenario: Correct a shot in the overview
 
-- **WHEN** der Nutzer in der Session-Übersicht einen Schlag bearbeitet und die Ist-Distanz von 73 auf 75 ändert
-- **THEN** wird der Schlag mit dem neuen Wert gespeichert und die Statistik aktualisiert
+- **WHEN** the user edits a shot in the session overview and changes the actual distance from 73 to 75
+- **THEN** the shot is stored with the new value and the statistics updated
 
-#### Scenario: Schlag in der Übersicht löschen
+#### Scenario: Delete a shot in the overview
 
-- **WHEN** der Nutzer in der Session-Übersicht einen Schlag löscht
-- **THEN** wird der Schlag aus der Session entfernt und die Statistik aktualisiert
+- **WHEN** the user deletes a shot in the session overview
+- **THEN** the shot is removed from the session and the statistics updated
 
-### Requirement: Konsistente Statistik nach Bearbeitung
+### Requirement: Consistent statistics after editing
 
-Die App SHALL alle angezeigten Metriken sofort aktualisieren, wenn ein Schlag in der Übersicht geändert, gelöscht oder wiederhergestellt wird. Nach dem Löschen SHALL die Zusammenfassung den neuen Stand ohne Neuladen zeigen und eine `role="status"`-Meldung mit `aria-live="polite"` den gelöschten Schlag nennen („„Schlag 4“ gelöscht.“) und „Rückgängig“ anbieten; nach „Rückgängig“ MUST der vorherige Stand inklusive aller Kennzahlen wiederhergestellt sein.
+The app SHALL update all shown metrics immediately when a shot in the overview is changed, deleted or restored. After deleting, the summary SHALL show the new state without reloading, and a `role="status"` message with `aria-live="polite"` SHALL name the deleted shot („„Schlag 4“ gelöscht.“) and offer „Rückgängig“; after „Rückgängig“, the previous state including all key figures MUST be restored.
 
-#### Scenario: Statistik aktualisiert sich nach Korrektur
+#### Scenario: Statistics updates after correction
 
-- **WHEN** der Nutzer einen Schlag korrigiert, wodurch die Anzahl der Treffer innerhalb der Schwelle steigt
-- **THEN** zeigt die Übersicht die neuen Prozentwerte und Ø-Abweichungen ohne Neuladen an
+- **WHEN** the user corrects a shot, which increases the number of hits within the threshold
+- **THEN** the overview shows the new percentages and average deviations without reloading
 
-#### Scenario: Löschen aktualisiert und meldet den Schlag
+#### Scenario: Deleting updates and reports the shot
 
-- **WHEN** der Nutzer einen Schlag löscht
-- **THEN** sinkt die Schlagzahl sofort um eins, die Kennzahlen werden neu berechnet, und eine Live-Region meldet „„Schlag 4“ gelöscht.“ mit der Aktion „Rückgängig“
+- **WHEN** the user deletes a shot
+- **THEN** the shot count drops by one immediately, the key figures are recalculated, and a live region reports „„Schlag 4“ gelöscht.“ with the action „Rückgängig“
 
-#### Scenario: Rückgängig stellt Kennzahlen wieder her
+#### Scenario: Undo restores the key figures
 
-- **WHEN** der Nutzer nach dem Löschen „Rückgängig“ tippt
-- **THEN** enthält die Session wieder denselben Schlag, und alle Kennzahlen entsprechen exakt dem Stand vor dem Löschen
+- **WHEN** the user taps „Rückgängig“ after deleting
+- **THEN** the session again contains the same shot, and all key figures correspond exactly to the state before deleting
 
-### Requirement: Treffergüte-Metriken
+### Requirement: Hit quality metrics
 
-Die Statistik SHALL für alle Schläge der Session und getrennt pro verwendeten Schläger anzeigen: (a) Anteil der Schläge innerhalb der session-eigenen Fehlschlag-Schwelle in Prozent, (b) durchschnittliche absolute Abweichung. Ein Schlag liegt innerhalb der Schwelle je nach gespeichertem Modus der Session: `absolut` – absolute Abweichung ≤ Schwellenwert; `prozentual` – absolute Abweichung ≤ Ziel-Distanz × Schwellenwert / 100. Der Vergleich SHALL exakt und ohne Rundung erfolgen (Einheitenumrechnung des Schwellenwerts eingeschlossen); die Anzeige der Ø-Abweichung bleibt gerundet wie bisher. Pro Schläger wird dabei der Schlägername angezeigt; fehlt dieser, SHALL ein verständlicher Platzhalter (z. B. "Unbekannter Schläger") erscheinen statt "undefined". Vergleich und Anzeige erfolgen in der aktiven Anzeige-Einheit.
+The statistics SHALL show for all shots of the session and separately per used club: (a) share of shots within the session's own failure threshold in percent, (b) mean absolute deviation. A shot lies within the threshold depending on the stored mode of the session: `absolut` – absolute deviation ≤ threshold value; `prozentual` – absolute deviation ≤ target distance × threshold value / 100. The comparison SHALL be exact and without rounding (unit conversion of the threshold value included); the display of the average deviation remains rounded as before. Per club, the club name is shown; if it is missing, an understandable placeholder (e.g. "Unbekannter Schläger") SHALL appear instead of "undefined". Comparison and display happen in the active display unit.
 
-#### Scenario: Metriken gesamt und pro Schläger
+#### Scenario: Metrics overall and per club
 
-- **WHEN** eine Session mit 10 Schlägen (Schläger SW: 6, Schläger GW: 4) beendet wird, davon 5 innerhalb der Schwelle
-- **THEN** zeigt die Statistik gesamt 50 % innerhalb der Schwelle plus die Ø-Abweichung, sowie die entsprechenden beiden Werte separat für SW und für GW
+- **WHEN** a session with 10 shots (club SW: 6, club GW: 4) is ended, 5 of them within the threshold
+- **THEN** the statistics shows 50 % within the threshold overall plus the average deviation, as well as the corresponding two values separately for SW and for GW
 
-#### Scenario: Prozentuale Schwelle
+#### Scenario: Percentage threshold
 
-- **WHEN** eine Session mit prozentualer Schwelle von 10 % einen Schlag mit Ziel 80 und Ist 74 enthält (Abweichung 6)
-- **THEN** zählt der Schlag als innerhalb der Schwelle, da 6 ≤ 80 × 10 / 100 = 8
+- **WHEN** a session with a percentage threshold of 10 % contains a shot with target 80 and actual 74 (deviation 6)
+- **THEN** the shot counts as within the threshold, since 6 ≤ 80 × 10 / 100 = 8
 
-#### Scenario: Absolute Schwelle im Vergleich
+#### Scenario: Absolute threshold in the comparison
 
-- **WHEN** eine Session mit absoluter Schwelle von 5 yd denselben Schlag (Ziel 80, Ist 74, Abweichung 6) enthält
-- **THEN** zählt der Schlag als außerhalb der Schwelle, da 6 > 5
+- **WHEN** a session with an absolute threshold of 5 yd contains the same shot (target 80, actual 74, deviation 6)
+- **THEN** the shot counts as outside the threshold, since 6 > 5
 
-#### Scenario: Exakter Vergleich ohne Rundung
+#### Scenario: Exact comparison without rounding
 
-- **WHEN** die absolute Schwelle in einer anderen Einheit gespeichert ist als die Anzeige-Einheit und die umgerechnete Schwelle nicht ganzzahlig ist
-- **THEN** entscheidet der exakte (ungerundete) Vergleich über innerhalb/außerhalb
+- **WHEN** the absolute threshold is stored in a different unit than the display unit and the converted threshold is not an integer
+- **THEN** the exact (unrounded) comparison decides within/outside
 
-#### Scenario: Schlägername statt undefined
+#### Scenario: Club name instead of undefined
 
-- **WHEN** die Statistik eine Zeile pro Schläger rendert
-- **THEN** enthält jede Zeile den gespeicherten Schlägernamen (bzw. bei Altdaten den Namen aus der Session, bzw. als letzten Fallback "Unbekannter Schläger") – niemals den Text "undefined"
+- **WHEN** the statistics renders one row per club
+- **THEN** every row contains the stored club name (or for legacy data the name from the session, or as the last fallback "Unbekannter Schläger") – never the text "undefined"
 
-### Requirement: Zugriff auf vergangene Sessions
+### Requirement: Access to past sessions
 
-Die Session-Zusammenfassung SHALL nicht nur nach dem Beenden der laufenden Session, sondern auch für jede beliebige vergangene Session aus der Sessions-Übersicht (Capability `session-history`) aufrufbar sein.
+The session summary SHALL be callable not only after ending the running session, but also for any past session from the sessions overview (capability `session-history`).
 
-#### Scenario: Rückblick aus der Historie
+#### Scenario: Review from the history
 
-- **WHEN** der Nutzer in der Sessions-Übersicht eine vergangene Session auswählt
-- **THEN** wird die Statistik-Ansicht dieser Session mit allen ihren Schlägen angezeigt
+- **WHEN** the user selects a past session in the sessions overview
+- **THEN** the statistics view of this session with all its shots is shown
 
-### Requirement: Leere Session
+### Requirement: Empty session
 
-Bei einer Session ohne Schläge SHALL die Statistik einen verständlichen Hinweis statt der Metriken anzeigen.
+For a session without shots, the statistics SHALL show an understandable hint instead of the metrics.
 
-#### Scenario: Session ohne Schläge beendet
+#### Scenario: Session without shots ended
 
-- **WHEN** eine Session ohne einen einzigen gespeicherten Schlag beendet wird
-- **THEN** erscheint ein Hinweis wie "Keine Schläge aufgezeichnet" statt Prozentwerten
+- **WHEN** a session without a single stored shot is ended
+- **THEN** a hint such as "Keine Schläge aufgezeichnet" appears instead of percentage values
 
-### Requirement: Offline-Verfügbarkeit
+### Requirement: Offline availability
 
-Die Statistik MUST vollständig lokal aus den gespeicherten Daten berechnet werden, ohne Netzwerkzugriff.
+The statistics MUST be calculated fully locally from the stored data, without network access.
 
-#### Scenario: Statistik im Flugmodus
+#### Scenario: Statistics in airplane mode
 
-- **WHEN** eine Session im Flugmodus beendet wird
-- **THEN** wird die vollständige Statistik korrekt angezeigt
+- **WHEN** a session is ended in airplane mode
+- **THEN** the complete statistics is shown correctly
 
-### Requirement: Zurück und Einstellungen aus der Zusammenfassung
+### Requirement: Back and settings from the summary
 
-Die Session-Zusammenfassung SHALL im Kopf einen 44×44-px-Zurück-Chevron (`←`, zugänglicher Name „Zurück“) links und einen zentrierten, einzeiligen Titel tragen; die Kopfzeile SHALL 57 px (±1 px) hoch sein. Der Chevron SHALL zum Ursprung zurückführen: wurde die Zusammenfassung aus der Sessions-Liste geöffnet, in die Sessions-Liste; nach dem Beenden einer Session oder bei einem Deep-Link ins Setup. Der Weg MUST keinen zusätzlichen History-Eintrag anlegen; bei einem Deep-Link ohne internen Vorgänger SHALL das aktuelle Ziel durch das Setup ersetzt werden. Der Fuß SHALL genau eine primäre Aktion („Neue Session“) und die sekundären Aktionen „CSV exportieren“ und „Einstellungen“ enthalten; ein „Alle Sessions“-Button MUST NOT mehr angeboten werden. „Einstellungen“ SHALL die Einstellungen öffnen, deren Zurück-Chevron wieder in die Zusammenfassung führt.
+The session summary SHALL carry a 44×44-px back chevron (`←`, accessible name „Zurück“) on the left and a centered, single-line title in the header; the header SHALL be 57 px (±1 px) high. The chevron SHALL lead back to the origin: if the summary was opened from the sessions list, into the sessions list; after ending a session or with a deep link, into the setup. The way MUST not create an additional history entry; with a deep link without an internal predecessor, the current target SHALL be replaced by the setup. The footer SHALL contain exactly one primary action („Neue Session“) and the secondary actions „CSV exportieren“ and „Einstellungen“; an „Alle Sessions“ button MUST NOT be offered anymore. „Einstellungen“ SHALL open the settings, whose back chevron leads back into the summary.
 
-#### Scenario: Zurück in die Sessions-Liste
+#### Scenario: Back into the sessions list
 
-- **WHEN** der Nutzer in der Sessions-Liste eine Session öffnet und in der Zusammenfassung den Zurück-Chevron tippt
-- **THEN** ist wieder die Sessions-Liste sichtbar, die History-Länge ist unverändert, und die Session-URL `#/statistik/<id>` ist verlassen
+- **WHEN** the user opens a session in the sessions list and taps the back chevron in the summary
+- **THEN** the sessions list is visible again, the history length is unchanged, and the session URL `#/statistik/<id>` is left
 
-#### Scenario: Zurück nach dem Session-Ende
+#### Scenario: Back after the session end
 
-- **WHEN** der Nutzer eine Session beendet und in der Zusammenfassung den Zurück-Chevron tippt
-- **THEN** ist wieder das Setup sichtbar
+- **WHEN** the user ends a session and taps the back chevron in the summary
+- **THEN** the setup is visible again
 
-#### Scenario: Deep-Link-Zurück ersetzt auf Setup
+#### Scenario: Deep-link back replaces to setup
 
-- **WHEN** der Test `#/statistik/<id>` direkt öffnet und den Zurück-Chevron tippt
-- **THEN** ist das Setup sichtbar und die History-Länge unverändert (Replace statt Push)
+- **WHEN** the test opens `#/statistik/<id>` directly and taps the back chevron
+- **THEN** the setup is visible and the history length unchanged (replace instead of push)
 
-#### Scenario: Einstellungen und zurück
+#### Scenario: Settings and back
 
-- **WHEN** der Nutzer in der Zusammenfassung „Einstellungen“ tippt und im Index den Zurück-Chevron tippt
-- **THEN** ist wieder dieselbe Zusammenfassung sichtbar
+- **WHEN** the user taps „Einstellungen“ in the summary and taps the back chevron in the index
+- **THEN** the same summary is visible again
 
-#### Scenario: Kein „Alle Sessions“ mehr im Fuß
+#### Scenario: No „Alle Sessions“ in the footer anymore
 
-- **WHEN** die Zusammenfassung gerendert wird
-- **THEN** enthält der Fuß „Neue Session“, „CSV exportieren“ und „Einstellungen“, aber keinen „Alle Sessions“-Button
+- **WHEN** the summary is rendered
+- **THEN** the footer contains „Neue Session“, „CSV exportieren“ and „Einstellungen“, but no „Alle Sessions“ button
 
-#### Scenario: Kopf-Geometrie bei 390 px
+#### Scenario: Header geometry at 390 px
 
-- **WHEN** der Test die Zusammenfassung bei 390×844 öffnet
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Chevron 44×44 px ohne Umbruch und der Titel-Mittelpunkt innerhalb 1 px um die Viewport-Mitte
+- **WHEN** the test opens the summary at 390×844
+- **THEN** the header is 57 px (±1 px) high, the chevron 44×44 px without wrapping and the title center within 1 px around the viewport center
 
-#### Scenario: Fokus nach Navigation
+#### Scenario: Focus after navigation
 
-- **WHEN** der Nutzer aus der Sessions-Liste eine Session öffnet
-- **THEN** ist die sichtbare `h1` das fokussierte Element
+- **WHEN** the user opens a session from the sessions list
+- **THEN** the visible `h1` is the focused element
 
-### Requirement: Ehrliche Einheiten in der Zusammenfassung
+### Requirement: Honest units in the summary
 
-Die Zusammenfassung SHALL jede Distanz in der aktiven Anzeige-Einheit (`settings.unit`) anzeigen. In der Schlagliste MUST Ziel- und Ist-Distanz aus der gespeicherten Einheit des Schlags (`shot.unit`) in die Anzeige-Einheit umgerechnet werden (über `displayValue(shot.x, shot.unit, unit)`); eine gespeicherte Magnitude MUST NOT mit einer fremden Einheit beschriftet werden. Die absolute Toleranz SHALL ihren gespeicherten Wert mit höchstens einer Nachkommastelle und der gespeicherten Einheit nennen und, wenn diese von der Anzeige-Einheit abweicht, zusätzlich das umgerechnete Äquivalent: „Toleranz: ±5 m · 5,5 yd“. Stimmen gespeicherte und aktive Einheit überein, SHALL nur ein Wert erscheinen („Toleranz: ±5 yd“). Im Prozent-Modus SHALL die Zeile „Toleranz: 10 % der Ziel-Distanz“ lauten und keine Distanz-Einheit tragen. Zahlen SHALL mit deutschem Dezimalkomma und höchstens einer Nachkommastelle formatiert werden, ohne nachgestelltes „,0“. Die aktive Anzeige-Einheit SHALL genau einmal, unmittelbar unter dem Kopf, als Meta-Zeile „Entfernungen in Yards“ bzw. „Entfernungen in Metern“ genannt werden. Fehlt der Session eine gespeicherte Schwelle (Altdaten), SHALL die Toleranzzeile „Toleranz: nicht gespeichert“ lauten und keine Zahl nennen.
+The summary SHALL show every distance in the active display unit (`settings.unit`). In the shot list, target and actual distance MUST be converted from the shot's stored unit (`shot.unit`) into the display unit (via `displayValue(shot.x, shot.unit, unit)`); a stored magnitude MUST NOT be labeled with a foreign unit. The absolute tolerance SHALL name its stored value with at most one decimal place and the stored unit and, if this differs from the display unit, additionally the converted equivalent: „Toleranz: ±5 m · 5,5 yd“. If stored and active unit match, only one value SHALL appear („Toleranz: ±5 yd“). In percentage mode, the line SHALL read „Toleranz: 10 % der Ziel-Distanz“ and carry no distance unit. Numbers SHALL be formatted with the German decimal comma and at most one decimal place, without a trailing „,0“. The active display unit SHALL be named exactly once, immediately below the header, as the meta line „Entfernungen in Yards“ or „Entfernungen in Metern“. If the session lacks a stored threshold (legacy data), the tolerance line SHALL read „Toleranz: nicht gespeichert“ and name no number.
 
-#### Scenario: In Metern gespeicherte Session in Yards
+#### Scenario: Session stored in meters shown in yards
 
-- **WHEN** eine Session mit Ziel 60 m, Ist 70 m und absoluter Schwelle 5 m bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** zeigt die Zeile „66 yd“ und „77 yd“, die Toleranzzeile „Toleranz: ±5 m · 5,5 yd“ und die Meta-Zeile „Entfernungen in Yards“; die Werte „60 yd“ und „70 yd“ erscheinen nirgends
+- **WHEN** a session with target 60 m, actual 70 m and absolute threshold 5 m is opened with display unit yards
+- **THEN** the row shows „66 yd“ and „77 yd“, the tolerance line „Toleranz: ±5 m · 5,5 yd“ and the meta line „Entfernungen in Yards“; the values „60 yd“ and „70 yd“ appear nowhere
 
-#### Scenario: In Yards gespeicherte Session in Metern
+#### Scenario: Session stored in yards shown in meters
 
-- **WHEN** eine Session mit Ziel 100 yd, Ist 95 yd und absoluter Schwelle 5 yd bei Anzeige-Einheit Meter geöffnet wird
-- **THEN** zeigt die Zeile „91 m“ und „87 m“ und die Toleranzzeile „Toleranz: ±5 yd · 4,6 m“
+- **WHEN** a session with target 100 yd, actual 95 yd and absolute threshold 5 yd is opened with display unit meters
+- **THEN** the row shows „91 m“ and „87 m“ and the tolerance line „Toleranz: ±5 yd · 4,6 m“
 
-#### Scenario: Gleiche Einheit ohne Doppelung
+#### Scenario: Same unit without duplication
 
-- **WHEN** eine in Yards gespeicherte Session mit absoluter Schwelle 5 yd bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** lautet die Toleranzzeile „Toleranz: ±5 yd“ und enthält kein zweites Äquivalent
+- **WHEN** a session stored in yards with absolute threshold 5 yd is opened with display unit yards
+- **THEN** the tolerance line reads „Toleranz: ±5 yd“ and contains no second equivalent
 
-#### Scenario: Prozentuale Schwelle nennt keine Distanz
+#### Scenario: Percentage threshold names no distance
 
-- **WHEN** eine Session mit prozentualer Schwelle 10 % geöffnet wird
-- **THEN** lautet die Toleranzzeile „Toleranz: 10 % der Ziel-Distanz“
+- **WHEN** a session with percentage threshold 10 % is opened
+- **THEN** the tolerance line reads „Toleranz: 10 % der Ziel-Distanz“
 
-#### Scenario: Altdaten ohne Schwelle erfinden keine Toleranz
+#### Scenario: Legacy data without threshold invents no tolerance
 
-- **WHEN** eine Session ohne gespeicherte Schwelle geöffnet wird
-- **THEN** lautet die Toleranzzeile „Toleranz: nicht gespeichert“ und nennt keine Zahl
+- **WHEN** a session without a stored threshold is opened
+- **THEN** the tolerance line reads „Toleranz: nicht gespeichert“ and names no number
 
-#### Scenario: Einheit bleibt an der Zahl
+#### Scenario: Unit stays with the number
 
-- **WHEN** die Schlagliste bei 320 px gerendert wird
-- **THEN** enthält jede Ziel-/Ist-Zelle Zahl und Einheit in einer Zeile, ohne Umbruch zwischen Zahl und Einheit
+- **WHEN** the shot list is rendered at 320 px
+- **THEN** every target/actual cell contains number and unit in one line, without a break between number and unit
 
-### Requirement: Schlag-Verdikt pro Zeile
+### Requirement: Shot verdict per row
 
-Die Schlagliste SHALL pro Schlag ein Ergebnis anzeigen und dafür die Spalte `#` NICHT mehr rendern; die Spalten SHALL `Ziel`, `Ist`, `Ergebnis` und `Aktion` heißen. Das Ergebnis SHALL aus einer Marke (`✓` für innerhalb, `×` für außerhalb), dem Betrag der Abweichung und der Richtung („zu weit“ bei Ist > Ziel, „zu kurz“ bei Ist < Ziel) bestehen, z. B. „✓ 2 yd zu kurz“ oder „× 8 yd zu weit“; die Richtungsangabe trägt das Vorzeichen, die Zahl bleibt ohne „+“/„−“. Die Entscheidung innerhalb/außerhalb MUST exakt und ungerundet nach der session-eigenen Schwelle erfolgen (`isWithinTolerance`); die gerundete Anzeige MUST NOT über das Urteil entscheiden. Die Abweichung SHALL als ganze Zahl der Anzeige-Einheit aus der Differenz der angezeigten Ziel- und Ist-Werte gebildet werden; liegt die exakte Abweichung unter 1 Anzeige-Einheit, SHALL sie mit einer Nachkommastelle erscheinen, damit ein Fehlschlag nicht als „0“ erscheint. Bei Abweichung 0 SHALL „✓ 0 yd“ ohne Richtung erscheinen. Fehlt der Session eine gespeicherte Schwelle (Altdaten), SHALL die Ergebnis-Zelle „–“ mit dem Screenreader-Text „Keine Schwelle gespeichert“ zeigen, statt ein Urteil zu erfinden. Die Marke MUST das Urteil auch als Text tragen („Innerhalb der Schwelle“ bzw. „Außerhalb der Schwelle“ für Screenreader); Farbe MUST NOT alleiniger Träger sein: Treffer in Sight-Green-Schrift, Fehlschlag in Flag Shadow, ohne zusätzliche Fläche.
+The shot list SHALL show a result per shot and for that NOT render the column `#` anymore; the columns SHALL be named `Ziel`, `Ist`, `Ergebnis` and `Aktion`. The result SHALL consist of a mark (`✓` for within, `×` for outside), the magnitude of the deviation and the direction („zu weit“ when actual > target, „zu kurz“ when actual < target), e.g. „✓ 2 yd zu kurz“ or „× 8 yd zu weit“; the direction statement carries the sign, the number stays without „+“/„−“. The within/outside decision MUST happen exactly and unrounded according to the session's own threshold (`isWithinTolerance`); the rounded display MUST NOT decide the verdict. The deviation SHALL be formed as a whole number of the display unit from the difference of the displayed target and actual values; if the exact deviation is below 1 display unit, it SHALL appear with one decimal place so that a miss does not appear as „0“. With deviation 0, „✓ 0 yd“ SHALL appear without direction. If the session lacks a stored threshold (legacy data), the result cell SHALL show „–“ with the screen reader text „Keine Schwelle gespeichert“, instead of inventing a verdict. The mark MUST also carry the verdict as text („Innerhalb der Schwelle“ or „Außerhalb der Schwelle“ for screen readers); color MUST NOT be the sole carrier: hits in Sight-Green font, misses in Flag Shadow, without an additional surface.
 
-#### Scenario: Treffer mit Richtung
+#### Scenario: Hit with direction
 
-- **WHEN** ein Schlag Ziel 75 yd, Ist 73 yd bei absoluter Schwelle 5 yd gerendert wird
-- **THEN** zeigt die Ergebnis-Zelle „✓ 2 yd zu kurz“ in Sight-Green-Schrift und der zugängliche Text nennt „Innerhalb der Schwelle“
+- **WHEN** a shot target 75 yd, actual 73 yd is rendered with absolute threshold 5 yd
+- **THEN** the result cell shows „✓ 2 yd zu kurz“ in Sight-Green font and the accessible text names „Innerhalb der Schwelle“
 
-#### Scenario: Fehlschlag mit Richtung
+#### Scenario: Miss with direction
 
-- **WHEN** ein Schlag Ziel 75 yd, Ist 83 yd bei absoluter Schwelle 5 yd gerendert wird
-- **THEN** zeigt die Ergebnis-Zelle „× 8 yd zu weit“ in Flag-Shadow-Schrift und der zugängliche Text nennt „Außerhalb der Schwelle“
+- **WHEN** a shot target 75 yd, actual 83 yd is rendered with absolute threshold 5 yd
+- **THEN** the result cell shows „× 8 yd zu weit“ in Flag-Shadow font and the accessible text names „Außerhalb der Schwelle“
 
-#### Scenario: Urteil folgt dem exakten Wert, nicht der Rundung
+#### Scenario: Verdict follows the exact value, not the rounding
 
-- **WHEN** die absolute Schwelle 5 m beträgt (5,47 yd) und ein Schlag eine exakte Abweichung von 5,4 yd bzw. 5,6 yd hat
-- **THEN** gilt der erste Schlag als innerhalb und der zweite als außerhalb, obwohl die gerundete Schwelle „5 yd“ lautet
+- **WHEN** the absolute threshold is 5 m (5.47 yd) and a shot has an exact deviation of 5.4 yd or 5.6 yd
+- **THEN** the first shot counts as within and the second as outside, although the rounded threshold reads „5 yd“
 
-#### Scenario: Knapper Fehlschlag erscheint nicht als Null
+#### Scenario: A narrow miss does not appear as zero
 
-- **WHEN** ein Schlag bei Anzeige-Einheit Yards eine exakte Abweichung von 0,4 yd hat und außerhalb der Schwelle liegt
-- **THEN** zeigt die Ergebnis-Zelle „× 0,4 yd zu kurz“ statt „0 yd“
+- **WHEN** a shot with display unit yards has an exact deviation of 0.4 yd and lies outside the threshold
+- **THEN** the result cell shows „× 0,4 yd zu kurz“ instead of „0 yd“
 
-#### Scenario: Punktgenauer Schlag
+#### Scenario: Dead-on shot
 
-- **WHEN** Ziel- und Ist-Distanz eines Schlags identisch sind
-- **THEN** zeigt die Ergebnis-Zelle „✓ 0 yd“ ohne Richtungsangabe
+- **WHEN** target and actual distance of a shot are identical
+- **THEN** the result cell shows „✓ 0 yd“ without a direction statement
 
-#### Scenario: Altdaten ohne Schwelle tragen kein Urteil
+#### Scenario: Legacy data without threshold carries no verdict
 
-- **WHEN** eine Session ohne gespeicherte Schwelle geöffnet wird
-- **THEN** zeigt die Ergebnis-Zelle „–“ und der zugängliche Text nennt „Keine Schwelle gespeichert“
+- **WHEN** a session without a stored threshold is opened
+- **THEN** the result cell shows „–“ and the accessible text names „Keine Schwelle gespeichert“
 
-### Requirement: Schlagliste folgt dem Design-System und bleibt lesbar
+### Requirement: Shot list follows the design system and stays readable
 
-Die Schlagliste SHALL dieselbe Metrik wie die Statistik-Tabelle verwenden: 0,9375 rem Schrift, Zellenpolster 10 px × 8 px, eine Haarlinie pro Zeile, gedämpfte Kopfzeilen in 500 (Flag Shadow) und `tabular-nums` für Zahlen. Jede Aktion SHALL mindestens 44 × 44 px groß sein und mindestens 12 px Abstand zur nächsten Aktion haben. Zahl und Einheit MUST in einem nicht umbrechenden Element stehen. Bei 320 px Breite und bei 200 % Textgröße MUST die Seite ohne horizontalen Überlauf bleiben (`document.scrollWidth === document.clientWidth`) und die Tabellenschrift MUST mit der Wurzel-Schriftgröße wachsen, statt durch Browser-Zoom verkleinert zu werden. Reichen die vier Spalten nicht (320 px bei normaler Schrift oder 200 % Text bei 390 px), SHALL die Zeile zweizeilig werden: „Ziel → Ist“ in der ersten Zeile, „Ergebnis“ und „Aktion“ in der zweiten.
+The shot list SHALL use the same metric as the statistics table: 0.9375 rem font, cell padding 10 px × 8 px, one hairline per row, muted header rows in 500 (Flag Shadow) and `tabular-nums` for numbers. Every action SHALL be at least 44 × 44 px large and have at least 12 px distance to the next action. Number and unit MUST stand in a non-wrapping element. At 320 px width and at 200 % text size, the page MUST stay without horizontal overflow (`document.scrollWidth === document.clientWidth`) and the table font MUST grow with the root font size, instead of being shrunk by browser zoom. If the four columns do not fit (320 px at normal font or 200 % text at 390 px), the row SHALL become two-line: „Ziel → Ist“ in the first line, „Ergebnis“ and „Aktion“ in the second.
 
-#### Scenario: Metrik der Statistik-Tabelle
+#### Scenario: Statistics table metric
 
-- **WHEN** die Schlagliste bei 390 px gerendert wird
-- **THEN** entsprechen Schriftgröße, Zellenpolster, Zeilenlinie und Kopffarbe denen der by-Club-Tabelle
+- **WHEN** the shot list is rendered at 390 px
+- **THEN** font size, cell padding, row line and header color correspond to those of the by-club table
 
-#### Scenario: Kein Überlauf bei 320 px
+#### Scenario: No overflow at 320 px
 
-- **WHEN** die Zusammenfassung bei 320 × 568 geöffnet wird
-- **THEN** ist `document.documentElement.scrollWidth` gleich `clientWidth`, und keine Zelle bricht zwischen Zahl und Einheit um
+- **WHEN** the summary is opened at 320 × 568
+- **THEN** `document.documentElement.scrollWidth` equals `clientWidth`, and no cell breaks between number and unit
 
-#### Scenario: Kein Schrumpfen bei 200 % Text
+#### Scenario: No shrinking at 200 % text
 
-- **WHEN** die Wurzel-Schriftgröße auf 32 px gesetzt und die Zusammenfassung bei 390 px geöffnet wird
-- **THEN** ist kein horizontaler Überlauf vorhanden, und die berechnete Schriftgröße der Tabellenzellen beträgt mindestens 24 px
+- **WHEN** the root font size is set to 32 px and the summary is opened at 390 px
+- **THEN** no horizontal overflow is present, and the computed font size of the table cells is at least 24 px
 
-#### Scenario: Zweizeilige Zeile im engen Layout
+#### Scenario: Two-line row in the narrow layout
 
-- **WHEN** die Zusammenfassung bei 320 px gerendert wird
-- **THEN** stehen Ziel und Ist in der ersten Zeile sowie Ergebnis und Aktion in der zweiten Zeile jeder Schlagzeile
+- **WHEN** the summary is rendered at 320 px
+- **THEN** target and actual stand in the first line as well as result and action in the second line of every shot row
 
-### Requirement: Bearbeitungszustand mit validiertem Feld
+### Requirement: Edit state with a validated field
 
-Die Schlagliste SHALL das Bearbeiten als eigenen Zustand öffnen: eine Editor-Unterzeile unter der Datenzeile mit einem Eingabefeld im `input-field`-Token (Night-Turf-Fläche, 1 px Rahmen, 10 px Radius, 1 rem Schrift, mindestens 44 px hoch), einem sichtbaren Einheiten-Suffix der Anzeige-Einheit (`yd` bzw. `m`) und den Aktionen „Speichern“ (primär), „Abbrechen“ und „Löschen“, jede mindestens 44 px hoch und mindestens 12 px voneinander entfernt. Die Höhe der Datenzeile und der übrigen Zeilen MUST sich beim Öffnen des Editors nicht ändern. „Speichern“ SHALL einen Wert, der leer, 0, negativ oder nicht numerisch ist, NICHT schreiben: der Editor bleibt offen, zeigt „Bitte eine Distanz größer als 0 eingeben.“ als `role="alert"`, setzt `aria-invalid="true"` am Feld und behält den Fokus im Feld. Ein gültiger Wert SHALL aus der Anzeige-Einheit in die gespeicherte Einheit des Schlags umgerechnet und ungerundet gespeichert werden (z. B. 77 yd in einer in Metern gespeicherten Session → 70,41 m ± 0,05), die Kennzahlen aktualisieren und den Fokus auf die Aktion der Zeile setzen. „Abbrechen“ SHALL ohne Schreibvorgang zum Anzeigezustand zurückkehren und den Fokus auf die Zeilenaktion setzen.
+The shot list SHALL open editing as its own state: an editor sub-row below the data row with an input field in the `input-field` token (Night-Turf surface, 1 px border, 10 px radius, 1 rem font, at least 44 px high), a visible unit suffix of the display unit (`yd` or `m`) and the actions „Speichern“ (primary), „Abbrechen“ and „Löschen“, each at least 44 px high and at least 12 px apart from each other. The height of the data row and of the other rows MUST not change when the editor opens. „Speichern“ SHALL NOT write a value that is empty, 0, negative or non-numeric: the editor stays open, shows „Bitte eine Distanz größer als 0 eingeben.“ as `role="alert"`, sets `aria-invalid="true"` on the field and keeps focus in the field. A valid value SHALL be converted from the display unit into the shot's stored unit and stored unrounded (e.g. 77 yd in a session stored in meters → 70.41 m ± 0.05), update the key figures and set focus on the row's action. „Abbrechen“ SHALL return to the display state without a write and set focus on the row action.
 
-#### Scenario: Editor nutzt das Feld-Token und bleibt in der Zeile
+#### Scenario: Editor uses the field token and stays in the row
 
-- **WHEN** der Nutzer bei 390 px „Bearbeiten“ für einen Schlag antippt
-- **THEN** ist das Feld mindestens 44 px hoch, hat eine Night-Turf-Fläche (nicht Weiß), mindestens 1 rem Schrift, zeigt das Einheiten-Suffix „yd“, und die Höhe der Datenzeile sowie der Nachbarzeilen bleibt unverändert
+- **WHEN** the user taps „Bearbeiten“ for a shot at 390 px
+- **THEN** the field is at least 44 px high, has a Night-Turf surface (not white), at least 1 rem font, shows the unit suffix „yd“, and the height of the data row as well as the neighboring rows stays unchanged
 
-#### Scenario: Leerer Wert wird sichtbar abgelehnt
+#### Scenario: Empty value is visibly rejected
 
-- **WHEN** der Nutzer das Feld leert und „Speichern“ antippt
-- **THEN** erscheint „Bitte eine Distanz größer als 0 eingeben.“ als Alarm, das Feld trägt `aria-invalid="true"`, der Fokus bleibt im Feld und es wird nichts gespeichert
+- **WHEN** the user empties the field and taps „Speichern“
+- **THEN** „Bitte eine Distanz größer als 0 eingeben.“ appears as an alert, the field carries `aria-invalid="true"`, focus stays in the field and nothing is stored
 
-#### Scenario: Null wird sichtbar abgelehnt
+#### Scenario: Zero is visibly rejected
 
-- **WHEN** der Nutzer „0“ eingibt und „Speichern“ antippt
-- **THEN** bleibt der Editor offen, zeigt dieselbe Fehlermeldung und schreibt nichts
+- **WHEN** the user enters „0“ and taps „Speichern“
+- **THEN** the editor stays open, shows the same error message and writes nothing
 
-#### Scenario: Gültiger Wert wird in die gespeicherte Einheit gerechnet
+#### Scenario: Valid value is converted into the stored unit
 
-- **WHEN** eine in Metern gespeicherte Session in Yards angezeigt wird und der Nutzer im Editor 77 eingibt und speichert
-- **THEN** enthält der gespeicherte Schlag `actualDistance` ≈ 70,41 m (Toleranz ±0,05) und die Kennzahlen sind aktualisiert
+- **WHEN** a session stored in meters is shown in yards and the user enters and saves 77 in the editor
+- **THEN** the stored shot contains `actualDistance` ≈ 70.41 m (tolerance ±0.05) and the key figures are updated
 
-#### Scenario: Abbrechen schreibt nicht
+#### Scenario: Cancel writes nothing
 
-- **WHEN** der Nutzer im Editor einen anderen Wert eingibt und „Abbrechen“ antippt
-- **THEN** zeigt die Zeile wieder den gespeicherten Wert, der Datensatz ist unverändert und der Fokus liegt auf der Zeilenaktion
+- **WHEN** the user enters another value in the editor and taps „Abbrechen“
+- **THEN** the row shows the stored value again, the record is unchanged and focus lies on the row action
 
-### Requirement: Löschen nur im Bearbeitungszustand, mit Rückgängig
+### Requirement: Delete only in the edit state, with undo
 
-Die Ruhezeile eines Schlags MUST NOT eine Löschaktion enthalten und SHALL genau eine Aktion tragen: eine leise, mindestens 44 × 44 px große Aktion „Bearbeiten“ mit dem zugänglichen Namen „Schlag <n> bearbeiten“ (n = Position in der Session). Löschen SHALL ausschließlich im Bearbeitungszustand angeboten werden und ohne Modal auskommen. Nach dem Löschen SHALL die bestehende Rückgängig-Snackbar (`.undo-snackbar`, `role="status"`, `aria-live="polite"`) „„Schlag <n>“ gelöscht.“ und die mindestens 44 px hohe Aktion „Rückgängig“ für etwa 5 Sekunden zeigen. „Rückgängig“ SHALL den exakten Datensatz wiederherstellen (gleiche ID, gleiche Werte, gleicher `syncStatus`) und keine anderen Datensätze verändern; der Fokus SHALL nach dem Löschen auf „Rückgängig“ und nach dem Wiederherstellen auf der Aktion der wiederhergestellten Zeile liegen. Nach Ablauf des Fensters oder beim Verlassen der Ansicht MUST die Rückgängig-Möglichkeit verschwinden. `window.confirm` MUST NOT verwendet werden.
+The resting row of a shot MUST NOT contain a delete action and SHALL carry exactly one action: a quiet, at least 44 × 44 px large action „Bearbeiten“ with the accessible name „Schlag <n> bearbeiten“ (n = position in the session). Deleting SHALL be offered exclusively in the edit state and do without a modal. After deleting, the existing undo snackbar (`.undo-snackbar`, `role="status"`, `aria-live="polite"`) SHALL show „„Schlag <n>“ gelöscht.“ and the at least 44 px high action „Rückgängig“ for about 5 seconds. „Rückgängig“ SHALL restore the exact record (same ID, same values, same `syncStatus`) and change no other records; after deleting, focus SHALL lie on „Rückgängig“ and after restoring on the action of the restored row. After the window expires or when leaving the view, the undo option MUST disappear. `window.confirm` MUST NOT be used.
 
-#### Scenario: Ruhezeile bietet nur Bearbeiten
+#### Scenario: Resting row offers only edit
 
-- **WHEN** die Zusammenfassung mit 12 Schlägen gerendert wird
-- **THEN** enthält jede Schlagzeile genau eine Aktion („Bearbeiten“, ≥44 × 44 px) und keine sichtbare Löschaktion
+- **WHEN** the summary with 12 shots is rendered
+- **THEN** every shot row contains exactly one action („Bearbeiten“, ≥44 × 44 px) and no visible delete action
 
-#### Scenario: Löschen aus dem Editor
+#### Scenario: Delete from the editor
 
-- **WHEN** der Nutzer eine Zeile bearbeitet und im Editor „Löschen“ antippt
-- **THEN** verschwindet die Zeile, die Kennzahlen werden neu berechnet, und die Snackbar meldet „„Schlag 4“ gelöscht.“ mit „Rückgängig“, ohne Dialog
+- **WHEN** the user edits a row and taps „Löschen“ in the editor
+- **THEN** the row disappears, the key figures are recalculated, and the snackbar reports „„Schlag 4“ gelöscht.“ with „Rückgängig“, without a dialog
 
-#### Scenario: Rückgängig stellt den Datensatz exakt wieder her
+#### Scenario: Undo restores the record exactly
 
-- **WHEN** der Nutzer nach dem Löschen „Rückgängig“ antippt
-- **THEN** ist der Schlag mit derselben ID, denselben Werten und demselben `syncStatus` wieder in der Session, die Kennzahlen entsprechen dem Stand davor, und der Fokus liegt auf seiner Zeilenaktion
+- **WHEN** the user taps „Rückgängig“ after deleting
+- **THEN** the shot with the same ID, the same values and the same `syncStatus` is back in the session, the key figures correspond to the state before, and focus lies on its row action
 
-#### Scenario: Wiederherstellen erzeugt keinen zweiten Sync
+#### Scenario: Restoring creates no second sync
 
-- **WHEN** ein bereits synchronisierter Schlag gelöscht und rückgängig gemacht wird
-- **THEN** trägt der wiederhergestellte Schlag weiterhin `syncStatus: 'synced'` und wird nicht erneut als `pending` hochgeladen
+- **WHEN** an already synced shot is deleted and undone
+- **THEN** the restored shot still carries `syncStatus: 'synced'` and is not uploaded again as `pending`
 
-#### Scenario: Rückgängig-Fenster endet
+#### Scenario: Undo window ends
 
-- **WHEN** der Nutzer die Ansicht verlässt oder das Fenster von etwa 5 Sekunden verstreicht
-- **THEN** wird keine Rückgängig-Aktion mehr angeboten und der Schlag bleibt gelöscht
+- **WHEN** the user leaves the view or the window of about 5 seconds passes
+- **THEN** no undo action is offered anymore and the shot stays deleted
 
-### Requirement: Trefferquote-Karte in der Zusammenfassung
+### Requirement: Hit rate card in the summary
 
-Die zweite Kennzahl-Karte der Session-Zusammenfassung SHALL `Trefferquote` heißen und den Anteil der Schläge innerhalb der session-eigenen Schwelle als Prozentwert zeigen. Unmittelbar unter dem Wert SHALL die Karte die Schwelle in der aktiven Anzeige-Einheit nennen: im absoluten Modus `innerhalb <Wert> <Einheit>` (z. B. `innerhalb 5,5 yd`, Umrechnung über `formatDistance`, höchstens eine Nachkommastelle mit deutschem Dezimalkomma), im Prozent-Modus `innerhalb <Wert> % der Ziel-Distanz` ohne Distanz-Einheit. Stimmen gespeicherte Schwelle und Anzeige-Einheit überein, MUST kein zweiter Wert erscheinen. Fehlt der Session eine gespeicherte Schwelle (Altdaten), SHALL der Wert `–` lauten und die Zeile `ohne Schwelle`; eine 0-%-Quote MUST NOT erscheinen.
+The second key figure card of the session summary SHALL be named `Trefferquote` and show the share of shots within the session's own threshold as a percentage. Immediately below the value, the card SHALL name the threshold in the active display unit: in absolute mode `innerhalb <Wert> <Einheit>` (e.g. `innerhalb 5,5 yd`, conversion via `formatDistance`, at most one decimal place with German decimal comma), in percentage mode `innerhalb <Wert> % der Ziel-Distanz` without a distance unit. If stored threshold and display unit match, no second value MUST appear. If the session lacks a stored threshold (legacy data), the value SHALL read `–` and the line `ohne Schwelle`; a 0 % rate MUST NOT appear.
 
-Beim ersten Anzeigen der Zusammenfassung SHALL genau ein Satz die Zahl in einfacher Sprache erklären („Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.“). Nach dem ersten Anzeigen MUST der Satz visuell nicht mehr erscheinen; die Karte SHALL dann nur noch Label, Wert und Schwelle zeigen. Der Satz MUST als zugängliche Beschreibung der Karte erhalten bleiben: Die Karte trägt `role="group"`, wird über das Label benannt und über `aria-describedby` mit dem Satz verbunden, der nach dem ersten Mal in einem `sr-only`-Element steht. Ohne gespeicherte Schwelle MUST weder der Satz erscheinen noch der Merker gesetzt werden. Der Merker SHALL ausschließlich lokal (`localStorage`) liegen, MUST NOT synchronisiert werden und MUST durch das Löschen der App-Daten zurücksetzbar sein.
+On the first display of the summary, exactly one sentence SHALL explain the number in plain language („Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.“). After the first display, the sentence MUST no longer appear visually; the card SHALL then show only label, value and threshold. The sentence MUST remain as the accessible description of the card: the card carries `role="group"`, is named via the label and connected via `aria-describedby` to the sentence, which stands in an `sr-only` element after the first time. Without a stored threshold, neither the sentence MUST appear nor the marker be set. The marker SHALL lie exclusively locally (`localStorage`), MUST NOT be synced and MUST be resettable by deleting the app data.
 
-#### Scenario: Karte heißt Trefferquote und nennt die Schwelle
+#### Scenario: Card is named Trefferquote and names the threshold
 
-- **WHEN** eine Session mit absoluter Schwelle 5 m bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** heißt die zweite Karte `Trefferquote`, zeigt den Prozentwert und darunter `innerhalb 5,5 yd`
+- **WHEN** a session with absolute threshold 5 m is opened with display unit yards
+- **THEN** the second card is named `Trefferquote`, shows the percentage and below it `innerhalb 5,5 yd`
 
-#### Scenario: Gleiche Einheit ohne zweiten Wert
+#### Scenario: Same unit without a second value
 
-- **WHEN** eine Session mit absoluter Schwelle 5 yd bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** lautet die Schwellenzeile `innerhalb 5 yd` und enthält keine weitere Zahl
+- **WHEN** a session with absolute threshold 5 yd is opened with display unit yards
+- **THEN** the threshold line reads `innerhalb 5 yd` and contains no further number
 
-#### Scenario: Prozentuale Schwelle nennt keine Distanz
+#### Scenario: Percentage threshold names no distance
 
-- **WHEN** eine Session mit prozentualer Schwelle 10 % geöffnet wird
-- **THEN** lautet die Schwellenzeile `innerhalb 10 % der Ziel-Distanz` und enthält keine Distanz-Einheit
+- **WHEN** a session with percentage threshold 10 % is opened
+- **THEN** the threshold line reads `innerhalb 10 % der Ziel-Distanz` and contains no distance unit
 
-#### Scenario: Erster Besuch erklärt die Zahl
+#### Scenario: First visit explains the number
 
-- **WHEN** die Zusammenfassung zum ersten Mal geöffnet wird und der lokale Merker noch nicht gesetzt ist
-- **THEN** erscheint unter der Schwellenzeile sichtbar genau der Satz „Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.“
+- **WHEN** the summary is opened for the first time and the local marker is not yet set
+- **THEN** exactly the sentence „Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.“ appears visibly below the threshold line
 
-#### Scenario: Nach dem ersten Mal nur Label, Wert und Schwelle
+#### Scenario: After the first time only label, value and threshold
 
-- **WHEN** die Zusammenfassung nach dem ersten Anzeigen erneut geöffnet oder neu geladen wird
-- **THEN** ist der Satz visuell nicht mehr sichtbar, die Karte zeigt nur Label, Wert und Schwelle, und der Satz steht als `sr-only`-Ziel von `aria-describedby` weiterhin im DOM
+- **WHEN** the summary is opened again or reloaded after the first display
+- **THEN** the sentence is no longer visually visible, the card shows only label, value and threshold, and the sentence still stands in the DOM as the `sr-only` target of `aria-describedby`
 
-#### Scenario: Screenreader erreichen die Erklärung weiterhin
+#### Scenario: Screen readers still reach the explanation
 
-- **WHEN** ein Screenreader die Trefferquote-Karte als Gruppe ansteuert
-- **THEN** wird sie über `Trefferquote` benannt und über `aria-describedby` mit dem Erklärsatz beschrieben, auch wenn dieser visuell ausgeblendet ist
+- **WHEN** a screen reader approaches the hit rate card as a group
+- **THEN** it is named via `Trefferquote` and described via `aria-describedby` with the explanation sentence, even when this is visually hidden
 
-#### Scenario: Gelöschte App-Daten setzen den Hinweis zurück
+#### Scenario: Deleted app data resets the hint
 
-- **WHEN** der lokale Merker gelöscht wird und die Zusammenfassung erneut geöffnet wird
-- **THEN** erscheint der Erklärsatz wieder sichtbar
+- **WHEN** the local marker is deleted and the summary is opened again
+- **THEN** the explanation sentence appears visibly again
 
-#### Scenario: Altdaten ohne Schwelle erfinden keine Quote
+#### Scenario: Legacy data without threshold invents no rate
 
-- **WHEN** eine Session ohne gespeicherte Schwelle geöffnet wird
-- **THEN** zeigt die Karte `Trefferquote`, den Wert `–` und die Zeile `ohne Schwelle`, aber keinen Erklärsatz und keine 0-%-Quote
+- **WHEN** a session without a stored threshold is opened
+- **THEN** the card shows `Trefferquote`, the value `–` and the line `ohne Schwelle`, but no explanation sentence and no 0 % rate
 
-#### Scenario: Karte bleibt im schmalen Layout lesbar
+#### Scenario: Card stays readable in the narrow layout
 
-- **WHEN** die Zusammenfassung bei 320 × 568 oder bei 390 px mit 200 % Wurzel-Schrift geöffnet wird
-- **THEN** bleibt `document.documentElement.scrollWidth` gleich `clientWidth`, und Label, Wert, Schwelle und Erklärsatz brechen innerhalb der Karte um, statt die Seite zu verbreitern
+- **WHEN** the summary is opened at 320 × 568 or at 390 px with 200 % root font
+- **THEN** `document.documentElement.scrollWidth` stays equal to `clientWidth`, and label, value, threshold and explanation sentence wrap within the card instead of widening the page
 
-### Requirement: Session-Identität in der Zusammenfassung
+### Requirement: Session identity in the summary
 
-Die Session-Zusammenfassung SHALL direkt unter dem Seitentitel und über der Trefferquote eine Metazeile mit Schläger, Datum und Dauer anzeigen. Die Metazeile SHALL die Form `Schläger · Datum · Dauer` haben, z. B. `7er Eisen · Sa, 28. Nov · 12 min`. Der geteilte Kopf (`app/src/ui/viewHeader.js`) MUST dafür unverändert bleiben: Der Titel bleibt `Session-Zusammenfassung`, einzeilig und ohne zweite Zeile.
+Directly below the page title and above the hit rate, the session summary SHALL show a meta line with club, date and duration. The meta line SHALL have the form `Schläger · Datum · Dauer`, e.g. `7er Eisen · Sa, 28. Nov · 12 min`. The shared header (`app/src/ui/viewHeader.js`) MUST stay unchanged for this: the title remains `Session-Zusammenfassung`, single-line and without a second line.
 
-Der Schläger SHALL aus dem in der Session gespeicherten `clubName` stammen. Fehlt er oder ist er leer, SHALL `Unbekannter Schläger` erscheinen. Das Datum SHALL aus `startedAt` in der lokalen Zeitzone über `Intl.DateTimeFormat('de-DE')` gebildet werden, mit kurzem Wochentag, Tag und kurzem Monat ohne nachgestellte Punkte (`Sa, 28. Nov`); eine neue Laufzeit-Abhängigkeit MUST NOT eingeführt werden. Die Dauer SHALL aus `startedAt` und `endedAt` als auf ganze Minuten gerundete Differenz erscheinen (`12 min`); liegt die Differenz unter einer Minute, SHALL `unter 1 min` erscheinen. Fehlt `endedAt` oder ist es ungültig oder liegt es vor `startedAt`, MUST das Dauer-Segment vollständig entfallen und insbesondere MUST NOT `0 min` erscheinen. Ist `startedAt` fehlend oder ungültig, MUST das Datum entfallen; die Zeile zeigt dann nur die tatsächlich vorhandenen Segmente. Altdaten MUST NOT durch geschätzte Werte ergänzt werden.
+The club SHALL come from the `clubName` stored in the session. If it is missing or empty, `Unbekannter Schläger` SHALL appear. The date SHALL be formed from `startedAt` in the local time zone via `Intl.DateTimeFormat('de-DE')`, with short weekday, day and short month without trailing dots (`Sa, 28. Nov`); a new runtime dependency MUST NOT be introduced. The duration SHALL appear from `startedAt` and `endedAt` as the difference rounded to whole minutes (`12 min`); if the difference is below one minute, `unter 1 min` SHALL appear. If `endedAt` is missing or invalid or lies before `startedAt`, the duration segment MUST be fully omitted and in particular `0 min` MUST NOT appear. If `startedAt` is missing or invalid, the date MUST be omitted; the line then shows only the segments actually present. Legacy data MUST NOT be supplemented by estimated values.
 
-Die Metazeile SHALL umbrechen, statt abgeschnitten zu werden; eine Ellipse MUST NOT verwendet werden. Bei 320 px Breite und bei 200 % Textgröße MUST die Seite ohne horizontalen Überlauf bleiben (`document.scrollWidth === document.clientWidth`) und der Kopf seine bestehende einzeilige Geometrie behalten (keine zweite Zeile, unabhängig von der größeren Schrift). Die Überschrift SHALL über `aria-describedby` mit der Metazeile verbunden sein, sodass sie die Ansicht beschreibt; die Metazeile SHALL als Gruppe eine voll ausgeschriebene Beschreibung tragen (z. B. `7er Eisen, Samstag, 28. November, 12 Minuten`), ohne den sichtbaren abgekürzten Text zusätzlich anzusagen.
+The meta line SHALL wrap instead of being truncated; an ellipsis MUST NOT be used. At 320 px width and at 200 % text size, the page MUST stay without horizontal overflow (`document.scrollWidth === document.clientWidth`) and the header MUST keep its existing single-line geometry (no second line, regardless of the larger font). The heading SHALL be connected via `aria-describedby` to the meta line, so that it describes the view; the meta line SHALL carry a fully spelled-out description as a group (e.g. `7er Eisen, Samstag, 28. November, 12 Minuten`), without additionally announcing the visible abbreviated text.
 
-#### Scenario: Abgeschlossene Session nennt Schläger, Datum und Dauer
+#### Scenario: Completed session names club, date and duration
 
-- **WHEN** eine Session mit Schläger `7er Eisen`, Start am Samstag, 28. November, und einer Dauer von 12 Minuten geöffnet wird
-- **THEN** steht direkt unter dem Titel `7er Eisen · Sa, 28. Nov · 12 min`, und darunter folgen die Einheitenzeile, die Toleranzzeile und die Trefferquote
+- **WHEN** a session with club `7er Eisen`, start on Saturday, 28 November, and a duration of 12 minutes is opened
+- **THEN** directly below the title reads `7er Eisen · Sa, 28. Nov · 12 min`, and below it follow the unit line, the tolerance line and the hit rate
 
-#### Scenario: Datum folgt der lokalen Zeitzone
+#### Scenario: Date follows the local time zone
 
-- **WHEN** `startedAt` ein Zeitstempel ist, der in der lokalen Zeitzone auf Samstag, den 28. November fällt
-- **THEN** nennt die Metazeile `Sa, 28. Nov`, unabhängig von der UTC-Darstellung des gespeicherten Werts
+- **WHEN** `startedAt` is a timestamp that falls on Saturday, 28 November in the local time zone
+- **THEN** the meta line names `Sa, 28. Nov`, independent of the UTC representation of the stored value
 
-#### Scenario: Dauer wird auf Minuten gerundet
+#### Scenario: Duration is rounded to minutes
 
-- **WHEN** zwischen `startedAt` und `endedAt` 12 Minuten und 20 Sekunden liegen
-- **THEN** nennt die Metazeile `12 min`; bei 40 Sekunden nennt sie `unter 1 min`
+- **WHEN** 12 minutes and 20 seconds lie between `startedAt` and `endedAt`
+- **THEN** the meta line names `12 min`; with 40 seconds it names `unter 1 min`
 
-#### Scenario: Offene Session erfindet keine Dauer
+#### Scenario: Open session invents no duration
 
-- **WHEN** eine Session ohne `endedAt` über `#/statistik/<id>` geöffnet wird
-- **THEN** enthält die Metazeile Schläger und Datum, aber kein Dauer-Segment und nirgends `0 min`
+- **WHEN** a session without `endedAt` is opened via `#/statistik/<id>`
+- **THEN** the meta line contains club and date, but no duration segment and nowhere `0 min`
 
-#### Scenario: Ungültige Altdaten bleiben ehrlich
+#### Scenario: Invalid legacy data stays honest
 
-- **WHEN** eine Session ohne gültiges `startedAt` geöffnet wird
-- **THEN** enthält die Metazeile kein Datum und keine Dauer, sondern nur den Schläger bzw. `Unbekannter Schläger`
+- **WHEN** a session without a valid `startedAt` is opened
+- **THEN** the meta line contains no date and no duration, but only the club or `Unbekannter Schläger`
 
-#### Scenario: Fehlender Schlägername
+#### Scenario: Missing club name
 
-- **WHEN** eine Session ohne gespeicherten `clubName` geöffnet wird
-- **THEN** beginnt die Metazeile mit `Unbekannter Schläger` und enthält nicht `undefined`
+- **WHEN** a session without a stored `clubName` is opened
+- **THEN** the meta line begins with `Unbekannter Schläger` and does not contain `undefined`
 
-#### Scenario: Lange Schlägernamen brechen um
+#### Scenario: Long club names wrap
 
-- **WHEN** eine Session mit einem sehr langen Schlägernamen bei 320 px oder bei 390 px mit 200 % Wurzel-Schrift geöffnet wird
-- **THEN** bleibt `document.documentElement.scrollWidth` gleich `clientWidth`, die Metazeile bricht um, und der Kopf bleibt einzeilig ohne zweite Zeile (bei 320 px weiterhin 57 px hoch)
+- **WHEN** a session with a very long club name is opened at 320 px or at 390 px with 200 % root font
+- **THEN** `document.documentElement.scrollWidth` stays equal to `clientWidth`, the meta line wraps, and the header stays single-line without a second line (still 57 px high at 320 px)
 
-#### Scenario: Screenreader bekommen Kontext ohne Doppelung
+#### Scenario: Screen readers get context without duplication
 
-- **WHEN** ein Screenreader die Überschrift der Zusammenfassung fokussiert
-- **THEN** wird sie über `aria-describedby` mit der Metazeile beschrieben, deren Gruppe die voll ausgeschriebene Form `7er Eisen, Samstag, 28. November, 12 Minuten` trägt, und der sichtbare abgekürzte Text wird nicht zusätzlich angesagt
+- **WHEN** a screen reader focuses the heading of the summary
+- **THEN** it is described via `aria-describedby` with the meta line, whose group carries the fully spelled-out form `7er Eisen, Samstag, 28. November, 12 Minuten`, and the visible abbreviated text is not additionally announced
