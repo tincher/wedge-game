@@ -3,7 +3,7 @@ import { test, expect } from './helpers/lang.js'
 // Browser regression for the visible start (app-startup capability):
 // - the static boot shell is there before the first render,
 // - the watchdog explains a start that never happens as a full surface,
-// - a rejected initApp renders the styled error surface with a German cause,
+// - a rejected initApp renders the styled error surface with an English cause,
 // - the status line ends its preparation claim instead of repeating it,
 // - the setup with voice disabled requests neither the ASR bundle nor the model.
 //
@@ -13,7 +13,7 @@ import { test, expect } from './helpers/lang.js'
 
 const APP_ASSETS = '**/assets/*.js'
 const BOOT_TEXT = 'Wird geladen …'
-const BOOT_CAUSE = 'Die App wurde nicht rechtzeitig geladen. Prüfe deine Verbindung und lade neu.'
+const BOOT_CAUSE = 'The app did not load in time. Check your connection and reload.'
 
 test('the boot line is visible before the first render and gone afterwards', async ({ page }) => {
   // Delay the app bundle so the static shell can be observed mid-load.
@@ -48,16 +48,16 @@ test('the watchdog explains a start that never happens and offers a reload', asy
   // A full failure surface, not a single status line: heading, cause, details
   // and the action.
   await expect(page.locator('#boot')).toHaveClass(/boot-failed/)
-  await expect(page.locator('#boot-title')).toHaveText('Die App konnte nicht geladen werden.')
+  await expect(page.locator('#boot-title')).toHaveText('The app could not be loaded.')
   await expect(page.locator('#boot-text')).toHaveText(BOOT_CAUSE)
   await expect(page.locator('#boot-details summary')).toHaveText('Details')
-  await expect(page.locator('#boot-details-text')).toContainText('Verbindung: online')
+  await expect(page.locator('#boot-details-text')).toContainText('Connection: online')
   await expect(page.getByRole('button', { name: 'Erneut laden' })).toBeVisible()
 })
 
 test('a rejected initApp renders the styled start error surface', async ({ page }) => {
   // Without IndexedDB the very first data load rejects; main.js must explain
-  // it in German instead of leaving a loading line or showing raw markup.
+  // it in English (error copy) instead of leaving a loading line or raw markup.
   await page.addInitScript(() => {
     Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true })
   })
@@ -66,11 +66,11 @@ test('a rejected initApp renders the styled start error surface', async ({ page 
 
   const error = page.locator('section.boot-error')
   await expect(error).toBeVisible()
-  await expect(error.locator('h1')).toHaveText('Die App konnte nicht gestartet werden.')
+  await expect(error.locator('h1')).toHaveText('The app could not be started.')
   await expect(error.locator('.boot-error-message')).toHaveText(
-    'Der Speicher der App ist nicht verfügbar.'
+    "The app's storage is not available."
   )
-  await expect(error.locator('.boot-error-hint')).toContainText('Privatmodus')
+  await expect(error.locator('.boot-error-hint')).toContainText('private mode')
   await expect(error.getByRole('button', { name: 'Erneut laden' })).toBeVisible()
 
   // The failure stays a text node (escape-untrusted-strings), and the boot
@@ -93,7 +93,7 @@ test('the status line ends its preparation instead of claiming it forever', asyn
 
   await expect(page.locator('.status-bar')).toHaveClass(/failed/)
   await expect(page.locator('.status-bar-text')).toHaveText(
-    'Offline-Modus konnte nicht eingerichtet werden.'
+    'Offline mode could not be set up.'
   )
   await expect(page.locator('.status-bar')).not.toContainText('Wird vorbereitet')
   await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible()

@@ -113,7 +113,7 @@ test('unit and threshold autosave and report Gespeichert in a polite live region
   await expect(unitSummary).toContainText('7 m')
 })
 
-test('an invalid threshold keeps the input, shows a German error and never persists', async ({ page }) => {
+test('an invalid threshold keeps the input, shows an English error and never persists', async ({ page }) => {
   await openSettings(page)
   await openUnit(page)
   const input = page.locator('#settings-threshold')
@@ -122,7 +122,7 @@ test('an invalid threshold keeps the input, shows a German error and never persi
   // Empty value: the error appears after the debounce, the input keeps "".
   await input.fill('')
   await expect(error).toBeVisible({ timeout: 5000 })
-  await expect(error).toContainText('größer als 0')
+  await expect(error).toContainText('greater than 0')
   await expect(input).toHaveAttribute('aria-invalid', 'true')
   await expect(input).toHaveValue('')
   await expect(input).toBeFocused()

@@ -115,7 +115,7 @@ function relativeLuminance(color) {
 }
 
 test.describe('start error classes', () => {
-  test('names the storage class on German with the raw text behind the details', async ({
+  test('names the storage class with the English copy and raw text behind the details', async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -126,7 +126,7 @@ test.describe('start error classes', () => {
 
     const error = page.locator('section.boot-error')
     await expect(error).toBeVisible()
-    await expect(error.locator('h1')).toHaveText('Die App konnte nicht gestartet werden.')
+    await expect(error.locator('h1')).toHaveText('The app could not be started.')
     await expect(error.locator('.boot-error-message')).toHaveText(STORAGE_CAUSE)
     await expect(error.locator('.boot-error-hint')).toHaveText(STORAGE_HINT)
     await expect(error.getByRole('button', { name: 'Erneut laden' })).toBeVisible()
@@ -175,12 +175,12 @@ test.describe('boot watchdog surface', () => {
 
     const boot = page.locator('#boot')
     await expect(boot).toHaveClass(/boot-failed/)
-    await expect(page.locator('#boot-title')).toHaveText('Die App konnte nicht geladen werden.')
+    await expect(page.locator('#boot-title')).toHaveText('The app could not be loaded.')
     await expect(page.locator('#boot-text')).toHaveText(BOOT_CAUSE)
     await expect(page.locator('#boot-text')).not.toHaveText('Wird geladen …')
     await expect(page.locator('#boot-details summary')).toHaveText('Details')
     await expect(page.locator('#boot-details-text')).toHaveText(
-      'Verbindung: online · Versuch: 1'
+      'Connection: online · attempt: 1'
     )
     await expect(page.getByRole('button', { name: 'Erneut laden' })).toBeVisible()
   })
@@ -217,7 +217,7 @@ test.describe('boot watchdog surface', () => {
     await page.clock.fastForward(10_100)
     await expect(page.locator('#boot-text')).toHaveText(ESCALATED_CAUSE)
     await expect(page.locator('#boot-details-text')).toHaveText(
-      'Verbindung: online · Versuch: 2'
+      'Connection: online · attempt: 2'
     )
     expect(await page.evaluate(() => sessionStorage.getItem('wedge.bootReloads'))).toBe('1')
   })
@@ -273,10 +273,10 @@ test.describe('offline preparation status', () => {
     const status = page.locator('.status-bar')
     await expect(status).toHaveClass(/failed/)
     await expect(page.locator('.status-bar-text')).toHaveText(
-      'Offline-Modus konnte nicht eingerichtet werden.'
+      'Offline mode could not be set up.'
     )
     await expect(page.locator('.status-bar-hint')).toHaveText(
-      'Die App funktioniert weiter, ist aber nicht offline verfügbar.'
+      'The app keeps working, but it is not available offline.'
     )
     await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible()
     await expect(status).not.toContainText('Wird vorbereitet')
@@ -298,7 +298,7 @@ test.describe('offline preparation status', () => {
 
     await expect(page.locator('.status-bar')).toHaveClass(/failed/)
     await expect(page.locator('.status-bar-text')).toHaveText(
-      'Offline-Modus konnte nicht eingerichtet werden.'
+      'Offline mode could not be set up.'
     )
   })
 
