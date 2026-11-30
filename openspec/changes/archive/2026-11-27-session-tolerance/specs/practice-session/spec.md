@@ -2,31 +2,31 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Session-Setup
+### Requirement: Session setup
 
-Beim Öffnen der App SHALL der Nutzer einen Schläger auswählen, die Distanz-Range bestätigen oder anpassen (vorbefüllt aus der Schläger-Konfiguration), den Modus Carry oder Total wählen (Default: Carry) und die Fehlschlag-Schwelle für diese Session bestätigen oder anpassen. Die Schwelle wird aus den Einstellungen vorbefüllt (Modus und Wert); ein absoluter Wert wird in die Einheit der Session umgerechnet. Danach beginnt die Session. Die Session SHALL Schwellen-Modus, -Wert und -Einheit dauerhaft bei sich speichern; nach dem Start sind sie unveränderlich. Eine nachträgliche Anpassung der Schwelle in der Session-Zusammenfassung ist nicht vorgesehen.
+When opening the app, the user SHALL select a club, confirm or adjust the distance range (pre-filled from the club configuration), choose the mode Carry or Total (default: Carry) and confirm or adjust the miss threshold for this session. The threshold is pre-filled from the settings (mode and value); an absolute value is converted into the unit of the session. After that the session begins. The session SHALL store threshold mode, value and unit permanently with itself; after the start they are unchangeable. A subsequent adjustment of the threshold in the session summary is not provided.
 
-#### Scenario: Session mit Standardwerten starten
+#### Scenario: Start session with defaults
 
-- **WHEN** der Nutzer einen Schläger auswählt und ohne Änderungen bestätigt
-- **THEN** startet die Session mit der konfigurierten Range des Schlägers, dem Modus Carry und der in den Einstellungen konfigurierten Fehlschlag-Schwelle
+- **WHEN** the user selects a club and confirms without changes
+- **THEN** the session starts with the configured range of the club, the mode Carry and the miss threshold configured in the settings
 
-#### Scenario: Range nur für diese Session anpassen
+#### Scenario: Adjust range only for this session
 
-- **WHEN** der Nutzer im Setup die Range-Werte ändert, bevor er die Session startet
-- **THEN** verwendet die Session die angepasste Range, ohne die gespeicherte Schläger-Konfiguration zu verändern
+- **WHEN** the user changes the range values in the setup before starting the session
+- **THEN** the session uses the adjusted range without changing the stored club configuration
 
-#### Scenario: Schwelle nur für diese Session anpassen
+#### Scenario: Adjust threshold only for this session
 
-- **WHEN** der Nutzer im Setup den Schwellen-Modus oder -Wert ändert, bevor er die Session startet
-- **THEN** verwendet die Session die angepasste Schwelle, ohne die gespeicherten Einstellungen zu verändern
+- **WHEN** the user changes the threshold mode or value in the setup before starting the session
+- **THEN** the session uses the adjusted threshold without changing the stored settings
 
-#### Scenario: Schwelle wird Teil der Session
+#### Scenario: Threshold becomes part of the session
 
-- **WHEN** eine Session mit angepasster Schwelle gestartet und später erneut geöffnet wird
-- **THEN** ist die beim Start gewählte Schwelle (Modus, Wert, Einheit) unverändert mit der Session gespeichert
+- **WHEN** a session is started with an adjusted threshold and opened again later
+- **THEN** the threshold chosen at start (mode, value, unit) is stored unchanged with the session
 
-#### Scenario: Absolute Schwelle folgt der Session-Einheit
+#### Scenario: Absolute threshold follows the session unit
 
-- **WHEN** der Default 5 m beträgt und eine Session in der Einheit Yards gestartet wird
-- **THEN** wird der absolute Schwellenwert für diese Session in Yards gespeichert (exakte Umrechnung, keine Rundung des gespeicherten Werts)
+- **WHEN** the default is 5 m and a session is started in the unit yards
+- **THEN** the absolute threshold value is stored in yards for this session (exact conversion, no rounding of the stored value)

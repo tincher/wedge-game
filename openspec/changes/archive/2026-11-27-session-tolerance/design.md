@@ -2,46 +2,46 @@
 
 ## Context
 
-Heute: `settings.threshold` (Default 5) + `thresholdUnit` (Default 'm'), global konfigurierbar in `configView`; `computeStats` vergleicht gerundete Abweichungen mit gerundet umgerechneter Schwelle. Sessions speichern Range/Modus/Einheit, aber keine Schwelle. Siehe proposal.md – Why.
+Today: `settings.threshold` (default 5) + `thresholdUnit` (default 'm'), globally configurable in `configView`; `computeStats` compares rounded deviations with a rounded converted threshold. Sessions store range/mode/unit, but no threshold. See proposal.md – Why.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Toleranz pro Session: absolut oder prozentual, einmalig im Setup wählbar
-- Exakter, reproduzierbarer Innerhalb-Check (Basis für Statistik und Exporte)
-- Einstellungen bleiben der Default für neue Sessions
+- Tolerance per session: absolute or percentage, selectable once in the setup
+- Exact, reproducible within check (basis for statistics and exports)
+- Settings remain the default for new sessions
 
 **Non-Goals:**
-- Live-Anpassung der Schwelle in der Session-Zusammenfassung (bewusst verworfen)
-- Änderung der Statistik-Anzeige (Treffer-%, Ø-Abweichung bleiben)
-- Fallback für Alt-Sessions (Annahme: keine vorhanden)
-- Sync/Export selbst (Folge-Changes `server-sync`, `app-csv-export`, `server-csv-export`)
+- Live adjustment of the threshold in the session summary (deliberately rejected)
+- Change of the statistics display (hit %, Ø deviation remain)
+- Fallback for old sessions (assumption: none exist)
+- Sync/export itself (follow-up changes `server-sync`, `app-csv-export`, `server-csv-export`)
 
 ## Decisions
 
-1. **Zwei Modi mit exakter Definition.** `absolut`: |Ist − Ziel| ≤ Schwellenwert (Distanz in Session-Einheit). `prozentual`: |Ist − Ziel| ≤ Ziel × Wert / 100. Prozentual ist einheitenunabhängig (relativ zum Ziel). *Alternative:* asymmetrische Bänder (−x/+y) – nicht gewünscht; die Toleranz bleibt symmetrisch um das Ziel.
+1. **Two modes with an exact definition.** `absolut`: |actual − target| ≤ threshold value (distance in the session unit). `prozentual`: |actual − target| ≤ target × value / 100. Percentage is unit-independent (relative to the target). *Alternative:* asymmetric bands (−x/+y) – not wanted; the tolerance remains symmetric around the target.
 
-2. **Prozentual Dezimalwerte, absolut ganzzahlig.** Eingaben sind Distanzen (ganze Zahlen); Prozentwerte dürfen dezimal sein (z. B. 7.5 %). Nicht-ganzzahlige absolute Werte werden mit Fehlermeldung abgelehnt (konsistent mit der Range-Validierung).
+2. **Percentage with decimal values, absolute as integers.** Inputs are distances (whole numbers); percentage values may be decimal (e.g. 7.5 %). Non-integer absolute values are rejected with an error message (consistent with the range validation).
 
-3. **Absolute Toleranz in Session-Einheit.** Der Settings-Default (Wert + Einheit) wird beim Setup exakt in die Session-Einheit umgerechnet und gespeichert (1 yd = 0.9144 m). *Alternative:* separate Einheitenwahl pro Session – verworfen (unnötige Komplexität; die Session hat bereits eine Einheit).
+3. **Absolute tolerance in the session unit.** The settings default (value + unit) is converted exactly into the session unit at setup and stored (1 yd = 0.9144 m). *Alternative:* separate unit choice per session – rejected (unnecessary complexity; the session already has a unit).
 
-4. **Override nur im Setup.** Die Schwelle wird beim Start vorbefüllt und kann dort geändert werden; danach ist sie unveränderlich und Teil der Session. *Alternativen:* Anpassung in der Zusammenfassung mit Live-Neuberechnung – verworfen (Nutzerentscheidung: nur Override beim Start); beides – ebenfalls verworfen.
+4. **Override only in the setup.** The threshold is pre-filled at start and can be changed there; afterwards it is unchangeable and part of the session. *Alternatives:* adjustment in the summary with live recalculation – rejected (user decision: override only at start); both – also rejected.
 
-5. **Session-Felder:** `toleranceMode` ('absolute' | 'percent'), `tolerance` (Zahl), `toleranceUnit` (bei absolut die Session-Einheit; bei prozentual wird die Session-Einheit ebenfalls gespeichert, damit Exporte die Spalte immer füllen können). Settings-Felder: `thresholdMode`, `threshold` (bestehend), `thresholdUnit` (bestehend).
+5. **Session fields:** `toleranceMode` ('absolute' | 'percent'), `tolerance` (number), `toleranceUnit` (for absolute the session unit; for percentage the session unit is also stored so that exports can always fill the column). Settings fields: `thresholdMode`, `threshold` (existing), `thresholdUnit` (existing).
 
-6. **Exakter Check, gerundete Anzeige.** Der Innerhalb-Check rechnet ohne Rundung (auch die Einheitenumrechnung der Schwelle); die angezeigte Ø-Abweichung bleibt gerundet wie bisher. *Grund:* Statistik und CSV-Exporte müssen dieselben Treffer entscheiden; der Export ist rohwertgenau. Die heutige Rundung im Check (`Math.round` in `computeStats`) entfällt für den Vergleich.
+6. **Exact check, rounded display.** The within check calculates without rounding (including the unit conversion of the threshold); the displayed Ø deviation remains rounded as before. *Reason:* statistics and CSV exports must decide the same hits; the export is true to the raw value. Today's rounding in the check (`Math.round` in `computeStats`) is dropped for the comparison.
 
-7. **Keine Alt-Sessions.** Es existieren keine Sessions ohne Toleranz-Felder; kein Fallback wird implementiert (Nutzerentscheidung).
+7. **No old sessions.** There are no sessions without tolerance fields; no fallback is implemented (user decision).
 
 ## Risks / Trade-offs
 
-- [Exakter Check ändert Trefferergebnisse gegenüber heute] → bewusst: Rundungsartefakte (z. B. 5 m → 5.47 yd → gerundet 5) entfallen; Tests decken die Grenzfälle ab
-- [Prozentuale Toleranz bei kleiner Ziel-Distanz sehr eng] → akzeptiert; der Nutzer wählt Modus und Wert pro Session
-- [Folge-Changes müssen die Felder übernehmen] → Abhängigkeiten im Proposal benannt; Sync-Payload und Export-Schema werden dort definiert
+- [Exact check changes hit results compared to today] → deliberate: rounding artifacts (e.g. 5 m → 5.47 yd → rounded 5) disappear; tests cover the edge cases
+- [Percentage tolerance very tight with a small target distance] → accepted; the user chooses mode and value per session
+- [Follow-up changes must take over the fields] → dependencies named in the proposal; sync payload and export schema are defined there
 
 ## Migration Plan
 
-1. Settings-Felder + UI (Modus/Wert), Defaults kompatibel (absolut, 5 m)
-2. Session-Felder + Setup-Override; neue Sessions speichern die Schwelle
-3. `computeStats` modusabhängig + exakt; Tests grün
-4. Rollback: Felder bleiben abwärtskompatibel lesbar; alte Statistik-Logik wiederherstellbar
+1. Settings fields + UI (mode/value), defaults compatible (absolute, 5 m)
+2. Session fields + setup override; new sessions store the threshold
+3. `computeStats` mode-dependent + exact; tests green
+4. Rollback: fields remain readable in a backward-compatible way; old statistics logic restorable
