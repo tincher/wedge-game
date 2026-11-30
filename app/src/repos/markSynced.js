@@ -5,6 +5,12 @@
 
 import { getDB } from '../db/database.js'
 
+/**
+ * Marks the records with those `ids` as synced inside one transaction.
+ *
+ * @param {string} storeName - Object store of the records.
+ * @param {Array<string>} ids - Acknowledged record ids.
+ */
 export async function markRecordsSynced(storeName, ids) {
   if (!ids?.length) return
   const db = await getDB()

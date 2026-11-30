@@ -159,6 +159,7 @@ async function runSync() {
   return finishSync(settings, batch, upload.ack)
 }
 
+/** Whether a sync run is currently in flight. */
 export function isSyncInflight() {
   return inflight !== null
 }

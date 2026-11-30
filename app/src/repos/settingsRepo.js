@@ -19,6 +19,7 @@ function alignThresholdUnit(settings) {
   return { ...settings, thresholdUnit: unit }
 }
 
+/** A complete settings record with the app defaults. */
 export function defaultSettings() {
   return {
     id: SETTINGS_ID,

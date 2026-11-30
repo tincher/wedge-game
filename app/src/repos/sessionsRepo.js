@@ -95,6 +95,7 @@ export async function closeStaleSessions({
   return stale.length
 }
 
+/** Deletes the session with `id`; its shots are left in place. */
 export async function deleteSession(id) {
   const db = await getDB()
   await db.delete('sessions', id)

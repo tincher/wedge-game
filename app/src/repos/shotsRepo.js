@@ -63,6 +63,7 @@ export async function updateShot(id, updates) {
   return shot
 }
 
+/** Deletes the shot with `id`. */
 export async function deleteShot(id) {
   const db = await getDB()
   await db.delete('shots', id)

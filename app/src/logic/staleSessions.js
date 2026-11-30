@@ -3,6 +3,7 @@
  * than a maximum age, so the app can close them on start.
  */
 
+/** Default inactivity limit after which an open session counts as stale. */
 export const STALE_SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
 /** Milliseconds of a usable timestamp, or `null` for anything unparseable. */

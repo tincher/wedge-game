@@ -7,6 +7,7 @@
  * input).
  */
 
+/** All states of the session flow. */
 export const states = {
   SETUP: 'setup',
   ANNOUNCING: 'announcing',

@@ -46,6 +46,7 @@ export async function updateClub(id, updates) {
   return club
 }
 
+/** Deletes the club with `id`; sessions and shots keep their stored club data. */
 export async function deleteClub(id) {
   const db = await getDB()
   await db.delete('clubs', id)
