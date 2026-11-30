@@ -2,84 +2,84 @@
 
 ## Purpose
 
-Exportiert Übungsdaten als CSV-Dateien – eine einzelne Session oder alle lokal gespeicherten Sessions – rohwerttreu, self-describing und vollständig offline, damit sie extern ausgewertet oder gesichert werden können.
+Exports practice data as CSV files – a single session or all locally stored sessions – raw-value faithful, self-describing and fully offline, so that it can be analysed externally or backed up.
 
 ## ADDED Requirements
 
-### Requirement: Einzel-Export aus der Session-Zusammenfassung
+### Requirement: Single export from the session summary
 
-Die Session-Zusammenfassung SHALL einen Button "CSV exportieren" anbieten, der genau die Schläge dieser Session als CSV-Datei herunterlädt.
+The session summary SHALL offer a button "CSV exportieren" that downloads exactly the shots of this session as a CSV file.
 
-#### Scenario: Eine Session exportieren
+#### Scenario: Export one session
 
-- **WHEN** der Nutzer in der Zusammenfassung einer Session mit 10 Schlägen "CSV exportieren" tippt
-- **THEN** wird eine CSV-Datei mit genau diesen 10 Schlägen (plus Header) heruntergeladen
+- **WHEN** the user taps "CSV exportieren" in the summary of a session with 10 shots
+- **THEN** a CSV file with exactly these 10 shots (plus header) is downloaded
 
-### Requirement: Alle-Export aus den Einstellungen
+### Requirement: All-sessions export from the settings
 
-Die Einstellungen SHALL einen Button "Alle exportieren" anbieten, der alle lokal gespeicherten Sessions (unsynced und synced) als eine kombinierte CSV-Datei herunterlädt.
+The settings SHALL offer a button "Alle exportieren" that downloads all locally stored sessions (unsynced and synced) as one combined CSV file.
 
-#### Scenario: Alle Sessions exportieren
+#### Scenario: Export all sessions
 
-- **WHEN** der Nutzer in den Einstellungen "Alle exportieren" tippt und 3 Sessions mit insgesamt 25 Schlägen lokal gespeichert sind
-- **THEN** wird eine CSV-Datei mit 25 Schlagzeilen (plus Header) heruntergeladen, neueste Session zuerst
+- **WHEN** the user taps "Alle exportieren" in the settings and 3 sessions with a total of 25 shots are stored locally
+- **THEN** a CSV file with 25 shot rows (plus header) is downloaded, newest session first
 
-#### Scenario: Keine Sessions vorhanden
+#### Scenario: No sessions present
 
-- **WHEN** der Nutzer "Alle exportieren" tippt und keine Session lokal gespeichert ist
-- **THEN** zeigt die App einen verständlichen Hinweis und erzeugt keine Datei
+- **WHEN** the user taps "Alle exportieren" and no session is stored locally
+- **THEN** the app shows an understandable notice and creates no file
 
-### Requirement: Eine Zeile pro Schlag mit Session-Kontext
+### Requirement: One row per shot with session context
 
-Der Export SHALL eine Zeile pro Schlag enthalten, mit wiederholten Session-Metadaten. Spalten: `session_started`, `session_ended`, `club`, `mode`, `range_min`, `range_max`, `tolerance_mode`, `session_tolerance`, `tolerance_unit`, `shot_nr`, `target`, `actual`, `deviation`, `unit`, `within_threshold`, `synced`. Einzel- und Alle-Export verwenden dasselbe Schema.
+The export SHALL contain one row per shot, with repeated session metadata. Columns: `session_started`, `session_ended`, `club`, `mode`, `range_min`, `range_max`, `tolerance_mode`, `session_tolerance`, `tolerance_unit`, `shot_nr`, `target`, `actual`, `deviation`, `unit`, `within_threshold`, `synced`. Single and all-sessions export use the same schema.
 
-#### Scenario: Schema ist identisch
+#### Scenario: Schema is identical
 
-- **WHEN** eine einzelne Session und alle Sessions exportiert werden
-- **THEN** haben beide Dateien dieselben Spalten in derselben Reihenfolge
+- **WHEN** a single session and all sessions are exported
+- **THEN** both files have the same columns in the same order
 
-#### Scenario: Session ohne Schläge
+#### Scenario: Session without shots
 
-- **WHEN** eine Session ohne Schläge einzeln exportiert wird
-- **THEN** enthält die Datei nur den Header (keine Datenzeilen)
+- **WHEN** a session without shots is exported individually
+- **THEN** the file contains only the header (no data rows)
 
-### Requirement: Rohwerttreue ohne Rundung
+### Requirement: Raw-value fidelity without rounding
 
-Der Export SHALL Ziel- und Ist-Distanz exakt so ausgeben, wie sie gespeichert sind, in der Einheit des Schlags (`unit`-Spalte); Zeilen dürfen verschiedene Einheiten enthalten. `deviation` SHALL die exakte ganzzahlige Differenz |Ist − Ziel| in der Einheit des Schlags sein. Es findet keine Umrechnung in die Anzeige-Einheit und keine Rundung statt.
+The export SHALL output target and actual distance exactly as stored, in the shot's unit (`unit` column); rows may contain different units. `deviation` SHALL be the exact integer difference |actual − target| in the shot's unit. There is no conversion to the display unit and no rounding.
 
-#### Scenario: Gespeicherte Yards bleiben Yards
+#### Scenario: Stored yards stay yards
 
-- **WHEN** ein Schlag mit Ziel 80 und Ist 74 in Yards gespeichert ist und die Anzeige-Einheit Meter ist
-- **THEN** enthält die Zeile target=80, actual=74, deviation=6, unit=yd
+- **WHEN** a shot with target 80 and actual 74 is stored in yards and the display unit is metres
+- **THEN** the row contains target=80, actual=74, deviation=6, unit=yd
 
-### Requirement: Self-describing Toleranz und Treffer-Entscheidung
+### Requirement: Self-describing tolerance and hit decision
 
-Jede Zeile SHALL die Toleranz der zugehörigen Session enthalten: `tolerance_mode` (`absolute`/`percent`), `session_tolerance` (Wert) und `tolerance_unit` (Einheit, in beiden Modi gefüllt). `within_threshold` SHALL aus der session-eigenen Schwelle mit exaktem, ungerundetem Check berechnet werden (absolut: Abweichung ≤ Schwelle; prozentual: Abweichung ≤ Ziel × Wert / 100), unabhängig von den aktuellen Einstellungen.
+Every row SHALL contain the tolerance of the associated session: `tolerance_mode` (`absolute`/`percent`), `session_tolerance` (value) and `tolerance_unit` (unit, filled in both modes). `within_threshold` SHALL be computed from the session's own threshold with an exact, unrounded check (absolute: deviation ≤ threshold; percentage: deviation ≤ target × value / 100), independent of the current settings.
 
-#### Scenario: Treffer aus Session-Schwelle
+#### Scenario: Hit from the session threshold
 
-- **WHEN** eine Session mit 10 % Toleranz einen Schlag Ziel 80/Ist 74 enthält und exportiert wird
-- **THEN** enthält die Zeile tolerance_mode=percent, session_tolerance=10, within_threshold=yes
+- **WHEN** a session with 10 % tolerance contains a shot with target 80/actual 74 and is exported
+- **THEN** the row contains tolerance_mode=percent, session_tolerance=10, within_threshold=yes
 
-#### Scenario: Einstellungen ändern den Export nicht
+#### Scenario: Settings do not change the export
 
-- **WHEN** der Nutzer die globale Schwelle nach dem Session-Ende ändert und die Session danach exportiert
-- **THEN** bleibt within_threshold durch die beim Start gespeicherte Session-Schwelle bestimmt
+- **WHEN** the user changes the global threshold after the session has ended and exports the session afterwards
+- **THEN** within_threshold remains determined by the session threshold stored at start
 
-### Requirement: CSV-Format und Dateinamen
+### Requirement: CSV format and file names
 
-Die Datei SHALL UTF-8-kodiert sein, Komma als Trennzeichen und Punkt als Dezimalzeichen verwenden, Zeitstempel im ISO-8601-Format ausgeben und eine Header-Zeile enthalten. Felder mit Trennzeichen/Anführungszeichen SHALL korrekt gequotet werden. Dateinamen SHALL `wedge-session-<datum>.csv` (Einzel-Export) bzw. `wedge-all-sessions-<datum>.csv` (Alle-Export) sein.
+The file SHALL be UTF-8 encoded, use comma as separator and dot as decimal mark, output timestamps in ISO 8601 format and contain a header row. Fields containing separators/quotation marks SHALL be quoted correctly. File names SHALL be `wedge-session-<datum>.csv` (single export) and `wedge-all-sessions-<datum>.csv` (all-sessions export).
 
-#### Scenario: Datei ist valide CSV
+#### Scenario: File is valid CSV
 
-- **WHEN** eine Export-Datei in einer Tabellenkalkulation geöffnet wird
-- **THEN** erscheinen alle Spalten korrekt getrennt mit Header, ohne Zeichensatz-Probleme
+- **WHEN** an export file is opened in a spreadsheet
+- **THEN** all columns appear correctly separated with header, without character-set problems
 
-### Requirement: Offline-Verfügbarkeit
+### Requirement: Offline availability
 
-Der Export MUST vollständig lokal aus den gespeicherten Daten funktionieren, ohne Netzwerkzugriff.
+The export MUST work fully locally from the stored data, without network access.
 
-#### Scenario: Export im Flugmodus
+#### Scenario: Export in airplane mode
 
-- **WHEN** das Gerät im Flugmodus ist und der Nutzer eine Session exportiert
-- **THEN** wird die vollständige CSV-Datei korrekt erzeugt und heruntergeladen
+- **WHEN** the device is in airplane mode and the user exports a session
+- **THEN** the complete CSV file is generated correctly and downloaded
