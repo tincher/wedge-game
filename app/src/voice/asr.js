@@ -224,18 +224,34 @@ export async function deleteVoiceModel(modelKey) {
  * @param {{ url: string }} entry registry entry
  * @param {(progress: number) => void} [onProgress]
  */
-async function preloadModelArchive(entry, onProgress) {
+async function preloadModelArchive(entry, onProgress, { offlineOnly = false } = {}) {
   let response
-  try {
-    response = await fetch(entry.url)
-  } catch {
-    // Network error (server unreachable) AND no cached copy – without a
-    // cached archive there is no offline fallback. Explain the way out
-    // instead of leaking the raw Workbox "no-response" error.
-    throw new Error(
-      'Speech model is not available offline and the server is unreachable. ' +
-      'Download the model in the voice settings while the app is online.'
-    )
+  if (offlineOnly) {
+    // Recognition must never download a model implicitly: it only reads the
+    // archive the user downloaded explicitly.
+    const cache = await modelCache()
+    response = cache ? await cache.match(entry.url) : null
+    if (!response || !response.ok) {
+      const error = new Error(
+        'Speech model is not available offline. Download it in the voice settings first.'
+      )
+      error.code = 'model-missing'
+      throw error
+    }
+  } else {
+    try {
+      response = await fetch(entry.url)
+    } catch {
+      // Network error (server unreachable) AND no cached copy – without a
+      // cached archive there is no offline fallback. Explain the way out
+      // instead of leaking the raw Workbox "no-response" error.
+      const error = new Error(
+        'Speech model is not available offline and the server is unreachable. ' +
+        'Download the model in the voice settings while the app is online.'
+      )
+      error.code = 'model-missing'
+      throw error
+    }
   }
   if (!response.ok) {
     throw new Error(`Model download failed (HTTP ${response.status})`)
@@ -266,9 +282,11 @@ async function preloadModelArchive(entry, onProgress) {
  * Loads the Vosk model and creates a reusable grammar-restricted recognizer.
  * @param {string} modelKey - registry key (see voiceStates.VOICE_MODELS)
  * @param {(progress: number) => void} [onProgress]
- * @returns {Promise<{ success: boolean, model?: string, error?: string }>}
+ * @param {{ offlineOnly?: boolean }} [options] offlineOnly never fetches the
+ *   archive from the network (recognition path); it reads the cache only.
+ * @returns {Promise<{ success: boolean, model?: string, error?: string, code?: string }>}
  */
-export async function loadAsrModel(modelKey, onProgress) {
+export async function loadAsrModel(modelKey, onProgress, { offlineOnly = false } = {}) {
   const entry = getVoiceModel(modelKey)
   if (!entry) {
     const message = 'Unknown speech model.'
@@ -285,7 +303,7 @@ export async function loadAsrModel(modelKey, onProgress) {
   try {
     // Preload the archive through fetch (byte-level progress + runtime cache),
     // then hand the archive URL to the Vosk worker, which extracts it.
-    await preloadModelArchive(entry, onProgress)
+    await preloadModelArchive(entry, onProgress, { offlineOnly })
 
     const vosk = await loadVosk()
     model = await vosk.createModel(entry.url)
@@ -301,7 +319,7 @@ export async function loadAsrModel(modelKey, onProgress) {
     model = null
     recognizer = null
     currentModel = null
-    return { success: false, error: message }
+    return { success: false, error: message, code: error?.code }
   }
 }
 

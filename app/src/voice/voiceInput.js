@@ -57,9 +57,11 @@ export async function prepareVoiceModel(modelKey, onProgress) {
   }
   const status = getAsrStatus()
   if (status.state === 'ready' && status.model === modelKey) return
-  const result = await loadAsrModel(modelKey, onProgress)
+  const result = await loadAsrModel(modelKey, onProgress, { offlineOnly: true })
   if (!result.success) {
-    throw new Error(result.error || 'Speech model could not be loaded')
+    const error = new Error(result.error || 'Speech model could not be loaded')
+    if (result.code) error.code = result.code
+    throw error
   }
 }
 
@@ -261,9 +263,11 @@ export function startContinuousVoiceCapture({ rangeMin, rangeMax, modelKey, lang
       const asrStatus = getAsrStatus()
       if (asrStatus.state !== 'ready' || asrStatus.model !== modelKey) {
         if (!modelKey) throw new Error('No speech model is loaded.')
-        const result = await loadAsrModel(modelKey)
+        const result = await loadAsrModel(modelKey, undefined, { offlineOnly: true })
         if (!result.success) {
-          throw new Error(result.error || 'Speech model could not be loaded')
+          const error = new Error(result.error || 'Speech model could not be loaded')
+          if (result.code) error.code = result.code
+          throw error
         }
       }
     }

@@ -446,4 +446,30 @@ describe('model download and cache', () => {
     expect(await isVoiceModelCached(DE_KEY)).toBe(false)
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('never downloads implicitly when loading offline-only', async () => {
+    installCache()
+    fetchMock.mockRejectedValue(new Error('must not fetch'))
+
+    const result = await loadAsrModel(DE_KEY, undefined, { offlineOnly: true })
+
+    expect(result.success).toBe(false)
+    expect(result.code).toBe('model-missing')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('loads an offline-only model from the cache without a network fetch', async () => {
+    const cache = installCache()
+    mockModelArchiveFetch()
+    await downloadVoiceModel(DE_KEY)
+    fetchMock.mockClear()
+    createModelMock.mockResolvedValue({ KaldiRecognizer: vi.fn(() => makeFakeRecognizer()) })
+
+    const result = await loadAsrModel(DE_KEY, undefined, { offlineOnly: true })
+
+    expect(result.success).toBe(true)
+    // The cached archive was used; no further network request happened.
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(await cache.match(DE_URL)).toBeTruthy()
+  })
 })

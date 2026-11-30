@@ -1605,8 +1605,12 @@ export async function initApp(container) {
       .catch((error) => {
         state.voiceStarting = false
         state.voiceState = VOICE_STATES.ERROR
-        setError(error instanceof Error ? error.message : String(error))
-        render()
+        if (error?.code === 'model-missing') {
+          showMissingVoiceModelError()
+        } else {
+          setError(error instanceof Error ? error.message : String(error))
+          render()
+        }
       })
   }
 
