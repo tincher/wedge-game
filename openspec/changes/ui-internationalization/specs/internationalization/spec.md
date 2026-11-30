@@ -1,22 +1,22 @@
 ## Purpose
 
-Die Fähigkeit „Internationalization" definiert, wie die App ihre Anzeigesprache bestimmt, übersetzte Texte bereitstellt und Formate an die aktive Sprache bindet. Ziel ist, dass ein Nutzer die App vollständig in Deutsch oder Englisch bedienen kann – offline, ohne Neuladen und ohne dass Nutzerdaten übersetzt werden.
+Die Fähigkeit „Internationalization" definiert, wie die App ihre Anzeigesprache bestimmt, übersetzte Texte bereitstellt und Formate an die aktive Sprache bindet. Ziel ist, dass ein Nutzer die App vollständig in Deutsch oder Englisch bedienen kann – offline, ohne Neuladen und ohne dass Nutzerdaten übersetzt werden. Fehler- und Diagnosemeldungen sind davon ausgenommen: Sie erscheinen in jeder Oberflächensprache ausschließlich auf Englisch.
 
 ## ADDED Requirements
 
 ### Requirement: Alle sichtbaren UI-Texte stammen aus Sprachkatalogen
 
-Alle von der App angezeigten Texte – Screen-Beschriftungen, Buttons, Hinweise, Status- und Fehlermeldungen, Dialoge, Aria-Labels und der `noscript`-Hinweis – SHALL aus sprachabhängigen Katalogen stammen, die in Deutsch und Englisch vollständig vorliegen. Die Kataloge aller Sprachen SHALL mit dem App-Bundle ausgeliefert werden; für die Textausgabe MUST kein Netzwerkzugriff erfolgen. Fehlt ein Schlüssel in der aktiven Sprache, SHALL die App den englischen Text anzeigen, niemals aber einen Schlüsselnamen oder eine leere Fläche.
+Alle von der App angezeigten Texte – Screen-Beschriftungen, Buttons, Hinweise, Statusmeldungen, Dialoge, Aria-Labels und der `noscript`-Hinweis – SHALL aus sprachabhängigen Katalogen stammen, die in Deutsch und Englisch vollständig vorliegen. Fehler- und Diagnosemeldungen stammen aus einer eigenen, nur englischen Quelle, die in beide Sprachkataloge eingebunden wird (siehe „Fehler- und Diagnosemeldungen sind immer englisch"). Die Kataloge aller Sprachen SHALL mit dem App-Bundle ausgeliefert werden; für die Textausgabe MUST kein Netzwerkzugriff erfolgen. Fehlt ein Schlüssel in der aktiven Sprache, SHALL die App den englischen Text anzeigen, niemals aber einen Schlüsselnamen oder eine leere Fläche.
 
 #### Scenario: Vollständig deutsches Interface
 
 - **WHEN** die App mit aktiver Sprache Deutsch einen beliebigen Screen anzeigt
-- **THEN** sind alle Beschriftungen, Hinweise und Fehlermeldungen deutsch
+- **THEN** sind alle Beschriftungen, Hinweise und Statusmeldungen deutsch, während Fehler- und Diagnosemeldungen englisch sind
 
 #### Scenario: Vollständig englisches Interface
 
 - **WHEN** die App mit aktiver Sprache Englisch einen beliebigen Screen anzeigt
-- **THEN** sind alle Beschriftungen, Hinweise und Fehlermeldungen englisch, und es erscheint kein deutscher String
+- **THEN** sind alle Beschriftungen, Hinweise, Status- und Fehlermeldungen englisch, und es erscheint kein deutscher String
 
 #### Scenario: Fehlender Schlüssel fällt auf Englisch zurück
 
@@ -27,6 +27,40 @@ Alle von der App angezeigten Texte – Screen-Beschriftungen, Buttons, Hinweise,
 
 - **WHEN** die App im Flugmodus gestartet und bedient wird
 - **THEN** werden alle Texte aus dem mitgelieferten Katalog gerendert, ohne jeden Netzwerkzugriff
+
+### Requirement: Fehler- und Diagnosemeldungen sind immer englisch
+
+Fehler- und Diagnosemeldungen der App SHALL unabhängig von der Anzeigesprache ausschließlich auf Englisch erscheinen. Dazu zählen Fehlschläge (Sync, Server-Export, Verbindungstest, Speichern), Warnungen, Zeitüberschreitungen, Offline- und Nicht-erreichbar-Hinweise, ungültige Eingaben und Formular-Validierungen, nicht unterstützte Zustände, Boot-/Watchdog-Diagnosen, Voice-Laufzeitfehler sowie technische Detailtexte. Die Texte SHALL aus genau einer englischen Quelle (eigener `errors`-Katalog, in beide Sprachkataloge eingebunden) stammen, sodass deutsche und englische Oberfläche denselben Text zeigen. Lokalisiert bleiben alle umgebenden Texte: Beschriftungen, Buttons, Feldnamen, Dialogtitel, Leerzustände, Erfolgsbestätigungen und Status-/Fortschrittszeilen des Normalbetriebs (z. B. „Synchronisiere …", „Offline-fähig"). Nutzerdaten in Meldungen (etwa eine Session-ID oder ein empfangener Fehlertext) werden nicht übersetzt.
+
+#### Scenario: Fehlgeschlagener Sync in deutscher Oberfläche
+
+- **WHEN** die Oberfläche Deutsch ist und ein Sync am Server scheitert
+- **THEN** zeigt der Fehlerhinweis einen englischen Text (z. B. „Sync refused: check server URL and secret. Data stays local.") ohne deutsches Fragment, während die umgebenden Einstellungs-Beschriftungen deutsch bleiben
+
+#### Scenario: Fehlgeschlagener Server-Export in deutscher Oberfläche
+
+- **WHEN** die Oberfläche Deutsch ist und der Server-Export fehlschlägt (nicht erreichbar, 401 oder 404)
+- **THEN** nennt die Export-Meldung den englischen Fehlertext (z. B. „Export not authorized (401) – check the shared secret.") und kein deutsches Fehlerfragment
+
+#### Scenario: Erfolgs- und Statusmeldungen bleiben lokalisiert
+
+- **WHEN** die Oberfläche Deutsch ist und ein Sync erfolgreich zwei Datensätze überträgt
+- **THEN** lautet die Bestätigung deutsch („2 Datensätze synchronisiert."), und auch Fortschrittszeilen wie „Synchronisiere …" bleiben deutsch
+
+#### Scenario: Gleicher Fehlertext in beiden Oberflächensprachen
+
+- **WHEN** derselbe Fehler einmal bei deutscher und einmal bei englischer Oberfläche auftritt
+- **THEN** ist der angezeigte Fehlertext identisch und englisch
+
+#### Scenario: Validierungsfehler in deutscher Oberfläche
+
+- **WHEN** der Nutzer bei deutscher Oberfläche eine ungültige Toleranz oder Club-Range eingibt
+- **THEN** ist die Validierungsmeldung englisch (z. B. „Min must be less than Max."), während Feldnamen und Buttons deutsch bleiben
+
+#### Scenario: Watchdog-Diagnose in deutscher Oberfläche
+
+- **WHEN** die App mit deutscher Browsersprache nicht rechtzeitig lädt und der Watchdog die Fehlerfläche zeigt
+- **THEN** sind Überschrift, Ursache und Detailzeile der Fehlerfläche englisch, während Ladezeile und „Erneut laden"-Button deutsch bleiben
 
 ### Requirement: Sprachermittlung über Browsersprache und Nutzerentscheid
 

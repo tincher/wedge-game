@@ -34,8 +34,17 @@
 
 ## 7. Dokumentation
 
-- [x] 7.1 README (Abschnitt App) und `AGENTS.md` (Konventionen) um i18n ergänzen: Katalogdateien, Paritäts-Test, wie ein neuer String/Sprache hinzugefügt wird, Hinweis dass CSV-Export und Server-Meldungen hier nicht übersetzt werden. Verify: Ein Leser findet die Katalogpfade und das Kommando für den Paritätscheck
+- [x] 7.1 README (Abschnitt App) und `AGENTS.md` (Konventionen) um i18n ergänzen: Katalogdateien, Paritäts-Test, wie ein neuer String/Sprache hinzugefügt wird, Hinweis dass CSV-Export und Server-Meldungen hier nicht übersetzt werden, und die Regel „Fehler/Diagnosen englisch, Beschriftungen/Erfolg/Status lokalisiert". Verify: Ein Leser findet die Katalogpfade, den Fehlerkatalog und das Kommando für den Paritätscheck
 
-## 8. Abnahme
+## 8. Fehler- und Diagnosemeldungen englisch
 
-- [ ] 8.1 Manueller Rundlauf: App im Browser mit `en`-Systemsprache frisch öffnen (Deutsch), Sprache umschalten, jeden Screen einmal in beiden Sprachen ansehen, Formate prüfen. Verify: keine deutsch/englischen Mischscreens, keine rohen Schlüssel, `npm run build` + `npm run test:e2e` grün
+- [x] 8.1 `app/src/i18n/locales/errors.json` als einzige englische Quelle anlegen und in `app/src/i18n/index.js` unter `errors` in beide Sprachressourcen mergen; die bisherigen Fehler-Schlüssel (`errors.start.*`, Boot-Diagnosen, Sync-, Export-, Formular-, Voice- und Offline-Fehler) dorthin verschieben bzw. umbenennen, Buttons (`common.reload`, `common.technicalDetails`) lokalisiert lassen. Verify: `cd app && npm test` grün
+- [x] 8.2 Aufrufstellen umstellen: `app/src/sync/syncService.js`, `app/src/export/serverCsvExportService.js` (sieben hartkodierte deutsche Meldungen), `app/src/ui/{app,configView,setupView,sessionView}.js`, `app/src/main.js`. Verify: `cd app && npm run build` grün; die Views rendern beide Sprachen
+- [x] 8.3 Voice-Laufzeitfehler in `app/src/voice/{asr,recorder,voiceInput}.js` auf Englisch umstellen, ohne Voice-Logik oder Grammatik zu ändern. Verify: `cd app && npm test` grün, keine deutschen Fehlerliterale mehr
+- [x] 8.4 Boot-Watchdog: Fehlertitel, Ursachen, Eskalation und Detailzeile in `app/public/boot.js` in beiden Sprachzweigen englisch (aus `errors.boot`), Ladezeile/Aktionen weiter nach Browsersprache; Drift-Test entsprechend erweitern. Verify: `cd app && npm test` grün
+- [x] 8.5 Struktur-Test in `app/src/i18n/index.test.js`: jeder `errors`-Schlüssel löst in `de` und `en` auf denselben englischen Text auf, `de.json`/`en.json` definieren keinen `errors`-Baum, und kein Fehlerwert enthält deutsche Marker (Umlaute/typische deutsche Wörter). Verify: `cd app && npm test` grün; ein absichtlich deutscher Fehlertext macht den Test rot
+- [x] 8.6 View-/Service-Tests und deutsche E2E-Assertions auf Fehlertexte auf Englisch umstellen (Labels bleiben deutsch). Verify: `cd app && npm test` und `cd app && npm run test:e2e` grün
+
+## 9. Abnahme
+
+- [ ] 9.1 Manueller Rundlauf: App im Browser mit `en`-Systemsprache frisch öffnen (Deutsch), Sprache umschalten, jeden Screen einmal in beiden Sprachen ansehen, Formate prüfen, einen Sync- und Server-Export-Fehler provozieren. Verify: keine deutsch/englischen Mischscreens bei Labels, Fehlertexte in beiden Sprachen englisch, keine rohen Schlüssel, `npm run build` + `npm run test:e2e` grün

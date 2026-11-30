@@ -23,3 +23,18 @@ Die E2E-Suite SHALL die Anzeigesprache deterministisch steuern: Alle bestehenden
 
 - **WHEN** der i18n-Test nach dem Umschalten eine Sessions-Historie mit hinterlegtem Datum öffnet
 - **THEN** erscheint das Datum im englischen Intl-Format und eine Dezimaldistanz mit Punkt als Trennzeichen
+
+### Requirement: E2E belegt englische Fehler in deutscher Oberfläche
+
+Die Playwright-Suite SHALL in der auf Deutsch gepinnten Oberfläche belegen, dass Fehlermeldungen englisch sind: Ein fehlgeschlagener Server-Export in `app/e2e/server-csv-export.spec.js` (bzw. der bestehenden Settings-Spec) zeigt einen englischen Fehlertext und kein deutsches Fehlerfragment, während die umgebenden Beschriftungen deutsch bleiben. `app/e2e/sync.spec.js` prüft denselben Grundsatz für den fehlgeschlagenen Sync in der deutschen Oberfläche. Die bestehenden deutschen Assertions für Beschriftungen, Erfolgs- und Statusmeldungen bleiben unverändert; das Sprach-Pinning über `app/e2e/helpers/lang.js` bleibt bestehen.
+
+#### Scenario: Server-Export scheitert in deutscher Oberfläche
+
+- **WHEN** die deutsch gepinnte Spec den Server-Export gegen einen nicht erreichbaren Server auslöst
+- **THEN** enthält die Export-Meldung den englischen Text (z. B. „Export failed: … unreachable …") und kein deutsches Fehlerfragment wie „nicht erreichbar", und die umgebenden Einstellungs-Texte sind weiterhin deutsch
+
+#### Scenario: Sync scheitert in deutscher Oberfläche
+
+- **WHEN** die deutsch gepinnte Spec einen Sync gegen einen nicht erreichbaren Server auslöst
+- **THEN** ist der Fehlerbanner-Text englisch, während Buttons und Statuszeilen der Oberfläche deutsch bleiben
+

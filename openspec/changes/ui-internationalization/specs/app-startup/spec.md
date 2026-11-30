@@ -2,7 +2,7 @@
 
 ### Requirement: Boot-Texte folgen der Browsersprache
 
-Alle statischen Texte der Boot-Phase (Ladezeile, Überschriften und Erklärungen der Boot-Fehlerfläche, Watchdog-Meldungen, `noscript`-Hinweis) SHALL in Deutsch oder Englisch erscheinen, bestimmt nach der Browsersprache (`de*` → Deutsch, sonst Englisch); die Entscheidung MUST ohne Netzwerkzugriff und ohne geladenes App-Modul fallen können. Sobald die App gerendert hat, SHALL die Boot-Textsprache der aktiven UI-Sprache folgen (siehe `internationalization`). Das `lang`-Attribut des ausgelieferten HTML SHALL vor dem ersten App-Render der ermittelten Sprache entsprechen.
+Alle statischen Texte der Boot-Phase (Ladezeile, Aktions-Beschriftungen, `noscript`-Hinweis) SHALL in Deutsch oder Englisch erscheinen, bestimmt nach der Browsersprache (`de*` → Deutsch, sonst Englisch); die Entscheidung MUST ohne Netzwerkzugriff und ohne geladenes App-Modul fallen können. Fehler- und Diagnosetexte der Boot-Fehlerfläche (Überschrift, Ursache, Eskalation, Detailzeile, technische Details) SHALL dagegen unabhängig von der Browsersprache englisch sein und aus derselben englischen Quelle wie die App-Fehler stammen (siehe `internationalization`). Sobald die App gerendert hat, SHALL die Boot-Textsprache der aktiven UI-Sprache folgen. Das `lang`-Attribut des ausgelieferten HTML SHALL vor dem ersten App-Render der ermittelten Sprache entsprechen.
 
 #### Scenario: Englischer Browser zeigt englische Ladezeile
 
@@ -19,7 +19,7 @@ Alle statischen Texte der Boot-Phase (Ladezeile, Überschriften und Erklärungen
 - **WHEN** JavaScript deaktiviert ist
 - **THEN** erklärt die `noscript`-Seite in Deutsch und Englisch, dass Wedge Game JavaScript benötigt
 
-#### Scenario: Watchdog-Fehler in der Browsersprache
+#### Scenario: Watchdog-Fehler sind immer englisch
 
-- **WHEN** der Boot-Watchdog nach Timeout die Fehlerfläche mit „Erneut laden"-Aktion zeigt und die Browsersprache Englisch ist
-- **THEN** sind Überschrift, Erklärung und Button-Beschriftung der Fehlerfläche englisch; roher Fehlertext bleibt ausschließlich im Details-Bereich
+- **WHEN** der Boot-Watchdog nach Timeout die Fehlerfläche zeigt, egal ob die Browsersprache Deutsch oder Englisch ist
+- **THEN** sind Überschrift, Erklärung und Detailzeile der Fehlerfläche englisch, während die Ladezeile der Browsersprache folgt und die „Erneut laden"-Aktion lokalisiert bleibt; roher Fehlertext bleibt ausschließlich im Details-Bereich
