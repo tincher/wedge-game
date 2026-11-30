@@ -50,12 +50,12 @@ Alle Projekt-Variablen stehen in der committeten [`.env.schema`](.env.schema) �
 
 - **Training:** Session mit Schläger, Distanz-Range, Modus Carry/Total und Fehlschlag-Schwelle; zufällige Ziel-Distanz per Sprachansage, Erfassung per Sprache oder Numpad, 3-Sekunden-Korrekturfenster und Session-Zusammenfassung mit Trefferquote und Ø-Abweichung (gesamt und pro Schläger). „Beenden“ steht in jedem Zustand im Session-Kopf, getrennt von der primären Aktion; Schläge lassen sich in der Zusammenfassung nachträglich bearbeiten oder löschen.
 - **Verlauf:** Die Sessions-Liste ist der Hub mit Kennzahlenzeile („Sessions“, „Schläge“, „Innerhalb Schwelle“ – nur abgeschlossene Sessions, jeder Schlag gegen die Schwelle seiner eigenen Session), Einstellungen als sekundäre Fußaktion und einem Zurück-Chevron zum Setup. Offene Sessions, deren letzte Aktivität mehr als 24 Stunden zurückliegt, werden beim Start und beim Öffnen des Verlaufs lokal geschlossen; ein bereits als offen synchronisiertes Session-Ende reicht der nächste Sync per Session-Upsert nach.
-- **Spracheingabe:** Deutsches Vosk-Modell läuft on-device über WebAssembly; das Modell wird einmal geladen, vom Service Worker vorgehalten und funktioniert danach offline. Audio verlässt das Gerät nicht.
+- **Spracheingabe:** Deutsche und englische Vosk-Modelle laufen on-device über WebAssembly. Modelle werden nur auf ausdrücklichen Wunsch in den Einstellungen heruntergeladen (keines, eines oder beide), liegen dann im Offline-Cache und funktionieren nach dem Download ohne Netzwerk. Die Erkennung nutzt das Modell der UI-Sprache, sonst das zuletzt geladene; Zahlen-Parsing und Ansage folgen der Modell- bzw. UI-Sprache. Audio verlässt das Gerät nicht.
 - **Einstellungen:** Index mit fünf Gruppen (Schläger, Einheit und Schwelle, Spracheingabe, Daten, Sync), je eine Unterseite mit Wert-Zusammenfassung; Einheit, Schwelle, Anzeigesprache und Spracheingabe speichern per Autosave, Sync nur explizit, Schläger mit sichtbarem Bearbeiten-Modus und Löschen samt Rückgängig.
 - **Zweisprachige Oberfläche (Deutsch/Englisch):** Alle sichtbaren Texte kommen aus mitgelieferten Sprachkatalogen, folgen beim ersten Start der Browsersprache und lassen sich in den Einstellungen umschalten – offline und ohne Neuladen. Datums-, Zahlen- und Sortierformate wechseln mit; Nutzerdaten bleiben unübersetzt. Fehler- und Diagnosemeldungen sind dagegen immer englisch, auch bei deutscher Oberfläche.
 - **Sync (optional, standardmäßig aus):** Auto-Sync beim App-Öffnen und am Session-Ende, manueller Sync, Verbindungstest, Keep-and-Mark und zwei Speichermodi mit Aufbewahrungsfrist. Die App bleibt ohne Sync vollständig lokal.
 - **CSV-Export:** Einzelne Session in der Zusammenfassung oder alle lokal gespeicherten Sessions in den Einstellungen – vollständig offline, ein einheitliches 16-Spalten-Schema. Zusätzlich kann die App den Server-Bestand exportieren.
-- **Offline-first PWA:** App-Shell und Sprachmodell werden precached; alle Trainingsfunktionen laufen nach dem ersten Laden auch im Flugmodus.
+- **Offline-first PWA:** App-Shell und Sprach-Engine werden precached; alle Trainingsfunktionen laufen nach dem ersten Laden auch im Flugmodus. Sprachmodelle sind bewusste Nutzer-Downloads und offline erst nach dem Download verfügbar.
 
 ## Bedienung
 
@@ -93,7 +93,7 @@ Die Einstellungen sind über den Button im Session-Setup, in der Sessions-Liste 
 
 Ungültige Werte zeigen eine Fehlermeldung und blockieren das Speichern. Das Session-Setup befüllt Modus und Wert vor und erlaubt pro Session eine Abweichung; die Session speichert ihre Schwelle dauerhaft, spätere Änderungen der Einstellungen wirken nur auf neue Sessions.
 
-**Spracheingabe.** Der Schalter **Sprachmodell laden** lädt das Modell `Vosk de (1–250)` einmalig über `/models/`; danach liegt es im Service-Worker-Cache und die Erkennung funktioniert offline. Die Statuszeile zeigt `Wird geladen … n %`, `Bereit`, `Nicht geladen`, `Deaktiviert` oder einen Fehler. Der Download läuft im Hintergrund und aktualisiert nur diese Zeile – die übrigen Einstellungen bleiben bedienbar. Fehlt das Modell und ist der Server nicht erreichbar, nennt die App den Ausweg: die App einmal im Heimnetz öffnen, damit das Modell geladen wird.
+**Spracheingabe.** Der Schalter **Spracheingabe** aktiviert die Erkennung, lädt aber kein Modell. Darunter steht die Liste **Sprachmodelle** mit je einer Zeile pro verfügbarem Modell (Deutsch, English): Status `Nicht geladen`, `Wird geladen … n %` oder `Geladen · <Größe>` und genau einer Aktion **Herunterladen** bzw. **Löschen**. Ein Download startet ausschließlich über diese Aktion, kommt vom eigenen App-Host (`/models/`) und landet im Offline-Cache `vosk-models`; ein frisch installiertes Gerät hat zunächst kein Modell. Die Erkennung nutzt das zur UI-Sprache passende geladene Modell, sonst das zuletzt geladene; das Zahlen-Parsing folgt der Sprache des verwendeten Modells. Ohne geladenes Modell bleibt das Mikrofon aktiv, und die erste Erkennung meldet das fehlende Modell (englischer Fehlertext) mit einem lokalisierten Link zu dieser Liste – ohne stillen Download.
 
 **Build-Stempel.** Unten in den Einstellungen steht `Build: <kurzer Git-HEAD> <UTC-Build-Zeit>` (`#build-stamp`), dieselbe Angabe erscheint beim Start in der Konsole (`[wedge] build …`). Damit lässt sich prüfen, ob das Gerät wirklich den zuletzt deployten Stand ausführt.
 
@@ -201,7 +201,7 @@ Damit Safari dem Zertifikat vertraut, einmalig `app/certs/ca-cert.cer` auf dem i
 
 Dann im iPhone-Safari eine Adresse aus den SANs des Zertifikats öffnen, z. B. `https://wedge.local:4173/` oder `https://192.168.178.198:4173/` (siehe `app/certs/san.cnf`).
 
-Sobald die App einmal geladen wurde, installiert der Service-Worker alle Assets. Danach funktioniert sie im Flugmodus und nach App-Neustart.
+Sobald die App einmal geladen wurde, installiert der Service-Worker die App-Shell und die Sprach-Engine. Sprachmodelle werden erst über die Modell-Liste heruntergeladen; danach funktioniert auch die Spracheingabe im Flugmodus und nach App-Neustart.
 
 ### Server
 
