@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
 import de from './locales/de.json'
 import en from './locales/en.json'
 import errors from './locales/errors.json'
@@ -109,8 +111,94 @@ describe('t', () => {
   })
 })
 
-describe('resolveLanguage', () => {
-  it('prefers an explicit stored choice over the browser', () => {
+/**
+ * User-visible copy belongs in the catalogs, not in JS literals. This guard
+ * scans the production source (not tests, not the catalogs, not the German
+ * number grammar and not the boot shell, which carries its own checked copy)
+ * for quoted literals that read like a German sentence.
+ *
+ * Comments are stripped before scanning, so German prose in a doc comment is
+ * allowed; only actual string literals count.
+ */
+const GERMAN_LITERAL_MARKERS =
+  /\b(nicht|nichts|keine|kein|bitte|wird|werden|gespeichert|gelöscht|löschen|schläger|einstellungen|toleranz|anzeige|spracheingabe|hinzufügen|abbrechen|rückgängig|beenden|erneut|verfügbar|fehlgeschlagen|ungespeichert|bestätigen|korrigieren|prozentual|schwelle|aufbewahrungsfrist|verbindung|erreichbar|deine|dieser|diese)\b/i
+
+function sourceFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return sourceFiles(path)
+    return /\.(js|mjs|html)$/.test(entry.name) ? [path] : []
+  })
+}
+
+/** String literals outside comments (single, double and template quotes). */
+function stringLiterals(source) {
+  const literals = []
+  let i = 0
+  while (i < source.length) {
+    const char = source[i]
+    const next = source[i + 1]
+    if (char === '/' && next === '/') {
+      i = source.indexOf('\n', i)
+      if (i === -1) break
+      continue
+    }
+    if (char === '/' && next === '*') {
+      i = source.indexOf('*/', i + 2)
+      if (i === -1) break
+      i += 2
+      continue
+    }
+    if (char === "'" || char === '"' || char === '`') {
+      let value = ''
+      let j = i + 1
+      while (j < source.length) {
+        if (source[j] === '\\') {
+          value += source[j + 1] ?? ''
+          j += 2
+          continue
+        }
+        if (source[j] === char) break
+        value += source[j]
+        j += 1
+      }
+      literals.push(value)
+      i = j + 1
+      continue
+    }
+    i += 1
+  }
+  return literals
+}
+
+const APP_ROOT = resolve(process.cwd(), 'src')
+const ALLOWED = [
+  // The German number grammar is data, not UI copy (voice-multilingual-models).
+  'voice/numberWords.js',
+  'voice/numberLexicon.js',
+  'voice/numberParser.js',
+  'i18n/speech.js',
+]
+
+describe('no hard-coded German UI copy', () => {
+  it('keeps user-visible sentences out of production string literals', () => {
+    const offenders = []
+    for (const file of sourceFiles(APP_ROOT)) {
+      const relativePath = relative(process.cwd(), file).replaceAll('\\', '/')
+      if (relativePath.includes('.test.') || relativePath.includes('/locales/')) continue
+      if (ALLOWED.some((allowed) => relativePath.endsWith(allowed))) continue
+      for (const literal of stringLiterals(readFileSync(file, 'utf8'))) {
+        // One word is usually a key/slug/class; a sentence has whitespace.
+        if (!/\s/.test(literal.trim())) continue
+        if (!GERMAN_LITERAL_MARKERS.test(literal)) continue
+        offenders.push(`${relativePath}: "${literal}"`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+})
+
+describe('resolveLanguage', () => {  it('prefers an explicit stored choice over the browser', () => {
     expect(resolveLanguage({ stored: 'de', navigatorLanguage: 'en-US' })).toBe('de')
     expect(resolveLanguage({ stored: 'en', navigatorLanguage: 'de-DE' })).toBe('en')
   })
