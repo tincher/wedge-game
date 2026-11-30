@@ -85,7 +85,7 @@
 
 ## 7. Acceptance
 
-- [x] 7.1 `cd app && npm test` green (552 tests).
+- [x] 7.1 `cd app && npm test` green (553 tests).
 - [x] 7.2 `cd app && npm run test:e2e` green (193 passed, 7 skipped, 0
       failures) and the real-model spec excluded.
 - [ ] 7.3 On the iPhone with the decided CSP: the permission prompt appears,
