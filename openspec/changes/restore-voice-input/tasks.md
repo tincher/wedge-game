@@ -99,7 +99,9 @@
       `app/src/csp.test.js`).
 - [x] 7.2 `cd app && npm run test:e2e` green (193 passed, 7 skipped, 0
       failures) with the real-model spec excluded.
-- [ ] 7.3 On the iPhone: reopen the app so the service worker serves the new
+- [x] 7.3 On the iPhone: reopen the app so the service worker serves the new
       build (footer build stamp shows the new commit), then enable voice: the
       permission prompt appears, „Hört zu …“ is only shown once recording, and
       a spoken „dreiundsiebzig“ becomes 73. Needs the user's device.
+      Confirmed by the user on the iPhone after rebuilding the docker stack at
+      the fix commit: voice input works on the device.
