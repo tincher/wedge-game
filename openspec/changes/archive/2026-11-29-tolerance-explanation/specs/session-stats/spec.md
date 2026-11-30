@@ -2,53 +2,53 @@
 
 ## ADDED Requirements
 
-### Requirement: Trefferquote-Karte in der Zusammenfassung
+### Requirement: Hit rate card in the summary
 
-Die zweite Kennzahl-Karte der Session-Zusammenfassung SHALL `Trefferquote` heißen und den Anteil der Schläge innerhalb der session-eigenen Schwelle als Prozentwert zeigen. Unmittelbar unter dem Wert SHALL die Karte die Schwelle in der aktiven Anzeige-Einheit nennen: im absoluten Modus `innerhalb <Wert> <Einheit>` (z. B. `innerhalb 5,5 yd`, Umrechnung über `formatDistance`, höchstens eine Nachkommastelle mit deutschem Dezimalkomma), im Prozent-Modus `innerhalb <Wert> % der Ziel-Distanz` ohne Distanz-Einheit. Stimmen gespeicherte Schwelle und Anzeige-Einheit überein, MUST kein zweiter Wert erscheinen. Fehlt der Session eine gespeicherte Schwelle (Altdaten), SHALL der Wert `–` lauten und die Zeile `ohne Schwelle`; eine 0-%-Quote MUST NOT erscheinen.
+The second key figure card of the session summary SHALL be called `Trefferquote` and show the share of shots within the session's own threshold as a percentage value. Immediately below the value, the card SHALL name the threshold in the active display unit: in absolute mode `innerhalb <Wert> <Einheit>` (e.g. `innerhalb 5,5 yd`, conversion via `formatDistance`, at most one decimal place with a German decimal comma), in percent mode `innerhalb <Wert> % der Ziel-Distanz` without a distance unit. If the stored threshold and the display unit are the same, no second value MUST appear. If the session lacks a stored threshold (legacy data), the value SHALL read `–` and the line `ohne Schwelle`; a 0 % rate MUST NOT appear.
 
-Beim ersten Anzeigen der Zusammenfassung SHALL genau ein Satz die Zahl in einfacher Sprache erklären („Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.“). Nach dem ersten Anzeigen MUST der Satz visuell nicht mehr erscheinen; die Karte SHALL dann nur noch Label, Wert und Schwelle zeigen. Der Satz MUST als zugängliche Beschreibung der Karte erhalten bleiben: Die Karte trägt `role="group"`, wird über das Label benannt und über `aria-describedby` mit dem Satz verbunden, der nach dem ersten Mal in einem `sr-only`-Element steht. Ohne gespeicherte Schwelle MUST weder der Satz erscheinen noch der Merker gesetzt werden. Der Merker SHALL ausschließlich lokal (`localStorage`) liegen, MUST NOT synchronisiert werden und MUST durch das Löschen der App-Daten zurücksetzbar sein.
+On the first display of the summary, exactly one sentence SHALL explain the number in plain language („Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.“). After the first display, the sentence MUST no longer appear visually; the card SHALL then show only label, value and threshold. The sentence MUST be retained as the accessible description of the card: the card carries `role="group"`, is named via the label and connected via `aria-describedby` to the sentence, which after the first time stands in an `sr-only` element. Without a stored threshold, neither the sentence SHALL appear nor the marker be set. The marker SHALL lie exclusively locally (`localStorage`), MUST NOT be synchronized and MUST be resettable by deleting the app data.
 
-#### Scenario: Karte heißt Trefferquote und nennt die Schwelle
+#### Scenario: Card is called Trefferquote and names the threshold
 
-- **WHEN** eine Session mit absoluter Schwelle 5 m bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** heißt die zweite Karte `Trefferquote`, zeigt den Prozentwert und darunter `innerhalb 5,5 yd`
+- **WHEN** a session with absolute threshold 5 m is opened with display unit yards
+- **THEN** the second card is called `Trefferquote`, shows the percentage value and below it `innerhalb 5,5 yd`
 
-#### Scenario: Gleiche Einheit ohne zweiten Wert
+#### Scenario: Same unit without a second value
 
-- **WHEN** eine Session mit absoluter Schwelle 5 yd bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** lautet die Schwellenzeile `innerhalb 5 yd` und enthält keine weitere Zahl
+- **WHEN** a session with absolute threshold 5 yd is opened with display unit yards
+- **THEN** the threshold line reads `innerhalb 5 yd` and contains no further number
 
-#### Scenario: Prozentuale Schwelle nennt keine Distanz
+#### Scenario: Percentage threshold names no distance
 
-- **WHEN** eine Session mit prozentualer Schwelle 10 % geöffnet wird
-- **THEN** lautet die Schwellenzeile `innerhalb 10 % der Ziel-Distanz` und enthält keine Distanz-Einheit
+- **WHEN** a session with percentage threshold 10 % is opened
+- **THEN** the threshold line reads `innerhalb 10 % der Ziel-Distanz` and contains no distance unit
 
-#### Scenario: Erster Besuch erklärt die Zahl
+#### Scenario: First visit explains the number
 
-- **WHEN** die Zusammenfassung zum ersten Mal geöffnet wird und der lokale Merker noch nicht gesetzt ist
-- **THEN** erscheint unter der Schwellenzeile sichtbar genau der Satz „Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.“
+- **WHEN** the summary is opened for the first time and the local marker is not yet set
+- **THEN** exactly the sentence „Sie zählt die Schläge, die innerhalb der Schwelle am Ziel liegen.“ appears visibly below the threshold line
 
-#### Scenario: Nach dem ersten Mal nur Label, Wert und Schwelle
+#### Scenario: After the first time only label, value and threshold
 
-- **WHEN** die Zusammenfassung nach dem ersten Anzeigen erneut geöffnet oder neu geladen wird
-- **THEN** ist der Satz visuell nicht mehr sichtbar, die Karte zeigt nur Label, Wert und Schwelle, und der Satz steht als `sr-only`-Ziel von `aria-describedby` weiterhin im DOM
+- **WHEN** the summary is opened again or reloaded after the first display
+- **THEN** the sentence is no longer visually visible, the card shows only label, value and threshold, and the sentence still stands in the DOM as the `sr-only` target of `aria-describedby`
 
-#### Scenario: Screenreader erreichen die Erklärung weiterhin
+#### Scenario: Screen readers still reach the explanation
 
-- **WHEN** ein Screenreader die Trefferquote-Karte als Gruppe ansteuert
-- **THEN** wird sie über `Trefferquote` benannt und über `aria-describedby` mit dem Erklärsatz beschrieben, auch wenn dieser visuell ausgeblendet ist
+- **WHEN** a screen reader targets the hit rate card as a group
+- **THEN** it is named via `Trefferquote` and described via `aria-describedby` with the explanatory sentence, even when the latter is visually hidden
 
-#### Scenario: Gelöschte App-Daten setzen den Hinweis zurück
+#### Scenario: Deleted app data resets the hint
 
-- **WHEN** der lokale Merker gelöscht wird und die Zusammenfassung erneut geöffnet wird
-- **THEN** erscheint der Erklärsatz wieder sichtbar
+- **WHEN** the local marker is deleted and the summary is opened again
+- **THEN** the explanatory sentence appears visibly again
 
-#### Scenario: Altdaten ohne Schwelle erfinden keine Quote
+#### Scenario: Legacy data without threshold invents no rate
 
-- **WHEN** eine Session ohne gespeicherte Schwelle geöffnet wird
-- **THEN** zeigt die Karte `Trefferquote`, den Wert `–` und die Zeile `ohne Schwelle`, aber keinen Erklärsatz und keine 0-%-Quote
+- **WHEN** a session without a stored threshold is opened
+- **THEN** the card shows `Trefferquote`, the value `–` and the line `ohne Schwelle`, but no explanatory sentence and no 0 % rate
 
-#### Scenario: Karte bleibt im schmalen Layout lesbar
+#### Scenario: Card stays legible in the narrow layout
 
-- **WHEN** die Zusammenfassung bei 320 × 568 oder bei 390 px mit 200 % Wurzel-Schrift geöffnet wird
-- **THEN** bleibt `document.documentElement.scrollWidth` gleich `clientWidth`, und Label, Wert, Schwelle und Erklärsatz brechen innerhalb der Karte um, statt die Seite zu verbreitern
+- **WHEN** the summary is opened at 320 × 568 or at 390 px with a 200 % root font
+- **THEN** `document.documentElement.scrollWidth` stays equal to `clientWidth`, and label, value, threshold and explanatory sentence wrap within the card instead of widening the page

@@ -2,40 +2,40 @@
 
 ## Context
 
-`app/src/ui/statsView.js` rendert die Zusammenfassung aus `session`, `shots` und `settings.unit`. Die zweite Karte zeigt `Innerhalb Schwelle` mit `stats.total.withinThresholdPercent`; der Verlauf-Hub (`app/src/ui/sessionsView.js`) nennt dieselbe Kennzahl bereits `Trefferquote` und ergänzt Basis und `formatTolerance(...)` (`app/src/logic/historyStats.js`). Die Session trägt ihre eigene, unveränderliche Schwelle (`toleranceMode`, `tolerance`, `toleranceUnit`); `formatDistance` rechnet sie für die Anzeige in `settings.unit` um. Für „nur beim ersten Mal“ gibt es noch keinen Speicher.
+`app/src/ui/statsView.js` renders the summary from `session`, `shots` and `settings.unit`. The second card shows `Innerhalb Schwelle` with `stats.total.withinThresholdPercent`; the history hub (`app/src/ui/sessionsView.js`) already calls the same key figure `Trefferquote` and adds base and `formatTolerance(...)` (`app/src/logic/historyStats.js`). The session carries its own, immutable threshold (`toleranceMode`, `tolerance`, `toleranceUnit`); `formatDistance` converts it for the display in `settings.unit`. There is no storage yet for "only the first time".
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Die Karte heißt `Trefferquote` und nennt die Schwelle in der aktiven Anzeige-Einheit, ohne eine neue Zahl zu erfinden.
-- Ein einzelner deutscher Satz erklärt die Zahl beim ersten Anzeigen und bleibt danach für Screenreader verfügbar.
-- Der Merker ist rein lokal, synchronisiert nicht und braucht keine Schema- oder Datenbank-Änderung.
-- Altdaten ohne Schwelle bleiben ehrlich (`–`, `ohne Schwelle`) statt eine 0-%-Quote zu behaupten.
+- The card is called `Trefferquote` and names the threshold in the active display unit, without inventing a new number.
+- A single German sentence explains the number on the first display and stays available for screen readers afterwards.
+- The marker is purely local, does not sync and needs no schema or database change.
+- Legacy data without a threshold stays honest (`–`, `ohne Schwelle`) instead of claiming a 0 % rate.
 
 **Non-Goals:**
-- Keine Änderung am Verlauf-Hub, an `computeStats`, `isWithinTolerance`, `session-tolerance`, Sync oder Export.
-- Keine allgemeine Onboarding- oder Hilfe-Fläche; nur diese eine Karte.
-- Keine Änderung der übrigen Abschnitt-7-Entscheidungen (Trend, „Beenden“-Bestätigung, Session-Identität, Setup/Einstellungen).
+- No change to the history hub, to `computeStats`, `isWithinTolerance`, `session-tolerance`, sync or export.
+- No general onboarding or help surface; only this one card.
+- No change to the remaining section-7 decisions (trend, "end" confirmation, session identity, setup/settings).
 
 ## Decisions
 
-1. **Merken über `localStorage`, nicht über IndexedDB oder den Server.** Neuer Schlüssel `wedge.hitrateExplanationShown` mit dem Wert `1`. `app/src/ui/firstRunHints.js` kapselt Lesen und Schreiben mit `try/catch`, weil `localStorage` in privaten Kontexten oder bei vollem Speicher werfen kann. Grund: Der Hinweis ist eine reine Lesehilfe, kein Nutzerdatum; er gehört nicht in `shot-store`, `session-stats` oder den Sync-Vertrag. `localStorage` überlebt Reloads und Tabs und wird beim Löschen der App-Daten mit zurückgesetzt. *Alternative:* ein Feld an der Session oder den Settings – verworfen (Schema-/Sync-Änderung für einen einmaligen Hinweis).
+1. **Remember via `localStorage`, not via IndexedDB or the server.** New key `wedge.hitrateExplanationShown` with the value `1`. `app/src/ui/firstRunHints.js` wraps reading and writing in `try/catch`, because `localStorage` can throw in private contexts or with full storage. Reason: the hint is a pure reading aid, not user data; it does not belong in `shot-store`, `session-stats` or the sync contract. `localStorage` survives reloads and tabs and is also reset when the app data is deleted. *Alternative:* a field on the session or the settings – rejected (schema/sync change for a one-time hint).
 
-2. **Der Merker wird beim ersten Rendern der Karte gesetzt.** `renderStatsView` liest den Merker, zeigt den Satz sichtbar, wenn er noch nicht gesetzt ist, und schreibt ihn danach. Grund: „beim ersten Mal“ ist ohne Zusatzinteraktion eindeutig; ein Timer oder ein Scroll-Trigger wäre unvorhersehbar und nicht testbar. Ein zweiter Render derselben Ansicht (z. B. nach einer Löschung) zeigt den Satz nicht erneut – das ist die gewünschte Einmaligkeit. *Alternative:* erst nach Verlassen der Ansicht setzen – verworfen (ein Reload würde den Satz wiederholen und den Vertrag „nur beim ersten Mal“ brechen).
+2. **The marker is set on the first render of the card.** `renderStatsView` reads the marker, shows the sentence visibly if it is not yet set, and writes it afterwards. Reason: "the first time" is unambiguous without additional interaction; a timer or a scroll trigger would be unpredictable and not testable. A second render of the same view (e.g. after a deletion) does not show the sentence again – that is the desired one-time nature. *Alternative:* set only after leaving the view – rejected (a reload would repeat the sentence and break the "only the first time" contract).
 
-3. **Der Satz bleibt als `aria-describedby` der Karte im DOM.** Die Karte wird `role="group"` mit `aria-labelledby` auf `Trefferquote`; der Satz hat eine feste ID und steht nach dem ersten Mal in einem `sr-only`-Element. Grund: Visuelles Ausblenden mit `display:none` oder Entfernen würde Screenreadern die Erklärung nehmen, obwohl die Zahl unverändert erklärungsbedürftig ist. `aria-describedby` macht den Satz zur Beschreibung der Kartengruppe, auch wenn er nicht sichtbar ist. *Alternative:* nur `title` – verworfen (Touchgeräte und Screenreader erreichen ihn nicht zuverlässig).
+3. **The sentence stays in the DOM as `aria-describedby` of the card.** The card becomes `role="group"` with `aria-labelledby` on `Trefferquote`; the sentence has a fixed ID and, after the first time, stands in an `sr-only` element. Reason: visually hiding it with `display:none` or removing it would take the explanation from screen readers, although the number remains in need of explanation. `aria-describedby` makes the sentence the description of the card group, even when it is not visible. *Alternative:* only `title` – rejected (touch devices and screen readers do not reach it reliably).
 
-4. **Die Schwelle wird aus der Session gelesen und für die Anzeige umgerechnet.** Absolute Schwellen laufen durch `formatDistance(tolerance, toleranceUnit, unit)` (höchstens eine Nachkommastelle, deutsches Komma) und ergeben `innerhalb 5,5 yd`; stimmen gespeicherte und aktive Einheit überein, `innerhalb 5 yd`. Prozent ergibt `innerhalb 10 % der Ziel-Distanz` ohne Distanz-Einheit. Grund: dieselbe Umrechnungsregel wie Toleranzzeile und Schlagliste; die gespeicherte Schwelle bleibt unangetastet.
+4. **The threshold is read from the session and converted for the display.** Absolute thresholds run through `formatDistance(tolerance, toleranceUnit, unit)` (at most one decimal place, German comma) and yield `innerhalb 5,5 yd`; if stored and active unit are the same, `innerhalb 5 yd`. Percent yields `innerhalb 10 % der Ziel-Distanz` without a distance unit. Reason: the same conversion rule as tolerance line and shot list; the stored threshold remains untouched.
 
-5. **Altdaten ohne Schwelle zeigen `–` und `ohne Schwelle`.** `computeStats` liefert ohne gültige Schwelle technisch `0 %`, weil jeder Vergleich gegen `NaN` falsch ist. Diese 0 % würden eine Quote behaupten, die es nicht gibt. Die Karte zeigt deshalb `–` als Wert und `ohne Schwelle` als Bezug – dieselbe Wortwahl, die `historyStats` für Legacy-Zeilen bereits nutzt (`N Schläge · ohne Schwelle`). Die Toleranzzeile darunter bleibt `Toleranz: nicht gespeichert`. Eine Erklärzeile erscheint ohne Schwelle nicht und setzt den Merker nicht.
+5. **Legacy data without threshold shows `–` and `ohne Schwelle`.** Without a valid threshold, `computeStats` technically delivers `0 %`, because every comparison against `NaN` is false. These 0 % would claim a rate that does not exist. The card therefore shows `–` as the value and `ohne Schwelle` as the reference – the same wording that `historyStats` already uses for legacy rows (`N Schläge · ohne Schwelle`). The tolerance line below stays `Toleranz: nicht gespeichert`. Without a threshold, no explanatory line appears and the marker is not set.
 
-6. **Nur die Zusammenfassung ändert sich.** Der Hub ist bereits konsistent (Label `Trefferquote`, Basis, Schwellen-Label); eine Angleichung des Schwellen-Wortlauts (`± 5,5 yd` vs. `innerhalb 5,5 yd`) wäre eine Hub-Änderung ohne Nutzen für diese Entscheidung und bleibt außer Scope. Die Zusammenfassung folgt der vom Nutzer gewählten Form „innerhalb …“.
+6. **Only the summary changes.** The hub is already consistent (label `Trefferquote`, base, threshold label); aligning the threshold wording (`± 5,5 yd` vs. `innerhalb 5,5 yd`) would be a hub change without benefit for this decision and stays out of scope. The summary follows the form chosen by the user, "innerhalb …".
 
-7. **Layout bleibt im bestehenden Kartenraster.** Schwellen- und Erklärzeile sind kleine Textzeilen unter dem Wert (0,75 rem, gedämpft), ohne neue Fläche oder neues Token. Das Raster bleibt dreispaltig bei 320/390 px und einspaltig bei 200 % Text; die Zeilen brechen um, statt die Seite zu verbreitern. Die Erklärzeile ist ein `<p>` innerhalb der Karte; ihre Höhe darf die Nachbarkarten nicht verschieben, weil das Grid die Zeilenhöhe gemeinsam bestimmt.
+7. **Layout stays in the existing card grid.** Threshold and explanatory line are small text lines below the value (0,75 rem, muted), without a new surface or new token. The grid stays three-column at 320/390 px and one-column at 200 % text; the lines wrap instead of widening the page. The explanatory line is a `<p>` inside the card; its height must not shift the neighboring cards, because the grid determines the row height jointly.
 
 ## Risks / Trade-offs
 
-- **Einmaligkeit hängt am Gerät:** Ein anderer Browser oder ein gelöschter `localStorage` zeigt den Satz erneut. Das ist gewollt (App-Daten löschen setzt Hinweise zurück) und kostet keine Synchronisation.
-- **Zweiter Render blendet den Satz aus:** Wer die Ansicht neu rendert (z. B. durch Löschen), sieht den Satz nicht mehr. Der Merker ist bewusst an die erste Anzeige gebunden, nicht an eine Mindestdauer.
-- **Kartenhöhe:** Die mittlere Karte wird höher; das Grid gleicht die Zeile aus, bei 200 % Text steht jede Karte ohnehin allein. Kein horizontaler Überlauf, aber mehr vertikaler Platz.
-- **Kein Ersatz für den Hub:** Die Karte erklärt die Zahl der aktuellen Session; der session-übergreifende Vergleich bleibt Sache des Hubs.
+- **One-time nature depends on the device:** Another browser or a deleted `localStorage` shows the sentence again. That is intended (deleting app data resets hints) and costs no synchronization.
+- **Second render hides the sentence:** Whoever re-renders the view (e.g. by deleting) no longer sees the sentence. The marker is deliberately bound to the first display, not to a minimum duration.
+- **Card height:** The middle card becomes taller; the grid balances the row, at 200 % text each card stands alone anyway. No horizontal overflow, but more vertical space.
+- **No replacement for the hub:** The card explains the number of the current session; the cross-session comparison remains the hub's job.
