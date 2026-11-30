@@ -1,9 +1,9 @@
-"""Tests für den Server-CSV-Export (``GET /api/export``).
+"""Tests for the server CSV export (``GET /api/export``).
 
-Deckt Schema-Treue, Rohwerte, Toleranz-Entscheidungen (absolut/prozentual),
-Sortierung, Session-Filter, Leerfälle und die fail-closed-Secret-Prüfung ab.
-Die Schema-Parität zum App-Export wird direkt gegen
-``app/src/logic/csv.js`` geprüft.
+Covers schema fidelity, raw values, tolerance decisions (absolute/percent),
+sorting, the session filter, empty cases and the fail-closed secret check.
+The schema parity with the app export is checked directly against
+``app/src/logic/csv.js``.
 """
 
 from __future__ import annotations

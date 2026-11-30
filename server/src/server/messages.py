@@ -1,13 +1,13 @@
-"""Katalog der nutzersichtbaren API-Fehlermeldungen (nur Englisch).
+"""Catalog of user-visible API error messages (English only).
 
-Fehler- und Diagnosemeldungen sind in jeder Oberflächensprache englisch; der
-Server führt deshalb keine Sprachverhandlung. Ein ``Accept-Language``-Header
-wird nicht ausgewertet, es gibt keinen Default und keine Übersetzung.
+Error and diagnostic messages are English in every UI language; the server
+therefore performs no language negotiation. An ``Accept-Language`` header is
+not evaluated, and there is no default and no translation.
 
-Der Katalog enthält nur statische Meldungstexte. Nutzdaten (ACK-Struktur, CSV)
-werden nie übersetzt; die Session-ID im Export-404 ist ein Parameter und bleibt
-unverändert. Statuscodes, Response-Header und die Antwortstruktur sind
-sprachunabhängig.
+The catalog contains static message texts only. Payload data (ACK structure,
+CSV) is never translated; the session ID in the export 404 is a parameter and
+stays unchanged. Status codes, response headers and the response structure are
+language-independent.
 """
 
 from __future__ import annotations

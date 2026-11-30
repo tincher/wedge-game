@@ -1,4 +1,4 @@
-"""Tests für den englischen Server-Meldungskatalog (keine Sprachverhandlung)."""
+"""Tests for the English server message catalog (no language negotiation)."""
 
 from __future__ import annotations
 
