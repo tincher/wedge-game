@@ -254,6 +254,14 @@ describe('sessionView target context', () => {
     expect(disabled.querySelector('.voice-status')).toBeNull()
   })
 
+  it('shows a starting state without claiming to listen', () => {
+    const el = renderSession({ voiceState: VOICE_STATES.STARTING, voiceEnabled: true })
+    const status = el.querySelector('.voice-status')
+    expect(status.textContent).toContain('Sprache wird gestartet')
+    expect(status.textContent).not.toContain('Hört zu')
+    expect(status.classList.contains('is-listening')).toBe(false)
+  })
+
   it('renders the verdict and Undo for the saved shot only with a saved shot', () => {
     const onUndoShot = vi.fn()
     const verdict = { within: true, text: '✓ Innerhalb · 2 yd' }

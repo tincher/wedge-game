@@ -11,6 +11,9 @@
 export const VOICE_STATES = {
   IDLE: 'idle',
   LOADING: 'loading',
+  // The stack is being prepared for a session: runtime/model load and the
+  // microphone permission prompt. Only LISTENING means the recorder runs.
+  STARTING: 'starting',
   LISTENING: 'listening',
   RECOGNIZING: 'recognizing',
   ERROR: 'error',
@@ -32,6 +35,8 @@ export function getVoiceStateLabel(state) {
   switch (state) {
     case VOICE_STATES.LOADING:
       return 'Modell wird geladen …'
+    case VOICE_STATES.STARTING:
+      return 'Sprache wird gestartet …'
     case VOICE_STATES.LISTENING:
       return 'Hört zu …'
     case VOICE_STATES.RECOGNIZING:

@@ -31,6 +31,7 @@ function createCapture(options, hooks) {
     onPartialResult: options.onPartialResult,
     onResult: options.onResult,
     onError: options.onError,
+    onListening: options.onListening,
     onRecognition: hooks?.onRecognition,
     recognizer: null,
     restarts: 0,
@@ -60,10 +61,15 @@ function restartStreaming(capture) {
   capture.restartTimer = setTimeout(() => {
     capture.restartTimer = null
     if (capture.stopped) return
-    capture.startStreaming().catch((error) => {
-      cleanupCapture(capture)
-      capture.onError?.(error)
-    })
+    capture
+      .startStreaming()
+      .then((started) => {
+        if (started && !capture.stopped) capture.onListening?.()
+      })
+      .catch((error) => {
+        cleanupCapture(capture)
+        capture.onError?.(error)
+      })
   }, RESTART_DELAY_MS)
 }
 
@@ -115,7 +121,7 @@ function bindRecognizer(capture, recognizer) {
 }
 
 async function startMockStreaming(capture) {
-  await startStreamingRecording({
+  return startStreamingRecording({
     onChunk: async (chunk) => {
       if (capture.stopped) return
       capture.restarts = 0
@@ -138,7 +144,7 @@ async function startRecognizerStreaming(capture) {
   capture.recognizer = recognizer
   bindRecognizer(capture, recognizer)
 
-  await startStreamingRecording({
+  return startStreamingRecording({
     onChunk: (chunk) => {
       if (capture.stopped) return
       capture.restarts = 0
@@ -150,10 +156,9 @@ async function startRecognizerStreaming(capture) {
 
 async function startStreaming(capture) {
   if (isE2eVoiceMockEnabled()) {
-    await startMockStreaming(capture)
-    return
+    return startMockStreaming(capture)
   }
-  await startRecognizerStreaming(capture)
+  return startRecognizerStreaming(capture)
 }
 
 async function ensureModelLoaded() {
@@ -167,8 +172,8 @@ async function ensureModelLoaded() {
 
 async function startCapture(capture) {
   await ensureModelLoaded()
-  if (capture.stopped) return
-  await startStreaming(capture)
+  if (capture.stopped) return false
+  return startStreaming(capture)
 }
 
 /**
@@ -194,10 +199,16 @@ export function startContinuousCapture(options, hooks) {
   capture.startStreaming = () => startStreaming(capture)
   activeCapture = capture
 
-  startCapture(capture).catch((error) => {
-    cleanupCapture(capture)
-    capture.onError?.(error)
-  })
+  startCapture(capture)
+    .then((started) => {
+      // Only a recorder that is actually running may claim to listen: a denied
+      // microphone or a dead recognizer already reported through onError.
+      if (started && !capture.stopped) capture.onListening?.()
+    })
+    .catch((error) => {
+      cleanupCapture(capture)
+      capture.onError?.(error)
+    })
 }
 
 /** Stops the active continuous capture, if any. */

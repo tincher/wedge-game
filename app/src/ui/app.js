@@ -174,6 +174,7 @@ export async function initApp(container) {
     render,
     setError,
     updateSessionViewInPlace: inPlace.updateSessionViewInPlace,
+    updateSessionVoiceStatusInPlace: inPlace.updateSessionVoiceStatusInPlace,
     updateVoiceStatusInPlace: inPlace.updateVoiceStatusInPlace,
     countdown,
     clearShotFeedback,

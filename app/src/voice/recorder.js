@@ -327,32 +327,34 @@ export function stopRecording() {
  * @param {(chunk: { audioData: Float32Array, sampleRate: number, durationMs: number }) => void} callbacks.onChunk
  * @param {(error: Error) => void} callbacks.onError
  * @param {number} [callbacks.intervalMs=500] - approximate ms between chunks
+ * @returns {Promise<boolean>} true only once the recorder is actually recording
  */
 export async function startStreamingRecording({ onChunk, onError, intervalMs = DEFAULT_CHUNK_MS }) {
-  if (rejectIfBusy(onError)) return
+  if (rejectIfBusy(onError)) return false
 
   try {
     streamingStream = await navigator.mediaDevices.getUserMedia({ audio: true })
   } catch {
     onError?.(new Error(MICROPHONE_DENIED_MESSAGE))
     resetStreaming()
-    return
+    return false
   }
 
   streamingCallbacks = { onChunk, onError }
   watchTrackInterruptions(streamingStream)
 
   streamingAudioContext = openStreamingAudioContext(onError)
-  if (!streamingAudioContext) return
+  if (!streamingAudioContext) return false
 
   streamingRecorder = createStreamingMediaRecorder(onError)
-  if (!streamingRecorder) return
+  if (!streamingRecorder) return false
 
   installStreamingHandlers()
 
   streamingStopRequested = false
   streamingRecorder.start(intervalMs)
   startStreamingTicker(intervalMs)
+  return true
 }
 
 /**
