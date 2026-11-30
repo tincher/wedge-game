@@ -3,7 +3,7 @@ import { getAllClubs, markClubsSynced } from '../repos/clubsRepo.js'
 import { getAllSessions, markSessionsSynced } from '../repos/sessionsRepo.js'
 import { getAllShots, markShotsSynced } from '../repos/shotsRepo.js'
 import { runRetentionCleanup } from './retention.js'
-import { t } from '../i18n/index.js'
+import { i18n, t } from '../i18n/index.js'
 
 const SYNC_TIMEOUT_MS = 15000
 const HEALTH_TIMEOUT_MS = 15000
@@ -94,8 +94,45 @@ async function fetchWithTimeout(url, options, timeoutMs) {
   }
 }
 
-function authHeaders(secret) {
-  return secret ? { Authorization: `Bearer ${secret}` } : {}
+/**
+ * Short language tag (`en-US` → `en`, `de-DE` → `de`) as used in the
+ * `Accept-Language` header. Empty input yields an empty string.
+ *
+ * @param {string | undefined} value
+ * @returns {string}
+ */
+export function shortLanguage(value) {
+  const tag = String(value ?? '')
+    .trim()
+    .toLowerCase()
+  return tag ? tag.split('-')[0] : ''
+}
+
+/**
+ * `Accept-Language` sent with every server request: the active UI language
+ * (set by the i18n bootstrap), falling back to the browser's short tag, then
+ * to English. Only the language is transmitted – no other user data.
+ *
+ * @param {string} [uiLanguage] defaults to the active i18n language
+ * @param {string} [browserLanguage] defaults to `navigator.language`
+ * @returns {string}
+ */
+export function acceptLanguage(uiLanguage = i18n?.language, browserLanguage = globalThis.navigator?.language) {
+  return shortLanguage(uiLanguage) || shortLanguage(browserLanguage) || 'en'
+}
+
+/**
+ * Headers shared by every server request (sync, health, export): the active UI
+ * language plus the Bearer secret when one is configured.
+ *
+ * @param {string} [secret]
+ * @returns {Record<string, string>}
+ */
+export function serverHeaders(secret) {
+  return {
+    'Accept-Language': acceptLanguage(),
+    ...(secret ? { Authorization: `Bearer ${secret}` } : {}),
+  }
 }
 
 /**
@@ -112,7 +149,7 @@ export async function testConnection({ serverUrl, syncSecret } = {}) {
   try {
     response = await fetchWithTimeout(
       `${baseUrl}/api/health`,
-      { method: 'GET', headers: authHeaders(syncSecret) },
+      { method: 'GET', headers: serverHeaders(syncSecret) },
       HEALTH_TIMEOUT_MS
     )
   } catch (error) {
@@ -208,7 +245,7 @@ async function runSync() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...authHeaders(settings.syncSecret),
+          ...serverHeaders(settings.syncSecret),
         },
         body: JSON.stringify(batch),
       },

@@ -1,4 +1,4 @@
-import { normalizeServerUrl } from '../sync/syncService.js'
+import { normalizeServerUrl, serverHeaders } from '../sync/syncService.js'
 import { downloadCsv } from './download.js'
 
 const EXPORT_TIMEOUT_MS = 15000
@@ -59,7 +59,7 @@ export async function fetchServerCsv({
     throw new ServerExportError('Offline – Server nicht erreichbar.', 'offline')
   }
 
-  const headers = syncSecret ? { Authorization: `Bearer ${syncSecret}` } : {}
+  const headers = serverHeaders(syncSecret)
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS)
 
