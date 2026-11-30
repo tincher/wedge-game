@@ -2,28 +2,28 @@
 
 ## Why
 
-Greenfield-Projekt: Für die Wedge-Game-PWA (offline-first Golf-Distanztraining auf dem iPhone, Sprachinteraktion, Sync auf Heimserver, später ML-gestützte Ziel-Ansagen) fehlt jegliches Fundament – kein Git-Repository, keine App-/Server-Struktur, kein Build-Setup. Dieses Paket schafft die gemeinsame Basis, auf der alle Folgepakete (`app-core-game`, `voice-input-whisper`, `server-sync`, `training-pipeline`, `model-inference-app`) aufsetzen.
+Greenfield project: the Wedge Game PWA (offline-first golf distance training on the iPhone, voice interaction, sync to a home server, later ML-supported target announcements) lacks any foundation – no Git repository, no app/server structure, no build setup. This package creates the shared basis on which all follow-up packages (`app-core-game`, `voice-input-whisper`, `server-sync`, `training-pipeline`, `model-inference-app`) build.
 
 ## What Changes
 
-- Git-Repository initialisieren inklusive `.gitignore` (node_modules, dist, .venv, `__pycache__`, DB-Dateien, Modelle, OS-Artefakte)
-- Monorepo-Layout festlegen: `app/` (PWA) und `server/` (FastAPI + Trainings-Pipeline)
-- `app/`: Vite-Projekt (Vanilla-JS-Template, kein Framework) mit `vite-plugin-pwa`, PWA-Manifest und Service-Worker-Setup (Precaching der App-Shell)
-- `server/`: uv-Projekt (Python ≥ 3.11) mit FastAPI + uvicorn, Paketstruktur für `api/` und `training/`, Health-Endpoint, SQLite-Ablageort vorbereiten
-- `README.md` (Projektüberblick, Voraussetzungen, Dev-Kommandos) und `AGENTS.md` (Struktur, Konventionen, Kommandos für Coding-Agenten)
+- Initialize Git repository including `.gitignore` (node_modules, dist, .venv, `__pycache__`, DB files, models, OS artifacts)
+- Define monorepo layout: `app/` (PWA) and `server/` (FastAPI + training pipeline)
+- `app/`: Vite project (vanilla JS template, no framework) with `vite-plugin-pwa`, PWA manifest and service-worker setup (precaching of the app shell)
+- `server/`: uv project (Python ≥ 3.11) with FastAPI + uvicorn, package structure for `api/` and `training/`, health endpoint, prepare SQLite storage location
+- `README.md` (project overview, prerequisites, dev commands) and `AGENTS.md` (structure, conventions, commands for coding agents)
 
 ## Capabilities
 
 ### New Capabilities
 
-Keine – reines Projekt-Setup/Tooling ohne spec-level Verhalten des Systems. Der Change setzt daher `skip_specs: true` in `.openspec.yaml`.
+None – pure project setup/tooling without spec-level system behavior. The change therefore sets `skip_specs: true` in `.openspec.yaml`.
 
 ### Modified Capabilities
 
-Keine.
+None.
 
 ## Impact
 
-- Legt die komplette Repo-Struktur fest; alle Folge-Changes bauen darauf auf
-- Neue externe Abhängigkeiten: Node.js ≥ 20 (für `app/`), uv (für `server/`), Vite, vite-plugin-pwa, FastAPI, uvicorn
-- Kein bestehender Code betroffen (Greenfield)
+- Defines the complete repo structure; all follow-up changes build on it
+- New external dependencies: Node.js ≥ 20 (for `app/`), uv (for `server/`), Vite, vite-plugin-pwa, FastAPI, uvicorn
+- No existing code affected (greenfield)
