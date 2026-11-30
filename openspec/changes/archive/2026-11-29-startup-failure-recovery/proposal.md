@@ -2,38 +2,38 @@
 
 ## Why
 
-Die Impeccable-Kritik des App-Shell-Starts (`docs/critiques/2026-11-28-app-shell-startup.md`, 20/40) bestätigt den ruhigen Normalfall – Offline ist als normal gerahmt, die Boot-Zeile springt nicht, alle Aktionen sind mindestens 44 px – und nennt drei P1-Vertrauensfehler genau dort, wo die Offline-Zusage entschieden wird:
+The Impeccable critique of the app shell start (`docs/critiques/2026-11-28-app-shell-startup.md`, 20/40) confirms the calm normal case – offline is framed as normal, the boot line does not jump, all actions are at least 44 px – and names three P1 trust defects exactly where the offline promise is decided:
 
-- **P1:** Der Startfehler zeigt `Cannot read properties of undefined (reading 'open')` in einer deutschen Oberfläche (`main.js:46`, `error.message`). Das ist die Fläche für „IndexedDB nicht verfügbar“ (Privatmodus, Speicherdruck) – der Moment, in dem eine Ursache und ein nächster Schritt nötig sind, nicht eine Engine-Zeile.
-- **P1:** Der Boot-Watchdog ist eine 12-px-Statuszeile mit „Erneut laden“ bei y=28,8 auf 568 px (obere 13 %), 495 px leer darunter. Ohne Ursache, ohne Alternative, und ein zweiter Versuch wiederholt unverändert dieselben 10 s und dieselbe Meldung (`boot.js:17`).
-- **P1:** „Wird vorbereitet …“ kann nie scheitern. `getStatusInfo()` (`app.js:554-563`) kennt nur `pending`; bei fehlgeschlagener Service-Worker-Registrierung bleibt die Zeile für die Lebensdauer der Seite stehen und behauptet eine Offline-Fähigkeit, die nicht existiert.
+- **P1:** The start error shows `Cannot read properties of undefined (reading 'open')` in a German interface (`main.js:46`, `error.message`). That is the surface for "IndexedDB not available" (private mode, storage pressure) – the moment in which a cause and a next step are needed, not an engine line.
+- **P1:** The boot watchdog is a 12-px status line with „Erneut laden“ at y=28,8 on 568 px (top 13 %), 495 px empty below. Without a cause, without an alternative, and a second attempt repeats the same 10 s and the same message unchanged (`boot.js:17`).
+- **P1:** „Wird vorbereitet …“ can never fail. `getStatusInfo()` (`app.js:554-563`) only knows `pending`; if service worker registration fails, the line stays for the lifetime of the page and claims an offline capability that does not exist.
 
-Dazu kommen zwei P2s, die dasselbe Thema betreffen: der globale Fehlerbanner ist randlos, rot und nicht schließbar für einen Sync-Fehler, der die Daten ausdrücklich schützt; und die Startfehler-Wiederholung liegt im 34-px-Home-Indikator-Bereich. Der Change macht aus drei unabhängigen Reflexen eine ehrliche, deutsche, handlungsfähige Fehler- und Erholungsgrammatik – ohne Redesign des Normalzustands.
+On top of that come two P2s concerning the same theme: the global error banner is edge-to-edge, red and not dismissible for a sync error that explicitly protects the data; and the start error retry lies in the 34-px home indicator area. The change turns three independent reflexes into an honest, German, actionable error and recovery grammar – without redesigning the normal state.
 
 ## What Changes
 
-- **Startfehler spricht Deutsch und nennt den nächsten Schritt.** `renderStartError` klassifiziert den Fehler in drei Fälle: Speicher nicht verfügbar, Gerätespeicher voll, unerwarteter Fehler. Jeder Fall hat eine deutsche Ursachenzeile, einen konkreten nächsten Schritt und dieselbe Aktion „Erneut laden“. Der rohe `error.message` wandert hinter „Technische Details“ und wird nie Primärtext.
-- **Der Boot-Watchdog wird eine echte Fehlerfläche.** Statt einer Statuszeile: Überschrift, eine Zeile Ursache plus nächster Schritt, Details und die Aktion unten auf der Fläche (mindestens 16 px über dem Home-Indikator). Nach einem fehlgeschlagenen Neuladen eskaliert die Erklärung (Zähler in `sessionStorage`, gelöscht beim erfolgreichen Start), statt denselben Reload unverändert anzubieten.
-- **„Wird vorbereitet …“ bekommt ein Ende.** Eine abgelehnte Registrierung oder 15 s ohne aktive/installierende Registrierung wechseln in „Offline-Modus konnte nicht eingerichtet werden.“ mit dem ehrlichen Hinweis, dass die App weiter funktioniert, aber nicht offline verfügbar ist, und „Erneut versuchen“. Eine laufende Installation bleibt „Wird vorbereitet …“.
-- **Wiederholen bleibt erreichbar.** Die primäre Aktion beider Startfehler-Flächen liegt im unteren Drittel und respektiert `env(safe-area-inset-bottom)` über das Token `--safe-bottom`; bei 320×568 und 390×844 ist sie ohne Umgreifen erreichbar.
-- **Der Sync-Fehler wird ein ruhiger Hinweis.** Der Banner sitzt im 16-px-Raster statt randlos, nutzt für reine Sync-Fehler die neutrale Fläche mit Amber-Akzent (Gefahr-Rot bleibt Datenrisiken vorbehalten), ist `role="alert"`, hat „Erneut synchronisieren“ und „Schließen“, und die Meldung führt mit der Handlung statt mit `(401)`.
-- **Live-Regionen melden nur echte Änderungen.** Statuszeile und Fehlerbanner werden einmal erzeugt und in-place gepatcht; ein Screen-Wechsel ohne Zustandsänderung baut die Statuszeile nicht neu auf und löst keine erneute Ansage aus. Ein neuer Fehler wird angesagt, derselbe Fehler bei einem unrelated Render nicht erneut.
+- **Start error speaks German and names the next step.** `renderStartError` classifies the error into three cases: storage not available, device storage full, unexpected error. Every case has a German cause line, a concrete next step and the same action „Erneut laden“. The raw `error.message` moves behind „Technische Details“ and is never primary text.
+- **The boot watchdog becomes a real error surface.** Instead of a status line: heading, one cause line plus next step, details and the action at the bottom of the surface (at least 16 px above the home indicator). After a failed reload the explanation escalates (counter in `sessionStorage`, cleared on a successful start), instead of offering the same reload unchanged.
+- **„Wird vorbereitet …“ gets an end.** A rejected registration or 15 s without an active/installing registration switch to „Offline-Modus konnte nicht eingerichtet werden.“ with the honest notice that the app keeps working but is not available offline, and „Erneut versuchen“. A running installation stays „Wird vorbereitet …“.
+- **Retry stays reachable.** The primary action of both start error surfaces lies in the lower third and respects `env(safe-area-inset-bottom)` via the token `--safe-bottom`; at 320×568 and 390×844 it is reachable without regripping.
+- **The sync error becomes a quiet notice.** The banner sits in the 16-px grid instead of edge-to-edge, uses the neutral surface with an amber accent for pure sync errors (danger red stays reserved for data risks), is `role="alert"`, has „Erneut synchronisieren“ and „Schließen“, and the message leads with the action instead of `(401)`.
+- **Live regions report only real changes.** Status line and error banner are created once and patched in place; a screen change without a state change does not rebuild the status line and triggers no new announcement. A new error is announced, the same error not again on an unrelated render.
 
 ## Capabilities
 
 ### New Capabilities
 
-- keine
+- none
 
 ### Modified Capabilities
 
-- `app-startup`: klassifizierte deutsche Startfehler mit Details, handlungsfähige Boot-Fehlerfläche mit Eskalation und Safe-Area-Aktion, zeitlich begrenzter Vorbereitungsstatus mit Wiederholung, stabil bleibende Live-Regionen.
-- `e2e-tests`: Browser-Regression für Startfehler-Klassen, Watchdog-Eskalation bei 320 px, Status-Timeout/Wiederholung, Sync-Banner (Raster, Rolle, Schließen, erneut synchronisieren) und die stabile Statuszeile; Anpassung der bestehenden Watchdog-, Status- und Sync-Copy-Assertions ohne Abschwächung.
+- `app-startup`: classified German start errors with details, actionable boot error surface with escalation and safe-area action, time-limited preparation status with retry, stably persisting live regions.
+- `e2e-tests`: browser regression for start error classes, watchdog escalation at 320 px, status timeout/retry, sync banner (grid, role, dismiss, resync) and the stable status line; adaptation of the existing watchdog, status and sync copy assertions without weakening.
 
-`shot-sync`, `session-export`, `server-export` und `session-tolerance` bleiben semantisch unberührt (nur die sichtbare 401-Copy des Sync-Fehlers wird deutscher).
+`shot-sync`, `session-export`, `server-export` and `session-tolerance` remain semantically untouched (only the visible 401 copy of the sync error becomes German).
 
 ## Impact
 
-- **App:** `app/public/boot.js` (Fehlerfläche, Eskalationszähler, Details), `app/index.html` (statisches Boot-Markup für den Fehlerfall), `app/src/main.js` (Fehlerklassifikation, deutsche Copy, Details), `app/src/ui/app.js` (Status-Timeout/Wiederholung, stabile Live-Regionen, Banner-Zustand/Dismiss), `app/src/sync/syncService.js` (Sync-Copy ohne Code im Lead), `app/src/style.css` (`--safe-bottom`, Fehlerflächen-Layout, Banner-Raster/-Tonalität, Status-Fehlerzustand).
-- **Tests:** `app/src/boot.test.js`, `app/src/main.test.js`, `app/src/ui/app.test.js`; neu `app/e2e/startup-recovery.spec.js`; angepasst `app/e2e/startup.spec.js` und die 401-Copy-Assertion in `app/e2e/sync.spec.js`.
-- **Out of scope:** kein Redesign des Setup-Screens oder der Statuszeilen-Typografie (12 px bleibt), kein Hilfe-/Diagnose-Screen, keine In-App-Anleitung für Service-Worker-Registrierung, keine Klassifikation der übrigen `state.error`-Bannertexte (Daten-/Ladefehler behalten ihre rohe Meldung), keine Änderung an Sync-/Export-/Löschsemantik, kein Fortschrittsindikator in der Boot-Zeile, kein Wortmarken-/Icon-Umbau des Boot-Shells, keine 480-px-Spalten-Änderung.
+- **App:** `app/public/boot.js` (error surface, escalation counter, details), `app/index.html` (static boot markup for the error case), `app/src/main.js` (error classification, German copy, details), `app/src/ui/app.js` (status timeout/retry, stable live regions, banner state/dismiss), `app/src/sync/syncService.js` (sync copy without code in the lead), `app/src/style.css` (`--safe-bottom`, error surface layout, banner grid/tonality, status error state).
+- **Tests:** `app/src/boot.test.js`, `app/src/main.test.js`, `app/src/ui/app.test.js`; new `app/e2e/startup-recovery.spec.js`; adapted `app/e2e/startup.spec.js` and the 401 copy assertion in `app/e2e/sync.spec.js`.
+- **Out of scope:** no redesign of the setup screen or the status line typography (12 px stays), no help/diagnostics screen, no in-app instructions for service worker registration, no classification of the remaining `state.error` banner texts (data/load errors keep their raw message), no change to sync/export/deletion semantics, no progress indicator in the boot line, no wordmark/icon rebuild of the boot shell, no 480-px column change.
