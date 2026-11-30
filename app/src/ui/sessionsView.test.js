@@ -485,7 +485,7 @@ describe('sessionsView in English', () => {
 
     expect(el.querySelector('h1').textContent).toBe('Your sessions')
     expect(el.querySelector('[data-grouping="recent"]').textContent).toBe('Newest')
-    expect(el.querySelector('[data-grouping="club"]').textContent).toBe('Club')
+    expect(el.querySelector('[data-grouping="club"]').textContent).toBe('By club')
     expect(el.querySelector('.history-stats .stat-label').textContent).toBe('Completed')
     expect(formatSessionDate('2026-10-31T10:30:00.000Z')).toMatch(/Oct 3[01], 2026/)
     expect(formatSessionDate(null)).toBe('Unknown date')

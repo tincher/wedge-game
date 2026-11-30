@@ -17,15 +17,12 @@
     "save": "Speichern",
     "saved": "Gespeichert",
     "undo": "Rückgängig",
-    "add": "Hinzufügen",
     "edit": "Bearbeiten",
     "close": "Schließen",
     "sessions": "Sessions",
     "unknownClub": "Unbekannter Schläger",
     "shots_one": "{{count}} Schlag",
     "shots_other": "{{count}} Schläge",
-    "shotsDative_one": "{{count}} Schlag",
-    "shotsDative_other": "{{count}} Schlägen",
     "mode": {
       "carry": "Carry",
       "total": "Total"

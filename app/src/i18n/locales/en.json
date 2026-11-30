@@ -17,22 +17,19 @@
     "save": "Save",
     "saved": "Saved",
     "undo": "Undo",
-    "add": "Add",
     "edit": "Edit",
     "close": "Close",
     "sessions": "Sessions",
     "unknownClub": "Unknown club",
     "shots_one": "{{count}} shot",
     "shots_other": "{{count}} shots",
-    "shotsDative_one": "{{count}} shot",
-    "shotsDative_other": "{{count}} shots",
     "mode": {
       "carry": "Carry",
       "total": "Total"
     },
     "units": {
-      "yd": "yards",
-      "m": "meters",
+      "yd": "Yards",
+      "m": "Meters",
       "ydDative": "yards",
       "mDative": "meters"
     }
@@ -201,7 +198,7 @@
     "noClubs": "Create a club first. A session cannot start without a club.",
     "groupingAria": "Grouping",
     "recent": "Newest",
-    "byClub": "Club",
+    "byClub": "By club",
     "newSession": "New session",
     "createFirstClub": "Create your first club",
     "settings": "Settings"
