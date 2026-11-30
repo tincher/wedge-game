@@ -2,39 +2,39 @@
 
 ## Why
 
-Die Kritik (22/40) benennt einen Defekt: **Ziel und Ergebnis sind nie gleichzeitig da, und ein gespeicherter Schlag ist weder beurteilbar noch rücknehmbar.**
+The critique (22/40) names one defect: **target and result are never there at the same time, and a stored shot is neither assessable nor reversible.**
 
-- **P1:** Der erste Zifferntipp ersetzt das vorbelegte Ziel; im Countdown fehlt es ganz (kein Ziel-Knoten, 400 px Leerraum), und die 80-px-Zahl ist unbeschriftet (`labels: []`).
-- **P1:** `.voice-status` ist der letzte DOM-Knoten (y 808, 14 px) und liegt bei 375×667 und 320×568 unter der Falz.
-- **P1:** Nach dem Speichern ändert sich nur `0 Schläge` → `1 Schläge`; es gibt kein Urteil und kein Undo nach dem 3-Sekunden-Fenster.
-- **P2:** „Weiter“ endet bei 375×667 auf y 715 (Viewport 667), bei 200 % Text auf y 897 (Viewport 844).
+- **P1:** The first digit tap replaces the preselected target; in the countdown it is missing entirely (no target node, 400 px of empty space), and the 80-px number is unlabeled (`labels: []`).
+- **P1:** `.voice-status` is the last DOM node (y 808, 14 px) and lies below the fold at 375×667 and 320×568.
+- **P1:** After saving, only `0 Schläge` → `1 Schläge` changes; there is no verdict and no undo after the 3-second window.
+- **P2:** „Weiter“ ends at y 715 at 375×667 (viewport 667), at 200 % text at y 897 (viewport 844).
 
-Der Change macht Ziel und Ergebnis immer sichtbar und jeden gespeicherten Schlag beurteilbar und rücknehmbar — ohne Redesign, ohne neue Screens, ohne Semantikänderung.
+The change makes target and result always visible and every stored shot assessable and reversible — without a redesign, without new screens, without a semantic change.
 
 ## What Changes
 
-- **Zwei feste Slots statt einer wechselnden Zahl.** Über der großen Zahl steht in jedem erfassenden Zustand dauerhaft eine kleine Ziel-Zeile: `Ziel 76 yd` (Label, Wert, Session-Einheit). Die große Zahl zeigt ausschließlich die Ist-Distanz und trägt ein eigenes Label: `Ist` in der Eingabe, `Erkannte Distanz`/`Eingegebene Distanz` im Countdown. Tippen, `⌫`, `C` und der Countdown ändern die Ziel-Zeile nie.
-- **Die Vorbelegung wird benannt.** Solange die Eingabe unverändert dem Ziel entspricht, steht darunter `Ziel übernommen`; die erste Änderung entfernt den Hinweis. `C` leert die Ist-Eingabe (Anzeige `0`, „Weiter“ gesperrt) und stellt das Ziel nicht mehr wieder her — die Referenz bleibt ohnehin sichtbar.
-- **Voice-Status wandert in den Display-Block.** Direkt unter der großen Zahl, 1rem, mit `role="status"`/`aria-live="polite"` und einem pulsierenden Punkt als zweitem Cue (keine Animation bei `prefers-reduced-motion: reduce`). Zustände: `Hört zu …`, `Erkennt …`, `Modell wird geladen …`, `Fehler`; bei aktivierter, aber ruhender Aufnahme `Sprache bereit` (unterscheidet „aus“ von „an, aber idle“). Die Zeile hat in jedem Zustand reservierte Höhe und liegt bei 375×667 und 320×568 ohne Scrollen im Viewport.
-- **Urteil und Rückgängig nach jedem Speichern.** Unter der Zahl erscheint für genau diesen Schlag `✓ Innerhalb · 2 yd` bzw. `– 7 yd daneben` (Abweichung |Ist − Ziel|, gerundet; Trefferentscheidung exakt nach Session-Schwelle) als Live-Region, daneben `Rückgängig` (`#undo-shot`, ≥44 px). Beide bleiben sichtbar, bis der nächste Schlag gespeichert oder die Session beendet wird — kein 3-Sekunden-Fenster. „Rückgängig“ löscht genau den letzten Schlag (auch in IndexedDB), zählt den Kopf zurück, lässt die Session offen und zeigt wieder das Ziel des gelöschten Schlags mit der gelöschten Ist-Distanz als Vorbelegung; dieses Ziel wird erneut angesagt, ein neues Ziel erst beim nächsten Speichern gezogen.
-- **Layout-Vertrag für die Schlag-Schleife.** Die große Zahl wird gegen die Viewport-Höhe gedeckelt, das Numpad bekommt eine maximale Höhe statt eines festen Seitenverhältnisses, und die primäre Aktion („Weiter“/„Bestätigen“) bleibt oberhalb von `env(safe-area-inset-bottom)` vollständig im Viewport — auch bei 375×667, 320×568 und 200 % Wurzel-Schriftgröße, ohne horizontalen Überlauf. Ziel-Zeile und Voice-Status bleiben ohne Scrollen sichtbar; nur der Inhalt dazwischen darf scrollen.
+- **Two fixed slots instead of one changing number.** Above the large number, a small target line stands permanently in every capturing state: `Ziel 76 yd` (label, value, session unit). The large number shows exclusively the actual distance and carries its own label: `Ist` in the input, `Erkannte Distanz`/`Eingegebene Distanz` in the countdown. Tapping, `⌫`, `C` and the countdown never change the target line.
+- **The preselection is named.** As long as the input still corresponds unchanged to the target, `Ziel übernommen` stands below it; the first change removes the hint. `C` empties the actual input (display `0`, „Weiter“ blocked) and no longer restores the target — the reference stays visible anyway.
+- **Voice status moves into the display block.** Directly below the large number, 1rem, with `role="status"`/`aria-live="polite"` and a pulsing dot as a second cue (no animation with `prefers-reduced-motion: reduce`). States: `Hört zu …`, `Erkennt …`, `Modell wird geladen …`, `Fehler`; with enabled but idle capture `Sprache bereit` (distinguishes "off" from "on, but idle"). The line has reserved height in every state and lies within the viewport without scrolling at 375×667 and 320×568.
+- **Verdict and undo after every save.** Below the number, for exactly this shot, `✓ Innerhalb · 2 yd` or `– 7 yd daneben` appears (deviation |actual − target|, rounded; hit decision exactly per session threshold) as a live region, next to it `Rückgängig` (`#undo-shot`, ≥44 px). Both stay visible until the next shot is stored or the session is ended — no 3-second window. „Rückgängig“ deletes exactly the last shot (also in IndexedDB), counts the header back, leaves the session open and shows the target of the deleted shot again with the deleted actual distance as preselection; this target is announced again, a new target is only drawn on the next save.
+- **Layout contract for the shot loop.** The large number is capped against the viewport height, the numpad gets a maximum height instead of a fixed aspect ratio, and the primary action („Weiter“/„Bestätigen“) stays fully within the viewport above `env(safe-area-inset-bottom)` — also at 375×667, 320×568 and 200 % root font size, without horizontal overflow. Target line and voice status stay visible without scrolling; only the content in between may scroll.
 
 ## Capabilities
 
 ### New Capabilities
 
-- keine
+- none
 
 ### Modified Capabilities
 
-- `practice-session`: Ziel-/Ist-Slots in jedem Zustand, benannte Vorbelegung, Voice-Status im Display-Block, Schlag-Urteil und Rückgängig bis zum nächsten Schlag, Layout-Vertrag für primäre Aktion und kleine Viewports.
-- `e2e-tests`: neue Playwright-Spec `app/e2e/session-target.spec.js` für Ziel-Kontext, Urteil, Rückgängig und Viewport-Geometrie; die Verlauf-Hub-Anforderung wird ersetzt, weil ihr Szenario „kein `#undo-shot`“ mit dem neuen Schlag-Rückgängig nicht mehr gilt (OpenSpec erlaubt das Streichen einzelner Szenarien aus einer MODIFIED-Anforderung nicht).
+- `practice-session`: target/actual slots in every state, named preselection, voice status in the display block, shot verdict and undo until the next shot, layout contract for the primary action and small viewports.
+- `e2e-tests`: new Playwright spec `app/e2e/session-target.spec.js` for target context, verdict, undo and viewport geometry; the history hub requirement is replaced because its scenario "no `#undo-shot`" no longer applies with the new shot undo (OpenSpec does not allow removing individual scenarios from a MODIFIED requirement).
 
-`voice-shot-entry` bleibt inhaltlich unberührt: Die Erkennungs-, Bestätigungs- und TTS-Regeln ändern sich nicht, nur die Platzierung der Statuszeile (in `practice-session` spezifiziert). `session-tolerance`, `session-stats`, `shot-sync` und `session-export` bleiben unverändert.
+`voice-shot-entry` remains untouched in content: the recognition, confirmation and TTS rules do not change, only the placement of the status line (specified in `practice-session`). `session-tolerance`, `session-stats`, `shot-sync` and `session-export` remain unchanged.
 
 ## Impact
 
-- **App:** `app/src/ui/sessionView.js` (Ziel-Zeile, Display-Label, `Ziel übernommen`, Urteil/Undo, Voice-Zeile im Display-Block, `C` leert), `app/src/ui/app.js` (letzter gespeicherter Schlag, Urteilsberechnung über `isWithinTolerance`, `#undo-shot`-Handler mit Löschen und Ziel-Wiederherstellung, In-Place-Updates), `app/src/state/sessionMachine.js` (Event zum Wiederherstellen von Ziel und Vorbelegung), `app/src/style.css` (Ziel-Zeile, Urteil, Undo, Voice-Punkt, Höhen-Deckelung, Numpad-Max-Höhe, verankerte primäre Aktion).
-- **Tests:** neue `app/e2e/session-target.spec.js`; Anpassung von `app/e2e/navigation-hub.spec.js` (Undo-Assertion), `app/e2e/session-input.spec.js` (Ziel-Zeile und `C`), ggf. Kommentar/Assertions in `app/e2e/session-flow.spec.js`; Vitest `app/src/ui/sessionView.test.js`, `app/src/state/sessionMachine.test.js`, `app/src/ui/app.test.js`.
-- **Design:** `DESIGN.md` präzisiert die Display-Regel (zwei Slots statt „genau eine Zahl pro Ansicht“) und die Position des Voice-Status; kein neues Token.
-- **Out of scope:** Bestätigung für „Beenden“ (der eigene Undo-Pfad löst den gemeldeten Fehler, die Abruptheit bleibt offen), Plural `1 Schläge`, Verb „Weiter“, `aria-label` für `⌫`/`C`, nächster-Schritt-Text bei Voice-Fehler, visueller Countdown-Balken, Änderungen an Setup, Statistik/Bearbeiten-Tabelle, Toleranz-/Sync-/Export-Semantik und der Font-Befund (`overused-font`, Arial vs. `system-ui`).
+- **App:** `app/src/ui/sessionView.js` (target line, display label, `Ziel übernommen`, verdict/undo, voice line in the display block, `C` empties), `app/src/ui/app.js` (last stored shot, verdict calculation via `isWithinTolerance`, `#undo-shot` handler with deletion and target restoration, in-place updates), `app/src/state/sessionMachine.js` (event for restoring target and preselection), `app/src/style.css` (target line, verdict, undo, voice dot, height capping, numpad max height, anchored primary action).
+- **Tests:** new `app/e2e/session-target.spec.js`; adaptation of `app/e2e/navigation-hub.spec.js` (undo assertion), `app/e2e/session-input.spec.js` (target line and `C`), possibly a comment/assertions in `app/e2e/session-flow.spec.js`; Vitest `app/src/ui/sessionView.test.js`, `app/src/state/sessionMachine.test.js`, `app/src/ui/app.test.js`.
+- **Design:** `DESIGN.md` refines the display rule (two slots instead of "exactly one number per view") and the position of the voice status; no new token.
+- **Out of scope:** confirmation for „Beenden“ (the own undo path fixes the reported defect, the abruptness remains open), plural `1 Schläge`, verb „Weiter“, `aria-label` for `⌫`/`C`, next-step text on voice error, visual countdown bar, changes to setup, statistics/edit table, tolerance/sync/export semantics and the font finding (`overused-font`, Arial vs. `system-ui`).
