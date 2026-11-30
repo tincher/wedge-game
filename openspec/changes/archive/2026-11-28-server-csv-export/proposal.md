@@ -2,30 +2,30 @@
 
 ## Why
 
-Die vollständige Historie liegt auf dem Server (Sync löscht lokal nichts, aber "minimal local" entfernt synced Sessions nach der Aufbewahrungsfrist; später kommen mehrere Geräte/Nutzer dazu). Ein server-seitiger CSV-Export macht den gesamten Datenbestand unabhängig vom Gerät exportierbar – mit denselben session-eigenen Toleranz-Informationen wie der App-Export.
+The complete history lies on the server (sync deletes nothing locally, but "minimal local" removes synced sessions after the retention period; several devices/users will be added later). A server-side CSV export makes the entire data set exportable independently of the device – with the same session-own tolerance information as the app export.
 
 ## What Changes
 
-- **Server: Export-Endpunkt** `GET /api/export` – liefert alle gespeicherten Schläge als CSV im einheitlichen Schema (inkl. Toleranz-Spalten der Session, `within_threshold` serverseitig aus der gespeicherten Session-Schwelle berechnet)
-- **Server: Einzel-Export** `GET /api/export?session=<id>` – nur die Schläge dieser Session; unbekannte ID → 404
-- **Auth**: beide Endpunkte sind durch das Shared Secret (`Authorization: Bearer`) geschützt; ohne oder mit falschem Secret → 401; ist serverseitig kein Secret konfiguriert, wird jeder Export abgelehnt (fail closed)
-- **App: Button "Vom Server exportieren"** in den Einstellungen (sichtbar bei konfiguriertem Sync), lädt den Alle-Export über den Endpunkt (fetch mit Auth-Header → Blob-Download); Einzel-Export bleibt API-only (keine App-UI dafür)
-- **Format** identisch zum App-Export: Komma/Punkt/ISO/UTF-8, Header, eine Zeile pro Schlag
+- **Server: export endpoint** `GET /api/export` – delivers all stored shots as CSV in the uniform schema (incl. the session's tolerance columns, `within_threshold` computed server-side from the stored session threshold)
+- **Server: single export** `GET /api/export?session=<id>` – only the shots of this session; unknown ID → 404
+- **Auth**: both endpoints are protected by the shared secret (`Authorization: Bearer`); without or with a wrong secret → 401; if no secret is configured server-side, every export is rejected (fail closed)
+- **App: button "Vom Server exportieren"** in the settings (visible with configured sync), loads the all-sessions export via the endpoint (fetch with auth header → blob download); the single export remains API-only (no app UI for it)
+- **Format** identical to the app export: comma/dot/ISO/UTF-8, header, one row per shot
 
 ## Capabilities
 
 ### New Capabilities
 
-- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+- `e2e-tests`: Playwright E2E coverage of the change (see `specs/e2e-tests/spec.md`)
 
-- `server-export`: Server-seitiger, secret-geschützter CSV-Export des gesamten Datenbestands oder einer einzelnen Session im einheitlichen, self-describing Schema – plus App-Button für den Alle-Export
+- `server-export`: server-side, secret-protected CSV export of the entire data set or of a single session in the uniform, self-describing schema – plus an app button for the all-sessions export
 
 ### Modified Capabilities
 
-Keine. (Auth-Anforderungen des Sync-Endpunkts leben im `server-sync`-Change; dieser Change nutzt dieselbe Secret-Prüfung.)
+None. (Auth requirements of the sync endpoint live in the `server-sync` change; this change uses the same secret check.)
 
 ## Impact
 
-- **`server/`:** Export-Modul (CSV-Serialisierung, Abfrage über die Storage-Schicht), Endpunkte in der API-Factory, Shared-Secret-Prüfung (aus `server-sync`), pytest-Tests
-- **`app/`:** Export-Service-Erweiterung (fetch mit Bearer-Header, Blob-Download), Button in `configView` (nur bei konfiguriertem Sync), Fehlerbehandlung (offline/nicht erreichbar/401)
-- **Abhängigkeiten:** `server-sync`-Revision (Daten + Auth + Toleranz-Felder im Session-Payload) und `session-tolerance` (Schema-Felder); dieser Change ist explizit der letzte in der Kette
+- **`server/`:** export module (CSV serialisation, query via the storage layer), endpoints in the API factory, shared secret check (from `server-sync`), pytest tests
+- **`app/`:** export service extension (fetch with bearer header, blob download), button in `configView` (only with configured sync), error handling (offline/unreachable/401)
+- **Dependencies:** `server-sync` revision (data + auth + tolerance fields in the session payload) and `session-tolerance` (schema fields); this change is explicitly the last in the chain
