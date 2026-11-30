@@ -23,6 +23,20 @@ describe('numberToWord', () => {
     expect(numberToWord(-5)).toBeNull()
     expect(numberToWord(1.5)).toBeNull()
   })
+
+  it('converts English number words 1–250 (round trip through the parser)', async () => {
+    const { extractCandidates } = await import('./numberParser.js')
+    for (let n = 1; n <= MAX_NUMBER_WORD; n++) {
+      const word = numberToWord(n, 'en')
+      expect(word, `numberToWord(${n}, 'en')`).toBeTruthy()
+      expect(extractCandidates(word, 'en'), `"${word}"`).toEqual([n])
+    }
+    expect(numberToWord(73, 'en')).toBe('seventy three')
+    expect(numberToWord(105, 'en')).toBe('one hundred five')
+    expect(numberToWord(250, 'en')).toBe('two hundred fifty')
+    expect(numberToWord(0, 'en')).toBeNull()
+    expect(numberToWord(251, 'en')).toBeNull()
+  })
 })
 
 describe('buildNumberGrammar', () => {
@@ -48,6 +62,26 @@ describe('buildNumberGrammar', () => {
     ]) {
       expect(grammar.has(word)).toBe(true)
     }
+  })
+
+  it('builds the English grammar with compounds and the short hundred idiom', () => {
+    const grammar = new Set(buildNumberGrammar('en'))
+    for (const word of [
+      'one',
+      'nine',
+      'ten',
+      'twenty',
+      'seventy three',
+      'one hundred five',
+      'two hundred fifty',
+      'two thirty',
+      'one fifteen',
+    ]) {
+      expect(grammar.has(word), word).toBe(true)
+    }
+    expect(grammar.has('dreiundsiebzig')).toBe(false)
+    expect(grammar.has('[unk]')).toBe(true)
+    expect(grammar.size).toBeGreaterThan(251)
   })
 
   it('is JSON-serialisable', () => {

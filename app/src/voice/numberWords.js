@@ -1,12 +1,12 @@
 /**
- * Generates the Vosk grammar phrase list for German number words 1–250.
+ * Generates the Vosk grammar phrase lists for the supported number words
+ * (1–250) and converts numbers to their spoken word form.
  *
- * The generated list matches the vocabulary understood by `numberParser.js`
- * (same words, same compound forms such as "dreiundsiebzig") and adds the
- * `[unk]` catch-all token. The list is passed to `Recognizer.setGrammar()`
- * so recognition is restricted to this small vocabulary.
- *
- * The list is deterministic and JSON-serialisable.
+ * The generated lists match the vocabulary understood by `numberParser.js`
+ * (same words, same compound forms such as "dreiundsiebzig" and "seventy
+ * three") and add the `[unk]` catch-all token. The list is passed to
+ * `Recognizer.setGrammar()` so recognition is restricted to this small
+ * vocabulary. Every list is deterministic and JSON-serialisable.
  */
 
 const UNITS = {
@@ -45,6 +45,42 @@ const TENS = {
   90: 'neunzig',
 }
 
+const EN_UNITS = {
+  1: 'one',
+  2: 'two',
+  3: 'three',
+  4: 'four',
+  5: 'five',
+  6: 'six',
+  7: 'seven',
+  8: 'eight',
+  9: 'nine',
+}
+
+const EN_TEENS = {
+  10: 'ten',
+  11: 'eleven',
+  12: 'twelve',
+  13: 'thirteen',
+  14: 'fourteen',
+  15: 'fifteen',
+  16: 'sixteen',
+  17: 'seventeen',
+  18: 'eighteen',
+  19: 'nineteen',
+}
+
+const EN_TENS = {
+  20: 'twenty',
+  30: 'thirty',
+  40: 'forty',
+  50: 'fifty',
+  60: 'sixty',
+  70: 'seventy',
+  80: 'eighty',
+  90: 'ninety',
+}
+
 export const MAX_NUMBER_WORD = 250
 
 /**
@@ -52,7 +88,7 @@ export const MAX_NUMBER_WORD = 250
  * @param {number} n
  * @returns {string | null}
  */
-export function numberToWord(n) {
+function germanNumberToWord(n) {
   if (!Number.isInteger(n) || n < 1 || n > MAX_NUMBER_WORD) return null
 
   if (UNITS[n]) return UNITS[n]
@@ -64,7 +100,7 @@ export function numberToWord(n) {
     const remainder = n % 100
     const hundredWord = (hundreds === 1 ? '' : UNITS[hundreds]) + 'hundert'
     if (remainder === 0) return hundredWord
-    return hundredWord + numberToWord(remainder)
+    return hundredWord + germanNumberToWord(remainder)
   }
 
   // 21–99: unit "und" tens, e.g. 73 → "dreiundsiebzig".
@@ -76,15 +112,72 @@ export function numberToWord(n) {
 }
 
 /**
- * Returns the full grammar phrase list: all German number words 1–250
- * plus the `[unk]` token. Length = 251.
+ * Returns the English word for a number 1–250 (e.g. 73 → "seventy three",
+ * 105 → "one hundred five"). English compounds are space-separated phrases.
+ * @param {number} n
+ * @returns {string | null}
+ */
+function englishNumberToWord(n) {
+  if (!Number.isInteger(n) || n < 1 || n > MAX_NUMBER_WORD) return null
+
+  if (EN_UNITS[n]) return EN_UNITS[n]
+  if (EN_TEENS[n]) return EN_TEENS[n]
+  if (EN_TENS[n]) return EN_TENS[n]
+
+  if (n < 100) {
+    const tens = Math.floor(n / 10) * 10
+    return `${EN_TENS[tens]} ${EN_UNITS[n % 10]}`
+  }
+
+  const hundreds = Math.floor(n / 100)
+  const remainder = n % 100
+  const hundredWord = `${EN_UNITS[hundreds]} hundred`
+  return remainder === 0 ? hundredWord : `${hundredWord} ${englishNumberToWord(remainder)}`
+}
+
+/**
+ * Idiomatic English short form for 110–250 ("two thirty" = 230): a hundreds
+ * digit followed by 10–99. Returned only where the usual spoken idiom exists;
+ * otherwise null.
+ * @param {number} n
+ * @returns {string | null}
+ */
+function englishShortForm(n) {
+  if (!Number.isInteger(n) || n < 110 || n > MAX_NUMBER_WORD) return null
+  const hundreds = Math.floor(n / 100)
+  const remainder = n % 100
+  if (hundreds < 1 || remainder < 10) return null
+  return `${EN_UNITS[hundreds]} ${englishNumberToWord(remainder)}`
+}
+
+/**
+ * Returns the word for a number 1–250 in the requested language.
+ * @param {number} n
+ * @param {'de'|'en'} [lang='de']
+ * @returns {string | null}
+ */
+export function numberToWord(n, lang = 'de') {
+  return lang === 'en' ? englishNumberToWord(n) : germanNumberToWord(n)
+}
+
+/**
+ * Returns the full grammar phrase list for a language: all number words 1–250
+ * (plus the English short hundred forms) and the `[unk]` token.
+ * @param {'de'|'en'} [lang='de']
  * @returns {string[]}
  */
-export function buildNumberGrammar() {
+export function buildNumberGrammar(lang = 'de') {
   const words = []
   for (let n = 1; n <= MAX_NUMBER_WORD; n++) {
-    words.push(numberToWord(n))
+    words.push(numberToWord(n, lang))
+  }
+  if (lang === 'en') {
+    // The recognizer must accept the usual "two thirty" phrasing as well.
+    for (let n = 1; n <= MAX_NUMBER_WORD; n++) {
+      const short = englishShortForm(n)
+      if (short) words.push(short)
+    }
   }
   words.push('[unk]')
-  return words
+  return [...new Set(words)]
 }

@@ -1,10 +1,14 @@
 /**
- * Extracts candidate distance numbers from a German transcript.
+ * Extracts candidate distance numbers from a transcript in the language of the
+ * loaded speech model (`de` or `en`).
  *
  * Supports:
  *   - Digits (e.g. "73", "105")
  *   - German number words 1–250, including compound forms such as
  *     "dreiundsiebzig", "hundertfünf", "zweihundertfünfzig"
+ *   - English number words 1–250, including space-separated compounds such as
+ *     "seventy three", "one hundred five", "two hundred fifty" and the usual
+ *     short hundred idiom ("two thirty" = 230)
  *
  * The parser is intentionally deterministic and runs locally. It does not
  * handle arbitrary spoken language beyond numbers and a small set of filler
@@ -12,6 +16,7 @@
  */
 
 const FILLERS = new Set([
+  // German filler words.
   'ich',
   'du',
   'er',
@@ -31,9 +36,6 @@ const FILLERS = new Set([
   'gemacht',
   'meter',
   'metern',
-  'yards',
-  'yard',
-  'yd',
   'ungefähr',
   'ca',
   'circa',
@@ -69,6 +71,49 @@ const FILLERS = new Set([
   'gegen',
   'ohne',
   'bis',
+  // English filler words.
+  'i',
+  'you',
+  'he',
+  'she',
+  'it',
+  'we',
+  'they',
+  'have',
+  'has',
+  'had',
+  'was',
+  'were',
+  'hit',
+  'played',
+  'made',
+  'yard',
+  'yards',
+  'yd',
+  'roughly',
+  'about',
+  'around',
+  'maybe',
+  'like',
+  'think',
+  'mean',
+  'well',
+  'just',
+  'still',
+  'here',
+  'there',
+  'at',
+  'with',
+  'from',
+  'to',
+  'on',
+  'under',
+  'over',
+  'for',
+  'through',
+  'against',
+  'without',
+  'until',
 ])
 
 const UNITS = {
@@ -109,6 +154,42 @@ const TENS = {
   siebzig: 70,
   achtzig: 80,
   neunzig: 90,
+}
+
+const EN_UNITS = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+}
+
+const EN_TEENS = {
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+}
+
+const EN_TENS = {
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
 }
 
 const ORDINAL_SUFFIX = /(te|ste)$/i
@@ -161,18 +242,91 @@ function parseWord(word) {
   return null
 }
 
+/** Classifies one English number-word token. */
+function englishToken(word) {
+  if (!word) return null
+  const base = word.replace(ORDINAL_SUFFIX, '')
+  if (EN_UNITS[base] !== undefined) return { type: 'unit', value: EN_UNITS[base] }
+  if (EN_TEENS[base] !== undefined) return { type: 'teen', value: EN_TEENS[base] }
+  if (EN_TENS[base] !== undefined) return { type: 'tens', value: EN_TENS[base] }
+  return null
+}
+
+/**
+ * Parses the remainder after "hundred": a unit/teen or a tens (+ unit) group.
+ * Consumes at most two tokens.
+ */
+function parseEnglishRemainder(tokens, start) {
+  const first = englishToken(tokens[start])
+  if (!first) return null
+  if (first.type === 'tens') {
+    const second = englishToken(tokens[start + 1])
+    if (second?.type === 'unit') {
+      return { value: first.value + second.value, consumed: 2 }
+    }
+    return { value: first.value, consumed: 1 }
+  }
+  return { value: first.value, consumed: 1 }
+}
+
+/**
+ * Parses an English number phrase starting at `start` and reports how many
+ * tokens it consumed. A phrase is consumed greedily even when its value turns
+ * out implausible (e.g. "three hundred"), so its single words never leak as
+ * separate candidates.
+ *
+ * @returns {{ value: number, consumed: number } | null}
+ */
+function parseEnglishPhrase(tokens, start) {
+  const first = englishToken(tokens[start])
+  if (!first) return null
+
+  // "one hundred [five]" / "two hundred fifty".
+  if (first.type === 'unit' && tokens[start + 1] === 'hundred') {
+    let value = first.value * 100
+    let consumed = 2
+    const remainder = parseEnglishRemainder(tokens, start + 2)
+    if (remainder) {
+      value += remainder.value
+      consumed += remainder.consumed
+    }
+    return { value, consumed }
+  }
+
+  // Short hundred idiom: "two thirty" = 230, "one fifteen" = 115.
+  // Only a unit followed by a teen/tens group is the idiom; a tens followed by
+  // a unit stays the ordinary compound ("seventy three" = 73).
+  if (first.type === 'unit') {
+    const second = englishToken(tokens[start + 1])
+    if (second && (second.type === 'tens' || second.type === 'teen')) {
+      return { value: first.value * 100 + second.value, consumed: 2 }
+    }
+    return { value: first.value, consumed: 1 }
+  }
+
+  if (first.type === 'tens') {
+    const second = englishToken(tokens[start + 1])
+    if (second?.type === 'unit') {
+      return { value: first.value + second.value, consumed: 2 }
+    }
+    return { value: first.value, consumed: 1 }
+  }
+
+  return { value: first.value, consumed: 1 }
+}
+
 /**
  * Extracts all candidate numbers from a transcript.
  * @param {string} transcript
+ * @param {'de'|'en'} [lang='de'] language of the loaded speech model
  * @returns {number[]} candidate values in the order they appear
  */
-export function extractCandidates(transcript) {
-  const normalized = normalize(transcript)
+export function extractCandidates(transcript, lang = 'de') {  const normalized = normalize(transcript)
   const tokens = normalized.split(/\s+/)
   const candidates = []
 
-  for (const rawToken of tokens) {
-    const token = rawToken.replace(/^[.,;:!?]+|[.,;:!?]+$/g, '')
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i].replace(/^[.,;:!?]+|[.,;:!?]+$/g, '')
     if (token.length === 0) continue
 
     const digitMatch = token.match(/\d+/)
@@ -184,6 +338,16 @@ export function extractCandidates(transcript) {
       continue
     }
 
+    if (lang === 'en') {
+      const phrase = parseEnglishPhrase(tokens, i)
+      if (!phrase) continue
+      if (phrase.value > 0 && phrase.value <= MAX_VALUE) {
+        candidates.push(phrase.value)
+      }
+      i += phrase.consumed - 1
+      continue
+    }
+
     const parsed = parseWord(token)
     if (parsed !== null && parsed > 0 && parsed <= MAX_VALUE) {
       candidates.push(parsed)
@@ -191,6 +355,17 @@ export function extractCandidates(transcript) {
   }
 
   return candidates
+}
+
+/**
+ * Language-aware transcript parsing entry point (spec: `parseTranscript`).
+ * Returns all candidate values in spoken order.
+ * @param {string} transcript
+ * @param {'de'|'en'} [lang='de']
+ * @returns {number[]}
+ */
+export function parseTranscript(transcript, lang = 'de') {
+  return extractCandidates(transcript, lang)
 }
 
 /**
@@ -221,8 +396,9 @@ export function filterPlausible(candidates, rangeMin, rangeMax) {
  * @param {string} transcript
  * @param {number} rangeMin
  * @param {number} rangeMax
+ * @param {'de'|'en'} [lang='de']
  * @returns {number | null}
  */
-export function extractDistance(transcript, rangeMin, rangeMax) {
-  return filterPlausible(extractCandidates(transcript), rangeMin, rangeMax)
+export function extractDistance(transcript, rangeMin, rangeMax, lang = 'de') {
+  return filterPlausible(extractCandidates(transcript, lang), rangeMin, rangeMax)
 }

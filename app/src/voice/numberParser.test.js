@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { extractCandidates, filterPlausible, extractDistance } from './numberParser.js'
+import { extractCandidates, filterPlausible, extractDistance, parseTranscript } from './numberParser.js'
 
 describe('extractCandidates', () => {
   it('parses digits', () => {
@@ -86,6 +86,63 @@ describe('extractCandidates', () => {
     expect(extractCandidates('251')).toEqual([])
     expect(extractCandidates('0')).toEqual([])
     expect(extractCandidates('1234')).toEqual([])
+  })
+})
+
+describe('extractCandidates (English)', () => {
+  it('parses English units, teens, tens and compounds', () => {
+    expect(extractCandidates('one', 'en')).toEqual([1])
+    expect(extractCandidates('twelve', 'en')).toEqual([12])
+    expect(extractCandidates('twenty', 'en')).toEqual([20])
+    expect(extractCandidates('seventy three', 'en')).toEqual([73])
+    expect(extractCandidates('ninety nine', 'en')).toEqual([99])
+  })
+
+  it('parses hundreds and hundreds with remainder', () => {
+    expect(extractCandidates('one hundred', 'en')).toEqual([100])
+    expect(extractCandidates('one hundred five', 'en')).toEqual([105])
+    expect(extractCandidates('two hundred fifty', 'en')).toEqual([250])
+    expect(extractCandidates('two hundred thirty', 'en')).toEqual([230])
+  })
+
+  it('parses the short hundred idiom "two thirty" as 230', () => {
+    expect(extractCandidates('two thirty', 'en')).toEqual([230])
+    expect(extractCandidates('one thirty', 'en')).toEqual([130])
+    expect(extractCandidates('one fifteen', 'en')).toEqual([115])
+    expect(extractCandidates('two fifty', 'en')).toEqual([250])
+  })
+
+  it('ignores English filler words, digits and punctuation', () => {
+    expect(extractCandidates('I hit about 73 yards.', 'en')).toEqual([73])
+    expect(extractCandidates('roughly seventy three yards', 'en')).toEqual([73])
+    expect(extractCandidates('maybe two hundred fifty', 'en')).toEqual([250])
+  })
+
+  it('discards out-of-range English values in both languages', () => {
+    expect(extractCandidates('three hundred', 'en')).toEqual([])
+    expect(extractCandidates('two ninety', 'en')).toEqual([])
+    expect(extractCandidates('three hundred', 'de')).toEqual([])
+    expect(extractCandidates('251', 'en')).toEqual([])
+    expect(extractCandidates('0', 'en')).toEqual([])
+  })
+
+  it('does not leak partial words from an implausible compound', () => {
+    // "three hundred" is rejected as a whole, not as 3 and 100.
+    expect(extractCandidates('three hundred', 'en')).toEqual([])
+  })
+
+  it('extracts a plausible English distance with the language argument', () => {
+    expect(extractDistance('seventy three', 60, 110, 'en')).toBe(73)
+    expect(extractDistance('one hundred five', 60, 110, 'en')).toBe(105)
+    expect(extractDistance('dreiundsiebzig', 60, 110, 'en')).toBeNull()
+    expect(extractDistance('seventy three', 60, 110, 'de')).toBeNull()
+  })
+
+  it('exposes the language-aware parseTranscript entry point', () => {
+    expect(parseTranscript('seventy three', 'en')).toEqual([73])
+    expect(parseTranscript('dreiundsiebzig', 'de')).toEqual([73])
+    expect(parseTranscript('two thirty', 'en')).toEqual([230])
+    expect(parseTranscript('three hundred', 'en')).toEqual([])
   })
 })
 
