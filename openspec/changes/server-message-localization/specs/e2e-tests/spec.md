@@ -1,25 +1,27 @@
+# Spec Delta
+
 ## ADDED Requirements
 
-### Requirement: Englische Server-Meldungen sind CI-/E2E-geprüft
+### Requirement: English server messages are CI/E2E-verified
 
-Die englische Meldungsregel SHALL zweistufig abgesichert sein: (1) pytest-Tests gegen die App-Fabrik (Testclient) behaupten für jeden katalogisierten Fehlerfall identische Statuscodes, Header und englische `detail`-Texte mit `Accept-Language: de`, `en` und ohne Header; (2) die Deployment-Spec `app/e2e/deployment.spec.js` prüft als Smoke-Schritt gegen den gestarteten Stack, dass derselbe Abweisungsfall (401 ohne/falsches Secret) mit und ohne `Accept-Language` denselben Status und denselben englischen Meldungstext liefert. Zusätzlich belegt eine client-seitige Playwright-Spec, dass die deutsch gepinnte Oberfläche bei einem fehlgeschlagenen Server-Export englische Fehlertexte zeigt (siehe `ui-internationalization`). Kein Test darf dafür echte Nutzerdaten benötigen.
+The English message rule SHALL be secured in two stages: (1) pytest tests against the app factory (test client) assert identical status codes, headers and English `detail` texts for every cataloged error case with `Accept-Language: de`, `en` and without a header; (2) the deployment spec `app/e2e/deployment.spec.js` checks as a smoke step against the started stack that the same rejection case (401 without/wrong secret) returns the same status and the same English message text with and without `Accept-Language`. In addition, a client-side Playwright spec proves that the German-pinned interface shows English error texts when a server export fails (see `ui-internationalization`). No test may need real user data for this.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), und der Smoke-Block der Deployment-Spec enthält die Sprachprüfung (übersprungen ohne `E2E_BASE_URL` wie bisher)
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), and the smoke block of the deployment spec contains the language check (skipped without `E2E_BASE_URL` as before)
 
-#### Scenario: pytest ignoriert den Sprachheader
+#### Scenario: pytest ignores the language header
 
-- **WHEN** `varlock run -- uv run --project server pytest` ausgeführt wird
-- **THEN** existieren für Auth-401- und Export-404-Fälle Tests mit `Accept-Language: de`, `en` und ohne Header, die jeweils identische Statuscodes und denselben englischen Text behaupten
+- **WHEN** `varlock run -- uv run --project server pytest` is executed
+- **THEN** tests with `Accept-Language: de`, `en` and without a header exist for auth 401 and export 404 cases, each asserting identical status codes and the same English text
 
-#### Scenario: Smoke gegen den Live-Stack
+#### Scenario: Smoke against the live stack
 
-- **WHEN** die Deployment-Spec gegen `E2E_BASE_URL` denselben unberechtigten Request mit und ohne `Accept-Language: de` sendet
-- **THEN** ist der Status beide Male 401, der `WWW-Authenticate`-Header identisch und die Meldung beide Male derselbe englische Text
+- **WHEN** the deployment spec sends the same unauthorized request against `E2E_BASE_URL` with and without `Accept-Language: de`
+- **THEN** the status is 401 both times, the `WWW-Authenticate` header is identical and the message is the same English text both times
 
-#### Scenario: Deutscher Client zeigt englischen Export-Fehler
+#### Scenario: German client shows an English export error
 
-- **WHEN** die deutsch gepinnte Oberfläche einen Server-Export gegen einen nicht erreichbaren Server oder mit falschem Secret auslöst
-- **THEN** zeigt die Meldung einen englischen Fehlertext ohne deutsches Fehlerfragment
+- **WHEN** the German-pinned interface triggers a server export against an unreachable server or with a wrong secret
+- **THEN** the message shows an English error text without a German error fragment

@@ -1,30 +1,32 @@
+# Design
+
 ## Context
 
-Die API erzeugt Meldungen heute als Inline-Literale: `server/src/server/api/auth.py` (drei 401-Fälle) und `server/src/server/api/__init__.py` (Export-404). Der Endpunkt-Code ist eine App-Fabrik mit optionalem Storage-Injection-Punkt für Tests (`create_app(storage=…)`), pytest existiert bereits. Client-seitig laufen alle Requests über `app/src/sync/syncService.js` (`serverHeaders`/fetch-Helfer). Die Nutzerentscheidung „Fehler sind immer englisch" macht eine per-Request-Sprachwahl überflüssig. Siehe proposal.md – Why.
+The API currently produces messages as inline literals: `server/src/server/api/auth.py` (three 401 cases) and `server/src/server/api/__init__.py` (export 404). The endpoint code is an app factory with an optional storage injection point for tests (`create_app(storage=…)`), pytest already exists. On the client side all requests run through `app/src/sync/syncService.js` (`serverHeaders`/fetch helpers). The user decision "errors are always English" makes a per-request language choice superfluous. See proposal.md – Why.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Ein zentraler, englischer Ort für Server-Fehlermeldungen; Endpunkte nennen nur noch einen Schlüssel.
-- Keine Sprachverhandlung: `Accept-Language` wird nicht gelesen, kein Default, keine Übersetzung.
-- Identische Statuscodes/Header/Texte mit und ohne Sprachheader; die App sendet keinen Header mehr.
-- Deutsche Oberfläche: deutsche Beschriftungen, englische Fehlertexte.
+- One central, English place for server error messages; endpoints only name a key.
+- No language negotiation: `Accept-Language` is not read, no default, no translation.
+- Identical status codes/headers/texts with and without a language header; the app no longer sends the header.
+- German interface: German labels, English error texts.
 
 **Non-Goals:**
 
-- CSV-Inhalte/Dateinamen (bleiben englisch), FastAPI-Standard-422-Feldmeldungen, `docs`-Beschreibungen, Log-Sprache, weitere Sprachen, i18n-Framework auf dem Server.
-- Client-seitige Fehlertexte: Sie kommen aus dem englischen `errors`-Katalog der App (`ui-internationalization`), nicht aus dem Server.
+- CSV content/file names (stay English), FastAPI default 422 field messages, `docs` descriptions, log language, further languages, an i18n framework on the server.
+- Client-side error texts: they come from the app's English `errors` catalog (`ui-internationalization`), not from the server.
 
 ## Decisions
 
-1. **Englischer Katalog, kein Framework:** `server/src/server/messages.py` enthält `MESSAGES: dict[str, str]` (Schlüssel → englischer Text) und `msg(key, **params)`; es gibt keinen Sprachparameter, kein `resolve_lang` und kein Request-Header-Parsing. Die vier bestehenden Meldungen bleiben als Schlüssel erhalten, damit Statuscodes und Texte stabil bleiben. Alternative (de/en-Katalog plus `Accept-Language`) wurde verworfen: widerspricht der Regel „Fehler sind immer englisch", verdoppelt die Pflege und macht Tests und Client-Header komplexer.
-2. **Keys statt formatierter Strings:** Der 404-Text bleibt parametrisiert (`session_not_found` + ID), damit die Session-ID sichtbar bleibt; die ID wird nicht übersetzt.
-3. **Client ohne Sprachheader:** `serverHeaders()` in `syncService.js` enthält nur noch `Authorization` (wenn ein Secret gesetzt ist); die Helfer `acceptLanguage`/`shortLanguage` entfallen. `Content-Type` bleibt am Sync-Body. Sync, Health-Test und Export teilen den Helfer unverändert.
-4. **Tests:** pytest prüft für jede Meldung dieselbe Antwort mit `Accept-Language: de`, `en` und ohne Header (Status, Header, Text identisch). Der E2E-Smoke in `deployment.spec.js` fährt nur mit `E2E_BASE_URL` (bestehendes Muster) und sendet denselben 401-Fall mit und ohne Header; die Client-Spec prüft den englischen Export-Fehler in deutscher Oberfläche.
+1. **English catalog, no framework:** `server/src/server/messages.py` contains `MESSAGES: dict[str, str]` (key → English text) and `msg(key, **params)`; there is no language parameter, no `resolve_lang` and no request header parsing. The four existing messages are kept as keys so that status codes and texts stay stable. Alternative (de/en catalog plus `Accept-Language`) was rejected: it contradicts the rule "errors are always English", doubles the maintenance and makes tests and client headers more complex.
+2. **Keys instead of formatted strings:** The 404 text stays parameterized (`session_not_found` + ID), so that the session ID remains visible; the ID is not translated.
+3. **Client without a language header:** `serverHeaders()` in `syncService.js` only contains `Authorization` (when a secret is set); the `acceptLanguage`/`shortLanguage` helpers are dropped. `Content-Type` stays on the sync body. Sync, health test and export share the helper unchanged.
+4. **Tests:** pytest checks the same response for every message with `Accept-Language: de`, `en` and without a header (status, headers, text identical). The E2E smoke in `deployment.spec.js` runs only with `E2E_BASE_URL` (existing pattern) and sends the same 401 case with and without the header; the client spec checks the English export error in the German interface.
 
 ## Risks / Trade-offs
 
-- **Deutsche Oberfläche zeigt englische Fehler:** Bewusste Nutzerentscheidung; die Spec (`internationalization`) grenzt die Grenze ab (Fehler/Diagnose englisch, Beschriftungen/Erfolg/Status lokalisiert). Die Tests pinnen diese Grenze in beiden Oberflächensprachen.
-- **Englischer Text ist die einzige Quelle:** Eine spätere Mehrsprachigkeit der Fehler würde einen neuen Change erfordern; das ist gewollt (Fehler bleiben stabil und maschinennah lesbar).
-- **Log-Redaktion/`@sensitive`-Regeln bleiben unberührt** – Meldungen enthalten keine Secret-Werte (nur statischer Text plus Session-ID).
+- **German interface shows English errors:** Deliberate user decision; the spec (`internationalization`) draws the boundary (error/diagnosis English, labels/success/status localized). The tests pin this boundary in both UI languages.
+- **English text is the only source:** A later multilingualism of errors would require a new change; that is intended (errors stay stable and machine-readable).
+- **Log redaction/`@sensitive` rules stay untouched** – messages contain no secret values (only static text plus session ID).

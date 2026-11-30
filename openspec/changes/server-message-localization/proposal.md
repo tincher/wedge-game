@@ -1,26 +1,28 @@
+# Proposal
+
 ## Why
 
-Die vom FastAPI-Server erzeugten, im UI sichtbaren Meldungen (Sync-Autorisierung 401, Export-404 „Session … nicht gefunden.") sind fest deutsch (`server/src/server/api/auth.py`, `__init__.py`). Die Nutzerentscheidung lautet: Fehler- und Diagnosemeldungen sind immer englisch, auch in der deutschen Oberfläche – nur die umgebenden Screen-Texte sind lokalisiert. Eine sprachabhängige Server-Meldung (Deutsch/Englisch nach `Accept-Language`) widerspricht dieser Regel und erzeugt zudem zwei Pflegepfade für denselben Text.
+The messages produced by the FastAPI server and visible in the UI (sync authorization 401, export 404 „Session … nicht gefunden.") are hard-coded German (`server/src/server/api/auth.py`, `__init__.py`). The user decision is: error and diagnostic messages are always English, including in the German interface – only the surrounding screen copy is localized. A language-dependent server message (German/English according to `Accept-Language`) contradicts this rule and additionally creates two maintenance paths for the same text.
 
 ## What Changes
 
-- **Serverseitige Fehlermeldungen werden englisch-only:** Alle nutzersichtbaren `detail`-Texte der API (Sync/Auth-401, Export-404) liegen zentral in `server/src/server/messages.py` und existieren nur noch auf Englisch. Der Server wertet keinen `Accept-Language`-Header aus; Statuscodes, Header und Antwortstruktur bleiben für alle Requests identisch.
-- **Keine Sprachverhandlung, kein Sprachheader:** Die App sendet bei Sync, Verbindungstest und Server-Export kein `Accept-Language` mehr. Die deutsche Oberfläche zeigt weiterhin deutsche Beschriftungen und dazu englische Fehlertexte.
-- **CSV-Inhalte bleiben englisch** (bewusste Entscheidung; Nicht-Ziel dieses Changes). FastAPI-Standardtexte (422-Feldvalidierung) werden nicht zusätzlich katalogisiert.
+- **Server-side error messages become English-only:** All user-visible `detail` texts of the API (sync/auth 401, export 404) live centrally in `server/src/server/messages.py` and exist only in English. The server does not evaluate an `Accept-Language` header; status codes, headers and the response structure stay identical for all requests.
+- **No language negotiation, no language header:** The app no longer sends `Accept-Language` for sync, connection test and server export. The German interface keeps showing German labels plus English error texts.
+- **CSV content stays English** (deliberate decision; non-goal of this change). FastAPI default texts (422 field validation) are not cataloged additionally.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `server-localization`: Nutzersichtbare Server-Fehlermeldungen sind immer englisch (eine zentrale englische Quelle, kein Sprachheader); Datenverträge bleiben sprachunabhängig.
+- `server-localization`: User-visible server error messages are always English (one central English source, no language header); data contracts stay language-independent.
 
 ### Modified Capabilities
 
-- `e2e-tests`: Smoke-/CI-Schritte belegen gegen den gestarteten Stack, dass derselbe Abweisungsfall mit und ohne `Accept-Language` identisch englisch antwortet, ergänzt um die lokale pytest-Abdeckung und die deutsch gepinnte Client-Spec mit englischem Export-Fehler.
+- `e2e-tests`: Smoke/CI steps prove against the started stack that the same rejection case responds identically in English with and without `Accept-Language`, supplemented by the local pytest coverage and the German-pinned client spec with an English export error.
 
 ## Impact
 
-- **`server/`**: `server/src/server/messages.py` wird auf einen englischen Katalog vereinfacht (kein `resolve_lang`/Request-Parsing), `auth.py` und `__init__.py` verwenden die englischen Texte; `server`-Tests (pytest) prüfen Englisch mit `de`-, `en`- und ohne Header bei identischen Statuscodes.
-- **`app/`**: `syncService.js`/Export-Aufrufe senden keinen `Accept-Language`-Header mehr; keine UI-Änderung (der englische Fehlertext kommt aus dem App-Fehlerkatalog).
-- **Keine Änderung**: API-Verträge/Statuscodes, `.env.schema`, Sync-Payload, CSV-Format.
-- **Reihenfolge**: Nach `ui-internationalization`, weil der App-Fehlerkatalog (`errors`) die englischen Texte für Client-Fehler und den Server-Export bereitstellt.
+- **`server/`**: `server/src/server/messages.py` is simplified to an English catalog (no `resolve_lang`/request parsing), `auth.py` and `__init__.py` use the English texts; `server` tests (pytest) check English with `de`, `en` and no header at identical status codes.
+- **`app/`**: `syncService.js`/export calls no longer send an `Accept-Language` header; no UI change (the English error text comes from the app error catalog).
+- **No change**: API contracts/status codes, `.env.schema`, sync payload, CSV format.
+- **Order**: After `ui-internationalization`, because the app error catalog (`errors`) provides the English texts for client errors and the server export.

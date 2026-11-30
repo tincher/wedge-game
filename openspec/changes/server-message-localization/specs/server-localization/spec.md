@@ -1,47 +1,49 @@
+# Spec Delta
+
 ## Purpose
 
-Diese Fähigkeit definiert, dass serverseitige, im Client sichtbare Fehlermeldungen immer englisch sind – unabhängig von der Oberflächensprache des Clients. Es gibt keine Sprachverhandlung: Der Server wertet keinen `Accept-Language`-Header aus, und die App sendet keine Sprachauswahl. Statuscodes, Header und Datenverträge bleiben sprachunabhängig; CSV bleibt englisch. Die deutsche Oberfläche zeigt damit deutsche Beschriftungen und englische Fehlertexte.
+This capability defines that server-side error messages visible in the client are always English – regardless of the client's UI language. There is no language negotiation: the server does not evaluate an `Accept-Language` header, and the app sends no language choice. Status codes, headers and data contracts stay language-independent; CSV stays English. The German interface therefore shows German labels and English error texts.
 
 ## ADDED Requirements
 
-### Requirement: Server-Fehlermeldungen sind immer englisch
+### Requirement: Server error messages are always English
 
-Alle nutzersichtbaren Meldungstexte der API (`detail`-Felder von HTTP-Fehlern der Sync-, Auth- und Export-Endpunkte) SHALL ausschließlich auf Englisch vorliegen und für jeden Request identisch sein. Ein `Accept-Language`-Header SHALL ignoriert werden; es gibt keine sprachabhängige Auswahl, keinen Default und keine Übersetzung. Die Texte SHALL aus einer zentralen englischen Quelle (`server/src/server/messages.py`) stammen; der Katalog enthält nur englische Strings. Statuscode, Response-Header (etwa `WWW-Authenticate`) und Antwortstruktur MUST für alle Requests gleich bleiben. Parametrisierte Werte (etwa die Session-ID im Export-404) bleiben unverändert und werden nicht übersetzt.
+All user-visible message texts of the API (`detail` fields of HTTP errors of the sync, auth and export endpoints) SHALL exist exclusively in English and be identical for every request. An `Accept-Language` header SHALL be ignored; there is no language-dependent choice, no default and no translation. The texts SHALL come from one central English source (`server/src/server/messages.py`); the catalog contains only English strings. Status code, response headers (such as `WWW-Authenticate`) and the response structure MUST stay the same for all requests. Parameterized values (such as the session ID in the export 404) stay unchanged and are not translated.
 
-#### Scenario: Auth-Fehler bei deutscher Sprachpräferenz
+#### Scenario: Auth error with German language preference
 
-- **WHEN** ein Sync-Request mit falschem Secret und `Accept-Language: de-DE` abgewiesen wird
-- **THEN** antwortet der Server mit HTTP 401 und einem englischen Meldungstext
+- **WHEN** a sync request with a wrong secret and `Accept-Language: de-DE` is rejected
+- **THEN** the server responds with HTTP 401 and an English message text
 
-#### Scenario: Identische Antwort unabhängig vom Header
+#### Scenario: Identical response regardless of the header
 
-- **WHEN** derselbe abgewiesene Request einmal mit `Accept-Language: en`, einmal mit `Accept-Language: de-DE` und einmal ohne Header gesendet wird
-- **THEN** sind Statuscode, `WWW-Authenticate`-Header und `detail`-Text in allen drei Fällen identisch und englisch
+- **WHEN** the same rejected request is sent once with `Accept-Language: en`, once with `Accept-Language: de-DE` and once without a header
+- **THEN** the status code, the `WWW-Authenticate` header and the `detail` text are identical in all three cases and English
 
-#### Scenario: 404 beim Export einer unbekannten Session
+#### Scenario: 404 when exporting an unknown session
 
-- **WHEN** `GET /api/export?session=<unbekannt>` mit oder ohne `Accept-Language` aufgerufen wird
-- **THEN** antwortet der Server mit HTTP 404 und der englischen „not found"-Meldung, die die Session-ID unverändert nennt
+- **WHEN** `GET /api/export?session=<unknown>` is called with or without `Accept-Language`
+- **THEN** the server responds with HTTP 404 and the English "not found" message that names the session ID unchanged
 
-### Requirement: Die App sendet keine Sprachauswahl
+### Requirement: The app sends no language choice
 
-Die App SHALL in Server-Requests (Sync, Verbindungstest, Export) keinen `Accept-Language`-Header senden, weil die Meldungssprache davon nicht abhängt. Über die Authentifizierung (`Authorization`) und den Inhaltstyp hinaus MUST der Header-Satz keine weiteren Nutzerdaten übermitteln. Ein entfernter Header darf das übrige Request-Verhalten (Methode, Body, Timeout, Fehlerbehandlung) nicht ändern.
+The app SHALL send no `Accept-Language` header in server requests (sync, connection test, export), because the message language does not depend on it. Beyond authentication (`Authorization`) and the content type, the header set MUST not transmit any further user data. A removed header must not change the rest of the request behaviour (method, body, timeout, error handling).
 
-#### Scenario: Sync-Request ohne Sprachheader
+#### Scenario: Sync request without a language header
 
-- **WHEN** die UI-Sprache Deutsch oder Englisch ist und ein Sync ausgelöst wird
-- **THEN** trägt die Anfrage keinen `Accept-Language`-Header, aber weiterhin `Content-Type` und – falls konfiguriert – `Authorization: Bearer …`
+- **WHEN** the UI language is German or English and a sync is triggered
+- **THEN** the request carries no `Accept-Language` header, but still `Content-Type` and – if configured – `Authorization: Bearer …`
 
-#### Scenario: Verbindungstest und Server-Export ohne Sprachheader
+#### Scenario: Connection test and server export without a language header
 
-- **WHEN** der Verbindungstest (`/api/health`) oder der Server-Export (`/api/export`) ausgelöst wird
-- **THEN** trägt die Anfrage keinen `Accept-Language`-Header; der Fehlerfall zeigt den englischen Server- bzw. Client-Fehlertext
+- **WHEN** the connection test (`/api/health`) or the server export (`/api/export`) is triggered
+- **THEN** the request carries no `Accept-Language` header; the error case shows the English server or client error text
 
-### Requirement: Nutzdaten und Datenverträge bleiben sprachunabhängig
+### Requirement: Payload data and data contracts stay language-independent
 
-Erfolgreiche Antworten SHALL keine übersetzten Felder enthalten: Die Sync-ACK-Struktur, CSV-Inhalte und Export-Dateinamen bleiben unverändert und englisch (gemeinsames Spalten-Schema). Die Sprache des Clients MUST weder Payload noch Statuscodes, Header oder Sortierung beeinflussen.
+Successful responses SHALL contain no translated fields: the sync ACK structure, CSV content and export file names stay unchanged and English (shared column schema). The client language MUST influence neither payload, status codes, headers nor sorting.
 
-#### Scenario: Keine Sprachseite auf Datenfeldern
+#### Scenario: No language page on data fields
 
-- **WHEN** eine Sync-Antwort oder ein Export gelingt, unabhängig von der UI-Sprache
-- **THEN** enthalten die Nutzdaten (ACK-Struktur, CSV) keine übersetzten Felder; CSV bleibt englisch
+- **WHEN** a sync response or an export succeeds, regardless of the UI language
+- **THEN** the payload (ACK structure, CSV) contains no translated fields; CSV stays English

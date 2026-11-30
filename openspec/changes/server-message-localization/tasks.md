@@ -1,27 +1,29 @@
-## 1. Server-Meldungskatalog (englisch-only)
+# Tasks
 
-- [x] 1.1 `server/src/server/messages.py` auf einen englischen Katalog vereinfachen: `MESSAGES: dict[str, str]` für die vier bestehenden Meldungen (3× Auth-401, Export-404 parametrisiert), `msg(key, **params)`; `resolve_lang`/`request_lang` und der `de`/`en`-Katalog entfallen. Verify: `varlock run -- uv run --project server python -c "from server.messages import MESSAGES; assert all(isinstance(v, str) and v for v in MESSAGES.values()); print(sorted(MESSAGES))"` läuft durch
-- [x] 1.2 `auth.py` und `__init__.py` auf `msg(key)` umstellen; kein Endpunkt liest mehr `Accept-Language`, Statuscodes und Response-Header bleiben identisch. Verify: Bestehende pytest-Suite bleibt grün, neue Tests grün
+## 1. Server message catalog (English-only)
 
-## 2. Server-Tests
+- [x] 1.1 Simplify `server/src/server/messages.py` to an English catalog: `MESSAGES: dict[str, str]` for the four existing messages (3× auth 401, export 404 parameterized), `msg(key, **params)`; `resolve_lang`/`request_lang` and the `de`/`en` catalog are dropped. Verify: `varlock run -- uv run --project server python -c "from server.messages import MESSAGES; assert all(isinstance(v, str) and v for v in MESSAGES.values()); print(sorted(MESSAGES))"` runs through
+- [x] 1.2 Switch `auth.py` and `__init__.py` to `msg(key)`; no endpoint reads `Accept-Language` any more, status codes and response headers stay identical. Verify: existing pytest suite stays green, new tests green
 
-- [x] 2.1 pytest-Tests auf die englische Regel umstellen: für Auth-401 (fehlendes Secret, falsches Schema, falsches Secret, nicht konfiguriert) und Export-404 jeweils `Accept-Language` `de`, `en` und fehlend prüfen; Statuscode, `WWW-Authenticate` und `detail` müssen in allen Fällen identisch und englisch sein. Verify: `varlock run -- uv run --project server pytest` grün
-- [x] 2.2 `test_messages.py` auf den englischen Katalog umstellen (kein `de`/`en`-Paar, kein `resolve_lang`; Session-ID bleibt im Text). Verify: `varlock run -- uv run --project server pytest` grün
+## 2. Server tests
 
-## 3. Client ohne Sprachheader
+- [x] 2.1 Switch pytest tests to the English rule: for auth 401 (missing secret, wrong scheme, wrong secret, not configured) and export 404 check `Accept-Language` `de`, `en` and absent respectively; status code, `WWW-Authenticate` and `detail` must be identical and English in all cases. Verify: `varlock run -- uv run --project server pytest` green
+- [x] 2.2 Switch `test_messages.py` to the English catalog (no `de`/`en` pair, no `resolve_lang`; the session ID stays in the text). Verify: `varlock run -- uv run --project server pytest` green
 
-- [x] 3.1 `app/src/sync/syncService.js`: `Accept-Language` aus `serverHeaders` entfernen, `acceptLanguage`/`shortLanguage` löschen; Sync-, Health-/Verbindungstest- und Export-Aufrufe bleiben sonst unverändert. Verify: `syncService.test.js` behauptet, dass kein `Accept-Language` gesendet wird; `cd app && npm test` grün
-- [x] 3.2 `app/src/export/serverCsvExportService.js` und seine Tests vom Sprachheader entkoppeln (nutzt denselben `serverHeaders`). Verify: `cd app && npm test` grün
+## 3. Client without a language header
 
-## 4. E2E-Smoke und Client-Spec
+- [x] 3.1 `app/src/sync/syncService.js`: remove `Accept-Language` from `serverHeaders`, delete `acceptLanguage`/`shortLanguage`; sync, health/connection test and export calls otherwise stay unchanged. Verify: `syncService.test.js` asserts that no `Accept-Language` is sent; `cd app && npm test` green
+- [x] 3.2 Decouple `app/src/export/serverCsvExportService.js` and its tests from the language header (uses the same `serverHeaders`). Verify: `cd app && npm test` green
 
-- [x] 4.1 `app/e2e/deployment.spec.js`: Smoke-Szenario „derselbe 401-Fall, mit und ohne `Accept-Language`" – gleicher Status, gleicher `WWW-Authenticate`-Header, beide Male derselbe englische Text; ohne `E2E_BASE_URL` wie bisher skip. Verify: `cd app && npm run test:e2e` grün (0 failures); der Live-Stack-Lauf bleibt für die Abnahme
-- [x] 4.2 Client-Spec `app/e2e/server-csv-export.spec.js` (deutsch gepinnt): fehlgeschlagener Server-Export zeigt englischen Fehlertext ohne deutsches Fehlerfragment. Verify: `cd app && npm run test:e2e` grün
+## 4. E2E smoke and client spec
 
-## 5. Dokumentation
+- [x] 4.1 `app/e2e/deployment.spec.js`: smoke scenario "the same 401 case, with and without `Accept-Language`" – same status, same `WWW-Authenticate` header, the same English text both times; skipped as before without `E2E_BASE_URL`. Verify: `cd app && npm run test:e2e` green (0 failures); the live stack run remains for acceptance
+- [x] 4.2 Client spec `app/e2e/server-csv-export.spec.js` (pinned to German): a failed server export shows an English error text without a German error fragment. Verify: `cd app && npm run test:e2e` green
 
-- [x] 5.1 README (Server-Abschnitt) und `AGENTS.md` auf die englische Regel umstellen (keine Sprachverhandlung, kein `Accept-Language`, CSV bleibt englisch, deutsche UI zeigt englische Fehler). Verify: Die Doku nennt die Regel und das Non-Goal CSV
+## 5. Documentation
 
-## 6. Abnahme
+- [x] 5.1 Switch README (server section) and `AGENTS.md` to the English rule (no language negotiation, no `Accept-Language`, CSV stays English, German UI shows English errors). Verify: the docs name the rule and the CSV non-goal
 
-- [ ] 6.1 manueller Rundlauf: UI Deutsch, falsches Secret setzen, Sync auslösen. Verify: Die Fehlermeldung erscheint vollständig englisch, die umgebenden Einstellungstexte deutsch; mit korrektem Secret bleibt der Sync funktional unverändert
+## 6. Acceptance
+
+- [ ] 6.1 Manual walkthrough: UI German, set a wrong secret, trigger a sync. Verify: the error message appears fully in English, the surrounding settings texts in German; with a correct secret the sync stays functionally unchanged
