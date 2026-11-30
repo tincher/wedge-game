@@ -1,29 +1,29 @@
-# Gerätetest: voice-input-vosk
+# Device test: voice-input-vosk
 
-Datum: 2026-10-31
-Gerät: iPhone (Home-Screen-PWA)
-Verbindung: lokales WLAN → Mac HTTPS-Preview (`npm run preview:https`)
-Modell: `vosk-model-small-de-0.15.zip` (~44 MB)
+Date: 2026-10-31
+Device: iPhone (home-screen PWA)
+Connection: local WLAN → Mac HTTPS preview (`npm run preview:https`)
+Model: `vosk-model-small-de-0.15.zip` (~44 MB)
 
-## Zusammenfassung
+## Summary
 
-- Modell-Download: funktioniert, Fortschrittsanzeige läuft durch.
-- Erkennung: **funktioniert und ist subjektiv sehr schnell** (< 2 s pro Clip).
-- Grammatik (Zahlenwörter 1–250 + `[unk]`): funktioniert.
-- Flugmodus: nicht explizit protokolliert, aber nach einmaligem Laden ist das
-  Modell im Service-Worker-Cache und in der Vosk-IDBFS persistiert, sodass
-  Offline-Erkennung möglich sein sollte.
+- Model download: works, progress display runs through.
+- Recognition: **works and is subjectively very fast** (< 2 s per clip).
+- Grammar (number words 1–250 + `[unk]`): works.
+- Airplane mode: not explicitly logged, but after a single load the
+  model is persisted in the service-worker cache and in the Vosk IDBFS, so
+  offline recognition should be possible.
 
-Die UI zeigt nach jeder Erkennung unter dem Mikrofon-Button die gemessene Zeit
-an (z. B. „Letzte Erkennung: 0,42 s …“). Außerdem steht das letzte Ergebnis in
-`window.__lastRecognition` zur Verfügung.
+After each recognition the UI shows the measured time below the microphone button
+(e.g. „Letzte Erkennung: 0,42 s …“). In addition, the last result is available in
+`window.__lastRecognition`.
 
-## Detaillierte 20-Zahlen-Tabelle
+## Detailed 20-number table
 
-Die exakte Tabelle mit 20 Zufallszahlen wurde nicht maschinell erfasst.
-Subjektives Testergebnis des Nutzers: Erkennung klappt zuverlässig und schnell.
+The exact table with 20 random numbers was not captured automatically.
+Subjective test result of the user: recognition works reliably and fast.
 
-| # | Gesprochen | Erkannt | Treffer | Latenz (s) | Notiz |
+| # | Spoken | Recognized | Hit | Latency (s) | Note |
 |---|------------|---------|---------|------------|-------|
 | 1 |            |         |         |            |       |
 | 2 |            |         |         |            |       |
@@ -46,16 +46,16 @@ Subjektives Testergebnis des Nutzers: Erkennung klappt zuverlässig und schnell.
 | 19|            |         |         |            |       |
 | 20|            |         |         |            |       |
 
-## Bekannte Anpassungen während des Tests
+## Known adjustments during the test
 
-1. `getChannelData`-Fehler auf iOS: `vosk-browser`'s `acceptWaveform()` ruft
-   intern `buffer.getChannelData(0)` auf, was auf dem iPhone fehlte.
-   → Verwendung von `acceptWaveformFloat(float32Array, sampleRate)`.
-2. Striktes `instanceof Float32Array` funktionierte nicht auf dem iPhone.
-   → Duck-Typing auf `typeof audioData.getChannelData === 'function'`.
-3. `OfflineAudioContext.startRendering()` lieferte auf dem iPhone manchmal kein
-   brauchbares `AudioBuffer`.
-   → Fallback auf manuelles 16-kHz-Resampling.
-4. Ergebnis-Events von `vosk-browser` sind `CustomEvent`s mit Details in
+1. `getChannelData` error on iOS: `vosk-browser`'s `acceptWaveform()` internally
+   calls `buffer.getChannelData(0)`, which was missing on the iPhone.
+   → Use `acceptWaveformFloat(float32Array, sampleRate)`.
+2. Strict `instanceof Float32Array` did not work on the iPhone.
+   → Duck typing on `typeof audioData.getChannelData === 'function'`.
+3. `OfflineAudioContext.startRendering()` sometimes delivered no usable
+   `AudioBuffer` on the iPhone.
+   → Fallback to manual 16 kHz resampling.
+4. Result events of `vosk-browser` are `CustomEvent`s with details in
    `event.detail`.
-   → Listener lesen `event.detail ?? event`.
+   → Listeners read `event.detail ?? event`.

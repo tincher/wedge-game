@@ -1,19 +1,19 @@
 # Tasks: shorten-confirm-countdown
 
-## 1. Implementierung
+## 1. Implementation
 
-- [x] 1.1 `CONFIRM_DELAY_MS` in `app/src/ui/app.js` von `5000` auf `3000` ändern und `5000`-Konstante im File-Header-Kontext prüfen (keine weiteren countdown-bezogenen 5-s-Hardcodes in `app.js`). Verify: `grep -n "CONFIRM_DELAY_MS" app/src/ui/app.js` zeigt `= 3000`; Kommentarstellen, die „5 Sekunden" nennen, auf „3 Sekunden" aktualisiert.
+- [x] 1.1 Change `CONFIRM_DELAY_MS` in `app/src/ui/app.js` from `5000` to `3000` and check the `5000` constant in the file-header context (no further countdown-related 5-s hardcodes in `app.js`). Verify: `grep -n "CONFIRM_DELAY_MS" app/src/ui/app.js` shows `= 3000`; comment spots that mention „5 Sekunden" updated to „3 Sekunden".
 
-## 2. Unit-Tests anpassen
+## 2. Adapt Unit Tests
 
-- [x] 2.1 `app/src/ui/app.test.js` auf 3-Sekunden-Countdown umstellen: Vorwärtsläufe für volle Countdowns (`advanceTimersByTimeAsync(5100)` → `3100`, `8600` → `6600`), „not yet saved"-Assertions (z. B. Zeile ~281 und der 1500+1500-Grenzfall in „manual input überschreibt Sprache") auf 3 s neuberechnen, Testbeschreibungen und Kommentare („after 5 seconds" etc.) anpassen. Verify: `cd app && npm test` grün; kein Test hängt mehr an oder erwartet einen 5000-ms-Confirm-Delay.
-- [x] 2.2 Prüfen, dass `app/src/ui/sessionView.test.js` und `app/src/state/sessionMachine.test.js` unverändert bleiben (View-Test rendert nur ein übergebenes `countdownRemaining: 4500`, der Machine-Test behandelt das Timeout-Ereignis abstrakt). Verify: `cd app && npm test` grün ohne Änderungen an diesen Dateien.
+- [x] 2.1 Switch `app/src/ui/app.test.js` to the 3-second countdown: forward runs for full countdowns (`advanceTimersByTimeAsync(5100)` → `3100`, `8600` → `6600`), "not yet saved" assertions (e.g. line ~281 and the 1500+1500 edge case in "manual input überschreibt Sprache") recalculated to 3 s, test descriptions and comments ("after 5 seconds" etc.) adjusted. Verify: `cd app && npm test` green; no test hangs on or expects a 5000-ms confirm delay any more.
+- [x] 2.2 Check that `app/src/ui/sessionView.test.js` and `app/src/state/sessionMachine.test.js` remain unchanged (the view test only renders a passed `countdownRemaining: 4500`, the machine test handles the timeout event abstractly). Verify: `cd app && npm test` green without changes to these files.
 
-## 3. Abgleich mit E2E-Planung
+## 3. Alignment with E2E Planning
 
-- [x] 3.1 Im Change `update-e2e-specs-hands-free` die Textreferenzen auf `CONFIRM_DELAY_MS = 5000` bzw. „5 s Countdown" in `design.md`, `proposal.md` und `tasks.md` auf 3000 ms / 3 s aktualisieren; die dort geplanten großzügigen Playwright-Warte-Timeouts (15 000 ms) bleiben als Puffer bestehen. Verify: `grep -rn "5000\|5 s" openspec/changes/update-e2e-specs-hands-free` liefert keine countdown-bezogenen Alt-Werte mehr.
+- [x] 3.1 In the change `update-e2e-specs-hands-free`, update the text references to `CONFIRM_DELAY_MS = 5000` or „5 s countdown“ in `design.md`, `proposal.md` and `tasks.md` to 3000 ms / 3 s; the generous Playwright wait timeouts planned there (15 000 ms) remain as a buffer. Verify: `grep -rn "5000\|5 s" openspec/changes/update-e2e-specs-hands-free` returns no countdown-related old values any more.
 
-## 4. Verifikation
+## 4. Verification
 
-- [x] 4.1 `openspec validate --change "shorten-confirm-countdown"` (bzw. `openspec validate "shorten-confirm-countdown"`) läuft fehlerfrei.
-- [x] 4.2 Manueller Smoke-Test der App (`cd app && npm run dev`): Session starten, Zahl sprechen oder im Numpad eingeben – die Auto-Bestätigung erfolgt nach 3 Sekunden Stille (Countdown-Text zählt 3 → 1), Ansage und TTS-Abschnitt bleiben korrekt abgewartet.
+- [x] 4.1 `openspec validate --change "shorten-confirm-countdown"` (or `openspec validate "shorten-confirm-countdown"`) runs without errors.
+- [x] 4.2 Manual smoke test of the app (`cd app && npm run dev`): start session, speak a number or enter it on the numpad – auto-confirmation happens after 3 seconds of silence (countdown text counts 3 → 1), announcement and TTS section are still awaited correctly.

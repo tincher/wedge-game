@@ -2,31 +2,31 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Treffergüte-Metriken
+### Requirement: Hit-quality metrics
 
-Die Statistik SHALL für alle Schläge der Session und getrennt pro verwendeten Schläger anzeigen: (a) Anteil der Schläge innerhalb der session-eigenen Fehlschlag-Schwelle in Prozent, (b) durchschnittliche absolute Abweichung. Ein Schlag liegt innerhalb der Schwelle je nach gespeichertem Modus der Session: `absolut` – absolute Abweichung ≤ Schwellenwert; `prozentual` – absolute Abweichung ≤ Ziel-Distanz × Schwellenwert / 100. Der Vergleich SHALL exakt und ohne Rundung erfolgen (Einheitenumrechnung des Schwellenwerts eingeschlossen); die Anzeige der Ø-Abweichung bleibt gerundet wie bisher. Pro Schläger wird dabei der Schlägername angezeigt; fehlt dieser, SHALL ein verständlicher Platzhalter (z. B. "Unbekannter Schläger") erscheinen statt "undefined". Vergleich und Anzeige erfolgen in der aktiven Anzeige-Einheit.
+The statistics SHALL show for all shots of the session and separately per used club: (a) share of shots within the session's own miss threshold in percent, (b) average absolute deviation. A shot is within the threshold depending on the session's stored mode: `absolut` – absolute deviation ≤ threshold value; `prozentual` – absolute deviation ≤ target distance × threshold value / 100. The comparison SHALL be exact and without rounding (including the unit conversion of the threshold value); the display of the Ø deviation remains rounded as before. Per club the club name is shown; if it is missing, an understandable placeholder (e.g. "Unbekannter Schläger") SHALL appear instead of "undefined". Comparison and display happen in the active display unit.
 
-#### Scenario: Metriken gesamt und pro Schläger
+#### Scenario: Metrics overall and per club
 
-- **WHEN** eine Session mit 10 Schlägen (Schläger SW: 6, Schläger GW: 4) beendet wird, davon 5 innerhalb der Schwelle
-- **THEN** zeigt die Statistik gesamt 50 % innerhalb der Schwelle plus die Ø-Abweichung, sowie die entsprechenden beiden Werte separat für SW und für GW
+- **WHEN** a session with 10 shots (club SW: 6, club GW: 4) is ended, 5 of them within the threshold
+- **THEN** the statistics show 50 % within the threshold overall plus the Ø deviation, as well as the corresponding two values separately for SW and for GW
 
-#### Scenario: Prozentuale Schwelle
+#### Scenario: Percentage threshold
 
-- **WHEN** eine Session mit prozentualer Schwelle von 10 % einen Schlag mit Ziel 80 und Ist 74 enthält (Abweichung 6)
-- **THEN** zählt der Schlag als innerhalb der Schwelle, da 6 ≤ 80 × 10 / 100 = 8
+- **WHEN** a session with a percentage threshold of 10 % contains a shot with target 80 and actual 74 (deviation 6)
+- **THEN** the shot counts as within the threshold, since 6 ≤ 80 × 10 / 100 = 8
 
-#### Scenario: Absolute Schwelle im Vergleich
+#### Scenario: Absolute threshold in comparison
 
-- **WHEN** eine Session mit absoluter Schwelle von 5 yd denselben Schlag (Ziel 80, Ist 74, Abweichung 6) enthält
-- **THEN** zählt der Schlag als außerhalb der Schwelle, da 6 > 5
+- **WHEN** a session with an absolute threshold of 5 yd contains the same shot (target 80, actual 74, deviation 6)
+- **THEN** the shot counts as outside the threshold, since 6 > 5
 
-#### Scenario: Exakter Vergleich ohne Rundung
+#### Scenario: Exact comparison without rounding
 
-- **WHEN** die absolute Schwelle in einer anderen Einheit gespeichert ist als die Anzeige-Einheit und die umgerechnete Schwelle nicht ganzzahlig ist
-- **THEN** entscheidet der exakte (ungerundete) Vergleich über innerhalb/außerhalb
+- **WHEN** the absolute threshold is stored in a different unit than the display unit and the converted threshold is not an integer
+- **THEN** the exact (unrounded) comparison decides within/outside
 
-#### Scenario: Schlägername statt undefined
+#### Scenario: Club name instead of undefined
 
-- **WHEN** die Statistik eine Zeile pro Schläger rendert
-- **THEN** enthält jede Zeile den gespeicherten Schlägernamen (bzw. bei Altdaten den Namen aus der Session, bzw. als letzten Fallback "Unbekannter Schläger") – niemals den Text "undefined"
+- **WHEN** the statistics render one row per club
+- **THEN** every row contains the stored club name (or, for old data, the name from the session, or as the last fallback "Unbekannter Schläger") – never the text "undefined"

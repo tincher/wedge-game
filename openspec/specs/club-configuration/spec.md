@@ -2,182 +2,182 @@
 
 ## Purpose
 
-Ermöglicht dem Nutzer, seine Schläger samt individueller Distanz-Ranges und zentrale Spieleinstellungen (Anzeige-Einheit, Fehlschlag-Schwelle) dauerhaft lokal auf dem Gerät zu verwalten.
+Lets the user manage his clubs with individual distance ranges and central game settings (display unit, failure threshold) persistently and locally on the device.
 
 ## Requirements
 
-### Requirement: Schläger anlegen
+### Requirement: Create clubs
 
-Die App SHALL das Anlegen eines Schlägers mit Name und Distanz-Range (Mindest- und Maximaldistanz in der aktiven Anzeige-Einheit) ermöglichen. Die Range MUSS validiert werden: beide Werte größer als 0 und Mindestdistanz kleiner als Maximaldistanz. Der Name MUST nicht leer sein. Das Anlegen SHALL über eine `+ Hinzufügen`-Aktion auf der Schläger-Seite erfolgen; das Formular ist nicht dauerhaft offen, sondern erscheint erst nach `+ Hinzufügen` mit dem Titel „Schläger hinzufügen“ und der Aktion „Hinzufügen“.
+The app SHALL allow creating a club with a name and a distance range (minimum and maximum distance in the active display unit). The range MUST be validated: both values greater than 0 and minimum distance less than maximum distance. The name MUST not be empty. Creation SHALL happen via a `+ Hinzufügen` action on the clubs page; the form is not permanently open, but appears only after `+ Hinzufügen` with the title „Schläger hinzufügen“ and the action „Hinzufügen“.
 
-#### Scenario: Erfolgreiches Anlegen
+#### Scenario: Successful creation
 
-- **WHEN** der Nutzer einen Schläger mit Name "SW", Mindestdistanz 60 und Maximaldistanz 110 anlegt
-- **THEN** erscheint der Schläger in der Schlägerliste und steht im Spielflow zur Auswahl
+- **WHEN** the user creates a club with the name "SW", minimum distance 60 and maximum distance 110
+- **THEN** the club appears in the club list and is available for selection in the play flow
 
-#### Scenario: Ungültige Range wird abgewiesen
+#### Scenario: Invalid range is rejected
 
-- **WHEN** der Nutzer eine Range eingibt, bei der die Mindestdistanz größer oder gleich der Maximaldistanz ist
-- **THEN** zeigt die App eine Fehlermeldung und speichert den Schläger nicht
+- **WHEN** the user enters a range where the minimum distance is greater than or equal to the maximum distance
+- **THEN** the app shows an error message and does not save the club
 
-#### Scenario: Anlegen hinter Hinzufügen
+#### Scenario: Creation behind add
 
-- **WHEN** der Nutzer die Schläger-Seite öffnet
-- **THEN** ist das Formular nicht dauerhaft offen; erst `+ Hinzufügen` öffnet es mit der Aktion „Hinzufügen“
+- **WHEN** the user opens the clubs page
+- **THEN** the form is not permanently open; only `+ Hinzufügen` opens it with the action „Hinzufügen“
 
-#### Scenario: Leerer Name wird abgewiesen
+#### Scenario: Empty name is rejected
 
-- **WHEN** der Nutzer einen Schläger ohne Namen (oder nur Leerzeichen) anlegt
-- **THEN** zeigt die App eine Fehlermeldung und speichert den Schläger nicht
+- **WHEN** the user creates a club without a name (or only spaces)
+- **THEN** the app shows an error message and does not save the club
 
-### Requirement: Schläger bearbeiten und löschen
+### Requirement: Edit and delete clubs
 
-Die App SHALL das Bearbeiten von Name und Range eines Schlägers sowie das Löschen eines Schlägers ermöglichen. Bereits aufgezeichnete Sessions und Schläge eines gelöschten Schlägers MUST erhalten bleiben.
+The app SHALL allow editing a club's name and range as well as deleting a club. Already recorded sessions and shots of a deleted club MUST be retained.
 
-Bearbeiten SHALL ein sichtbarer Modus sein: ein Tippen auf die Zeile öffnet ein Panel mit dem Titel „Schläger bearbeiten – <Name>“, hervorgehobener Zeile, Scroll zur Zeile, Fokus im Namensfeld und den Aktionen „Abbrechen“ und „Änderungen speichern“. Die Aktionen SHALL je mindestens 44 px hoch und einzeilig sein (gestapelt, primäre Aktion unten und volle Breite), damit die Beschriftung bei 390 px nicht umbricht. Löschen SHALL eine ruhige Zeilenaktion sein (kein roter Pillen-Button); die In-App-Bestätigung nennt den Schläger und bietet Löschen/Abbrechen. Löschbestätigung und Bearbeitungsformular SHALL sich gegenseitig ausschließen (Öffnen der einen Aktion schließt die andere). Die Bestätigung SHALL mit Escape schließen, ohne zu löschen, und den Fokus auf den Löschen-Button der betroffenen Zeile zurückgeben. Nach dem Löschen SHALL eine Rückgängig-Snackbar (etwa 5 s, nur im Speicher) den Schläger mit seiner ursprünglichen ID wiederherstellen, sodass Historie und Session-Bezüge erhalten bleiben; nach dem Speichern eines Schlägers SHALL der Fokus auf der gespeicherten Zeile liegen.
+Editing SHALL be a visible mode: a tap on the row opens a panel with the title „Schläger bearbeiten – <Name>“, a highlighted row, a scroll to the row, focus in the name field and the actions „Abbrechen“ and „Änderungen speichern“. The actions SHALL each be at least 44 px high and single-line (stacked, primary action at the bottom and full width), so that the label does not wrap at 390 px. Deleting SHALL be a calm row action (no red pill button); the in-app confirmation names the club and offers delete/cancel. Delete confirmation and edit form SHALL be mutually exclusive (opening one action closes the other). The confirmation SHALL close with Escape without deleting and return focus to the delete button of the affected row. After deleting, an undo snackbar (about 5 s, in memory only) SHALL restore the club with its original ID, so that history and session references are preserved; after saving a club, focus SHALL lie on the saved row.
 
-**Bearbeiten erhält die gespeicherte Einheit.** Beim Speichern eines bearbeiteten Schlägers SHALL die Distanz in der Einheit gespeichert werden, in der sie eingegeben wurde; die gespeicherten Werte eines unveränderten Schlägers MUST unverändert bleiben.
+**Editing preserves the stored unit.** When saving an edited club, the distance SHALL be stored in the unit in which it was entered; the stored values of an unchanged club MUST remain unchanged.
 
-#### Scenario: Range nachträglich anpassen
+#### Scenario: Adjust range afterwards
 
-- **WHEN** der Nutzer die Maximaldistanz eines vorhandenen Schlägers ändert und speichert
-- **THEN** verwendet der nächste Session-Start die neue Range
+- **WHEN** the user changes and saves the maximum distance of an existing club
+- **THEN** the next session start uses the new range
 
-#### Scenario: Schläger mit Historie löschen
+#### Scenario: Delete a club with history
 
-- **WHEN** der Nutzer einen Schläger löscht, zu dem bereits Schläge aufgezeichnet wurden
-- **THEN** verschwindet der Schläger aus der Auswahl, die aufgezeichneten Schläge bleiben unverändert gespeichert
+- **WHEN** the user deletes a club for which shots have already been recorded
+- **THEN** the club disappears from the selection, the recorded shots remain stored unchanged
 
-#### Scenario: Unveränderten Schläger in Meter-Anzeige speichern
+#### Scenario: Save an unchanged club in meter display
 
-- **WHEN** die Anzeige-Einheit Meter ist und der Nutzer einen Schläger (100–135 yd) öffnet und ohne Änderung speichert
-- **THEN** bleiben minDistance/maxDistance/unit unverändert (100/135/yd) und die Anzeige bleibt bei 91–123 m
+- **WHEN** the display unit is meters and the user opens a club (100–135 yd) and saves it without changes
+- **THEN** minDistance/maxDistance/unit remain unchanged (100/135/yd) and the display stays at 91–123 m
 
-#### Scenario: Neuen Schläger in Meter-Anzeige anlegen
+#### Scenario: Create a new club in meter display
 
-- **WHEN** die Anzeige-Einheit Meter ist und der Nutzer einen neuen Schläger 60–110 eingibt
-- **THEN** wird er mit unit m und 60/110 gespeichert
+- **WHEN** the display unit is meters and the user enters a new club 60–110
+- **THEN** it is stored with unit m and 60/110
 
-#### Scenario: Geänderten Wert zurückrechnen
+#### Scenario: Convert a changed value back
 
-- **WHEN** der Nutzer einen Schläger in der Nicht-Standard-Einheit bearbeitet und dabei einen Wert ändert
-- **THEN** wird der neue Wert in die gespeicherte Einheit zurückgerechnet, gerundet wie displayValue
+- **WHEN** the user edits a club in the non-default unit and changes a value in doing so
+- **THEN** the new value is converted back into the stored unit, rounded like displayValue
 
-#### Scenario: Bearbeitungsmodus ist sichtbar
+#### Scenario: Edit mode is visible
 
-- **WHEN** der Nutzer eine Schlägerzeile antippt
-- **THEN** erscheint ein Panel mit Titel „Schläger bearbeiten – <Name>“, hervorgehobener Zeile, Fokus im Namensfeld und den Aktionen „Abbrechen“ und „Änderungen speichern“
+- **WHEN** the user taps a club row
+- **THEN** a panel appears with the title „Schläger bearbeiten – <Name>“, a highlighted row, focus in the name field and the actions „Abbrechen“ and „Änderungen speichern“
 
-#### Scenario: Bearbeiten-Aktionen bleiben einzeilig
+#### Scenario: Edit actions stay single-line
 
-- **WHEN** die Bearbeitung bei 390 px geöffnet ist
-- **THEN** sind „Abbrechen“ und „Änderungen speichern“ je mindestens 44 px hoch, ohne umbrechende Beschriftung
+- **WHEN** editing is open at 390 px
+- **THEN** „Abbrechen“ and „Änderungen speichern“ are each at least 44 px high, without a wrapping label
 
-#### Scenario: Löschen und Bearbeiten schließen sich aus
+#### Scenario: Delete and edit exclude each other
 
-- **WHEN** eine Bearbeitung offen ist und der Nutzer für einen anderen Schläger Löschen antippt
-- **THEN** schließt das Bearbeitungsformular, und nur die Bestätigung für den angetippten Schläger ist sichtbar
+- **WHEN** an edit is open and the user taps delete for another club
+- **THEN** the edit form closes, and only the confirmation for the tapped club is visible
 
-#### Scenario: Escape bricht das Löschen ab
+#### Scenario: Escape cancels deleting
 
-- **WHEN** die Löschbestätigung offen ist und der Nutzer Escape drückt
-- **THEN** ist die Bestätigung geschlossen, nichts wurde gelöscht, und der Fokus liegt auf dem Löschen-Button der Zeile
+- **WHEN** the delete confirmation is open and the user presses Escape
+- **THEN** the confirmation is closed, nothing was deleted, and focus lies on the delete button of the row
 
-#### Scenario: Gespeicherter Schläger erhält den Fokus
+#### Scenario: A saved club receives focus
 
-- **WHEN** der Nutzer einen Schläger anlegt oder bearbeitet und speichert
-- **THEN** liegt der Fokus auf dem Zeilen-Button des gespeicherten Schlägers
+- **WHEN** the user creates or edits and saves a club
+- **THEN** focus lies on the row button of the saved club
 
-#### Scenario: Rückgängig nach Löschen
+#### Scenario: Undo after deleting
 
-- **WHEN** der Nutzer einen Schläger löscht und innerhalb des Undo-Fensters Rückgängig tippt
-- **THEN** ist der Schläger mit ursprünglicher ID wieder in der Liste; aufgezeichnete Schläge bleiben erhalten
+- **WHEN** the user deletes a club and taps undo within the undo window
+- **THEN** the club is back in the list with its original ID; recorded shots are retained
 
-### Requirement: Anzeige-Einheit umschalten
+### Requirement: Switch display unit
 
-Die App SHALL eine umschaltbare Anzeige-Einheit (Yards oder Meter, Default Yards) bereitstellen. Gespeicherte Werte MUST in ihrer Eingabeeinheit unverändert bleiben; die Umrechnung (1 Yard = 0,9144 m) erfolgt nur zur Anzeige, gerundet auf ganze Zahlen.
+The app SHALL provide a switchable display unit (yards or meters, default yards). Stored values MUST remain unchanged in their input unit; the conversion (1 yard = 0.9144 m) happens only for display, rounded to whole numbers.
 
-#### Scenario: Wechsel von Yards auf Meter
+#### Scenario: Switch from yards to meters
 
-- **WHEN** die Anzeige-Einheit von Yards auf Meter umgeschaltet wird
-- **THEN** zeigt die App alle Distanzangaben umgerechnet in Metern an, ohne die gespeicherten Werte zu verändern
+- **WHEN** the display unit is switched from yards to meters
+- **THEN** the app shows all distance values converted into meters, without changing the stored values
 
-### Requirement: Fehlschlag-Schwelle konfigurieren
+### Requirement: Configure failure threshold
 
-Die App SHALL die Fehlschlag-Schwelle als Default für neue Sessions konfigurierbar machen – bestehend aus Modus und Wert. Modus `absolut`: eine Distanz in der aktiven Anzeige-Einheit (Default 5 in der Anzeige-Einheit, bei Default Yards also 5 yd), ganzzahlig. Modus `prozentual`: ein Anteil der Ziel-Distanz in Prozent, Dezimalwerte erlaubt (z. B. 7.5 %). Die absolute Schwelle wird in der Anzeige-Einheit eingegeben und gespeichert; `thresholdUnit` folgt der Anzeige-Einheit. Ein Wechsel der Anzeige-Einheit übernimmt den Wert unverändert und rechnet ihn nicht um. Die Schwelle dient der Statistik-Auswertung und später der Fehlschlag-Definition im Training. Jede Session erhält beim Start eine eigene, unveränderliche Kopie der Schwelle (Capability `practice-session`).
+The app SHALL make the failure threshold configurable as the default for new sessions – consisting of mode and value. Mode `absolut`: a distance in the active display unit (default 5 in the display unit, so 5 yd with the default yards), integer. Mode `prozentual`: a share of the target distance in percent, decimal values allowed (e.g. 7.5 %). The absolute threshold is entered and stored in the display unit; `thresholdUnit` follows the display unit. A change of the display unit takes the value over unchanged and does not convert it. The threshold serves statistics evaluation and later the failure definition in training. Every session receives its own immutable copy of the threshold at start (capability `practice-session`).
 
-#### Scenario: Schwelle ändern
+#### Scenario: Change threshold
 
-- **WHEN** der Nutzer den Default-Wert oder -Modus der Fehlschlag-Schwelle in den Einstellungen ändert
-- **THEN** verwendet jede neu gestartete Session die neue Schwelle als Vorbelegung; bereits laufende oder beendete Sessions behalten ihre gespeicherte Schwelle
+- **WHEN** the user changes the default value or mode of the failure threshold in the settings
+- **THEN** every newly started session uses the new threshold as a preset; already running or finished sessions keep their stored threshold
 
-#### Scenario: Absolute Schwelle erscheint in der Anzeige-Einheit
+#### Scenario: Absolute threshold appears in the display unit
 
-- **WHEN** die Anzeige-Einheit Yards ist und der Nutzer die Einstellungen für Einheit und Schwelle öffnet
-- **THEN** ist das Feld als `Toleranz (Yards)` beschriftet, zeigt den gespeicherten Wert 5 und nennt im Hinweis Yards als Anzeige-Einheit; ein zusätzliches umgerechnetes Äquivalent erscheint nicht
+- **WHEN** the display unit is yards and the user opens the settings for unit and threshold
+- **THEN** the field is labeled `Toleranz (Yards)`, shows the stored value 5 and names yards as the display unit in the hint; an additional converted equivalent does not appear
 
-#### Scenario: Einheitwechsel lässt den Schwellenwert unverändert
+#### Scenario: Unit change leaves the threshold value unchanged
 
-- **WHEN** die absolute Schwelle 5 in Yards gespeichert ist und der Nutzer die Anzeige-Einheit auf Meter umschaltet
-- **THEN** bleibt das Feld bei 5, `thresholdUnit` wechselt zu Meter und der gespeicherte Wert bleibt 5; es findet keine Umrechnung statt
+- **WHEN** the absolute threshold 5 is stored in yards and the user switches the display unit to meters
+- **THEN** the field stays at 5, `thresholdUnit` switches to meters and the stored value remains 5; no conversion takes place
 
-#### Scenario: Alte Meterschwelle wandert ohne Umrechnung in die Anzeige-Einheit
+#### Scenario: Old meter threshold moves into the display unit without conversion
 
-- **WHEN** eine bestehende Installation die Anzeige-Einheit Yards und eine absolute Schwelle von 5 m speichert und die App startet
-- **THEN** wird `thresholdUnit` auf Yards gesetzt, während der Wert 5 unverändert bleibt; die Anzeige zeigt `Toleranz (Yards)` mit 5
+- **WHEN** an existing installation stores the display unit yards and an absolute threshold of 5 m and the app starts
+- **THEN** `thresholdUnit` is set to yards, while the value 5 remains unchanged; the display shows `Toleranz (Yards)` with 5
 
-#### Scenario: Prozentuale Schwelle konfigurieren
+#### Scenario: Configure percentage threshold
 
-- **WHEN** der Nutzer den Modus auf prozentual setzt und 7.5 als Wert eingibt
-- **THEN** ist der Default für neue Sessions eine Toleranz von 7.5 % der Ziel-Distanz
+- **WHEN** the user sets the mode to percentage and enters 7.5 as the value
+- **THEN** the default for new sessions is a tolerance of 7.5 % of the target distance
 
-#### Scenario: Absolute Schwelle bleibt ganzzahlig
+#### Scenario: Absolute threshold stays integer
 
-- **WHEN** der Nutzer im absoluten Modus einen nicht-ganzzahligen Wert eingibt
-- **THEN** zeigt die App eine Fehlermeldung und speichert den Wert nicht
+- **WHEN** the user enters a non-integer value in absolute mode
+- **THEN** the app shows an error message and does not save the value
 
-### Requirement: Lokale Persistenz der Konfiguration
+### Requirement: Local persistence of the configuration
 
-Schläger und Einstellungen MUST lokal und dauerhaft auf dem Gerät gespeichert werden, ohne Netzwerkverbindung.
+Clubs and settings MUST be stored locally and persistently on the device, without a network connection.
 
-#### Scenario: Konfiguration überlebt App-Neustart
+#### Scenario: Configuration survives app restart
 
-- **WHEN** die App nach dem Anlegen von Schlägern und dem Ändern von Einstellungen vollständig geschlossen und offline wieder geöffnet wird
-- **THEN** sind alle Schläger und Einstellungen unverändert verfügbar
+- **WHEN** the app is fully closed after creating clubs and changing settings and reopened offline
+- **THEN** all clubs and settings are available unchanged
 
-### Requirement: Schlägerliste sortiert und lesbar
+### Requirement: Club list sorted and readable
 
-Die App SHALL die Schlägerliste aufsteigend nach minDistance (in die aktive Anzeige-Einheit umgerechnet) sortieren, bei Gleichstand nach Maxdistanz und Name. Distanzangaben SHALL tabellarische Ziffern (`tabular-nums`) nutzen. Lange Namen SHALL mit Ellipse gekürzt werden, sodass kein horizontaler Scroll entsteht.
+The app SHALL sort the club list ascending by minDistance (converted into the active display unit), on ties by maximum distance and name. Distance values SHALL use tabular figures (`tabular-nums`). Long names SHALL be truncated with an ellipsis so that no horizontal scroll occurs.
 
-#### Scenario: Aufsteigende Reihenfolge
+#### Scenario: Ascending order
 
-- **WHEN** der Nutzer Schläger mit unterschiedlichen Mindestdistanzen anlegt
-- **THEN** erscheint die Liste aufsteigend nach Mindestdistanz, nicht in zufälliger UUID-Reihenfolge
+- **WHEN** the user creates clubs with different minimum distances
+- **THEN** the list appears ascending by minimum distance, not in random UUID order
 
-#### Scenario: Lange Namen werden gekürzt
+#### Scenario: Long names are truncated
 
-- **WHEN** ein Schläger einen sehr langen Namen hat
-- **THEN** wird der Name mit Ellipse gekürzt und die Seite scrollt nicht horizontal
+- **WHEN** a club has a very long name
+- **THEN** the name is truncated with an ellipsis and the page does not scroll horizontally
 
-### Requirement: Leerer Bag-Zustand
+### Requirement: Empty bag state
 
-Die App SHALL einen Leerzustand mit Erklärung und CTA anzeigen, wenn keine Schläger vorhanden sind, statt einer leeren Liste neben einem offenen Formular.
+The app SHALL show an empty state with an explanation and CTA when no clubs exist, instead of an empty list next to an open form.
 
-#### Scenario: Leere Schlägerliste
+#### Scenario: Empty club list
 
-- **WHEN** der Nutzer die Schläger-Seite ohne angelegte Schläger öffnet
-- **THEN** erscheint eine Erklärung (z. B. „Noch keine Schläger“) und eine CTA zum Anlegen
+- **WHEN** the user opens the clubs page without created clubs
+- **THEN** an explanation appears (e.g. „Noch keine Schläger“) and a CTA for creating one
 
-### Requirement: Trefferflächen und zugängliche Namen der Schlägerzeilen
+### Requirement: Hit areas and accessible names of club rows
 
-Die App SHALL für Schlägerzeilen Trefferflächen von mindestens 44×44 px mit mindestens 12 px Abstand bereitstellen. Der zugängliche Name jedes Zeilen-Buttons (Bearbeiten und Löschen) SHALL den Schlägernamen enthalten.
+The app SHALL provide hit areas of at least 44×44 px with at least 12 px spacing for club rows. The accessible name of each row button (edit and delete) SHALL contain the club name.
 
-#### Scenario: Trefferflächen groß genug
+#### Scenario: Hit areas large enough
 
-- **WHEN** die Schlägerzeilen bei 390 px Breite gerendert werden
-- **THEN** sind die Zeilen-Buttons mindestens 44×44 px groß und mindestens 12 px voneinander entfernt
+- **WHEN** the club rows are rendered at 390 px width
+- **THEN** the row buttons are at least 44×44 px large and at least 12 px apart from each other
 
-#### Scenario: Zugängliche Namen enthalten den Schläger
+#### Scenario: Accessible names contain the club
 
-- **WHEN** ein Screenreader die Zeilen-Buttons liest
-- **THEN** enthält jeder zugängliche Name den Schlägernamen (z. B. „SW bearbeiten“, „SW löschen“)
+- **WHEN** a screen reader reads the row buttons
+- **THEN** each accessible name contains the club name (e.g. „SW bearbeiten“, „SW löschen“)

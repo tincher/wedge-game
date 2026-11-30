@@ -1,27 +1,27 @@
 # Tasks
 
-## Gruppe 1 — Planungsartefakte
+## Group 1 — Planning artifacts
 
-- [x] 1.1 `openspec/changes/summary-session-identity/proposal.md`, `design.md`, Delta-Specs (`session-stats`, `e2e-tests`) und diese Task-Liste nach dem Muster der archivierten Changes anlegen; die Nutzerentscheidung (Metazeile im Inhalt, Kopf unverändert) und die Format-/Altdaten-/Umbruch-/SR-Entscheidungen begründen.
+- [x] 1.1 Create `openspec/changes/summary-session-identity/proposal.md`, `design.md`, delta specs (`session-stats`, `e2e-tests`) and this task list following the pattern of the archived changes; justify the user decision (meta line in the content, header unchanged) and the format/legacy data/wrapping/SR decisions.
 
-## Gruppe 2 — Metazeile in der Zusammenfassung
+## Group 2 — Meta line in the summary
 
-- [x] 2.1 `app/src/ui/statsView.js`: `sessionIdentity(session)` als reine Ableitung — Schläger aus `clubName` (Fallback `Unbekannter Schläger`), Datum aus `startedAt` über `Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })` mit `formatToParts` zu `Sa, 28. Nov`, Dauer aus `startedAt`/`endedAt` (`Math.round`, `unter 1 min` unter einer Minute); fehlende/ungültige Zeitstempel lassen das jeweilige Segment entfallen, nie `0 min`.
-- [x] 2.2 `app/src/ui/statsView.js`: Metazeile direkt nach `renderViewHeader` und vor `.stats-unit` rendern; sichtbare Segmente als Schläger/Datum (`<time datetime>`) /Dauer, Trenner `·` mit geschütztem Leerzeichen davor; `aria-describedby="summary-identity"` am bestehenden `h1` setzen (ohne `viewHeader.js` zu ändern) und die Zeile als `role="group"` mit voll ausgeschriebener `aria-label` auszeichnen.
-- [x] 2.3 `app/src/style.css`: `.summary-identity` als leise, umbrechende Zeile (`overflow-wrap: anywhere`, Schläger hervorgehoben, Datum/Dauer `nowrap`); kein neues Token, keine Änderung an Kopf, Karten oder Tabellen.
+- [x] 2.1 `app/src/ui/statsView.js`: `sessionIdentity(session)` as a pure derivation — club from `clubName` (fallback `Unbekannter Schläger`), date from `startedAt` via `Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })` with `formatToParts` to `Sa, 28. Nov`, duration from `startedAt`/`endedAt` (`Math.round`, `unter 1 min` below one minute); missing/invalid timestamps drop the respective segment, never `0 min`.
+- [x] 2.2 `app/src/ui/statsView.js`: render the meta line directly after `renderViewHeader` and before `.stats-unit`; visible segments as club/date (`<time datetime>`) /duration, separator `·` with a non-breaking space before it; set `aria-describedby="summary-identity"` on the existing `h1` (without changing `viewHeader.js`) and mark the line as `role="group"` with a fully spelled-out `aria-label`.
+- [x] 2.3 `app/src/style.css`: `.summary-identity` as a quiet, wrapping line (`overflow-wrap: anywhere`, club emphasized, date/duration `nowrap`); no new token, no change to header, cards or tables.
 
-## Gruppe 3 — Unit-Tests
+## Group 3 — Unit tests
 
-- [x] 3.1 `app/src/ui/statsView.test.js`: Metazeile mit Schläger/Datum/Dauer und Reihenfolge unter dem Titel; lokale Zeitzone über einen festen Zeitstempel; Rundung (`12 min`, `unter 1 min`); offene Session ohne `endedAt` (kein `0 min`); fehlendes/ungültiges `startedAt`; fehlender Schlägername; `aria-describedby` am `h1` und voll ausgeschriebene `aria-label` der Gruppe; kein horizontaler Überlauf ist E2E-Sache.
+- [x] 3.1 `app/src/ui/statsView.test.js`: meta line with club/date/duration and order below the title; local time zone via a fixed timestamp; rounding (`12 min`, `unter 1 min`); open session without `endedAt` (no `0 min`); missing/invalid `startedAt`; missing club name; `aria-describedby` on the `h1` and fully spelled-out `aria-label` of the group; no horizontal overflow is an E2E matter.
 
-## Gruppe 4 — Browser-Regression
+## Group 4 — Browser regression
 
-- [x] 4.1 `app/e2e/summary-identity.spec.js` schreiben: Metazeile einer im Verlauf angetippten Session (gleicher Schläger, gleiches lokales Datum, gleiche gerundete Dauer), offene Session über `#/statistik/<id>` ohne Dauer, Altdaten ohne Schläger/Datum, langer Schlägername bei 320 px und 200 % Text ohne Überlauf und mit unverändertem 57-px-Kopf, `aria-describedby`/Gruppenbeschreibung ohne zusätzliche Live-Region; Helfer `app/e2e/helpers/voiceMocks.js`, `app/e2e/helpers/settings.js`, `app/e2e/helpers/securityData.js`.
-- [x] 4.2 `cd app && npm run test:e2e` grün, inklusive `summary-identity.spec.js`, `summary-payoff.spec.js`, `navigation-hub.spec.js` und `history-resume.spec.js`.
+- [x] 4.1 Write `app/e2e/summary-identity.spec.js`: meta line of a session tapped in the history (same club, same local date, same rounded duration), open session via `#/statistik/<id>` without duration, legacy data without club/date, long club name at 320 px and 200 % text without overflow and with an unchanged 57-px header, `aria-describedby`/group description without an additional live region; helpers `app/e2e/helpers/voiceMocks.js`, `app/e2e/helpers/settings.js`, `app/e2e/helpers/securityData.js`.
+- [x] 4.2 `cd app && npm run test:e2e` green, including `summary-identity.spec.js`, `summary-payoff.spec.js`, `navigation-hub.spec.js` and `history-resume.spec.js`.
 
-## Gruppe 5 — Verifikation
+## Group 5 — Verification
 
-- [x] 5.1 `openspec validate summary-session-identity --strict` erfolgreich.
-- [x] 5.2 `openspec validate --all --strict` erfolgreich.
-- [x] 5.3 Finales Gate: `cd app && npm run build && npm test && npm run test:e2e` — Build exit 0, Vitest grün, E2E 0 failures.
-- [x] 5.4 `docs/critique-roadmap.md` Abschnitt 7: Session-Identität als entschieden/umgesetzt markieren (Form, Link auf den Change, kein neuer Scope); kleine deutsche Commits auf `merry-mongoose`, nichts gepusht, Hook nicht umgangen.
+- [x] 5.1 `openspec validate summary-session-identity --strict` successful.
+- [x] 5.2 `openspec validate --all --strict` successful.
+- [x] 5.3 Final gate: `cd app && npm run build && npm test && npm run test:e2e` — build exit 0, Vitest green, E2E 0 failures.
+- [x] 5.4 `docs/critique-roadmap.md` section 7: mark session identity as decided/implemented (form, link to the change, no new scope); small German commits on `merry-mongoose`, nothing pushed, hook not bypassed.

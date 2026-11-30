@@ -1,25 +1,25 @@
 ## MODIFIED Requirements
 
-### Requirement: Keine Klartext-Secrets im Repo
+### Requirement: No plaintext secrets in the repo
 
-Werte lokaler Overrides SHALL im Host-Workflow (Entwickler-Rechner) verschlüsselt in der gitignored `.env.local` gespeichert werden (`varlock encrypt --file .env.local`). Für Container-Deployment SHALL eine **plaintext** `.env.local` ausdrücklich erlaubt sein, weil Container kein varlock-Verschlüsselungs-Backend haben; diese Datei MUST gitignored bleiben und dem Container read-only gemountet werden. In beiden Workflows MUST im Repo keine Klartext-Secret-Datei existieren, `.env.local` MUST niemals committet werden, und ein Commit, der einen aufgelösten Secret-Wert enthält, MUST durch den unveränderten Pre-Commit-Scan (`varlock scan --staged`) blockiert werden.
+Values of local overrides SHALL be stored encrypted in the gitignored `.env.local` in the host workflow (developer machine) (`varlock encrypt --file .env.local`). For container deployment a **plaintext** `.env.local` SHALL be expressly allowed, because containers have no varlock encryption backend; this file MUST remain gitignored and be mounted read-only into the container. In both workflows no plaintext secret file MUST exist in the repo, `.env.local` MUST never be committed, and a commit containing a resolved secret value MUST be blocked by the unchanged pre-commit scan (`varlock scan --staged`).
 
-#### Scenario: Host-Override verschlüsselt
+#### Scenario: Host override encrypted
 
-- **WHEN** ein Entwickler auf seinem Rechner ein lokales Secret in der `.env.local` ablegt
-- **THEN** ist der Wert mit `varlock encrypt --file .env.local` verschlüsselt, die Datei bleibt gitignored, und ein Agent oder Reviewer findet in der `.env.schema` nur Name, Typ und Beschreibung
+- **WHEN** a developer stores a local secret in `.env.local` on their machine
+- **THEN** the value is encrypted with `varlock encrypt --file .env.local`, the file remains gitignored, and an agent or reviewer finds only name, type and description in `.env.schema`
 
-#### Scenario: Plaintext-Override im Container erlaubt
+#### Scenario: Plaintext override in the container allowed
 
-- **WHEN** der Server-Container im varlock-Override mit einer plaintext `.env.local` als read-only Mount startet
-- **THEN** validiert varlock die Werte gegen die `.env.schema` und der Start gelingt ohne Verschlüsselungs-Backend; es wird keine Entschlüsselung erwartet und kein Klartext-Secret im Image oder Repo abgelegt
+- **WHEN** the server container starts in the varlock override with a plaintext `.env.local` as a read-only mount
+- **THEN** varlock validates the values against `.env.schema` and the start succeeds without an encryption backend; no decryption is expected and no plaintext secret is placed in the image or repo
 
-#### Scenario: `.env.local` bleibt in beiden Workflows unversioniert
+#### Scenario: `.env.local` stays unversioned in both workflows
 
-- **WHEN** `git check-ignore .env.local` bzw. `git status --short` nach dem Anlegen einer verschlüsselten (Host) oder plaintext (Container) `.env.local` ausgeführt wird
-- **THEN** meldet Git die Datei als ignoriert, und kein Commit enthält sie oder einen daraus aufgelösten Secret-Wert
+- **WHEN** `git check-ignore .env.local` or `git status --short` is executed after creating an encrypted (host) or plaintext (container) `.env.local`
+- **THEN** git reports the file as ignored, and no commit contains it or a secret value resolved from it
 
-#### Scenario: Secret-Wert im Commit blockieren
+#### Scenario: Block a secret value in the commit
 
-- **WHEN** ein Commit einen im Schema als sensitiv deklarierten Wert im Klartext enthält
-- **THEN** verhindert der Pre-Commit-Hook den Commit mit Hinweis auf den Fund – unabhängig davon, ob der Wert aus einem Host- oder Container-Override stammt
+- **WHEN** a commit contains a value declared as sensitive in the schema in plaintext
+- **THEN** the pre-commit hook prevents the commit with a reference to the finding – regardless of whether the value comes from a host or container override

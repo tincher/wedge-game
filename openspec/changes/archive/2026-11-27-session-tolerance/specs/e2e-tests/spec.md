@@ -2,30 +2,30 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt die session-eigene Fehlschlag-Schwelle ab
+### Requirement: E2E suite covers the session's own miss threshold
 
-Die Playwright-E2E-Suite (`app/e2e/session-tolerance.spec.js`) SHALL sicherstellen, dass der Modus/die Schwelle aus den Einstellungen korrekt in das Session-Setup vorbefüllt werden, dort pro Session überschrieben werden können (ohne die Einstellungen zu ändern) und dass die Session-Zusammenfassung die Treffergüte nach der session-eigenen, exakten Schwelle berechnet. Alle Tests laufen gegen das gebaute Bundle mit den Voice-Mocks aus `app/e2e/helpers/voiceMocks.js`.
+The Playwright E2E suite (`app/e2e/session-tolerance.spec.js`) SHALL ensure that the mode/value from the settings are correctly pre-filled into the session setup, can be overridden there per session (without changing the settings) and that the session summary calculates the hit quality according to the session's own, exact threshold. All tests run against the built bundle with the voice mocks from `app/e2e/helpers/voiceMocks.js`.
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `session-tolerance.spec.js`
+#### Scenario: All E2E tests run green
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `session-tolerance.spec.js`
 
-#### Scenario: Einstellungen-Modus wird ins Setup vorbefüllt
-- **WHEN** in den Einstellungen der Schwellen-Modus auf "prozentual" mit Wert 10 gesetzt und gespeichert wird und danach eine Session gestartet wird
-- **THEN** zeigt das Session-Setup (`.setup-view`) den Modus "prozentual" und den Wert 10 vorbefüllt
+#### Scenario: Settings mode is pre-filled into the setup
+- **WHEN** the threshold mode in the settings is set to "prozentual" with value 10 and saved and a session is started afterwards
+- **THEN** the session setup (`.setup-view`) shows the mode "prozentual" and the value 10 pre-filled
 
-#### Scenario: Setup-Override ändert nur die Session, nicht die Einstellungen
-- **WHEN** im Session-Setup der Schwellenwert auf 5 geändert und die Session gestartet wird
-- **THEN** verwendet die Session die Schwelle 5; nach dem Session-Ende zeigen die Einstellungen weiterhin den Wert 10
+#### Scenario: Setup override changes only the session, not the settings
+- **WHEN** the threshold value is changed to 5 in the session setup and the session is started
+- **THEN** the session uses the threshold 5; after the session end the settings still show the value 10
 
-#### Scenario: Prozentuale Schwelle entscheidet die Treffergüte exakt
-- **WHEN** ein Schläger mit Range 70–90 konfiguriert ist, die Session mit prozentualer Schwelle 10 % läuft, Schläge per Numpad eingegeben werden (z. B. Ziel 80, Ist 74 → innerhalb bei 10 %, Ist 70 → außerhalb) und die Session beendet wird
-- **THEN** zeigt die Session-Zusammenfassung die Trefferquote exakt nach der prozentualen Regel (74 bei Ziel 80 zählt als Treffer, 70 nicht), ohne Rundung
+#### Scenario: Percentage threshold decides the hit quality exactly
+- **WHEN** a club with range 70–90 is configured, the session runs with a percentage threshold of 10 %, shots are entered via numpad (e.g. target 80, actual 74 → within at 10 %, actual 70 → outside) and the session is ended
+- **THEN** the session summary shows the hit rate exactly according to the percentage rule (74 with target 80 counts as a hit, 70 does not), without rounding
 
-#### Scenario: Absolute Schwelle folgt der Session-Einheit
-- **WHEN** die Anzeige-Einheit Yards ist, die absolute Schwelle 5 m beträgt und eine Session gestartet wird
-- **THEN** speichert die Session die Schwelle exakt umgerechnet in Yards (5 m = 5/0,9144 yd, gerundet erst bei der Anzeige); die Zusammenfassung wertet mit diesem Wert aus
+#### Scenario: Absolute threshold follows the session unit
+- **WHEN** the display unit is yards, the absolute threshold is 5 m and a session is started
+- **THEN** the session stores the threshold exactly converted into yards (5 m = 5/0,9144 yd, rounded only for the display); the summary evaluates with this value
 
-#### Scenario: Session-Schwelle überlebt Reload
-- **WHEN** eine Session mit überschriebener Schwelle beendet und die App neu geladen wird
-- **THEN** zeigt die erneut geöffnete Session-Zusammenfassung dieselbe Schwelle und dieselbe Trefferquote wie vor dem Reload
+#### Scenario: Session threshold survives reload
+- **WHEN** a session with an overridden threshold is ended and the app is reloaded
+- **THEN** the session summary opened again shows the same threshold and the same hit rate as before the reload

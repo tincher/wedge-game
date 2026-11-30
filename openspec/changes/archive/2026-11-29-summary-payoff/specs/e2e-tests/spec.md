@@ -2,41 +2,41 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt Wahrheit und sichere Prüfung der Zusammenfassung ab
+### Requirement: E2E suite covers truth and safe review of the summary
 
-Die Playwright-Spec `app/e2e/summary-payoff.spec.js` SHALL am gebauten Bundle prüfen, dass die Session-Zusammenfassung in jeder Anzeige-Einheit die richtigen Zahlen zeigt, jedem Schlag ein Urteil gibt, Löschen nur über den Bearbeitungszustand mit Rückgängig erlaubt, den Editor im Design-System hält und bei 320 px sowie 200 % Text ohne horizontalen Überlauf lesbar bleibt. Die Spec nutzt `installVoiceMocks`, `startSession` aus `app/e2e/helpers/voiceMocks.js`; `openSettings`, `addClub`, `readStore` aus `app/e2e/helpers/settings.js`; `seedSecurityData` aus `app/e2e/helpers/securityData.js` für in Metern gespeicherte Sessions und Schläge (App einmal laden, dann seeden, dann `#/statistik/<id>` öffnen). Sie setzt den Viewport pro Test auf 390 × 844 und misst per `boundingBox()`/`getComputedStyle()`; die Schriftgrößen-Szenarien setzen `document.documentElement.style.fontSize` wie `app/e2e/setup-card.spec.js`.
+The Playwright spec `app/e2e/summary-payoff.spec.js` SHALL check on the built bundle that the session summary shows the right numbers in every display unit, gives every shot a verdict, allows deletion only via the edit state with undo, keeps the editor in the design system and stays legible at 320 px and 200 % text without horizontal overflow. The spec uses `installVoiceMocks`, `startSession` from `app/e2e/helpers/voiceMocks.js`; `openSettings`, `addClub`, `readStore` from `app/e2e/helpers/settings.js`; `seedSecurityData` from `app/e2e/helpers/securityData.js` for sessions and shots stored in meters (load the app once, then seed, then open `#/statistik/<id>`). It sets the viewport to 390 × 844 per test and measures via `boundingBox()`/`getComputedStyle()`; the font size scenarios set `document.documentElement.style.fontSize` like `app/e2e/setup-card.spec.js`.
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `summary-payoff.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `summary-payoff.spec.js`
 
-#### Scenario: Metern-Session in Yards und zurück
+#### Scenario: Meters session in yards and back
 
-- **WHEN** eine Session mit `unit: 'm'`, Ziel 60 m, Ist 70 m und absoluter Schwelle 5 m geseedet und bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** zeigen die Zeilen „66 yd“ und „77 yd“ (nicht „60 yd“/„70 yd“), die Toleranzzeile „Toleranz: ±5 m · 5,5 yd“ und die Meta-Zeile „Entfernungen in Yards“; nach Umschalten auf Meter zeigen dieselben Zeilen „60 m“/„70 m“, die Toleranzzeile „Toleranz: ±5 m“ und die Meta-Zeile „Entfernungen in Metern“
+- **WHEN** a session with `unit: 'm'`, target 60 m, actual 70 m and absolute threshold 5 m is seeded and opened with display unit yards
+- **THEN** the rows show „66 yd“ and „77 yd“ (not „60 yd“/„70 yd“), the tolerance line „Toleranz: ±5 m · 5,5 yd“ and the meta line „Entfernungen in Yards“; after switching to meters the same rows show „60 m“/„70 m“, the tolerance line „Toleranz: ±5 m“ and the meta line „Entfernungen in Metern“
 
-#### Scenario: Urteil entscheidet exakt an der gerundeten Schwelle
+#### Scenario: Verdict decides exactly at the rounded threshold
 
-- **WHEN** eine Session mit absoluter Schwelle 5 m und zwei in Yards gespeicherten Schlägen mit Ziel 59,7 yd sowie exakten Abweichungen von 5,4 yd und 5,6 yd bei Anzeige-Einheit Yards geöffnet wird
-- **THEN** trägt die erste Ergebnis-Zelle die Treffer-Marke `✓` und die zweite die Fehl-Marke `×`, obwohl beide Ist-Werte als „65 yd“ erscheinen
+- **WHEN** a session with absolute threshold 5 m and two shots stored in yards with target 59,7 yd and exact deviations of 5,4 yd and 5,6 yd is opened with display unit yards
+- **THEN** the first result cell carries the hit mark `✓` and the second the miss mark `×`, although both actual values appear as „65 yd“
 
-#### Scenario: Ruhezeile ohne Löschen, Undo stellt wieder her
+#### Scenario: Idle row without deletion, undo restores
 
-- **WHEN** eine Session mit 12 Schlägen geöffnet wird, der Test die Ruhezeilen auf Aktionen prüft, dann „Bearbeiten“ von Schlag 4 öffnet, „Löschen“ antippt und anschließend „Rückgängig“ tippt
-- **THEN** hat jede Ruhezeile genau eine sichtbare Aktion („Bearbeiten“, ≥44 × 44 px) und keine Löschaktion, erscheint nach dem Löschen die Snackbar „„Schlag 4“ gelöscht.“ mit „Rückgängig“ und 11 Zeilen, und sind nach „Rückgängig“ wieder 12 Zeilen mit derselben Schlag-ID und denselben Kennzahlen vorhanden
+- **WHEN** a session with 12 shots is opened, the test checks the idle rows for actions, then opens „Bearbeiten“ of shot 4, taps „Löschen“ and then taps „Rückgängig“
+- **THEN** every idle row has exactly one visible action („Bearbeiten“, ≥44 × 44 px) and no delete action, after deletion the snackbar „„Schlag 4“ gelöscht.“ with „Rückgängig“ and 11 rows appears, and after „Rückgängig“ 12 rows with the same shot ID and the same key figures are present again
 
-#### Scenario: Editor hält Metrik, Einheit und Validierung
+#### Scenario: Editor keeps metric, unit and validation
 
-- **WHEN** der Test „Bearbeiten“ antippt, die Feldmetriken misst, das Feld leert und „Speichern“ tippt
-- **THEN** ist das Feld mindestens 44 px hoch, hat eine nicht-weiße Fläche und mindestens 1 rem Schrift, zeigt das Suffix „yd“, die Datenzeile behält ihre Höhe, und der leere Speicherversuch zeigt „Bitte eine Distanz größer als 0 eingeben.“ mit `aria-invalid="true"` ohne Schreibvorgang in IndexedDB
+- **WHEN** the test taps „Bearbeiten“, measures the field metrics, empties the field and taps „Speichern“
+- **THEN** the field is at least 44 px high, has a non-white surface and at least 1 rem font, shows the suffix „yd“, the data row keeps its height, and the empty save attempt shows „Bitte eine Distanz größer als 0 eingeben.“ with `aria-invalid="true"` without a write to IndexedDB
 
-#### Scenario: Gültiger Editor-Wert wird in die gespeicherte Einheit gerechnet
+#### Scenario: Valid editor value is converted into the stored unit
 
-- **WHEN** eine in Metern gespeicherte Session in Yards angezeigt wird und der Test im Editor 77 eingibt und speichert
-- **THEN** enthält der Schlag in IndexedDB `actualDistance` ≈ 70,41 m (Toleranz ±0,05) und die Kennzahlen sind aktualisiert
+- **WHEN** a session stored in meters is displayed in yards and the test enters 77 in the editor and saves
+- **THEN** the shot in IndexedDB contains `actualDistance` ≈ 70,41 m (tolerance ±0,05) and the key figures are updated
 
-#### Scenario: Kein Überlauf und keine Schrumpfung bei 320 px und 200 % Text
+#### Scenario: No overflow and no shrinking at 320 px and 200 % text
 
-- **WHEN** der Test die Zusammenfassung bei 320 × 568 mit 16 px Wurzel-Schrift sowie bei 390 × 844 mit 32 px Wurzel-Schrift misst
-- **THEN** ist jeweils `document.documentElement.scrollWidth === clientWidth`, steht jede Zahl mit ihrer Einheit in einer Zeile, und die berechnete Schriftgröße der Tabellenzellen beträgt bei 32 px Wurzel mindestens 24 px
+- **WHEN** the test measures the summary at 320 × 568 with a 16 px root font as well as at 390 × 844 with a 32 px root font
+- **THEN** `document.documentElement.scrollWidth === clientWidth` each time, every number stands with its unit on one line, and the computed font size of the table cells is at least 24 px with a 32 px root

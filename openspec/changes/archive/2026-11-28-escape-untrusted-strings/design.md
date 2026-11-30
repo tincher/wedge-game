@@ -1,54 +1,54 @@
 ## Context
 
-Die App erzeugt ihre Ansichten mit Template-Strings und `innerHTML` (`setupView.js`, `sessionView.js`, `sessionsView.js`, `statsView.js`, `configView.js`). `configView.js` besitzt bereits einen privaten `escapeHtml`-Helfer und nutzt ihn für Schlägernamen, Server-URL und `aria-label`; die übrigen Ansichten interpolieren `clubName` ungefiltert. `clubName` wird beim Session-Start aus dem Club kopiert und lebt danach in `sessions` – ein Payload reist also mit der Session weiter. Der Sync schreibt Clubs von außen; die lokale Datenbank ist damit keine vertrauenswürdige Quelle.
+The app builds its views with template strings and `innerHTML` (`setupView.js`, `sessionView.js`, `sessionsView.js`, `statsView.js`, `configView.js`). `configView.js` already has a private `escapeHtml` helper and uses it for club names, server URL and `aria-label`; the other views interpolate `clubName` unfiltered. `clubName` is copied from the club when the session starts and then lives in `sessions` – so a payload travels on with the session. Sync writes clubs from outside; the local database is therefore not a trustworthy source.
 
-Statische Auslieferung erfolgt über Caddy (`app/Caddyfile`), der Build über Vite; `index.html` ist die einzige Stelle, die in Dev und Prod gleich durchlaufen wird.
+Static delivery happens via Caddy (`app/Caddyfile`), the build via Vite; `index.html` is the only place that runs through identically in dev and prod.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Kein Datenwert kann Markup erzeugen oder Code ausführen – unabhängig davon, welcher Screen ihn rendert.
-- Eine zweite, unabhängige Schicht (CSP) fängt Inline-Handler ab, auch wenn künftig eine Render-Stelle vergessen wird.
-- Der Schutz kostet keine Funktion: Spracheingabe, Sync, Offline-Betrieb und PWA-Installation bleiben unverändert.
+- No data value can produce markup or execute code – regardless of which screen renders it.
+- A second, independent layer (CSP) catches inline handlers, even if a render site is forgotten in the future.
+- The protection costs no function: voice input, sync, offline operation and PWA installation remain unchanged.
 
 **Non-Goals:**
-- Keine Sanitizer-Bibliothek und kein Rich-Text: die App zeigt nur Klartext, also genügt Escaping an der Grenze.
-- Kein Auth-/Berechtigungsmodell und keine Server-Header-Härtung in Caddy (Meta-CSP deckt das Risiko; Header kann ein eigener Change nachziehen).
-- Keine Änderung an Datenmodell, Sync oder Export.
+- No sanitizer library and no rich text: the app shows only plain text, so escaping at the boundary suffices.
+- No auth/permission model and no server header hardening in Caddy (the meta CSP covers the risk; a separate change can add headers later).
+- No change to the data model, sync or export.
 
 ## Decisions
 
-### 1. Escaping an der Render-Grenze, nicht beim Speichern
+### 1. Escaping at the render boundary, not when saving
 
-Ein geteiltes Modul `app/src/ui/escapeHtml.js` exportiert `escapeHtml(value)` (ersetzt `&`, `<`, `>`, `"`, `'`) und wird von `setupView`, `sessionView`, `sessionsView`, `statsView` sowie `configView` (statt der lokalen Kopie) importiert. Gespeichert wird der Rohwert; escaped wird ausschließlich beim Einsetzen in Markup.
+A shared module `app/src/ui/escapeHtml.js` exports `escapeHtml(value)` (replaces `&`, `<`, `>`, `"`, `'`) and is imported by `setupView`, `sessionView`, `sessionsView`, `statsView` as well as `configView` (instead of the local copy). The raw value is stored; escaping happens exclusively when inserting into markup.
 
-- **Warum:** Escaping beim Speichern würde Daten verändern, den CSV-Export verfälschen und den Sync-Wert doppelt escapen.
-- **Alternative verworfen:** DOMPurify – für reine Textfelder unnötiges Gewicht und eine Allowlist, die niemand pflegt.
+- **Why:** escaping when saving would alter data, distort the CSV export and double-escape the sync value.
+- **Alternative rejected:** DOMPurify – unnecessary weight for pure text fields and an allowlist nobody maintains.
 
-### 2. Optionen und Fehlerabsatz per DOM, nicht per Template
+### 2. Options and error paragraph via DOM, not via template
 
-Der Schläger-`<option>`-Baum wird mit `document.createElement('option')` + `textContent` + `dataset` gebaut; die Startfehlermeldung in `main.js` wird über `document.createElement('p')` + `textContent` eingesetzt. Alle übrigen Datenwerte in Template-Strings laufen durch `escapeHtml`, auch Attributwerte.
+The club `<option>` tree is built with `document.createElement('option')` + `textContent` + `dataset`; the start error message in `main.js` is inserted via `document.createElement('p')` + `textContent`. All other data values in template strings run through `escapeHtml`, including attribute values.
 
-- **Warum:** DOM-Aufbau schließt Attribut-Kontexte (Anführungszeichen, `onfocus=`) strukturell aus; das ist robuster als das Merken, welche Interpolation in welchem Kontext steht.
-- **Alternative verworfen:** Nur das eine bekannte `${c.name}` fixen – lässt `clubName` in Session, Verlauf und Statistik offen.
+- **Why:** DOM construction structurally excludes attribute contexts (quotes, `onfocus=`); that is more robust than remembering which interpolation sits in which context.
+- **Alternative rejected:** fixing only the one known `${c.name}` – leaves `clubName` open in session, history and statistics.
 
-### 3. Zu prüfende Render-Stellen (vollständige Liste)
+### 3. Render sites to check (complete list)
 
-| Datei | Wert | Behandlung |
+| File | Value | Treatment |
 | --- | --- | --- |
-| `setupView.js:28` | Schlägername im `<option>` | DOM-Aufbau, `textContent` |
+| `setupView.js:28` | club name in the `<option>` | DOM construction, `textContent` |
 | `sessionView.js:41` | `session.clubName` | `escapeHtml` |
 | `sessionsView.js:37` | `session.clubName` | `escapeHtml` |
-| `statsView.js:31` | `clubName` in Tabellenzelle | `escapeHtml` |
-| `statsView.js:138/139/156` | Eingabewert/`data-id` der Schlag-Bearbeitung | `escapeHtml` (Defense in Depth, Werte sind numerisch) |
-| `configView.js:753/757/763/796/805` | Name, `aria-label`, `data-id` | bestehendes Escaping, Import vereinheitlichen |
+| `statsView.js:31` | `clubName` in the table cell | `escapeHtml` |
+| `statsView.js:138/139/156` | input value/`data-id` of the shot editing | `escapeHtml` (defense in depth, values are numeric) |
+| `configView.js:753/757/763/796/805` | name, `aria-label`, `data-id` | existing escaping, unify the import |
 | `main.js:24` | `err.message` | `textContent` |
 
-- **Warum:** Der Angriff ist heute im Setup reproduziert, der Wert reist aber weiter; eine Teilreparatur wäre ein falsches Sicherheitsgefühl.
+- **Why:** the attack is reproduced in the setup today, but the value travels on; a partial repair would be a false sense of security.
 
-### 4. CSP als Meta-Policy mit engen Skript-Ausnahmen
+### 4. CSP as a meta policy with narrow script exceptions
 
-`app/index.html` erhält im `<head>`:
+`app/index.html` gets the following in the `<head>`:
 
 ```
 default-src 'self';
@@ -64,28 +64,28 @@ object-src 'none';
 base-uri 'self'
 ```
 
-- **Warum `script-src` ohne `'unsafe-inline'`:** genau das neutralisiert `onerror=`/`onload=` in eingeschleustem Markup. `'wasm-unsafe-eval'` und `worker-src blob:` sind für Vosk/WASM nötig; `connect-src` bleibt offen, weil die Sync-URL vom Nutzer kommt (auch http im Heimnetz) – die Skript-Ausführung bleibt davon unberührt.
-- **Warum `style-src 'unsafe-inline'`:** Vite und einzelne `element.style`-Zugriffe brauchen Inline-Styles; Style-Injection ist kein Skript-Ausführungspfad.
-- **Alternative verworfen:** CSP nur als Caddy-Header – gilt nicht im Dev-/Preview-Lauf und ist nicht mit dem App-Stand versioniert; beides wird hier gebraucht.
+- **Why `script-src` without `'unsafe-inline'`:** exactly that neutralises `onerror=`/`onload=` in injected markup. `'wasm-unsafe-eval'` and `worker-src blob:` are needed for Vosk/WASM; `connect-src` stays open because the sync URL comes from the user (also http in the home network) – script execution remains untouched by this.
+- **Why `style-src 'unsafe-inline'`:** Vite and individual `element.style` accesses need inline styles; style injection is no script execution path.
+- **Alternative rejected:** CSP only as a Caddy header – does not apply in the dev/preview run and is not versioned with the app state; both are needed here.
 
-### 5. Verifikation in Dev, Preview und E2E
+### 5. Verification in dev, preview and E2E
 
-CSP wird in `npm run dev`, `npm run preview` und im Docker-Build geprüft, weil Vite in Dev andere Skript-/WebSocket-Pfade nutzt. Der Sicherheits-Spec läuft in der normalen Suite und prüft zusätzlich die Konsolenmeldung bei manuell eingeschleustem `<img onerror>`.
+The CSP is checked in `npm run dev`, `npm run preview` and in the Docker build, because Vite uses different script/web socket paths in dev. The security spec runs in the normal suite and additionally checks the console message for a manually injected `<img onerror>`.
 
-- **Warum:** Eine Policy, die nur im Build greift oder nur in Dev, ist keine Zusicherung.
+- **Why:** a policy that only applies in the build, or only in dev, is no assurance.
 
 ## Risks / Trade-offs
 
-- **CSP bricht Vosk/WASM oder den Recorder** → `'wasm-unsafe-eval'`, `worker-src blob:`, `media-src blob:` sind explizit erlaubt; `voice-session.spec.js`, `voice-input.spec.js` und `voice-settings.spec.js` sind Teil des Gates.
-- **CSP bricht den Vite-Dev-Client (HMR)** → `connect-src` erlaubt `ws:`/`wss:`; wird in `npm run dev` manuell geprüft, bevor der Change abgeschlossen wird.
-- **Doppeltes Escaping zeigt `&lt;`** → der Helfer wird nur einmal pro Render-Stelle angewandt; Tests prüfen das Literal `<b>Eisen</b>` in allen vier Ansichten.
-- **Bestehende Daten mit `&` werden anders angezeigt** → `escapeHtml` dekodiert nicht, sondern kodiert nur; ein Name „Driver & 3W“ bleibt „Driver & 3W“.
-- **Meta-CSP kann `frame-ancestors` nicht setzen** → Clickjacking ist hier nicht das Risiko; ein Header-Change kann das später ergänzen.
+- **CSP breaks Vosk/WASM or the recorder** → `'wasm-unsafe-eval'`, `worker-src blob:`, `media-src blob:` are explicitly allowed; `voice-session.spec.js`, `voice-input.spec.js` and `voice-settings.spec.js` are part of the gate.
+- **CSP breaks the Vite dev client (HMR)** → `connect-src` allows `ws:`/`wss:`; checked manually in `npm run dev` before the change is completed.
+- **Double escaping shows `&lt;`** → the helper is applied only once per render site; tests check the literal `<b>Eisen</b>` in all four views.
+- **Existing data with `&` is displayed differently** → `escapeHtml` does not decode, it only encodes; a name „Driver & 3W“ stays „Driver & 3W“.
+- **Meta CSP cannot set `frame-ancestors`** → clickjacking is not the risk here; a header change can add it later.
 
 ## Migration Plan
 
-Keine Migration. Ausrollen mit dem nächsten App-Build; Rollback ist ein Revert von `index.html` und der Render-Stellen. Alte Sessions mit bereits gespeicherten Payloads werden durch das Escaping beim nächsten Render unschädlich.
+No migration. Roll out with the next app build; rollback is a revert of `index.html` and the render sites. Old sessions with already stored payloads are made harmless by the escaping on the next render.
 
 ## Open Questions
 
-Keine.
+None.

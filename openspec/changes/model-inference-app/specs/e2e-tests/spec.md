@@ -2,30 +2,30 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt die modellgestützte Ziel-Ansage ab
+### Requirement: E2E suite covers the model-guided target announcement
 
-Die Playwright-E2E-Suite (`app/e2e/model-inference.spec.js`) SHALL den kompletten App-Pfad gegen das gebaute Bundle testen: `page.route('**/api/model/<club_id>', …)` liefert ein kontrolliertes Modell-JSON (bzw. 404), sodass kein trainierter Server nötig ist. Getestet werden Modell-Download/-Status im Setup, die modellgestützte Ziel-Ansage in der Session und der Random-Fallback.
+The Playwright E2E suite (`app/e2e/model-inference.spec.js`) SHALL test the complete app path against the built bundle: `page.route('**/api/model/<club_id>', …)` delivers a controlled model JSON (or 404), so that no trained server is needed. Tested are model download/status in setup, the model-guided target announcement in the session and the random fallback.
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `model-inference.spec.js`
+#### Scenario: All E2E tests run green
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `model-inference.spec.js`
 
-#### Scenario: Modell laden und Status anzeigen
-- **WHEN** im Session-Setup für den gewählten Schläger auf "Modell laden" (`#load-model`) geklickt wird und `GET /api/model/<club_id>` ein valides Modell-JSON liefert
-- **THEN** geht genau ein Request an den Endpunkt; die Statusanzeige zeigt "Modell aktiv" mit Erzeugungsdatum (`generated_at`) und Stichprobengröße (`sample_count`); das Modell liegt lokal in IndexedDB (Reload: Status bleibt "Modell aktiv", kein erneuter Download nötig)
+#### Scenario: Load model and show status
+- **WHEN** in session setup "Modell laden" (`#load-model`) is clicked for the selected club and `GET /api/model/<club_id>` delivers a valid model JSON
+- **THEN** exactly one request goes to the endpoint; the status display shows "Modell aktiv" with generation date (`generated_at`) and sample size (`sample_count`); the model is stored locally in IndexedDB (reload: status stays "Modell aktiv", no renewed download needed)
 
-#### Scenario: 404 und Netzwerkfehler zeigen Hinweise
-- **WHEN** der Endpunkt 404 antwortet bzw. offline ist und "Modell laden" geklickt wird
-- **THEN** erscheint ein entsprechender Hinweis (kein Modell vorhanden / nicht erreichbar); ein zuvor geladenes Modell bleibt unverändert erhalten
+#### Scenario: 404 and network errors show notices
+- **WHEN** the endpoint answers 404 or is offline and "Modell laden" is clicked
+- **THEN** a corresponding notice appears (no model present / not reachable); a previously loaded model remains unchanged
 
-#### Scenario: Modellgestützte Ansage folgt den Gewichten
-- **WHEN** ein Modell geladen ist, dessen Gewichte vollständig auf einer Distanz liegen (z. B. 80 m bei Range 60–110), und eine Session gestartet wird
-- **THEN** lautet jede Ziel-Ansage (`.target-value`) 80 (in Anzeige-Einheit umgerechnet); das Badge "Modell aktiv" (`.model-badge`) ist im Ansage-View sichtbar
+#### Scenario: Model-guided announcement follows the weights
+- **WHEN** a model is loaded whose weights lie entirely on one distance (e.g. 80 m at range 60–110) and a session is started
+- **THEN** every target announcement (`.target-value`) is 80 (converted into display unit); the badge "Modell aktiv" (`.model-badge`) is visible in the announcement view
 
-#### Scenario: Fallback ohne Modell bleibt uniform random in der Range
-- **WHEN** kein Modell geladen ist (Endpunkt 404) und mehrere Sessions/Schläge gespielt werden
-- **THEN** liegen die angesagten Ziele innerhalb der konfigurierten Range; das Badge "Modell aktiv" ist nicht sichtbar
+#### Scenario: Fallback without model remains uniform random in the range
+- **WHEN** no model is loaded (endpoint 404) and several sessions/shots are played
+- **THEN** the announced targets lie within the configured range; the badge "Modell aktiv" is not visible
 
-#### Scenario: Aufzeichnung läuft mit Modell unverändert weiter
-- **WHEN** eine modellgestützte Session mit Schlägen beendet wird
-- **THEN** sind die Schläge lokal gespeichert (`pending`) und erscheinen in der Historie/Zusammenfassung – die App trainiert nicht selbst
+#### Scenario: Recording continues unchanged with the model
+- **WHEN** a model-guided session with shots is ended
+- **THEN** the shots are stored locally (`pending`) and appear in the history/summary – the app does not train itself

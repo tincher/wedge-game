@@ -2,51 +2,51 @@
 
 ## Context
 
-Die App speichert Sessions und Shots in IndexedDB (`sessions`, `shots`). Die Session-Zusammenfassung (`statsView.js`) berechnet pro Schläger Statistiken via `computeStats(shots, …)` und liest dafür `shot.clubName`. `createShot` speicherte bisher jedoch nur `clubId` – daher erschien in der Schläger-Tabelle `undefined`. Außerdem gab es keine Ansicht, die alle gespeicherten Sessions listet.
+The app stores sessions and shots in IndexedDB (`sessions`, `shots`). The session summary (`statsView.js`) calculates statistics per club via `computeStats(shots, …)` and reads `shot.clubName` for that. However, `createShot` previously stored only `clubId` – therefore `undefined` appeared in the club table. In addition, there was no view that lists all stored sessions.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Jeder neu gespeicherte Schlag enthält den Schlägernamen; ältere Shots werden zur Anzeige mit dem Schläger der Session angereichert, sodass nie `undefined` gerendert wird.
-- Neue Sessions-Übersicht (Liste aller Sessions, neueste zuerst) mit Zugriff auf den Rückblick jeder Session.
-- Alles lokal/offline, konsistent mit dem bestehenden App-State-Muster in `app.js`.
+- Every newly stored shot contains the club name; older shots are enriched for display with the club of the session so that `undefined` is never rendered.
+- New sessions overview (list of all sessions, newest first) with access to the review of every session.
+- Everything local/offline, consistent with the existing app state pattern in `app.js`.
 
 **Non-Goals:**
-- Keine serverseitige Historie oder Sync-Änderungen (kommt mit `server-sync`).
-- Keine Löschung von Sessions aus der Übersicht.
-- Kein ML/adaptive Ziele.
+- No server-side history or sync changes (comes with `server-sync`).
+- No deletion of sessions from the overview.
+- No ML/adaptive targets.
 
 ## Decisions
 
-### 1. `clubName` direkt am Schlag speichern
+### 1. Store `clubName` directly on the shot
 
-`createShot({ …, clubName })` speichert den Namen denormalisiert am Schlag. Grund: Die Statistik gruppiert Shots pro Schläger und braucht den Namen pro Schlag, ohne pro Schlag die Session nachschlagen zu müssen. Redundanz ist hier gewollt (Schlägername ändert sich selten; Umbenennung betriff historische Shots nicht – analog zur bestehenden Speicherung von `clubName` an der Session).
+`createShot({ …, clubName })` stores the name denormalized on the shot. Reason: the statistics group shots per club and need the name per shot without having to look up the session per shot. Redundancy is intended here (club name rarely changes; renaming does not affect historical shots – analogous to the existing storage of `clubName` on the session).
 
-**Alternative:** Nur `clubId` speichern und Namen per Join über `clubs` auflösen. Abgelehnt: gelöschte/umbenannte Schläger würden historische Statistiken verfälschen.
+**Alternative:** store only `clubId` and resolve the name via a join over `clubs`. Rejected: deleted/renamed clubs would falsify historical statistics.
 
-### 2. Rückwärtskompatibilität für Altdaten
+### 2. Backward compatibility for old data
 
-Shots ohne `clubName` (vor diesem Change gespeichert) werden beim Laden zur Anzeige mit `clubId`/`clubName` aus der zugehörigen Session angereichert (`refreshSessionShots` und `openSessionReview` in `app.js`). Zusätzlich Fallback im Rendern (`?? 'Unbekannter Schläger'`). Damit ist auch ohne DB-Migration kein `undefined` mehr sichtbar.
+Shots without `clubName` (stored before this change) are enriched for display when loading with `clubId`/`clubName` from the associated session (`refreshSessionShots` and `openSessionReview` in `app.js`). Additionally a fallback in rendering (`?? 'Unbekannter Schläger'`). This means no `undefined` is visible any more even without a DB migration.
 
-### 3. Sessions-Übersicht als eigene View
+### 3. Sessions overview as its own view
 
-Neue View `sessionsView.js`, gesteuert über `state.view === 'sessions'` in `app.js` – konsistent mit den bestehenden Views (`setup`, `config`, `stats`). Die Liste wird aus `getAllSessions()` plus `getAllShots()` (Schlaganzahl pro Session) lokal berechnet und nach `startedAt` absteigend sortiert.
+New view `sessionsView.js`, controlled via `state.view === 'sessions'` in `app.js` – consistent with the existing views (`setup`, `config`, `stats`). The list is calculated locally from `getAllSessions()` plus `getAllShots()` (shot count per session) and sorted descending by `startedAt`.
 
-### 4. Rückblick vergangener Sessions wiederverwenden
+### 4. Reuse the review of past sessions
 
-`openSessionReview(session)` setzt die Machine in den Zustand `session-ended` mit der gewählten Session im Context, lädt deren Shots und rendert die bestehende `statsView` – inkl. Bearbeiten/Löschen der Schläge. So gibt es genau eine Rückblick-Implementierung für laufende und vergangene Sessions.
+`openSessionReview(session)` sets the machine to the state `session-ended` with the chosen session in the context, loads its shots and renders the existing `statsView` – incl. editing/deleting the shots. This way there is exactly one review implementation for running and past sessions.
 
 ### 5. Navigation
 
-- Setup: Button „Sessions“ im Header (neben „Einstellungen“).
-- Zusammenfassung: Button „Alle Sessions“ zwischen „Neue Session“ und „Einstellungen“.
-- Übersicht: „← Zurück“ ins Setup, „Neue Session“ startet ein neues Setup.
+- Setup: button „Sessions" in the header (next to „Einstellungen").
+- Summary: button „Alle Sessions" between „Neue Session" and „Einstellungen".
+- Overview: „← Zurück" to the setup, „Neue Session" starts a new setup.
 
 ## Impact
 
-- `app/src/repos/shotsRepo.js`: `createShot` um `clubName` erweitern.
-- `app/src/ui/app.js`: `clubName` durchreichen, Anreicherung, `loadSessions`, `openSessionReview`, neuer View-Zweig.
-- `app/src/ui/sessionsView.js`: neue View.
-- `app/src/ui/setupView.js`, `app/src/ui/statsView.js`: Buttons + Fallback.
-- `app/src/style.css`: Styles für Header-Aktionen und Sessions-Liste.
-- Tests: `repos.test.js`, `statsView.test.js`, `sessionsView.test.js` (neu), `app.test.js`.
+- `app/src/repos/shotsRepo.js`: extend `createShot` by `clubName`.
+- `app/src/ui/app.js`: pass `clubName` through, enrichment, `loadSessions`, `openSessionReview`, new view branch.
+- `app/src/ui/sessionsView.js`: new view.
+- `app/src/ui/setupView.js`, `app/src/ui/statsView.js`: buttons + fallback.
+- `app/src/style.css`: styles for header actions and sessions list.
+- Tests: `repos.test.js`, `statsView.test.js`, `sessionsView.test.js` (new), `app.test.js`.

@@ -2,22 +2,22 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Suite bleibt grün mit varlock-konfiguriertem Server
+### Requirement: E2E suite stays green with a varlock-configured server
 
-Da `varlock-env-config` keine App-Code-Änderung vorsieht, SHALL die bestehende Playwright-Suite sicherstellen, dass die App mit einem Server läuft, der über `varlock run --` mit validierter, typisierter Konfiguration gestartet wurde. Der E2E-Aspekt ist ein Smoke-Test (`app/e2e/env-config.spec.js`, optional als CI-Schritt): Server via `varlock run -- uv run uvicorn …`, App-Build via `vite preview`; geprüft wird, dass Health-Check und ein Sync-/Export-Endpunkt über den so konfigurierten Server erreichbar sind und sensible Werte nicht in Logs landen.
+Since `varlock-env-config` provides for no app code change, the existing Playwright suite SHALL ensure that the app runs with a server that was started via `varlock run --` with validated, typed configuration. The E2E aspect is a smoke test (`app/e2e/env-config.spec.js`, optionally as a CI step): server via `varlock run -- uv run uvicorn …`, app build via `vite preview`; it is checked that the health check and a sync/export endpoint are reachable via the server configured this way and that sensitive values do not end up in logs.
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** der Server über `varlock run --` gestartet ist und `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures)
+#### Scenario: All E2E tests run green
+- **WHEN** the server has been started via `varlock run --` and `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures)
 
-#### Scenario: Server startet nur mit valider Konfiguration
-- **WHEN** `varlock run -- uv run uvicorn server.api:create_app --factory …` mit ungültigem Wert (z. B. nicht-numerisches `WEDGE_PORT`) ausgeführt wird
-- **THEN** bricht der Start mit einer Fehlermeldung ab, die Variable und erwarteten Typ nennt; ohne `varlock run`-Präfix schlägt der Start ebenfalls fehl (keine stillen Defaults) – geprüft als Shell-/CI-Schritt, nicht als Playwright-Test
+#### Scenario: Server starts only with valid configuration
+- **WHEN** `varlock run -- uv run uvicorn server.api:create_app --factory …` is executed with an invalid value (e.g. non-numeric `WEDGE_PORT`)
+- **THEN** the start aborts with an error message that names the variable and expected type; without the `varlock run` prefix the start also fails (no silent defaults) – checked as a shell/CI step, not as a Playwright test
 
-#### Scenario: Secret-Redaktion in Server-Logs
-- **WHEN** der Server über `varlock run --` läuft und ein Prozess den Wert von `WEDGE_SYNC_SECRET` ausgibt
-- **THEN** erscheint in der Log-Ausgabe der redigierte Wert, nicht das Secret (Shell-/CI-Schritt)
+#### Scenario: Secret redaction in server logs
+- **WHEN** the server runs via `varlock run --` and a process outputs the value of `WEDGE_SYNC_SECRET`
+- **THEN** the log output shows the redacted value, not the secret (shell/CI step)
 
-#### Scenario: App-Verhalten unverändert
-- **WHEN** die App gegen den varlock-konfigurierten Server läuft (Health-Check grün)
-- **THEN** funktionieren Session-Flow und Offline-Betrieb wie in der übrigen E2E-Suite spezifiziert
+#### Scenario: App behavior unchanged
+- **WHEN** the app runs against the varlock-configured server (health check green)
+- **THEN** session flow and offline operation work as specified in the rest of the E2E suite

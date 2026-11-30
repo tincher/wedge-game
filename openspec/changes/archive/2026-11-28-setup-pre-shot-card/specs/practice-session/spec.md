@@ -1,108 +1,108 @@
 ## MODIFIED Requirements
 
-### Requirement: Session-Setup
+### Requirement: Session setup
 
-Beim Öffnen der App SHALL der Nutzer eine Pre-Shot-Karte sehen, die die startende Session in einem Blick zusammenfasst: Schläger, aktive Range in der Anzeige-Einheit als Display-Zahl, Modus Carry oder Total und die Toleranz. Die Karte SHALL genau eine primäre Aktion am unteren Ende der Spalte führen, die die Session startet; sie MUST ohne Scrollen erreichbar sein, solange die Karte vollständig sichtbar ist, und SHALL `env(safe-area-inset-bottom)` berücksichtigen.
+When opening the app, the user SHALL see a pre-shot card that summarizes the starting session at a glance: club, active range in the display unit as a display number, mode carry or total and the tolerance. The card SHALL carry exactly one primary action at the lower end of the column that starts the session; it MUST be reachable without scrolling as long as the card is fully visible, and SHALL respect `env(safe-area-inset-bottom)`.
 
-Die Karte SHALL mit den Werten der zuletzt abgeschlossenen Session vorbelegt sein (Schläger, Range, Modus, Toleranz) und diese Herkunft sichtbar ausweisen (z. B. „Wie letzte Session“). Existiert keine abgeschlossene Session, SHALL der zuletzt benutzte Schläger vorbelegt werden, ersatzweise der erste konfigurierte Schläger, jeweils mit seiner gespeicherten Range und dem Modus Carry. Ein Tipp auf die primäre Aktion SHALL die angezeigte Session starten, ohne weiteren Bestätigungsschritt.
+The card SHALL be preselected with the values of the last completed session (club, range, mode, tolerance) and SHALL visibly indicate this origin (e.g. „Wie letzte Session“). If no completed session exists, the last used club SHALL be preselected, failing that the first configured club, each with its stored range and the mode carry. A tap on the primary action SHALL start the displayed session without a further confirmation step.
 
-Schläger, Range, Modus und Toleranz SHALL über benannte Änderungswege erreichbar sein („Schläger ändern“, „Range anpassen“, Segmentauswahl, „Toleranz ändern“). Die Range-Felder SHALL erst nach dem Öffnen von „Range anpassen“ sichtbar sein und mit der Range des gewählten Schlägers vorbelegt werden; eine geänderte Range SHALL als „angepasst“ markiert, mit „zurücksetzen“ auf die gespeicherte Schläger-Range rückführbar und ausdrücklich als nur für diese Session gültig gekennzeichnet sein. Die Toleranz SHALL als read-only Zeile mit Wert und Einheit erscheinen; ihre Felder (Modus und Wert) werden erst über „ändern“ eingeblendet.
+Club, range, mode and tolerance SHALL be reachable via named change paths („Schläger ändern“, „Range anpassen“, segment selection, „Toleranz ändern“). The range fields SHALL only be visible after opening „Range anpassen“ and SHALL be preselected with the range of the selected club; a changed range SHALL be marked as „angepasst“, be revertible to the stored club range with „zurücksetzen“ and be explicitly marked as valid only for this session. The tolerance SHALL appear as a read-only line with value and unit; its fields (mode and value) are only revealed via „ändern“.
 
-Die Toleranz wird aus den Einstellungen vorbefüllt; ein absoluter Wert wird für die Session exakt in die Anzeige-Einheit umgerechnet und mit höchstens einer Nachkommastelle angezeigt, sodass die angezeigte Zahl dem gespeicherten Session-Wert entspricht. Ein Wechsel des Toleranz-Modus SHALL den Wert ausdrücklich umrechnen oder das Feld leeren; er MUST die Ziffer nicht stillschweigend mit neuer Bedeutung versehen. Die Session SHALL Toleranz-Modus, -Wert und -Einheit dauerhaft bei sich speichern; nach dem Start sind sie unveränderlich. Eine nachträgliche Anpassung der Toleranz in der Session-Zusammenfassung ist nicht vorgesehen.
+The tolerance is prefilled from the settings; an absolute value is converted exactly into the display unit for the session and shown with at most one decimal place, so that the displayed number corresponds to the stored session value. A change of the tolerance mode SHALL explicitly convert the value or empty the field; it MUST not silently give the digit a new meaning. The session SHALL permanently store tolerance mode, value and unit with itself; after the start they are immutable. A later adjustment of the tolerance in the session summary is not provided for.
 
-Beim Start SHALL die primäre Aktion in einen sichtbaren Startzustand wechseln (deaktiviert, `aria-busy`, Beschriftung „Startet …“), bis die Session angelegt und die erste Ziel-Distanz angesagt ist. Ein zweiter Tipp währenddessen MUST keine zweite Session anlegen.
+On start, the primary action SHALL switch into a visible start state (disabled, `aria-busy`, label „Startet …“) until the session is created and the first target distance is announced. A second tap in the meantime MUST not create a second session.
 
-#### Scenario: Session mit Standardwerten starten
+#### Scenario: Start a session with default values
 
-- **WHEN** der Nutzer das Setup öffnet und ohne Änderungen die primäre Aktion tippt
-- **THEN** startet die Session mit der vorbelegten Range, dem Modus Carry und der in den Einstellungen konfigurierten Toleranz
+- **WHEN** the user opens the setup and taps the primary action without changes
+- **THEN** the session starts with the preselected range, the mode carry and the tolerance configured in the settings
 
-#### Scenario: Ein-Tipp-Start mit den Werten der letzten Session
+#### Scenario: One-tap start with the values of the last session
 
-- **WHEN** eine abgeschlossene Session mit Schläger „Eisen 7“, Range 130–145 yd, Modus Carry und Toleranz 5 yd existiert und der Nutzer das Setup öffnet
-- **THEN** zeigt die Karte „Eisen 7“, „130–145 yd“, „Carry“, „Toleranz ±5 yd“ und „Wie letzte Session“, und ein Tipp auf „Session starten“ startet genau diese Session
+- **WHEN** a completed session with club „Eisen 7“, range 130–145 yd, mode carry and tolerance 5 yd exists and the user opens the setup
+- **THEN** the card shows „Eisen 7“, „130–145 yd“, „Carry“, „Toleranz ±5 yd“ and „Wie letzte Session“, and a tap on „Session starten“ starts exactly this session
 
-#### Scenario: Erster Start ohne Historie
+#### Scenario: First start without history
 
-- **WHEN** kein Schläger konfiguriert ist
-- **THEN** zeigt die Karte keine deaktivierte Session-Aktion, sondern die primäre Aktion „Ersten Schläger anlegen“, die `#/einstellungen/schlaeger` öffnet, sowie einen Satz, der den Grund nennt
+- **WHEN** no club is configured
+- **THEN** the card shows no disabled session action but the primary action „Ersten Schläger anlegen“, which opens `#/einstellungen/schlaeger`, as well as a sentence naming the reason
 
-#### Scenario: Vorbelegung ohne abgeschlossene Session
+#### Scenario: Preselection without a completed session
 
-- **WHEN** Schläger konfiguriert sind, aber keine abgeschlossene Session existiert
-- **THEN** ist der erste konfigurierte Schläger mit seiner gespeicherten Range und dem Modus Carry vorbelegt, und die Karte weist keine Herkunft „Wie letzte Session“ aus
+- **WHEN** clubs are configured but no completed session exists
+- **THEN** the first configured club is preselected with its stored range and the mode carry, and the card indicates no origin „Wie letzte Session“
 
-#### Scenario: Range nur für diese Session anpassen
+#### Scenario: Adjust the range for this session only
 
-- **WHEN** der Nutzer „Range anpassen“ öffnet, Min/Max ändert und die Session startet
-- **THEN** verwendet die Session die angepasste Range, die Karte zeigt „angepasst · zurücksetzen“, und die gespeicherte Schläger-Konfiguration bleibt unverändert
+- **WHEN** the user opens „Range anpassen“, changes min/max and starts the session
+- **THEN** the session uses the adjusted range, the card shows „angepasst · zurücksetzen“, and the stored club configuration remains unchanged
 
-#### Scenario: Angepasste Range zurücksetzen
+#### Scenario: Reset an adjusted range
 
-- **WHEN** der Nutzer eine angepasste Range mit „zurücksetzen“ zurückführt
-- **THEN** zeigen Min/Max und Karte wieder die gespeicherte Range des Schlägers, und „angepasst“ verschwindet
+- **WHEN** the user reverts an adjusted range with „zurücksetzen“
+- **THEN** min/max and the card show the stored range of the club again, and „angepasst“ disappears
 
-#### Scenario: Schwelle nur für diese Session anpassen
+#### Scenario: Adjust the threshold for this session only
 
-- **WHEN** der Nutzer „Toleranz ändern“ öffnet, Modus oder Wert ändert und die Session startet
-- **THEN** verwendet die Session die angepasste Toleranz, ohne die gespeicherten Einstellungen zu verändern
+- **WHEN** the user opens „Toleranz ändern“, changes mode or value and starts the session
+- **THEN** the session uses the adjusted tolerance without changing the stored settings
 
-#### Scenario: Angezeigter Toleranz-Default entspricht dem gespeicherten Wert
+#### Scenario: Displayed tolerance default corresponds to the stored value
 
-- **WHEN** die Einstellungen 5 m speichern und die Anzeige-Einheit Yards ist
-- **THEN** zeigt die Toleranzzeile den exakt umgerechneten Wert mit höchstens einer Nachkommastelle (5,5 yd), und die gestartete Session speichert genau diesen Wert – nicht die gerundete Anzeige 5 yd
+- **WHEN** the settings store 5 m and the display unit is yards
+- **THEN** the tolerance line shows the exactly converted value with at most one decimal place (5,5 yd), and the started session stores exactly this value – not the rounded display 5 yd
 
-#### Scenario: Moduswechsel deutet den Wert nicht um
+#### Scenario: Mode change does not reinterpret the value
 
-- **WHEN** die Toleranz absolut 5 yd ist und der Nutzer den Modus auf prozentual wechselt
-- **THEN** wird der Wert ausdrücklich umgerechnet oder das Feld geleert, und die Ziffer 5 erscheint nicht unverändert als „5 %“
+- **WHEN** the tolerance is absolutely 5 yd and the user changes the mode to percentage
+- **THEN** the value is explicitly converted or the field is emptied, and the digit 5 does not appear unchanged as „5 %“
 
-#### Scenario: Schwelle wird Teil der Session
+#### Scenario: Threshold becomes part of the session
 
-- **WHEN** eine Session mit angepasster Toleranz gestartet und später erneut geöffnet wird
-- **THEN** ist die beim Start gewählte Toleranz (Modus, Wert, Einheit) unverändert mit der Session gespeichert
+- **WHEN** a session with an adjusted tolerance is started and opened again later
+- **THEN** the tolerance chosen at start (mode, value, unit) is stored unchanged with the session
 
-#### Scenario: Absolute Schwelle folgt der Session-Einheit
+#### Scenario: Absolute threshold follows the session unit
 
-- **WHEN** der Default 5 m beträgt und eine Session in der Einheit Yards gestartet wird
-- **THEN** wird die absolute Toleranz für diese Session in Yards gespeichert (exakte Umrechnung, keine Rundung des gespeicherten Werts)
+- **WHEN** the default is 5 m and a session is started in the unit yards
+- **THEN** the absolute tolerance is stored in yards for this session (exact conversion, no rounding of the stored value)
 
-#### Scenario: Start ist gegen Doppeltipp geschützt
+#### Scenario: Start is protected against a double tap
 
-- **WHEN** der Nutzer „Session starten“ tippt, während die Ziel-Ansage noch läuft
-- **THEN** ist die Aktion deaktiviert und mit `aria-busy` markiert, und es entsteht genau eine Session
+- **WHEN** the user taps „Session starten“ while the target announcement is still running
+- **THEN** the action is disabled and marked with `aria-busy`, and exactly one session is created
 
 ## ADDED Requirements
 
-### Requirement: Gültige Eingaben vor dem Start
+### Requirement: Valid input before the start
 
-Die Karte SHALL Min/Max und Toleranz vor dem Start validieren und Fehler inline an der betroffenen Zeile zeigen: deutscher Text, `aria-invalid` am Feld, Fokus im Feld, und die primäre Aktion bleibt gesperrt, bis der Fehler behoben ist. `window.alert` MUST NOT zur Validierung verwendet werden. Die Range MUST ganzzahlig und `Min < Max` sein; beide Werte MUST größer als 0 sein. Ist Spracheingabe aktiv, MUST die Range innerhalb von 1–250 liegen (die Grammatik der Spracherkennung kennt nur diese Zahlen); ist sie aus, gilt 1–999. Die absolute Toleranz MUST eine ganze Zahl größer als 0 sein, die prozentuale eine Dezimalzahl größer als 0. Ein Dezimalkomma SHALL als Dezimaltrennzeichen akzeptiert oder mit Fehler abgewiesen werden; es MUST NOT stillschweigend entfernt werden („12,5“ darf nicht zu 125 werden). Ein nicht erreichbarer Grund für eine gesperrte Aktion SHALL über `aria-describedby` mit der Aktion verknüpft sein.
+The card SHALL validate min/max and tolerance before the start and show errors inline at the affected line: German text, `aria-invalid` at the field, focus in the field, and the primary action stays blocked until the error is fixed. `window.alert` MUST NOT be used for validation. The range MUST be an integer and `min < max`; both values MUST be greater than 0. If voice input is active, the range MUST lie within 1–250 (the grammar of speech recognition only knows these numbers); if it is off, 1–999 applies. The absolute tolerance MUST be an integer greater than 0, the percentage one a decimal number greater than 0. A decimal comma SHALL be accepted as a decimal separator or rejected with an error; it MUST NOT be silently removed ("12,5" must not become 125). An unreachable reason for a blocked action SHALL be linked to the action via `aria-describedby`.
 
-#### Scenario: Ungültige Range zeigt Inline-Fehler
+#### Scenario: Invalid range shows an inline error
 
-- **WHEN** der Nutzer Min 200 und Max 150 eingibt und „Session starten“ tippt
-- **THEN** erscheint ein Fehlertext unter der Range-Zeile, beide Felder sind als ungültig markiert, der Fokus steht im betroffenen Feld, und es startet keine Session
+- **WHEN** the user enters min 200 and max 150 and taps „Session starten“
+- **THEN** an error text appears below the range line, both fields are marked as invalid, the focus is in the affected field, and no session starts
 
-#### Scenario: Range über 250 bei aktiver Sprache
+#### Scenario: Range above 250 with active voice
 
-- **WHEN** Spracheingabe aktiv ist und der Nutzer Max 300 eingibt
-- **THEN** zeigt die Karte einen Fehler, der die Obergrenze 250 nennt, und der Start bleibt gesperrt
+- **WHEN** voice input is active and the user enters max 300
+- **THEN** the card shows an error naming the upper limit 250, and the start stays blocked
 
-#### Scenario: Dezimalkomma wird nicht stillschweigend entfernt
+#### Scenario: Decimal comma is not silently removed
 
-- **WHEN** der Nutzer im prozentualen Toleranzfeld „12,5“ eingibt
-- **THEN** wird der Wert als 12,5 übernommen oder mit einem Inline-Fehler abgewiesen, nie als 125 gespeichert
+- **WHEN** the user enters "12,5" in the percentage tolerance field
+- **THEN** the value is taken over as 12,5 or rejected with an inline error, never stored as 125
 
-### Requirement: Setup-Zustand ist für Hilfstechnologie zugänglich
+### Requirement: Setup state is accessible to assistive technology
 
-Die Karte SHALL ihre Einheiten programmatisch mit den zugehörigen Feldern verknüpfen (Range-Einheit mit Min/Max, Toleranz-Einheit mit dem Toleranzwert), sodass Screenreader „Min, 120 Yards“ statt „Min“ lesen. Die read-only Toleranzzeile SHALL als Text mit zugänglichem Namen verfügbar sein, und „ändern“ SHALL ein benannter Button sein, der die Felder einblendet und den Fokus in das erste Feld setzt. Die Segmentauswahl für Carry/Total SHALL als Radiogruppe mit zugänglichem Gruppennamen und genau einem ausgewählten Zustand erscheinen, und jede Option SHALL eine Trefferfläche von mindestens 44 px Höhe haben.
+The card SHALL link its units programmatically to the associated fields (range unit to min/max, tolerance unit to the tolerance value) so that screen readers read "min, 120 yards" instead of "min". The read-only tolerance line SHALL be available as text with an accessible name, and „ändern“ SHALL be a named button that reveals the fields and sets the focus into the first field. The segment selection for carry/total SHALL appear as a radio group with an accessible group name and exactly one selected state, and each option SHALL have a hit area of at least 44 px height.
 
-#### Scenario: Einheiten werden mitgelesen
+#### Scenario: Units are read along
 
-- **WHEN** ein Screenreader das Setup mit Anzeige-Einheit Yards liest
-- **THEN** nennt er die Range-Felder mit der Einheit Yards und den Toleranzwert mit seiner Einheit
+- **WHEN** a screen reader reads the setup with display unit yards
+- **THEN** it names the range fields with the unit yards and the tolerance value with its unit
 
-#### Scenario: Segmentauswahl ist bedienbar
+#### Scenario: Segment selection is operable
 
-- **WHEN** der Nutzer die Carry/Total-Auswahl per Tastatur oder Screenreader bedient
-- **THEN** ist genau eine Option ausgewählt, die Gruppe trägt den Namen „Modus“, und jede Option ist mindestens 44 px hoch
+- **WHEN** the user operates the carry/total selection by keyboard or screen reader
+- **THEN** exactly one option is selected, the group carries the name „Modus“, and each option is at least 44 px high

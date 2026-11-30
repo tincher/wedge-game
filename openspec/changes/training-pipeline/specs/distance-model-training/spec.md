@@ -2,92 +2,92 @@
 
 ## Purpose
 
-Erzeugt aus den synchronisierten Schlägen pro Schläger eine reproduzierbare, gewichtete Verteilung über die Distanzen – Distanzen mit hoher Fehlschlag-Häufigkeit werden häufiger zum Training vorgeschlagen – und exportiert sie als maschinenlesbares Modell-Artefakt.
+Creates a reproducible, weighted distribution over the distances per club from the synchronized shots – distances with a high miss frequency are suggested for training more often – and exports it as a machine-readable model artifact.
 
 ## ADDED Requirements
 
-### Requirement: Trainings-CLI pro Schläger
+### Requirement: Training CLI per club
 
-Das System SHALL eine Kommandozeilen-Anwendung (`uv run train`) bereitstellen, die das Training für einen bestimmten Schläger oder alle Schläger ausführt. Es werden ausschließlich Schläge im Modus Carry verwendet.
+The system SHALL provide a command-line application (`uv run train`) that runs the training for a specific club or for all clubs. Only shots in mode Carry are used.
 
-#### Scenario: Training für alle Schläger
+#### Scenario: Training for all clubs
 
-- **WHEN** der Nutzer das Training ohne Schläger-Filter startet
-- **THEN** wird für jeden Schläger mit ausreichenden Carry-Daten ein eigenes Modell erzeugt
+- **WHEN** the user starts the training without a club filter
+- **THEN** a separate model is created for each club with sufficient Carry data
 
-### Requirement: Mindestdatenlage
+### Requirement: Minimum data situation
 
-Das Training SHALL einen Schläger überspringen, wenn weniger gültige Schläge vorliegen als die konfigurierte Mindestanzahl (Default 30, per CLI-Parameter änderbar), und eine verständliche Meldung ausgeben.
+The training SHALL skip a club if fewer valid shots are present than the configured minimum count (default 30, changeable via CLI parameter), and output an understandable message.
 
-#### Scenario: Zu wenige Daten
+#### Scenario: Too little data
 
-- **WHEN** ein Schläger nur 12 Carry-Schläge hat und das Training läuft
-- **THEN** wird für diesen Schläger kein Modell exportiert und die Ausgabe nennt Grund und Schlagzahl
+- **WHEN** a club has only 12 Carry shots and the training runs
+- **THEN** no model is exported for this club and the output names reason and shot count
 
-### Requirement: Einheiten-Normalisierung
+### Requirement: Unit normalization
 
-Vor der Auswertung SHALL das Training alle Distanzen in die Basiseinheit Meter konvertieren (1 Yard = 0,9144 m) und Ziel-Distanzen auf ganze Meter runden. Das exportierte Modell trägt die Einheit Meter.
+Before evaluation, the training SHALL convert all distances into the base unit meters (1 yard = 0.9144 m) and round target distances to whole meters. The exported model carries the unit meters.
 
-#### Scenario: Gemischte Einheiten in den Daten
+#### Scenario: Mixed units in the data
 
-- **WHEN** die Datenbank Schläge in Yards und in Metern enthält
-- **THEN** basiert das Modell einheitlich auf Meter-Werten und deklariert `unit: "m"`
+- **WHEN** the database contains shots in yards and in meters
+- **THEN** the model is based uniformly on meter values and declares `unit: "m"`
 
-### Requirement: Fehlschlag-Gewichtung mit Glättung
+### Requirement: Miss weighting with smoothing
 
-Das Training SHALL pro ganzzahliger Ziel-Distanz im beobachteten Ziel-Bereich die Fehlschlag-Häufigkeit bestimmen (Fehlschlag = absolute Abweichung größer als die konfigurierte Schwelle, Default 5 m) und daraus mit Laplace-Glättung Gewichte proportional zur Fehlschlag-Häufigkeit bilden. Ungespielte Distanzen im Bereich MUST ein Gewicht größer null behalten; die Gewichte sind auf Summe 1 normalisiert.
+The training SHALL determine the miss frequency per integer target distance in the observed target range (miss = absolute deviation greater than the configured threshold, default 5 m) and from it form weights proportional to the miss frequency using Laplace smoothing. Unplayed distances in the range MUST keep a weight greater than zero; the weights are normalized to sum 1.
 
-#### Scenario: Höhere Fehlschlagrate ergibt höheres Gewicht
+#### Scenario: Higher miss rate yields higher weight
 
-- **WHEN** Distanz 80 m in 70 % der Fälle verfehlt wurde und Distanz 100 m in 20 %
-- **THEN** ist das Gewicht von 80 m im exportierten Modell höher als das von 100 m
+- **WHEN** distance 80 m was missed in 70 % of the cases and distance 100 m in 20 %
+- **THEN** the weight of 80 m in the exported model is higher than that of 100 m
 
-#### Scenario: Ungespielte Distanz behält Restgewicht
+#### Scenario: Unplayed distance keeps residual weight
 
-- **WHEN** eine Distanz im beobachteten Bereich nie gespielt wurde
-- **THEN** ist ihr Gewicht im Modell größer null
+- **WHEN** a distance in the observed range was never played
+- **THEN** its weight in the model is greater than zero
 
-### Requirement: Explorations-Mix
+### Requirement: Exploration mix
 
-Das exportierte Modell SHALL die gewichtete Verteilung mit einer uniformen Verteilung mischen: `(1 − ε) · gewichtet + ε · uniform`, mit konfigurierbarem ε (Default 0,15).
+The exported model SHALL mix the weighted distribution with a uniform distribution: `(1 − ε) · weighted + ε · uniform`, with configurable ε (default 0.15).
 
-#### Scenario: Exploration ist eingerechnet
+#### Scenario: Exploration is included
 
-- **WHEN** ein Modell mit Default-ε exportiert wird
-- **THEN** beträgt das kleinste Gewicht im Modell mindestens `ε / Anzahl der Distanzen` (Rundungstoleranz)
+- **WHEN** a model is exported with default ε
+- **THEN** the smallest weight in the model is at least `ε / number of distances` (rounding tolerance)
 
-### Requirement: Reproduzierbarkeit
+### Requirement: Reproducibility
 
-Das Training MUST bei gleichen Daten und Parametern identische Gewichte erzeugen.
+The training MUST produce identical weights for identical data and parameters.
 
-#### Scenario: Zwei Läufe, gleiche Daten
+#### Scenario: Two runs, same data
 
-- **WHEN** das Training zweimal hintereinander auf unveränderten Daten läuft
-- **THEN** unterscheiden sich die exportierten Gewichte beider Modelle nicht
+- **WHEN** the training runs twice in succession on unchanged data
+- **THEN** the exported weights of both models do not differ
 
-### Requirement: Modell-Export und Registry
+### Requirement: Model export and registry
 
-Das Training SHALL das Modell als JSON-Datei unter `server/models/<club_id>/<timestamp>.json` ablegen mit den Feldern `club_id`, `club_name`, `unit`, `threshold`, `epsilon`, `generated_at`, `sample_count` und `weights` (Liste aus `distance` und `weight`), und den Registry-Eintrag des Schlägers in der Datenbank auf dieses Modell zeigen lassen.
+The training SHALL store the model as a JSON file under `server/models/<club_id>/<timestamp>.json` with the fields `club_id`, `club_name`, `unit`, `threshold`, `epsilon`, `generated_at`, `sample_count` and `weights` (list of `distance` and `weight`), and make the registry entry of the club in the database point to this model.
 
-#### Scenario: Export erzeugt Datei und Registry-Eintrag
+#### Scenario: Export creates file and registry entry
 
-- **WHEN** das Training für einen Schläger erfolgreich durchläuft
-- **THEN** existiert die JSON-Datei am erwarteten Ort mit allen Feldern, und die Registry verweist auf sie
+- **WHEN** the training for a club completes successfully
+- **THEN** the JSON file exists at the expected location with all fields, and the registry references it
 
-### Requirement: Austauschbare Export-Schnittstelle
+### Requirement: Interchangeable export interface
 
-Der Export SHALL über eine Format-Abstraktion laufen (Default `json`), sodass später weitere Formate (z. B. ONNX) ergänzt werden können, ohne die Trainingslogik zu ändern. Unbekannte Formate werden mit verständlichem Fehler abgelehnt.
+The export SHALL run through a format abstraction (default `json`), so that further formats (e.g. ONNX) can be added later without changing the training logic. Unknown formats are rejected with an understandable error.
 
-#### Scenario: Unbekanntes Format
+#### Scenario: Unknown format
 
-- **WHEN** das Training mit einem nicht unterstützten Format-Parameter gestartet wird
-- **THEN** bricht es mit einer Fehlermeldung ab, ohne Dateien zu schreiben
+- **WHEN** the training is started with an unsupported format parameter
+- **THEN** it aborts with an error message without writing files
 
-### Requirement: Optionales ClearML-Logging
+### Requirement: Optional ClearML logging
 
-Wenn das Paket `clearml` verfügbar und konfiguriert ist, SHALL das Training Parameter, Metriken (z. B. Fehlschlagraten) und das Modell-Artefakt loggen. Wenn ClearML nicht verfügbar ist, MUST das Training trotzdem vollständig durchlaufen und lediglich eine Warnung ausgeben.
+If the package `clearml` is available and configured, the training SHALL log parameters, metrics (e.g. miss rates) and the model artifact. If ClearML is not available, the training MUST still run completely and merely output a warning.
 
-#### Scenario: Training ohne ClearML
+#### Scenario: Training without ClearML
 
-- **WHEN** ClearML nicht installiert oder nicht konfiguriert ist und das Training läuft
-- **THEN** endet es mit Exit-Code 0, das Modell ist exportiert, und eine Warnung weist auf das fehlende Logging hin
+- **WHEN** ClearML is not installed or not configured and the training runs
+- **THEN** it ends with exit code 0, the model is exported, and a warning points to the missing logging

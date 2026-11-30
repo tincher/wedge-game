@@ -1,34 +1,42 @@
+/**
+ * Shots store: one recorded shot per session. Every write marks the shot
+ * `pending` so the next sync uploads it; shots are queried per session and by
+ * sync status.
+ */
+
 import { getDB } from '../db/database.js'
 import { generateUUID } from '../logic/uuid.js'
+import { markRecordsSynced } from './markSynced.js'
 
-function newId() {
-  return generateUUID()
-}
-
+/** All shots. */
 export async function getAllShots() {
   const db = await getDB()
   return db.getAll('shots')
 }
 
+/** The shot with `id`, or `undefined`. */
 export async function getShot(id) {
   const db = await getDB()
   return db.get('shots', id)
 }
 
+/** Shots of one session, in store order. */
 export async function getShotsBySession(sessionId) {
   const db = await getDB()
   return db.getAllFromIndex('shots', 'bySession', sessionId)
 }
 
+/** Shots that still need an upload. */
 export async function getPendingShots() {
   const db = await getDB()
   return db.getAllFromIndex('shots', 'bySyncStatus', 'pending')
 }
 
+/** Records a pending shot with a fresh id and the current time. */
 export async function createShot({ sessionId, clubId, clubName, targetDistance, actualDistance, unit, mode }) {
   const db = await getDB()
   const shot = {
-    id: newId(),
+    id: generateUUID(),
     sessionId,
     clubId,
     clubName,
@@ -43,6 +51,7 @@ export async function createShot({ sessionId, clubId, clubName, targetDistance, 
   return shot
 }
 
+/** Applies `updates` to the stored shot and marks the result pending. */
 export async function updateShot(id, updates) {
   const db = await getDB()
   const existing = await db.get('shots', id)
@@ -54,6 +63,7 @@ export async function updateShot(id, updates) {
   return shot
 }
 
+/** Deletes the shot with `id`. */
 export async function deleteShot(id) {
   const db = await getDB()
   await db.delete('shots', id)
@@ -72,19 +82,7 @@ export async function restoreShot(shot) {
   return shot
 }
 
-/**
- * Marks exactly the given shots as synced after a server ACK. Never deletes;
- * unacknowledged shots stay pending.
- */
+/** Marks exactly the given shots as synced after a server ACK. */
 export async function markShotsSynced(ids) {
-  if (!ids?.length) return
-  const db = await getDB()
-  const transaction = db.transaction('shots', 'readwrite')
-  for (const id of ids) {
-    const shot = await transaction.store.get(id)
-    if (shot && shot.syncStatus !== 'synced') {
-      await transaction.store.put({ ...shot, syncStatus: 'synced' })
-    }
-  }
-  await transaction.done
+  return markRecordsSynced('shots', ids)
 }

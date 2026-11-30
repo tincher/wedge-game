@@ -1,80 +1,80 @@
 # shot-store Specification
 
 ## Purpose
-Nimmt die auf dem Gerät aufgezeichneten Übungsdaten (Schläger, Sessions inkl. Toleranz, Schläge) serverseitig entgegen, validiert sie und speichert sie dauerhaft und duplikatfrei in SQLite – secret-geschützt und öffentlich betreibbar.
+Accepts the practice data recorded on the device (clubs, sessions incl. tolerance, shots) on the server side, validates it and stores it durably and without duplicates in SQLite – secret-protected and publicly operable.
 
 ## Requirements
 
-### Requirement: Sync-Endpunkt mit ACK
+### Requirement: Sync endpoint with ACK
 
-Der Server SHALL einen Endpunkt `POST /api/sync` bereitstellen, der einen Batch aus `clubs`, `sessions` und `shots` (JSON) entgegennimmt, alle Datensätze in einer Transaktion speichert und mit den IDs aller gespeicherten Datensätze antwortet (`ackedSessionIds`, `ackedShotIds`, `ackedClubIds`). Sessions SHALL die Toleranz-Felder (`toleranceMode`, `tolerance`, `toleranceUnit`) enthalten und speichern.
+The server SHALL provide an endpoint `POST /api/sync` that accepts a batch of `clubs`, `sessions` and `shots` (JSON), stores all records in one transaction and answers with the IDs of all stored records (`ackedSessionIds`, `ackedShotIds`, `ackedClubIds`). Sessions SHALL contain and store the tolerance fields (`toleranceMode`, `tolerance`, `toleranceUnit`).
 
-#### Scenario: Erfolgreicher Batch-Upload
+#### Scenario: Successful batch upload
 
-- **WHEN** ein gültiger Batch mit 1 Club, 1 Session (inkl. Toleranz-Feldern) und 10 Schlägen gesendet wird
-- **THEN** antwortet der Server mit HTTP 200 und allen 12 IDs in den ACK-Listen, und die Datensätze sind in der Datenbank
+- **WHEN** a valid batch with 1 club, 1 session (incl. tolerance fields) and 10 shots is sent
+- **THEN** the server answers with HTTP 200 and all 12 IDs in the ACK lists, and the records are in the database
 
-#### Scenario: Toleranz wird mitgespeichert
+#### Scenario: Tolerance is stored as well
 
-- **WHEN** eine Session mit toleranceMode=percent und tolerance=10 gespeichert wird
-- **THEN** liegen Modus, Wert und Einheit der Toleranz in der Datenbank und stehen für Auswertungen (z. B. Export) zur Verfügung
+- **WHEN** a session with toleranceMode=percent and tolerance=10 is stored
+- **THEN** mode, value and unit of the tolerance lie in the database and are available for evaluations (e.g. export)
 
-### Requirement: Idempotente Speicherung
+### Requirement: Idempotent storage
 
-Der Server SHALL die client-generierten IDs als Primärschlüssel verwenden. Das wiederholte Senden identischer Datensätze MUST keine Duplikate erzeugen und MUST erneut mit den IDs bestätigt werden.
+The server SHALL use the client-generated IDs as primary keys. Repeatedly sending identical records MUST create no duplicates and MUST be confirmed again with the IDs.
 
-#### Scenario: Doppelter Upload desselben Batches
+#### Scenario: Duplicate upload of the same batch
 
-- **WHEN** derselbe Batch ein zweites Mal gesendet wird
-- **THEN** antwortet der Server erneut mit HTTP 200 und denselben ACKs, und die Datensatzanzahl in der Datenbank bleibt unverändert
+- **WHEN** the same batch is sent a second time
+- **THEN** the server answers again with HTTP 200 and the same ACKs, and the record count in the database stays unchanged
 
-### Requirement: Validierung und Transaktionalität
+### Requirement: Validation and transactionality
 
-Der Server MUST Pflichtfelder und Datentypen aller Datensätze validieren. Bei mindestens einem ungültigen Datensatz MUST er mit HTTP 422 und einer verständlichen Fehlerliste antworten und MUST keinen Datensatz des Batches speichern.
+The server MUST validate required fields and data types of all records. With at least one invalid record, it MUST answer with HTTP 422 and an understandable error list and MUST not store any record of the batch.
 
-#### Scenario: Ungültiger Datensatz verwirft den Batch
+#### Scenario: An invalid record discards the batch
 
-- **WHEN** ein Batch einen Schlag ohne Ist-Distanz enthält
-- **THEN** antwortet der Server mit HTTP 422 und einer Fehlerbeschreibung, und kein Datensatz des Batches ist gespeichert
+- **WHEN** a batch contains a shot without an actual distance
+- **THEN** the server answers with HTTP 422 and an error description, and no record of the batch is stored
 
-### Requirement: Dauerhafte Persistenz
+### Requirement: Durable persistence
 
-Die Daten SHALL in einer SQLite-Datei gespeichert werden, deren Pfad per Umgebungsvariable `WEDGE_DB_PATH` konfigurierbar ist (Default `server/data/wedge.db`). Daten MUST einen Server-Neustart überstehen. Der Datenbankzugriff SHALL über eine austauschbare Storage-Schicht erfolgen, sodass ein späterer Wechsel (z. B. Postgres) die API nicht verändert.
+The data SHALL be stored in a SQLite file whose path is configurable via the environment variable `WEDGE_DB_PATH` (default `server/data/wedge.db`). Data MUST survive a server restart. Database access SHALL happen via a replaceable storage layer, so that a later change (e.g. Postgres) does not change the API.
 
-#### Scenario: Neustart-sichere Daten
+#### Scenario: Restart-safe data
 
-- **WHEN** der Server nach einem erfolgreichen Upload neu gestartet wird
-- **THEN** sind die hochgeladenen Datensätze weiterhin in der Datenbank vorhanden
+- **WHEN** the server is restarted after a successful upload
+- **THEN** the uploaded records are still present in the database
 
-### Requirement: Schläger-Stammdaten als Upsert
+### Requirement: Club master data as upsert
 
-Club-Datensätze SHALL der Server per Upsert speichern (aktualisieren bei gleicher ID), damit umbenannte Schläger oder geänderte Ranges aktualisiert werden; zugehörige Sessions und Schläge bleiben unverändert.
+The server SHALL store club records via upsert (update on the same ID), so that renamed clubs or changed ranges are updated; associated sessions and shots stay unchanged.
 
-#### Scenario: Schläger-Umbenennung synchronisieren
+#### Scenario: Sync a club rename
 
-- **WHEN** ein bereits gespeicherter Club mit gleicher ID aber neuem Namen erneut gesendet wird
-- **THEN** aktualisiert der Server Name und Range, ohne die zugehörigen historischen Schläge zu verändern
+- **WHEN** an already stored club with the same ID but a new name is sent again
+- **THEN** the server updates name and range, without changing the associated historical shots
 
-### Requirement: Öffentlicher Betrieb mit Shared Secret
+### Requirement: Public operation with shared secret
 
-Der Sync-Endpunkt MUST per `Authorization: Bearer <secret>` gegen das serverseitig konfigurierte `WEDGE_SYNC_SECRET` (Umgebungsvariable) geprüft werden. Fehlendes oder falsches Secret SHALL mit HTTP 401 beantwortet werden. Ist kein Secret konfiguriert, MUST jeder Sync abgelehnt werden (fail closed). `GET /api/health` SHALL ohne Authentifizierung erreichbar bleiben. Der Server SHALL öffentlich (z. B. hinter Cloudflare mit TLS-Terminierung) betreibbar sein; Host/Port sind konfigurierbar.
+The sync endpoint MUST be checked via `Authorization: Bearer <secret>` against the server-side configured `WEDGE_SYNC_SECRET` (environment variable). A missing or wrong secret SHALL be answered with HTTP 401. If no secret is configured, every sync MUST be rejected (fail closed). `GET /api/health` SHALL remain reachable without authentication. The server SHALL be operable publicly (e.g. behind Cloudflare with TLS termination); host/port are configurable.
 
-#### Scenario: Sync mit gültigem Secret
+#### Scenario: Sync with valid secret
 
-- **WHEN** ein Batch mit korrektem Bearer-Secret gesendet wird
-- **THEN** wird er verarbeitet und mit ACKs beantwortet
+- **WHEN** a batch is sent with the correct bearer secret
+- **THEN** it is processed and answered with ACKs
 
-#### Scenario: Sync ohne oder mit falschem Secret
+#### Scenario: Sync without or with a wrong secret
 
-- **WHEN** ein Batch ohne oder mit falschem Bearer-Secret gesendet wird
-- **THEN** antwortet der Server mit HTTP 401 und speichert nichts
+- **WHEN** a batch is sent without or with a wrong bearer secret
+- **THEN** the server answers with HTTP 401 and stores nothing
 
-#### Scenario: Fail closed ohne konfiguriertes Secret
+#### Scenario: Fail closed without a configured secret
 
-- **WHEN** der Server ohne `WEDGE_SYNC_SECRET` läuft und ein Sync (mit beliebigem Secret) eingeht
-- **THEN** wird der Sync abgelehnt und nichts gespeichert
+- **WHEN** the server runs without `WEDGE_SYNC_SECRET` and a sync (with any secret) arrives
+- **THEN** the sync is rejected and nothing is stored
 
-#### Scenario: Health-Check bleibt offen
+#### Scenario: Health check stays open
 
-- **WHEN** `GET /api/health` aufgerufen wird
-- **THEN** antwortet der Server mit HTTP 200 und `{"status": "ok"}` ohne Authentifizierung
+- **WHEN** `GET /api/health` is called
+- **THEN** the server answers with HTTP 200 and `{"status": "ok"}` without authentication

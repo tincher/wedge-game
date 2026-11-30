@@ -2,36 +2,36 @@
 
 ## Why
 
-Die App soll bald öffentlich erreichbar sein (Cloudflare vor dem Heimserver). Heute existiert nur ein Dev-Betrieb: `npm run dev`/`preview` für die App und `uvicorn` auf `127.0.0.1` für den Server – ohne reproduzierbares Deployment, ohne Persistenz-Konzept und ohne öffentliche Erreichbarkeit.
+The app should soon be publicly reachable (Cloudflare in front of the home server). Today only a dev operation exists: `npm run dev`/`preview` for the app and `uvicorn` on `127.0.0.1` for the server – without reproducible deployment, without a persistence concept and without public reachability.
 
 ## What Changes
 
-- **Docker-Compose-Deployment mit zwei Containern**: Caddy serviert den Produktions-Build der PWA (inkl. Service Worker und Vosk-Modelle) und proxyt `/api/*` an den FastAPI-Container; ein öffentlicher Hostname, same-origin, kein CORS
-- **Multi-Stage-Dockerfiles**: Node-Build-Stage → Caddy-Runtime; Python/uv-Stage → Server-Runtime (kein Node im finalen Image)
-- **SQLite-Persistenz in einem Volume** (`WEDGE_DB_PATH` zeigt hinein); der Storage-Zugriff bleibt austauschbar (später z. B. Postgres)
-- **Konfiguration über plain Umgebungsvariablen** (compose `environment:`); keine Secrets im Image
-- **Optionaler varlock-Modus**: ein Compose-Override schaltet den Server-Entrypoint auf `varlock run --` (Schema-Validierung beim Start, Redaktion sensibler Werte in Logs); Default bleibt plain env für Self-Hoster
-- **Cloudflare-ready, aber Cloudflare selbst ist Non-Goal**: ein HTTP-Port, TLS terminiert extern (Tunnel); keine Tunnel-Konfiguration in diesem Change
-- **Kein Auth in diesem Change**; nichts wird verbaut, was Multi-User später blockiert (Auth kommt mit dem `server-sync`-Revision bzw. einem späteren User-Management-Change)
+- **Docker Compose deployment with two containers**: Caddy serves the production build of the PWA (incl. service worker and Vosk models) and proxies `/api/*` to the FastAPI container; one public hostname, same-origin, no CORS
+- **Multi-stage Dockerfiles**: Node build stage → Caddy runtime; Python/uv stage → server runtime (no Node in the final image)
+- **SQLite persistence in a volume** (`WEDGE_DB_PATH` points into it); storage access remains swappable (later e.g. Postgres)
+- **Configuration via plain environment variables** (compose `environment:`); no secrets in the image
+- **Optional varlock mode**: a compose override switches the server entrypoint to `varlock run --` (schema validation at start, redaction of sensitive values in logs); the default remains plain env for self-hosters
+- **Cloudflare-ready, but Cloudflare itself is a non-goal**: one HTTP port, TLS terminated externally (tunnel); no tunnel configuration in this change
+- **No auth in this change**; nothing is built in that would block multi-user later (auth comes with the `server-sync` revision or a later user-management change)
 
-Keine **BREAKING**-Änderungen; der Dev-Workflow (`npm run dev`, `uv run uvicorn`) bleibt unverändert.
+No **BREAKING** changes; the dev workflow (`npm run dev`, `uv run uvicorn`) remains unchanged.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+- `e2e-tests`: Playwright E2E coverage of the change (see `specs/e2e-tests/spec.md`)
 
-- `container-deployment`: Reproduzierbares Deployment der App und des Servers als zwei Container mit same-origin-API-Routing, persistenter Datenhaltung, Konfiguration über Umgebungsvariablen und optionalem varlock-Modus
+- `container-deployment`: reproducible deployment of the app and the server as two containers with same-origin API routing, persistent data storage, configuration via environment variables and optional varlock mode
 
 ### Modified Capabilities
 
-Keine.
+None.
 
 ## Impact
 
-- **Neu:** `app/Dockerfile`, `app/Caddyfile`, `server/Dockerfile`, `docker-compose.yml`, `docker-compose.varlock.yml`, `.dockerignore`
-- **`server/`:** Bind im Container auf `0.0.0.0` über `WEDGE_HOST`/`WEDGE_PORT` (Deklaration aus `varlock-env-config`); SQLite-Datei im Volume; Storage-Schicht bleibt austauschbar
-- **`app/`:** keine Code-Änderung – nur der Produktions-Build wird ausgeliefert
-- **Doku:** README/AGENTS.md (Deployment-Kommandos); Koordination mit `varlock-env-config` (Secret-Deklaration, optionales Docker-Pattern) und `server-sync` (öffentlicher Betrieb)
-- **Abhängigkeiten:** keine harten; `varlock-env-config` sollte die Variablen deklarieren, bevor der optionale varlock-Modus genutzt wird
+- **New:** `app/Dockerfile`, `app/Caddyfile`, `server/Dockerfile`, `docker-compose.yml`, `docker-compose.varlock.yml`, `.dockerignore`
+- **`server/`:** bind in the container to `0.0.0.0` via `WEDGE_HOST`/`WEDGE_PORT` (declaration from `varlock-env-config`); SQLite file in the volume; storage layer remains swappable
+- **`app/`:** no code change – only the production build is served
+- **Docs:** README/AGENTS.md (deployment commands); coordination with `varlock-env-config` (secret declaration, optional Docker pattern) and `server-sync` (public operation)
+- **Dependencies:** none hard; `varlock-env-config` should declare the variables before the optional varlock mode is used

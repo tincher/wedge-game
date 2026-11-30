@@ -2,21 +2,21 @@
 
 ## ADDED Requirements
 
-### Requirement: Build-Smoke prüft den Stempel im gebauten Bundle
+### Requirement: Build smoke checks the stamp in the built bundle
 
-Da `docker-build-stamp` nur Build-Konfiguration ändert (kein neues browser-sichtbares Verhalten), erfolgt die Abdeckung als CI-/Smoke-Schritt statt als neue Playwright-Spec. Der dokumentierte Smoke-Check SHALL beweisen, dass `WEDGE_BUILD_STAMP` im gebauten Bundle ankommt: Build mit gesetztem Stempel, danach Grep nach dem Stempel in `app/dist/assets/*.js`; zusätzlich ein Build ohne Env-Wert, dessen Stempel dem kurzen Git-HEAD entspricht. Die bestehende Playwright-Spec `app/e2e/settings-build-stamp.spec.js` (nutzt `app/e2e/helpers/settings.js`, Viewport 390×844) deckt unverändert die Anzeige im Footer und die einmalige Konsolenzeile ab; die Voice-Mocks aus `app/e2e/helpers/voiceMocks.js` bleiben unberührt.
+Since `docker-build-stamp` only changes build configuration (no new browser-visible behaviour), coverage happens as a CI/smoke step instead of a new Playwright spec. The documented smoke check SHALL prove that `WEDGE_BUILD_STAMP` arrives in the built bundle: build with a set stamp, then grep for the stamp in `app/dist/assets/*.js`; additionally a build without an env value whose stamp matches the short git HEAD. The existing Playwright spec `app/e2e/settings-build-stamp.spec.js` (uses `app/e2e/helpers/settings.js`, viewport 390×844) covers the display in the footer and the one-time console line unchanged; the voice mocks from `app/e2e/helpers/voiceMocks.js` remain untouched.
 
-#### Scenario: Build-Stempel landet im Bundle
+#### Scenario: Build stamp lands in the bundle
 
-- **WHEN** `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z" npm run build` ausgeführt und `app/dist/assets/*.js` nach `deadbeef` durchsucht wird
-- **THEN** ist der Stempel im Bundle vorhanden
+- **WHEN** `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z" npm run build` is executed and `app/dist/assets/*.js` is searched for `deadbeef`
+- **THEN** the stamp is present in the bundle
 
-#### Scenario: Build ohne Env-Wert stempelt den Checkout
+#### Scenario: Build without env value stamps the checkout
 
-- **WHEN** `npm run build` ohne `WEDGE_BUILD_STAMP` ausgeführt wird
-- **THEN** enthält das Bundle den kurzen HEAD des aktuellen Checkouts (`git rev-parse --short HEAD`)
+- **WHEN** `npm run build` is executed without `WEDGE_BUILD_STAMP`
+- **THEN** the bundle contains the short HEAD of the current checkout (`git rev-parse --short HEAD`)
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `settings-build-stamp.spec.js`, ohne dass eine Spec angepasst werden musste
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `settings-build-stamp.spec.js`, without any spec having needed adjustment

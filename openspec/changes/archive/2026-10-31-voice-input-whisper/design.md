@@ -2,41 +2,41 @@
 
 ## Context
 
-Baut auf `app-core-game` auf (State Machine, Bestätigungs-View, Einstellungen). Zielgerät: Safari auf iPhone. Kernanforderung: offline, privat (kein Audio verlässt das Gerät), kostenlos. Siehe proposal.md – Why.
+Builds on `app-core-game` (state machine, confirmation view, settings). Target device: Safari on iPhone. Core requirement: offline, private (no audio leaves the device), free. See proposal.md – Why.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Brauchbare Erkennung kurzer, deutscher Zahl-Äußerungen ("dreiundsiebzig") komplett lokal
-- Saubere Integration in den bestehenden Bestätigungsflow (erkannte Zahl = Vorschlag, nie Auto-Save)
-- Modell einmal herunterladen, danach dauerhaft offline
+- Usable recognition of short German number utterances ("dreiundsiebzig") completely locally
+- Clean integration into the existing confirmation flow (recognized number = suggestion, never auto-save)
+- Download the model once, then permanently offline
 
 **Non-Goals:**
-- Freie Sprachbefehle oder Dialogführung (nur Distanz-Zahlen)
-- Streaming-Erkennung in Echtzeit
-- Sprachkommandos für Navigation (z. B. "ja" als Bestätigung) – Bestätigung bleibt bewusst ein Knopfdruck
+- Free voice commands or dialog guidance (only distance numbers)
+- Streaming recognition in real time
+- Voice commands for navigation (e.g. "ja" as confirmation) – confirmation deliberately remains a button press
 
 ## Decisions
 
-1. **`@huggingface/transformers.js` (v3) mit multilingual Whisper tiny (quantisiert, q8) als Default.** Klein (~40 MB), erprobt im Browser, deutsches Zahlenmaterial reicht für den engen Use Case. Alternative `base` (~75 MB, etwas genauer): als Konfigurationsoption evaluieren, Default bleibt tiny. Alternative Web Speech API: verworfen (serverbasiert, nicht offline, Privacy).
+1. **`@huggingface/transformers.js` (v3) with multilingual Whisper tiny (quantized, q8) as default.** Small (~40 MB), proven in the browser, German number material is enough for the narrow use case. Alternative `base` (~75 MB, somewhat more accurate): evaluate as a configuration option, default remains tiny. Alternative Web Speech API: rejected (server-based, not offline, privacy).
 
-2. **Backend-Auswahl zur Laufzeit: WebGPU wenn verfügbar, sonst WASM.** Safari unterstützt WebGPU auf aktuellen iPhones; der Fallback muss ohnehin funktionieren, deshalb werden beide Pfade in den Smoke-Test aufgenommen.
+2. **Backend selection at runtime: WebGPU if available, otherwise WASM.** Safari supports WebGPU on current iPhones; the fallback must work anyway, so both paths are included in the smoke test.
 
-3. **Aufnahme via `getUserMedia` + `AudioContext`-Resampling auf 16 kHz mono**, fester Clip (max. 6 s, Auto-Stop), kein Voice-Activity-Detection in v1. Kurze Clips halten Latenz und Speicherbedarf auf dem iPhone klein; VAD wäre Komplexität ohne Mehrwert für Push-to-Talk.
+3. **Recording via `getUserMedia` + `AudioContext` resampling to 16 kHz mono**, fixed clip (max. 6 s, auto-stop), no voice-activity detection in v1. Short clips keep latency and memory demand small on the iPhone; VAD would be complexity without added value for push-to-talk.
 
-4. **Zahlen-Parsing als deterministischer Post-Processing-Schritt statt Modell-Magie.** Normalisierung des Transkripts (Kleinschreibung, Filler entfernen), Parser für deutsche Zahlenwörter 1–999 und Ziffern, Auswahl der ersten plausiblen Zahl; Plausibilitätsfilter gegen die aktive Range (großzügig: erweiterte Range ±20 %, damit leichte Ausreißer nicht blockiert werden – der Nutzer bestätigt ohnehin). Alternative Constrained Decoding im Modell: verworfen (Komplexität, schlechter Support in transformers.js).
+4. **Number parsing as a deterministic post-processing step instead of model magic.** Normalization of the transcript (lowercase, remove fillers), parser for German number words 1–999 and digits, selection of the first plausible number; plausibility filter against the active range (generous: extended range ±20 % so that slight outliers are not blocked – the user confirms anyway). Alternative constrained decoding in the model: rejected (complexity, poor support in transformers.js).
 
-5. **Caching der Modell-Dateien über Runtime-Caching im Service Worker** (Cache-First-Regel für den Modell-Host / transformers.js-Cache) plus expliziter "Sprachmodell laden"-Schalter in den Einstellungen mit Fortschritt. Der `generateSW`-Service-Worker aus `setup-project` wird dafür um eine Runtime-Route erweitert; falls das an Grenzen stößt, Wechsel auf `injectManifest` im selben Change.
+5. **Caching of the model files via runtime caching in the service worker** (cache-first rule for the model host / transformers.js cache) plus an explicit "Sprachmodell laden" switch in the settings with progress. The `generateSW` service worker from `setup-project` is extended by a runtime route for this; if that hits limits, switch to `injectManifest` in the same change.
 
-6. **UI-Integration:** Mikrofon-Button neben der Zifferntastatur im `awaiting-result`-Zustand; Statusanzeige (lädt Modell / hört zu / erkennt); erkannte Zahl springt in den `confirming`-Zustand der bestehenden State Machine – dadurch gelten Bestätigung, Undo und Speicherung unverändert.
+6. **UI integration:** microphone button next to the numeric keypad in the `awaiting-result` state; status display (loading model / listening / recognizing); the recognized number jumps into the `confirming` state of the existing state machine – this way confirmation, undo and saving apply unchanged.
 
 ## Risks / Trade-offs
 
-- Erkennungsqualität von tiny bei Wind/Umgebungslärm auf dem Platz → Bestätigungspflicht + Plausibilitätsfilter + sofortiger Retry; base-Modell als dokumentierte Ausweichoption.
-- ~40–80 MB Download und mehrere hundert MB RAM während Inferenz → Download nur explizit, Hinweis auf WLAN; Modell wird nach Inferenz nicht aggressiv entladen, damit Folgeschläge schnell sind (Speicherdruck auf iOS beobachten).
-- Erststart-Latenz (Modell in WASM/WebGPU kompilieren) kann mehrere Sekunden dauern → Status "Modell wird geladen" anzeigen; Modell beim Öffnen des Ergebnis-Schritts vorwärmen.
-- Safari-Caches können große Dateien evicten → nach Eviction lädt die App das Modell erneut (Funktion bleibt erhalten, nur Download nötig); Hinweis in den Einstellungen.
+- Recognition quality of tiny in wind/ambient noise on the course → mandatory confirmation + plausibility filter + immediate retry; base model as a documented alternative option.
+- ~40–80 MB download and several hundred MB RAM during inference → download only explicitly, note about WLAN; the model is not aggressively unloaded after inference so that subsequent shots stay fast (observe memory pressure on iOS).
+- First-start latency (compiling the model in WASM/WebGPU) can take several seconds → show status "Modell wird geladen"; prewarm the model when the result step opens.
+- Safari caches can evict large files → after eviction the app downloads the model again (feature remains, only download needed); note in the settings.
 
 ## Open Questions
 
-- Erreicht tiny in der Praxis genügende Zahlen-Trefferquote auf dem Platz, oder muss base zum Default werden? (Evaluierung in Task 2.3 des Trainings-freien Umsetzungsschritts bzw. Task der Integrationsgruppe; Entscheid ändert nur Konfiguration, nicht Architektur.)
+- Does tiny achieve a sufficient number hit rate on the course in practice, or does base have to become the default? (Evaluation in task 2.3 of the training-free implementation step or the task of the integration group; the decision changes only configuration, not architecture.)

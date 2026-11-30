@@ -1,18 +1,17 @@
-"""CSV-Serialisierung für den Server-Export (``GET /api/export``).
+"""CSV serialization for the server export (``GET /api/export``).
 
-Das Schema ist exakt das des App-Exports (``app/src/logic/csv.js``): eine Zeile
-pro Schlag, Session-Metadaten auf jeder Zeile, Komma-Trennung, CRLF nach
-RFC 4180, UTF-8 ohne BOM und Punkt-Dezimal.
+The schema is exactly the app export's (``app/src/logic/csv.js``): one row per
+shot, session metadata on every row, comma separation, CRLF per RFC 4180, UTF-8
+without BOM and a dot decimal separator.
 
-``within_threshold`` bildet ``isWithinTolerance`` aus
-``app/src/logic/stats.js`` exakt nach (kein Runden): absolut vergleicht die
-Abweichung mit der in Schlag-Einheit umgerechneten Session-Schwelle,
-prozentual mit ``Ziel × Toleranz / 100``. Da der Server alle Rohwerte in der
-gespeicherten Einheit hält, sind die Entscheidungen mit dem App-Export
-identisch.
+``is_within_tolerance`` mirrors ``isWithinTolerance`` from
+``app/src/logic/stats.js`` exactly (no rounding): the absolute variant compares
+the deviation with the session threshold converted into the shot's unit, the
+percentage variant with ``target × tolerance / 100``. Because the server keeps
+all raw values in the stored unit, the decisions match the app export.
 
-Die Zeilen kommen bereits mit Session-Kontext aus der Storage-Schicht
-(``Storage.export_shots``); dieses Modul kennt kein SQL.
+Rows arrive already joined with their session context from the storage layer
+(``Storage.export_shots``); this module contains no SQL.
 """
 
 from __future__ import annotations
@@ -21,8 +20,8 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
-#: Spalten-Reihenfolge des einheitlichen Exports (App und Server). Muss mit
-#: ``CSV_COLUMNS`` in ``app/src/logic/csv.js`` übereinstimmen.
+#: Column order of the shared export (app and server). Must match
+#: ``CSV_COLUMNS`` in ``app/src/logic/csv.js``.
 CSV_COLUMNS = [
     "session_started",
     "session_ended",
@@ -144,30 +143,7 @@ def build_rows(rows: Iterable[Mapping[str, Any]]) -> list[list[Any]]:
         session_id = row["session_id"]
         shot_nr = shot_numbers.get(session_id, 0) + 1
         shot_numbers[session_id] = shot_nr
-
-        target = row["target_distance"]
-        actual = row["actual_distance"]
-        data_rows.append(
-            [
-                row.get("started_at") or "",
-                row.get("ended_at") or "",
-                row.get("session_club_name") or row.get("shot_club_name") or "",
-                row.get("session_mode") or row.get("shot_mode") or "",
-                row.get("range_min"),
-                row.get("range_max"),
-                row.get("tolerance_mode"),
-                row.get("tolerance"),
-                row.get("tolerance_unit") or row.get("session_unit"),
-                shot_nr,
-                target,
-                actual,
-                abs(actual - target),
-                row.get("shot_unit"),
-                "yes" if is_within_tolerance(row) else "no",
-                # Every stored server row was synced by definition.
-                "yes",
-            ]
-        )
+        data_rows.append(_export_row(row, shot_nr))
 
     return data_rows
 
@@ -176,14 +152,6 @@ def build_csv(rows: Iterable[Mapping[str, Any]]) -> str:
     """Build the full CSV document: header plus one row per shot."""
 
     return to_csv([CSV_COLUMNS, *build_rows(rows)])
-
-
-def _date_part(value: str | None, fallback: datetime) -> str:
-    """``YYYY-MM-DD`` from an ISO timestamp, otherwise the export day (UTC)."""
-
-    if value and len(value) >= 10 and value[4] == "-" and value[7] == "-":
-        return value[:10]
-    return fallback.strftime("%Y-%m-%d")
 
 
 def export_file_name(
@@ -199,3 +167,37 @@ def export_file_name(
     if session is None:
         return f"wedge-server-all-sessions-{today.strftime('%Y-%m-%d')}.csv"
     return f"wedge-server-session-{_date_part(session.get('started_at'), today)}.csv"
+
+
+def _export_row(row: Mapping[str, Any], shot_nr: int) -> list[Any]:
+    """Build one CSV data row from a joined shot record."""
+
+    target = row["target_distance"]
+    actual = row["actual_distance"]
+    return [
+        row.get("started_at") or "",
+        row.get("ended_at") or "",
+        row.get("session_club_name") or row.get("shot_club_name") or "",
+        row.get("session_mode") or row.get("shot_mode") or "",
+        row.get("range_min"),
+        row.get("range_max"),
+        row.get("tolerance_mode"),
+        row.get("tolerance"),
+        row.get("tolerance_unit") or row.get("session_unit"),
+        shot_nr,
+        target,
+        actual,
+        abs(actual - target),
+        row.get("shot_unit"),
+        "yes" if is_within_tolerance(row) else "no",
+        # Every stored server row was synced by definition.
+        "yes",
+    ]
+
+
+def _date_part(value: str | None, fallback: datetime) -> str:
+    """``YYYY-MM-DD`` from an ISO timestamp, otherwise the export day (UTC)."""
+
+    if value and len(value) >= 10 and value[4] == "-" and value[7] == "-":
+        return value[:10]
+    return fallback.strftime("%Y-%m-%d")

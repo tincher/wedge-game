@@ -1,55 +1,55 @@
 ## MODIFIED Requirements
 
-### Requirement: Cloudflare-ready ohne eigene TLS-Konfiguration
+### Requirement: Cloudflare-ready without its own TLS configuration
 
-Der Stack SHALL den Static-Container ausschließlich plain HTTP auf dem internen Container-Port 80 ausliefern und keine automatischen HTTPS-Weiterleitungen erzwingen, damit hinter einem TLS-Terminierer keine Redirect-Loops entstehen. Der Host-Port des Static-Containers MUST ausschließlich an Loopback gebunden werden (`127.0.0.1`); die öffentliche Erreichbarkeit MUST über den Tunnel-Container im Compose-Netz erfolgen, nicht über einen im Gastnetz erreichbaren Host-Port. Die TLS-Terminierung selbst bleibt außerhalb des Repos.
+The stack SHALL serve the static container exclusively over plain HTTP on the internal container port 80 and MUST NOT enforce automatic HTTPS redirects, so that no redirect loops arise behind a TLS terminator. The host port of the static container MUST be bound exclusively to loopback (`127.0.0.1`); public reachability MUST happen via the tunnel container in the compose network, not via a host port reachable in the guest network. TLS termination itself stays outside the repo.
 
-#### Scenario: Betrieb hinter einem TLS-Terminierer
+#### Scenario: Operation behind a TLS terminator
 
-- **WHEN** der Tunnel-Container TLS terminiert und Anfragen per HTTP an den Static-Container weiterleitet
-- **THEN** wird die App ohne HTTPS-Weiterleitung des Containers ausgeliefert, und es entsteht kein Redirect-Loop
+- **WHEN** the tunnel container terminates TLS and forwards requests via HTTP to the static container
+- **THEN** the app is served without an HTTPS redirect by the container, and no redirect loop arises
 
-#### Scenario: Host-Port ist nur lokal erreichbar
+#### Scenario: Host port is only locally reachable
 
-- **WHEN** der Stack gestartet ist und der Host-Port des Static-Containers von einem anderen Gerät im selben Netz abgefragt wird
-- **THEN** ist der Port dort nicht erreichbar, während `127.0.0.1:<Port>` auf dem Host weiterhin antwortet
+- **WHEN** the stack is started and the host port of the static container is queried from another device on the same network
+- **THEN** the port is not reachable there, while `127.0.0.1:<port>` on the host still answers
 
 ## ADDED Requirements
 
-### Requirement: Tunnel-Container im Compose-Stack
+### Requirement: Tunnel container in the compose stack
 
-Der Stack SHALL einen dritten Container für den Cloudflare-Tunnel bereitstellen. Der Container MUST ohne veröffentlichte Ports laufen, MUST den Static-Container über den internen Servicenamen erreichen (`http://web:80`) und MUST so konfiguriert sein, dass er nach einem Fehler automatisch neu startet. Das Image MUST auf eine explizite Version gepinnt sein. Der Container SHALL über das Compose-Profil `tunnel` aktiviert werden, damit der lokale Dev-Betrieb und die E2E-Suite ohne Tunnel-Token unverändert starten.
+The stack SHALL provide a third container for the Cloudflare tunnel. The container MUST run without published ports, MUST reach the static container via the internal service name (`http://web:80`) and MUST be configured so that it restarts automatically after a failure. The image MUST be pinned to an explicit version. The container SHALL be enabled via the compose profile `tunnel`, so that the local dev operation and the E2E suite start unchanged without a tunnel token.
 
-#### Scenario: Produktionsstart mit Profil
+#### Scenario: Production start with profile
 
-- **WHEN** `docker compose --profile tunnel up -d` mit gesetztem Tunnel-Token ausgeführt wird
-- **THEN** laufen `web`, `server` und der Tunnel-Container, und der Tunnel erreicht den Static-Container über `http://web:80`
+- **WHEN** `docker compose --profile tunnel up -d` is executed with the tunnel token set
+- **THEN** `web`, `server` and the tunnel container run, and the tunnel reaches the static container via `http://web:80`
 
-#### Scenario: Lokaler Start ohne Profil
+#### Scenario: Local start without profile
 
-- **WHEN** `docker compose up -d` ohne Profil und ohne Tunnel-Token ausgeführt wird
-- **THEN** laufen nur `web` und `server`, und der Start scheitert nicht wegen des fehlenden Tokens
+- **WHEN** `docker compose up -d` is executed without profile and without tunnel token
+- **THEN** only `web` and `server` run, and the start does not fail because of the missing token
 
-#### Scenario: Fehlender Token verhindert den Tunnel-Start
+#### Scenario: Missing token prevents the tunnel start
 
-- **WHEN** `docker compose --profile tunnel up -d` ohne `WEDGE_TUNNEL_TOKEN` ausgeführt wird
-- **THEN** erreicht der Tunnel-Container keinen laufenden Zustand – cloudflared bricht sofort mit seinem Usage-Fehler ab (Exit ≠ 0), `docker compose ps` zeigt `Restarting`, und die Logs nennen den Abbruchgrund –, während `web` und `server` unverändert weiterlaufen
+- **WHEN** `docker compose --profile tunnel up -d` is executed without `WEDGE_TUNNEL_TOKEN`
+- **THEN** the tunnel container does not reach a running state – cloudflared aborts immediately with its usage error (exit ≠ 0), `docker compose ps` shows `Restarting`, and the logs name the abort reason –, while `web` and `server` continue running unchanged
 
-#### Scenario: Tunnel-Container veröffentlicht keinen Port
+#### Scenario: Tunnel container publishes no port
 
-- **WHEN** die Port-Veröffentlichungen des laufenden Stacks geprüft werden
-- **THEN** hat der Tunnel-Container keine veröffentlichte Port-Zuordnung, und die einzige Host-Bindung des Stacks ist der Loopback-Port des Static-Containers
+- **WHEN** the port publications of the running stack are checked
+- **THEN** the tunnel container has no published port mapping, and the only host binding of the stack is the loopback port of the static container
 
-### Requirement: Tunnel-Token aus der Umgebung
+### Requirement: Tunnel token from the environment
 
-Der Tunnel-Token SHALL als `@sensitive`-Variable `WEDGE_TUNNEL_TOKEN` in der `.env.schema` deklariert sein und dem Tunnel-Container ausschließlich zur Laufzeit aus der Umgebung zugeführt werden. Im Repository und in den Images MUST kein Token-Wert enthalten sein; fehlt der Wert, MUST der Tunnel-Container sofort scheitern (Exit ≠ 0 mit sichtbarer cloudflared-Fehlermeldung) statt still ohne Tunnel weiterzulaufen.
+The tunnel token SHALL be declared as `@sensitive` variable `WEDGE_TUNNEL_TOKEN` in the `.env.schema` and be supplied to the tunnel container exclusively at runtime from the environment. The repository and the images MUST NOT contain a token value; if the value is missing, the tunnel container MUST fail immediately (exit ≠ 0 with a visible cloudflared error message) instead of silently continuing without a tunnel.
 
-#### Scenario: Token kommt aus der Umgebung
+#### Scenario: Token comes from the environment
 
-- **WHEN** der Stack mit gesetztem `WEDGE_TUNNEL_TOKEN` gestartet wird
-- **THEN** erhält der Tunnel-Container den Wert aus der Umgebung, und `.env.schema` sowie die Compose-Dateien enthalten weiterhin keinen Secret-Wert
+- **WHEN** the stack is started with `WEDGE_TUNNEL_TOKEN` set
+- **THEN** the tunnel container receives the value from the environment, and `.env.schema` as well as the compose files still contain no secret value
 
-#### Scenario: Kein Token im Image
+#### Scenario: No token in the image
 
-- **WHEN** die gebauten Images und die Compose-Dateien nach dem Token-Wert durchsucht werden
-- **THEN** findet sich kein aufgelöster Wert
+- **WHEN** the built images and the compose files are searched for the token value
+- **THEN** no resolved value is found

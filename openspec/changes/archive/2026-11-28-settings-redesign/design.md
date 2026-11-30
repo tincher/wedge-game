@@ -2,46 +2,46 @@
 
 ## Context
 
-Die Einstellungen (`app/src/ui/configView.js`) sind heute eine einzige Seite mit Schläger-CRUD, App-Einstellungen, Sync und Export. `session-tolerance`, `server-sync` und `app-csv-export` sind bereits geliefert und archiviert: Schwellen-Modus/-Wert, die Sync-Gruppe und die CSV-Exporte existieren und werden hier nur neu beheimatet, nicht semantisch verändert. Der Draft-Schutz des anderen Leads (`app/src/ui/configDraft.js` + Render-Hook, In-Place-Updater ohne Full-Render-Fallback) und das einheiten-sichere Bearbeiten (`fix-club-unit-edit`) bleiben erhalten.
+The settings (`app/src/ui/configView.js`) are today a single page with club CRUD, app settings, sync and export. `session-tolerance`, `server-sync` and `app-csv-export` are already delivered and archived: threshold mode/value, the sync group and the CSV exports exist and are only re-homed here, not changed semantically. The other lead's draft protection (`app/src/ui/configDraft.js` + render hook, in-place updaters without a full-render fallback) and the unit-safe editing (`fix-club-unit-edit`) are retained.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Index + Unterseiten statt einer langen Seite; eine primäre Handlung pro Ansicht.
-- Sichtbarer Bearbeitungsmodus, ruhiges Löschen mit Rückgängig, Leerzustand.
-- Autosave mit Validierungstor für Einheit/Schwelle/Sprache; kein stiller Entwurfsverlust.
-- Kontrast auf Token-Ebene ≥ AA; Trefferflächen ≥44 px; zugängliche Namen mit Schlägernamen.
-- Alle bestehenden IDs bleiben erhalten (wandern nur die Seite); alle Specs grün.
+- Index + subpages instead of one long page; one primary action per view.
+- Visible edit mode, quiet deletion with undo, empty state.
+- Autosave with a validation gate for unit/threshold/language; no silent draft loss.
+- Contrast at token level ≥ AA; hit areas ≥44 px; accessible names with club names.
+- All existing IDs are retained (only the page moves); all specs green.
 
 **Non-Goals:**
-- Schwellen-Semantik (absolut in `thresholdUnit`, prozentual Dezimal) – gehört `session-tolerance`, unverändert.
-- Sync-/Export-Semantik – gehört `shot-sync`/`session-export`/`server-export`, unverändert.
-- Standard-Bag-Presets, ML, neue Abhängigkeiten oder Framework.
-- sessionStorage-Draft-Persistenz und Build-Stamp (landet der andere Lead später; hier nur der Platzhalter `#settings-footer` und die zentrale Draft-Stelle).
+- Threshold semantics (absolute in `thresholdUnit`, percentage decimal) – belongs to `session-tolerance`, unchanged.
+- Sync/export semantics – belongs to `shot-sync`/`session-export`/`server-export`, unchanged.
+- Default bag presets, ML, new dependencies or framework.
+- sessionStorage draft persistence and build stamp (arrive later from the other lead; here only the placeholder `#settings-footer` and the central draft location).
 
 ## Decisions
 
-1. **Index + Unterseiten in einem Modul, Dispatcher über `screen`.** `renderConfigView({ screen, … })` rendert genau eine Seite (`index` | `clubs` | `unit` | `voice` | `data` | `sync`); interne Render-Funktionen je Seite bleiben in `configView.js`, damit die Import-Oberfläche von `app.js` und den Tests stabil bleibt. Jede Seite trägt die Klasse `.config-view`, damit `captureConfigDraft`/`restoreConfigDraft` unverändert greifen. *Alternative:* sechs neue Dateien – verworfen (mehr Import-Churn, kein Gewinn); eine flache Seite mit Akkordeon – verworfen (Nutzerentscheidung: Index + Schläger-Seite).
+1. **Index + subpages in one module, dispatcher via `screen`.** `renderConfigView({ screen, … })` renders exactly one page (`index` | `clubs` | `unit` | `voice` | `data` | `sync`); internal render functions per page stay in `configView.js` so that the import surface of `app.js` and the tests stays stable. Each page carries the class `.config-view` so that `captureConfigDraft`/`restoreConfigDraft` apply unchanged. *Alternative:* six new files – rejected (more import churn, no gain); a flat page with accordions – rejected (user decision: index + club page).
 
-2. **Navigation/Zurück-Modell als app.js-Zustand.** `state.configScreen` (aktuelle Unterseite) und `state.configBackTarget` (`'setup'` | `'stats'`, woher die Einstellungen geöffnet wurden). `openConfig(from)` setzt beides und startet auf `index`. Der Index-Zurück-Button springt nach `configBackTarget`; jeder Unterseiten-Zurück-Button nach `index`. Ein einziger `onBack`-Handler verzweigt über `configScreen`. *Grund:* Vertrag 7 (Statistik → Einstellungen → Zurück landet in der Statistik). *Alternative:* ein Navigation-Stack – verworfen (zwei Ebenen genügen, kein Verlauf nötig).
+2. **Navigation/back model as app.js state.** `state.configScreen` (current subpage) and `state.configBackTarget` (`'setup'` | `'stats'`, where the settings were opened from). `openConfig(from)` sets both and starts on `index`. The index back button jumps to `configBackTarget`; every subpage back button to `index`. A single `onBack` handler branches via `configScreen`. *Rationale:* contract 7 (statistics → settings → back lands in the statistics). *Alternative:* a navigation stack – rejected (two levels suffice, no history needed).
 
-3. **Autosave mit Debounce (400 ms) und Validierungstor.** Einheit, Schwellen-Modus/-Wert und Sprache speichern ohne Button. Der Schwellenwert wird pro Modus validiert (absolut = ganze Zahl > 0, prozentual = Dezimal > 0), bevor etwas `settingsRepo` erreicht; leer/0/ungültig wird nie persistiert, bleibt im Feld, zeigt deutschen Inline-Fehler, setzt `aria-invalid` und behält den Fokus. Einheit schreibt nur `state.settings.unit` (Vertrag 3); Sessions/Toleranzen werden nie umgerechnet. „Gespeichert“ erscheint in einer aria-live-polite-Zeile nach erfolgreichem Speichern. *Alternative:* expliziter Speichern-Button wie heute – verworfen (Kritik P2: zwei Speichermodelle); sofortiges Speichern pro Tastendruck – verworfen (IDB-Last, Flicker).
+3. **Autosave with debounce (400 ms) and a validation gate.** Unit, threshold mode/value and language save without a button. The threshold value is validated per mode (absolute = integer > 0, percentage = decimal > 0) before anything reaches `settingsRepo`; empty/0/invalid is never persisted, stays in the field, shows a German inline error, sets `aria-invalid` and keeps the focus. Unit writes only `state.settings.unit` (contract 3); sessions/tolerances are never converted. „Gespeichert“ appears in an aria-live-polite line after a successful save. *Alternative:* explicit save button as today – rejected (critique P2: two save models); immediate saving on every keystroke – rejected (IDB load, flicker).
 
-4. **Autosave rendert nicht neu.** `onAutosaveSettings` aktualisiert `state.settings` + IDB ohne `render()`, damit Fokus/Entwurf beim Tippen erhalten bleiben; die Index-Zusammenfassung aktualisiert sich beim Zurücknavigieren (Render aus `state.settings`). Der Sync-„Speichern“-Button bleibt explizit und rendert (draft-sicher). *Grund:* Vertrag 1/5; In-Place-Updater bleiben ohne Full-Render-Fallback.
+4. **Autosave does not re-render.** `onAutosaveSettings` updates `state.settings` + IDB without `render()`, so that focus/draft are kept while typing; the index summary updates when navigating back (render from `state.settings`). The sync „Speichern“ button stays explicit and renders (draft-safe). *Rationale:* contract 1/5; in-place updaters stay without a full-render fallback.
 
-5. **Löschen ist ruhig mit In-App-Bestätigung + Undo.** Jede Zeile hat einen sekundären (nicht roten) Löschen-Button; Rot nur in der Bestätigung. Die Bestätigung ist ein In-App-Panel (kein `window.confirm`), nennt den Schläger und bietet Löschen/Abbrechen. Nach dem Löschen erscheint eine Snackbar mit „Rückgängig“ (~5 s, nur im Speicher). Undo stellt den Schläger mit seiner ursprünglichen ID wieder her (`clubsRepo.restoreClub`), damit Historie/Session-Bezüge erhalten bleiben. *Alternative:* nativer `<dialog>` – verworfen (jsdom-Testbarkeit, eine Tonstufe genügt); neue ID beim Undo – verworfen (bricht Club-Bezüge der Schläge).
+5. **Deletion is quiet with in-app confirmation + undo.** Each row has a secondary (not red) delete button; red only in the confirmation. The confirmation is an in-app panel (no `window.confirm`), names the club and offers delete/cancel. After deletion a snackbar with „Rückgängig“ appears (~5 s, in memory only). Undo restores the club with its original ID (`clubsRepo.restoreClub`) so that history/session references remain intact. *Alternative:* native `<dialog>` – rejected (jsdom testability, one tone step suffices); new ID on undo – rejected (breaks the club references of the shots).
 
-6. **Schläger-Formularzustand ist app.js-Zustand (`bagUi`).** `state.bagUi = { form: 'closed'|'add'|'edit', editingId, confirmDeleteId }` überlebt Render und Seitenwechsel. Moduswechsel (Anlegen/Bearbeiten/Abbrechen/Bestätigung) passieren in-place in der Schläger-Seite (kein `render()`, kein Draft-Überschreiben); asynchrone Render lesen `bagUi` (Modus) und den Entwurfsspeicher (Werte). *Grund:* Vertrag 11 (kein stiller Verlust); vermeidet, dass ein Add-Entwurf in eine Bearbeitung blutet.
+6. **The club form state is app.js state (`bagUi`).** `state.bagUi = { form: 'closed'|'add'|'edit', editingId, confirmDeleteId }` survives render and page changes. Mode changes (create/edit/cancel/confirm) happen in place on the club page (no `render()`, no draft overwrite); asynchronous renders read `bagUi` (mode) and the draft storage (values). *Rationale:* contract 11 (no silent loss); prevents an add draft from bleeding into an edit.
 
-7. **Persistenter Entwurfsspeicher in app.js, `configDraft.js` unverändert.** `render()` captured den lebenden Entwurf (über `captureConfigDraft`) in einen persistenten Store `state.configDraft` und restored daraus nach jedem Aufbau – auch über Seitenwechsel hinweg (IDs, die auf der neuen Seite fehlen, werden übersprungen). Der Store wird nur nach erfolgreichem Speichern geleert (Sync-Speichern, Club-Speichern, Autosave), nie bei Render oder Seitenwechsel. Die Sync-Draft-Behandlung bleibt zentral in `app.js`/`configDraft.js`, damit die sessionStorage-Schicht später daneben sitzen kann. *Grund:* Lead-Vorgabe; Vertrag 11. *Alternative:* Draft pro Seite wegwerfen – verworfen (verliert Eingaben beim Navigieren).
+7. **Persistent draft storage in app.js, `configDraft.js` unchanged.** `render()` captures the live draft (via `captureConfigDraft`) into a persistent store `state.configDraft` and restores from it after every build – also across page changes (IDs missing on the new page are skipped). The store is emptied only after a successful save (sync save, club save, autosave), never on render or page change. The sync draft handling stays central in `app.js`/`configDraft.js` so that the sessionStorage layer can sit next to it later. *Rationale:* lead requirement; contract 11. *Alternative:* discard the draft per page – rejected (loses input when navigating).
 
-8. **Kontrast auf Token-Ebene.** `--accent` dunkler (White ≥4.5:1), `--danger` dunkler (White ≥4.5:1) plus `--danger-text` für Fehlertext auf Dunkel; neuer `--field-border` (≥3:1 auf Fläche) und `--placeholder` (≥4.5:1). Erfolg-Text nutzt `--accent-text`. Die Bag-Spec assertet ein berechnetes Paar. *Alternative:* Kontrast pro Element – verworfen (Vertrag 10: Token-Ebene); nur Schriftgewicht erhöhen – verworfen (16 px/500 ist kein „large text“, 3:1 reicht nicht).
+8. **Contrast at token level.** `--accent` darker (white ≥4.5:1), `--danger` darker (white ≥4.5:1) plus `--danger-text` for error text on dark; new `--field-border` (≥3:1 on surface) and `--placeholder` (≥4.5:1). Success text uses `--accent-text`. The bag spec asserts one computed pair. *Alternative:* contrast per element – rejected (contract 10: token level); only increase font weight – rejected (16 px/500 is not "large text", 3:1 does not suffice).
 
-9. **Sortierung nach angezeigter Mindestdistanz.** Die Liste sortiert aufsteigend nach `displayValue(minDistance, club.unit, unit)` (in die Anzeige-Einheit umgerechnet), bei Gleichstand nach Maxdistanz und Name – deterministisch, nicht UUID-Reihenfolge. *Grund:* gemischte Einheiten sollen visuell aufsteigend erscheinen; Vertrag/Plan „aufsteigend nach minDistance“.
+9. **Sorting by the displayed minimum distance.** The list sorts ascending by `displayValue(minDistance, club.unit, unit)` (converted into the display unit), on a tie by max distance and name – deterministic, not UUID order. *Rationale:* mixed units should appear visually ascending; contract/plan "ascending by minDistance".
 
 ## Risks / Trade-offs
 
-- **Screen-Split ändert Spec-Selektoren:** alle Settings-Specs werden bewusst migriert (Navigation + Selektoren), Assertions nicht abgeschwächt. Die drei Sync-Szenarien des anderen Leads bleiben wortgleich und grün.
-- **Undo nur im Speicher:** ein Reload innerhalb der 5 s verwirft die Undo-Möglichkeit (bewusst, Plan-Empfehlung).
-- **Autosave-Debounce:** ein sehr schneller Seitenwechsel innerhalb von 400 ms könnte eine ungespeicherte Änderung verlieren; der persistente Store hält den Wert, und das Validierungstor speichert Ungültiges nie.
-- **iOS-Fokus:** programmatischer Fokus nach Render ist best-effort (siehe `configDraft.js`); die Werte sind die Garantie.
+- **Screen split changes spec selectors:** all settings specs are deliberately migrated (navigation + selectors), assertions not weakened. The other lead's three sync scenarios stay word-for-word and green.
+- **Undo in memory only:** a reload within the 5 s discards the undo option (deliberate, plan recommendation).
+- **Autosave debounce:** a very fast page change within 400 ms could lose an unsaved change; the persistent store keeps the value, and the validation gate never saves invalid input.
+- **iOS focus:** programmatic focus after render is best-effort (see `configDraft.js`); the values are the guarantee.

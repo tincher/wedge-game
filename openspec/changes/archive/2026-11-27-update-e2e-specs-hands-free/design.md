@@ -2,62 +2,62 @@
 
 ## Context
 
-Der archivierte Change `hands-free-voice-input` hat den Session-Flow grundlegend geändert (siehe `proposal.md` – Why und `openspec/changes/archive/2026-11-06-hands-free-voice-input/design.md`):
+The archived change `hands-free-voice-input` fundamentally changed the session flow (see `proposal.md` – Why and `openspec/changes/archive/2026-11-06-hands-free-voice-input/design.md`):
 
-- `handleStartSession` in `app/src/ui/app.js` geht nach Session-Start **sofort** per `beginInput` in `awaiting-result` und startet `startVoiceCaptureIfEnabled()` – es gibt keinen "Eingeben"-Klick mehr im Voice-Flow (der `#begin-input`-Button existiert im `announcing`-State weiterhin als manueller Einstieg, wird aber nach Session-Start nicht mehr gebraucht).
-- Jeder erkannte oder manuelle Wert landet im State `confirming-countdown` (`app/src/state/sessionMachine.js`), gerendert in `app/src/ui/sessionView.js` mit `.confirm-label` "Erkannte Distanz", `.confirm-value`, `.countdown` ("Wird in N Sekunde(n) gespeichert …" bzw. "Ansage läuft …"), Buttons `#confirm-shot` ("Bestätigen") und `#correct-shot` ("Korrigieren").
-- Der Countdown läuft in `app.js` mit `CONFIRM_DELAY_MS = 3000` (setTimeout) plus 250-ms-Intervall fürs Rendering; gestartet wird er erst **nach** der TTS-Ansage des Werts (`startCountdownAfterAnnouncement`), damit lange Zahlen nicht abgeschnitten werden.
-- "Beenden" (`#end-session`) ist in **allen** Session-States gerendert (announcing, awaiting-result, confirming-countdown, confirming, session-ended).
-- Der alte Push-to-Talk-Button `#voice-input` existiert nicht mehr; `startVoiceCapture`/`stopVoiceCapture` (einmalig) existieren zwar noch in `voiceInput.js`, werden von der UI aber nicht mehr verwendet.
+- `handleStartSession` in `app/src/ui/app.js` goes **immediately** into `awaiting-result` via `beginInput` after session start and starts `startVoiceCaptureIfEnabled()` – there is no more "Eingeben" click in the voice flow (the `#begin-input` button still exists in the `announcing` state as a manual entry, but is no longer needed after session start).
+- Every recognized or manual value lands in the state `confirming-countdown` (`app/src/state/sessionMachine.js`), rendered in `app/src/ui/sessionView.js` with `.confirm-label` "Erkannte Distanz", `.confirm-value`, `.countdown` ("Wird in N Sekunde(n) gespeichert …" or "Ansage läuft …"), buttons `#confirm-shot` ("Bestätigen") and `#correct-shot` ("Korrigieren").
+- The countdown runs in `app.js` with `CONFIRM_DELAY_MS = 3000` (setTimeout) plus a 250-ms interval for rendering; it starts only **after** the TTS announcement of the value (`startCountdownAfterAnnouncement`) so that long numbers are not cut off.
+- "Beenden" (`#end-session`) is rendered in **all** session states (announcing, awaiting-result, confirming-countdown, confirming, session-ended).
+- The old push-to-talk button `#voice-input` no longer exists; `startVoiceCapture`/`stopVoiceCapture` (one-shot) still exist in `voiceInput.js`, but are no longer used by the UI.
 
-IST-Zustand der E2E-Suite (`app/e2e/`, Playwright gegen `vite preview` auf Port 4173, Projekt `chromium`):
+ACTUAL state of the E2E suite (`app/e2e/`, Playwright against `vite preview` on port 4173, project `chromium`):
 
-- `voice-input.spec.js` (4 Tests) und `voice-session.spec.js` (2 Tests) erwarten `#voice-input`, klicken nach Session-Start auf "Eingeben" und erwarten nach Aufnahme den `confirming`-State (Label "Eingegebene Distanz") – alles obsolet.
-- `session-flow.spec.js` Test 1 ("full session flow") klickt pro Schlag auf "Eingeben" → "Weiter" → "Bestätigen"; nach dem neuen Flow landet "Weiter" direkt in `confirming-countdown`, und "Bestätigen" funktioniert dort weiterhin, aber der "Eingeben"-Klick ist nach Session-Start überflüssig (State ist bereits `awaiting-result`).
-- `session-input.spec.js` klickt nach Session-Start auf "Eingeben" – im neuen Flow ist der State bereits `awaiting-result`, der Klick auf `#begin-input` existiert dort nicht mehr (der Button gibt es nur in `announcing`).
-- `settings.spec.js`, `offline.spec.js`, `clubs.spec.js`, `voice-settings.spec.js` sind vom Flow-Wechsel nicht betroffen (voice-settings testet nur den Toggle + Persistenz).
+- `voice-input.spec.js` (4 tests) and `voice-session.spec.js` (2 tests) expect `#voice-input`, click "Eingeben" after session start and expect the `confirming` state (label "Eingegebene Distanz") after recording – all obsolete.
+- `session-flow.spec.js` test 1 ("full session flow") clicks "Eingeben" → "Weiter" → "Bestätigen" per shot; according to the new flow "Weiter" lands directly in `confirming-countdown`, and "Bestätigen" still works there, but the "Eingeben" click is superfluous after session start (state is already `awaiting-result`).
+- `session-input.spec.js` clicks "Eingeben" after session start – in the new flow the state is already `awaiting-result`, the click on `#begin-input` no longer exists there (the button exists only in `announcing`).
+- `settings.spec.js`, `offline.spec.js`, `clubs.spec.js`, `voice-settings.spec.js` are not affected by the flow change (voice-settings only tests the toggle + persistence).
 
-Bestehende Mock-Hooks im Produktivcode (bewusst für E2E angelegt, siehe `voiceInput.js`): `window.__E2E_VOICE_MOCK__ = true` überspringt Modell-Download und `prepareVoiceModel`; `window.__e2eTranscribe(audioData, sampleRate)` ersetzt die ASR. Der **Streaming-Pfad** (`startContinuousVoiceCapture` → `startStreamingRecording`) ruft im Mock-Modus `__e2eTranscribe` **pro Audio-Chunk** auf und wertet jedes Ergebnis einzeln aus – die bestehende Mock-Strategie "ein Transkript fürs ganze Test" reicht dafür nicht mehr.
+Existing mock hooks in production code (deliberately added for E2E, see `voiceInput.js`): `window.__E2E_VOICE_MOCK__ = true` skips model download and `prepareVoiceModel`; `window.__e2eTranscribe(audioData, sampleRate)` replaces the ASR. The **streaming path** (`startContinuousVoiceCapture` → `startStreamingRecording`) calls `__e2eTranscribe` **per audio chunk** in mock mode and evaluates each result individually – the existing mock strategy "one transcript for the whole test" is no longer sufficient for that.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Alle E2E-Tests grün gegen den neuen Hands-Free-Flow, ohne Produktivcode zu ändern.
-- Deterministische, schnelle, offline lauffähige Voice-Tests (kein Modell-Download, kein echtes Mic, kein echtes TTS).
-- Wiederverwendbare Mock-/Setup-Helfer, damit künftige Flow-Änderungen nur an einer Stelle gepflegt werden.
+- All E2E tests green against the new hands-free flow, without changing production code.
+- Deterministic, fast, offline-runnable voice tests (no model download, no real mic, no real TTS).
+- Reusable mock/setup helpers so that future flow changes are maintained in only one place.
 
 **Non-Goals:**
-- Keine Änderungen an `app/src/**` (Produktionscode), am Server oder an `playwright.config.js` (außer bei zwingendem Bedarf, z. B. Timeout).
-- Kein Test des echten Vosk-Modells oder echter TTS-Ausgabe – dafür gibt es Unit-Tests und das Device-Test-Protokoll.
-- Kein neues Test-Framework; Playwright bleibt.
+- No changes to `app/src/**` (production code), to the server or to `playwright.config.js` (except when strictly necessary, e.g. timeout).
+- No test of the real Vosk model or real TTS output – unit tests and the device-test log exist for that.
+- No new test framework; Playwright remains.
 
 ## Decisions
 
-### 1. Gemeinsame Helper-Datei statt Copy-Paste
+### 1. Shared helper file instead of copy-paste
 
-`installVoiceMocks` aus `voice-input.spec.js` wird nach `app/e2e/helpers/voiceMocks.js` verlagert und exportiert:
+`installVoiceMocks` from `voice-input.spec.js` is moved to `app/e2e/helpers/voiceMocks.js` and exports:
 
-- `installVoiceMocks(page, transcripts)` – installiert via `page.addInitScript` **vor** jedem Seitenaufruf: `__E2E_VOICE_MOCK__`, `__e2eTranscribe` (aus einer Warteschlange: pro Aufruf das nächste Transkript, danach das letzte wiederholen oder leer), Fake-`getUserMedia`-Stream, `MediaRecorder`-Mock, `AudioContext`/`OfflineAudioContext`-Mock, **`speechSynthesis`-Mock**.
-- `addClub(page, { name, min, max })`, `enableVoice(page)`, `startSession(page)` – wiederverwendbare Setup-Schritte (Club anlegen, Voice-Toggle setzen, zurück, "Session starten").
+- `installVoiceMocks(page, transcripts)` – installs via `page.addInitScript` **before** every page load: `__E2E_VOICE_MOCK__`, `__e2eTranscribe` (from a queue: the next transcript per call, afterwards repeat the last one or empty), fake `getUserMedia` stream, `MediaRecorder` mock, `AudioContext`/`OfflineAudioContext` mock, **`speechSynthesis` mock**.
+- `addClub(page, { name, min, max })`, `enableVoice(page)`, `startSession(page)` – reusable setup steps (create club, set voice toggle, back, "Session starten").
 
-**Alternative:** Mocks pro Spec duplizieren. Abgelehnt – die 4 betroffenen Specs brauchen identisches Setup; Drift wäre vorprogrammiert.
+**Alternative:** duplicate mocks per spec. Rejected – the 4 affected specs need identical setup; drift would be pre-programmed.
 
-### 2. MediaRecorder-Mock für den Streaming-Pfad
+### 2. MediaRecorder mock for the streaming path
 
-`recorder.js` ruft im Streaming-Modus `recorder.start(intervalMs)` (500 ms) und im `setInterval` `recorder.requestData()`; `processStreaming()` dekodiert die akkumulierten Blobs und emittiert wachsende Chunks. Der Mock muss daher:
+In streaming mode `recorder.js` calls `recorder.start(intervalMs)` (500 ms) and in the `setInterval` `recorder.requestData()`; `processStreaming()` decodes the accumulated blobs and emits growing chunks. The mock must therefore:
 
-- `start(timeslice)` akzeptieren und `state = 'recording'` setzen,
-- bei `requestData()` ein `ondataavailable`-Event mit einem Blob auslösen,
-- `stop()` → `onstop` feuern (mit `streamingStopRequested`-Semantik: der Mock feuert `ondataavailable` + `onstop`, die App behandelt das als intentionalen Stop),
-- `AudioContext.decodeAudioData` einen wachsenden Puffer liefern (z. B. Länge = Anzahl bisheriger requestData-Aufrufe × 8000 Samples), damit `processStreaming` tatsächlich Chunks emittiert.
+- accept `start(timeslice)` and set `state = 'recording'`,
+- trigger an `ondataavailable` event with a blob on `requestData()`,
+- fire `stop()` → `onstop` (with `streamingStopRequested` semantics: the mock fires `ondataavailable` + `onstop`, the app treats this as an intentional stop),
+- deliver a growing buffer to `AudioContext.decodeAudioData` (e.g. length = number of previous requestData calls × 8000 samples) so that `processStreaming` actually emits chunks.
 
-Jeder emittierte Chunk ruft `__e2eTranscribe` auf; bei einem plausiblen Wert (via `extractDistance` mit Session-Range) feuert `onResult` → `confirming-countdown`. Damit ein einzelner "Sprechakt" simuliert wird, liefert die Transkript-Warteschlange z. B. `['', '', 'dreiundsiebzig', '']` – leere Transkripte werden verworfen, das dritte Chunk liefert den Wert. Einfacher: `__e2eTranscribe` gibt das nächste **nicht-leere** Transkript erst nach N leeren Chunks zurück (konfigurierbar), oder die Warteschlange wird pro Chunk konsumiert und Tests setzen sie passend. Design-Entscheidung für die Implementierung: Warteschlange pro Chunk, Tests legen Sequenzen an.
+Each emitted chunk calls `__e2eTranscribe`; for a plausible value (via `extractDistance` with the session range) `onResult` fires → `confirming-countdown`. So that a single "speech act" is simulated, the transcript queue delivers e.g. `['', '', 'dreiundsiebzig', '']` – empty transcripts are discarded, the third chunk delivers the value. Simpler: `__e2eTranscribe` returns the next **non-empty** transcript only after N empty chunks (configurable), or the queue is consumed per chunk and tests set it accordingly. Design decision for the implementation: queue per chunk, tests create sequences.
 
-**Alternative:** Einen einzelnen langen Chunk simulieren. Abgelehnt – `processStreaming` emittiert nur *wachsende* Deltas, ein einmaliger Blob würde nach dem ersten Chunk nichts mehr liefern.
+**Alternative:** simulate a single long chunk. Rejected – `processStreaming` only emits *growing* deltas, a one-off blob would deliver nothing after the first chunk.
 
-### 3. speechSynthesis-Mock: sofortiges `onend`
+### 3. speechSynthesis mock: immediate `onend`
 
-Ohne Mock löst `speak()` in `app.js` nie `onend` aus (Chromium ohne Voices feuert teils nie Events) und der Watchdog (`SPEAK_WATCHDOG_MS = 3500`, re-armed while `speaking`) sowie der Hard Cap (15 s) verzögern jeden Test massiv. Der Mock:
+Without a mock, `speak()` in `app.js` never triggers `onend` (Chromium without voices sometimes never fires events) and the watchdog (`SPEAK_WATCHDOG_MS = 3500`, re-armed while `speaking`) as well as the hard cap (15 s) delay every test massively. The mock:
 
 ```js
 window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
@@ -69,56 +69,56 @@ window.speechSynthesis = {
 }
 ```
 
-Damit endet jede Ansage sofort, `isSpeaking` wird false, `announceWhileMuted` startet das Mic neu und `startCountdownAfterAnnouncement` startet den 5-s-Countdown deterministisch.
+With that every announcement ends immediately, `isSpeaking` becomes false, `announceWhileMuted` restarts the mic and `startCountdownAfterAnnouncement` starts the 5-s countdown deterministically.
 
-**Alternative:** Countdown-Dauer per Test-Hook verkürzen (z. B. `window.__E2E_CONFIRM_DELAY_MS__`). Abgelehnt – das würde Produktivcode nur für Tests ändern (verletzt "kein Produktivcode ändern"); stattdessen warten Tests mit Playwright-Timeouts (s. Decision 5).
+**Alternative:** shorten the countdown duration via test hook (e.g. `window.__E2E_CONFIRM_DELAY_MS__`). Rejected – that would change production code only for tests (violates "no production code changes"); instead tests wait with Playwright timeouts (see Decision 5).
 
-### 4. TTS-Feedback-Ton (`playConfirmationTone`) im Mock
+### 4. TTS feedback tone (`playConfirmationTone`) in the mock
 
-`AudioContext` wird bereits gemockt; der Mock braucht zusätzlich `createOscillator`/`createGain` mit `connect`, `start`, `stop`, `gain.setValueAtTime`/`exponentialRampToValueAtTime`, `currentTime` und `resume`, damit `playConfirmationTone()` nicht crasht. (Im aktuellen Mock aus `voice-input.spec.js` fehlen diese – nach Auto-Confirm würde der Ton-Code gegen den unvollständigen Mock laufen.)
+`AudioContext` is already mocked; the mock additionally needs `createOscillator`/`createGain` with `connect`, `start`, `stop`, `gain.setValueAtTime`/`exponentialRampToValueAtTime`, `currentTime` and `resume` so that `playConfirmationTone()` does not crash. (They are missing in the current mock from `voice-input.spec.js` – after auto-confirm the tone code would run against the incomplete mock.)
 
-### 5. Umgang mit dem 3-Sekunden-Countdown in Tests
+### 5. Handling the 3-second countdown in tests
 
-`CONFIRM_DELAY_MS = 3000` in `app.js`. Drei Strategien, je nach Szenario:
+`CONFIRM_DELAY_MS = 3000` in `app.js`. Three strategies, depending on the scenario:
 
-- **Auto-Bestätigung testen:** explizit warten – `await expect(...).toContainText('1 Schläge', { timeout: 15000 })`. Genug Puffer für 3 s Countdown + TTS-Mock + Render-Intervall (250 ms).
-- **Manuelles Bestätigen testen:** Klick auf `#confirm-shot` ("Bestätigen") – `handleConfirmShot` räumt den Countdown ab und bestätigt sofort. Schnell und deterministisch.
-- **Korrektur testen:** Klick auf `#correct-shot` ("Korrigieren") → zurück zu `awaiting-result`, oder neue Spracheingabe/neuer Numpad-Wert → Countdown startet neu.
+- **Testing auto-confirmation:** wait explicitly – `await expect(...).toContainText('1 Schläge', { timeout: 15000 })`. Enough buffer for 3 s countdown + TTS mock + render interval (250 ms).
+- **Testing manual confirmation:** click `#confirm-shot` ("Bestätigen") – `handleConfirmShot` clears the countdown and confirms immediately. Fast and deterministic.
+- **Testing correction:** click `#correct-shot` ("Korrigieren") → back to `awaiting-result`, or new voice input/new numpad value → countdown restarts.
 
-Playwright-Default-Expect-Timeout (5 s) ist für Auto-Confirm zu knapp → in den betroffenen Assertions `timeout` explizit erhöhen (z. B. 15000 ms).
+Playwright default expect timeout (5 s) is too tight for auto-confirm → increase `timeout` explicitly in the affected assertions (e.g. 15000 ms).
 
-### 6. Mapping alt → neu pro Spec
+### 6. Mapping old → new per spec
 
 - `voice-input.spec.js`:
-  - "recognizes spoken distance and saves shot only after confirm" → Session starten (Voice an) landet direkt in `awaiting-result` mit `.voice-status` "Hört zu …"; Mock liefert "dreiundsiebzig"; nach Chunk-Verarbeitung erscheint `.confirm-value` 73 mit Label "Erkannte Distanz" und `.countdown`; vor Countdown-Ende "0 Schläge"; Klick "Bestätigen" (oder 15 s warten für Auto-Confirm) → "1 Schläge".
-  - "unrecognized speech shows error" → Mock liefert Unsinn; im Streaming-Pfad (`onResult` nur bei plausiblem Wert) gibt es **keinen** Error-Banner mehr für unplausible Transkripte – stattdessen bleibt die App in `awaiting-result` mit "Hört zu …". Test wird angepasst: Numpad bleibt sichtbar, manuelle Eingabe funktioniert. (Im Streaming-Modus ist `onError` nur für echte Aufnahme-/ASR-Fehler vorgesehen.)
-  - "mic button hidden when voice disabled" → ohne Voice-Toggle: nach Session-Start `awaiting-result`, `.numpad` sichtbar, **kein** `.voice-status` mit "Hört zu". (Es gibt keinen Mic-Button mehr – die Assertion wird auf "kein Voice-Status / kein Zuhören" umgestellt.)
-  - "voice toggle persists after reload" → unverändert (nur Settings-Persistenz), ggf. Helper verwenden.
+  - "recognizes spoken distance and saves shot only after confirm" → start session (voice on) lands directly in `awaiting-result` with `.voice-status` "Hört zu …"; mock delivers "dreiundsiebzig"; after chunk processing `.confirm-value` 73 appears with label "Erkannte Distanz" and `.countdown`; before countdown end "0 Schläge"; click "Bestätigen" (or wait 15 s for auto-confirm) → "1 Schläge".
+  - "unrecognized speech shows error" → mock delivers nonsense; in the streaming path (`onResult` only on a plausible value) there is **no** error banner for implausible transcripts any more – instead the app stays in `awaiting-result` with "Hört zu …". Test is adjusted: numpad remains visible, manual entry works. (In streaming mode `onError` is only intended for real recording/ASR errors.)
+  - "mic button hidden when voice disabled" → without voice toggle: after session start `awaiting-result`, `.numpad` visible, **no** `.voice-status` with "Hört zu". (There is no mic button any more – the assertion is changed to "no voice status / no listening".)
+  - "voice toggle persists after reload" → unchanged (only settings persistence), use the helper if applicable.
 - `voice-session.spec.js`:
-  - "voice input button appears when voice is enabled" → umbenennen/umschreiben: nach Session-Start (Voice an) ist `.voice-status` mit "Hört zu …" sichtbar (Auto-Listen ohne Klick).
-  - "hidden when disabled" → `.voice-status` "Hört zu" nicht sichtbar; Numpad da.
-- `session-flow.spec.js` Test 1: "Eingeben"-Klicks nach Session-Start entfernen (State ist bereits `awaiting-result`); pro Schlag: Numpad → "Weiter" → jetzt `confirming-countdown` (Label "Erkannte Distanz") → "Bestätigen" (schneller als 3 s warten). **Hinweis beim Anwenden:** Der Undo-Button (`#undo-shot`) wird nur im transienten `announcing`-State gerendert, der im Hands-Free-Flow nie sichtbar wird (Start und Bestätigen transitionieren direkt nach `awaiting-result`) – „Rückgängig“ ist damit im UI nicht erreichbar. Der Test endet daher mit 2 Schlägen in der Stats-Ansicht; shot correction/deletion ist in der Stats-Ansicht unit-getestet. (Nach Nutzerentscheidung; Produktlücke bewusst nicht mit Produktcode behoben.)
-- `session-input.spec.js`: "Eingeben"-Klick entfernen; direkt nach Session-Start `.input-display` vorbefüllt mit Ziel-Distanz, Numpad ersetzt, ± funktioniert.
-- `settings.spec.js`, `offline.spec.js`, `clubs.spec.js`, `voice-settings.spec.js`: prüfen, ob sie nach Session-Start "Eingeben" klicken (offline.spec.js nicht, settings/clubs nicht) – voraussichtlich unverändert.
+  - "voice input button appears when voice is enabled" → rename/rewrite: after session start (voice on) `.voice-status` with "Hört zu …" is visible (auto-listen without a click).
+  - "hidden when disabled" → `.voice-status` "Hört zu" not visible; numpad there.
+- `session-flow.spec.js` test 1: remove "Eingeben" clicks after session start (state is already `awaiting-result`); per shot: numpad → "Weiter" → now `confirming-countdown` (label "Erkannte Distanz") → "Bestätigen" (faster than waiting 3 s). **Note when applying:** The undo button (`#undo-shot`) is rendered only in the transient `announcing` state, which never becomes visible in the hands-free flow (start and confirm transition directly to `awaiting-result`) – thus "Rückgängig" is not reachable in the UI. The test therefore ends with 2 shots in the stats view; shot correction/deletion is unit-tested in the stats view. (By user decision; product gap deliberately not fixed with product code.)
+- `session-input.spec.js`: remove the "Eingeben" click; directly after session start `.input-display` is pre-filled with the target distance, numpad replaces it, ± works.
+- `settings.spec.js`, `offline.spec.js`, `clubs.spec.js`, `voice-settings.spec.js`: check whether they click "Eingeben" after session start (offline.spec.js not, settings/clubs not) – probably unchanged.
 
-### 7. Test-Hooks: keine neuen nötig im Produktivcode
+### 7. Test hooks: none new needed in production code
 
-Alle nötigen Hooks existieren bereits (`__E2E_VOICE_MOCK__`, `__e2eTranscribe`, `__lastRecognition`, `__lastPartialTranscript`). Die Erweiterung beschränkt sich auf die **Seite des Mocks** (Warteschlange, MediaRecorder-Streaming-Verhalten, speechSynthesis). Falls sich beim Implementieren herausstellt, dass z. B. die Chunk-Rate hartkodiert ist und Tests flaky macht, ist ein optionaler `window.__E2E_CHUNK_MS__`-Hook denkbar – **aber** das wäre Produktivcode; nur mit ausdrücklicher Freigabe, sonst Playwright-seitige Steuerung (länger warten, mehrere requestData-Zyklen abwarten) bevorzugen.
+All necessary hooks already exist (`__E2E_VOICE_MOCK__`, `__e2eTranscribe`, `__lastRecognition`, `__lastPartialTranscript`). The extension is limited to the **mock side** (queue, MediaRecorder streaming behavior, speechSynthesis). If it turns out during implementation that e.g. the chunk rate is hardcoded and makes tests flaky, an optional `window.__E2E_CHUNK_MS__` hook is conceivable – **but** that would be production code; only with explicit approval, otherwise prefer Playwright-side control (wait longer, wait through several requestData cycles).
 
 ## Risks / Trade-offs
 
-- **[Flakiness durch Timing]** Countdown (3 s) + 250-ms-Render-Intervall + Chunk-Intervalle (500 ms) summieren sich → Mitigation: generous Playwright-Timeouts (15 s) bei Auto-Confirm-Assertions; manuelle "Bestätigen"-Klicks wo der Countdown nicht selbst getestet werden soll.
-- **[Mock-Drift zum echten Recorder]** Der MediaRecorder-Mock kann vom echten Verhalten abweichen (z. B. `requestData` ohne Daten). → Mitigation: Mock spiegelt die in `recorder.js` tatsächlich verwendeten Aufrufe (`start(timeslice)`, `requestData()`, `stop()`, `ondataavailable`, `onstop`, `onerror`, `state`).
-- **[Chromium speechSynthesis real vs. mock]** Ohne Mock feuert Chromium `onend` teils nie → Mitigation: Mock immer in Voice-Specs installieren (auch für Nicht-Voice-Flows, die TTS auslösen – Session-Start ansagt ja das Ziel! **Wichtig:** `handleStartSession` ruft `announceTarget` auf – ohne speechSynthesis-Mock hängt jeder Session-Start am Watchdog (3,5 s) oder Hard Cap (15 s). Daher Mock in **allen** Specs installieren, die eine Session starten, oder global via `test.beforeEach`/`use` in einer gemeinsamen Setup-Datei.)
-- **[Leere Transkripte im Streaming-Mock]** `__e2eTranscribe` wird pro Chunk aufgerufen; ein Test mit festem Einzeltranskript würde bei jedem Chunk denselben Wert liefern → Wert wird mehrfach "erkannt" (Countdown reset). → Mitigation: Warteschlange, die nach dem letzten Eintrag leere Strings liefert.
-- **[`fullyParallel: true` + gemeinsame IndexedDB]** Jeder Test bekommt einen eigenen Browser-Context (Playwright-Isolation) – kein Shared-State-Problem.
+- **[Flakiness through timing]** Countdown (3 s) + 250-ms render interval + chunk intervals (500 ms) add up → Mitigation: generous Playwright timeouts (15 s) on auto-confirm assertions; manual "Bestätigen" clicks where the countdown is not to be tested itself.
+- **[Mock drift from the real recorder]** The MediaRecorder mock can deviate from real behavior (e.g. `requestData` without data). → Mitigation: the mock mirrors the calls actually used in `recorder.js` (`start(timeslice)`, `requestData()`, `stop()`, `ondataavailable`, `onstop`, `onerror`, `state`).
+- **[Chromium speechSynthesis real vs. mock]** Without a mock Chromium sometimes never fires `onend` → Mitigation: always install the mock in voice specs (also for non-voice flows that trigger TTS – session start does announce the target! **Important:** `handleStartSession` calls `announceTarget` – without a speechSynthesis mock every session start hangs on the watchdog (3.5 s) or hard cap (15 s). Therefore install the mock in **all** specs that start a session, or globally via `test.beforeEach`/`use` in a shared setup file.)
+- **[Empty transcripts in the streaming mock]** `__e2eTranscribe` is called per chunk; a test with a fixed single transcript would deliver the same value for every chunk → the value is "recognized" multiple times (countdown reset). → Mitigation: queue that delivers empty strings after the last entry.
+- **[`fullyParallel: true` + shared IndexedDB]** Every test gets its own browser context (Playwright isolation) – no shared-state problem.
 
 ## Migration Plan
 
-- Reine Test-Änderung; kein Rollout nötig. Reihenfolge: Helper-Datei → `voice-session.spec.js` → `voice-input.spec.js` → `session-flow.spec.js` → `session-input.spec.js` → Gesamtlauf `npm run test:e2e` grün → `npm test` (Unit-Tests) als Smoke-Check → `openspec validate`.
-- Rollback: Tests sind versioniert; bei Regression einzelner Specs können diese vorübergehend mit `test.skip` markiert werden, ohne den Rest der Suite zu blockieren (nur als Notlösung, nicht als Endzustand).
+- Pure test change; no rollout needed. Order: helper file → `voice-session.spec.js` → `voice-input.spec.js` → `session-flow.spec.js` → `session-input.spec.js` → full run `npm run test:e2e` green → `npm test` (unit tests) as smoke check → `openspec validate`.
+- Rollback: tests are versioned; on regression of individual specs these can temporarily be marked with `test.skip` without blocking the rest of the suite (only as an emergency solution, not as the final state).
 
 ## Open Questions
 
-- Soll die Auto-Bestätigung nach 3 s in mindestens einem E2E-Test wirklich durchgewartet werden (langsamer, aber echter Regression-Schutz für `confirming-countdown` → auto-save), oder genügt "Bestätigen"-Klick + Unit-Test? **Empfehlung:** mindestens ein Test wartet den Countdown aus (mit 15-s-Timeout) – decided: ja, in `voice-input.spec.js`.
-- Leere-Transkript-Verhalten der Warteschlange nach Verbrauch: leere Strings (Wert wird nicht neu getriggert) – confirmed, passt zu `extractDistance('') === null`.
+- Should auto-confirmation after 3 s really be waited through in at least one E2E test (slower, but real regression protection for `confirming-countdown` → auto-save), or is a "Bestätigen" click + unit test sufficient? **Recommendation:** at least one test waits out the countdown (with a 15-s timeout) – decided: yes, in `voice-input.spec.js`.
+- Empty-transcript behavior of the queue after consumption: empty strings (value is not triggered again) – confirmed, matches `extractDistance('') === null`.

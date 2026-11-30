@@ -2,49 +2,49 @@
 
 ## Context
 
-Daten liegen lokal in IndexedDB (`sessionsRepo`, `shotsRepo`); `session-tolerance` liefert die session-eigenen Toleranz-Felder und den exakten Innerhalb-Check. Die App ist offline-first; iOS Safari ist die Zielplattform. Siehe proposal.md – Why.
+Data lives locally in IndexedDB (`sessionsRepo`, `shotsRepo`); `session-tolerance` provides the session's own tolerance fields and the exact within check. The app is offline-first; iOS Safari is the target platform. See proposal.md – Why.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Rohwerttreuer, self-describing CSV-Export (Einzel + Alle), offline
-- Identisches Schema für App- und Server-Export (Wiederverwendung der Spalten-Definition)
+- Raw-value faithful, self-describing CSV export (single + all), offline
+- Identical schema for app and server export (reuse of the column definition)
 
 **Non-Goals:**
-- Server-seitiger Export (Change `server-csv-export`)
-- ZIP/Mehrdatei-Export, andere Formate (JSON etc.)
-- Export der globalen Einstellungen (nur Session-Daten)
+- Server-side export (change `server-csv-export`)
+- ZIP/multi-file export, other formats (JSON etc.)
+- Export of the global settings (session data only)
 
 ## Decisions
 
-1. **Eine Zeile pro Schlag, Session-Metadaten wiederholt.** Flat, analysefreundlich (Excel/pandas-Pivots). *Alternativen:* eine Zeile pro Session (verworfen – Verlust der Rohdaten); zwei Dateien Summary+Detail (verworfen – zwei Downloads auf iOS, unnötig).
+1. **One row per shot, session metadata repeated.** Flat, analysis-friendly (Excel/pandas pivots). *Alternatives:* one row per session (rejected – loss of raw data); two files summary+detail (rejected – two downloads on iOS, unnecessary).
 
-2. **Rohwerte in gespeicherter Einheit, keine Rundung.** Ziel/Ist wie gespeichert, `unit` pro Zeile (gemischte Einheiten möglich – Nutzerentscheidung). `deviation` = |Ist − Ziel|, exakte Ganzzahl-Arithmetik in Schlag-Einheit. *Alternative:* Anzeige-Einheit wie in der Statistik – verworfen (Nutzer will maximale Präzision).
+2. **Raw values in the stored unit, no rounding.** Target/actual as stored, `unit` per row (mixed units possible – user decision). `deviation` = |actual − target|, exact integer arithmetic in the shot unit. *Alternative:* display unit as in the statistics – rejected (user wants maximum precision).
 
-3. **Self-describing Toleranz-Spalten, immer gefüllt.** `tolerance_mode`, `session_tolerance`, `tolerance_unit` (auch im Prozent-Modus mit der Session-Einheit gefüllt – Nutzerentscheidung). `within_threshold` wird aus der Session-Schwelle berechnet (exakter Check aus `session-tolerance`), nicht aus den aktuellen Settings. *Alternative:* globale Schwelle zum Exportzeitpunkt – verworfen (nicht reproduzierbar).
+3. **Self-describing tolerance columns, always filled.** `tolerance_mode`, `session_tolerance`, `tolerance_unit` (filled with the session unit also in percent mode – user decision). `within_threshold` is computed from the session threshold (exact check from `session-tolerance`), not from the current settings. *Alternative:* global threshold at export time – rejected (not reproducible).
 
-4. **Einheitliches Spalten-Set als gemeinsame Definition.** Reihenfolge: `session_started, session_ended, club, mode, range_min, range_max, tolerance_mode, session_tolerance, tolerance_unit, shot_nr, target, actual, deviation, unit, within_threshold, synced`. Booleans als `yes`/`no`. `shot_nr` = Reihenfolge innerhalb der Session nach `createdAt`. Alle-Export sortiert Sessions neueste zuerst (konsistent mit `session-history`). Dieselbe Spalten-Definition wird vom Server-Export gespiegelt (Design dort).
+4. **Uniform column set as a shared definition.** Order: `session_started, session_ended, club, mode, range_min, range_max, tolerance_mode, session_tolerance, tolerance_unit, shot_nr, target, actual, deviation, unit, within_threshold, synced`. Booleans as `yes`/`no`. `shot_nr` = order within the session by `createdAt`. The all-sessions export sorts sessions newest first (consistent with `session-history`). The same column definition is mirrored by the server export (design there).
 
-5. **Format:** Komma, Punkt-Dezimal, ISO-8601-Zeitstempel (wie gespeichert), UTF-8 ohne BOM, Header; RFC-4180-Quoting für Felder mit Komma/Quote/Newline. *Alternative:* Semikolon für deutsches Excel – verworfen (Standard-CSV; Nutzer hat Format bestätigt).
+5. **Format:** comma, dot decimal, ISO 8601 timestamps (as stored), UTF-8 without BOM, header; RFC 4180 quoting for fields containing comma/quote/newline. *Alternative:* semicolon for German Excel – rejected (standard CSV; user has confirmed the format).
 
-6. **Download als Blob + Anchor-Click** (`URL.createObjectURL`, `download`-Attribut), iOS-Safari-tauglich; eine Datei pro Export (kein ZIP). Dateinamen mit Datum (`wedge-session-2026-11-27.csv`).
+6. **Download as blob + anchor click** (`URL.createObjectURL`, `download` attribute), iOS-Safari-compatible; one file per export (no ZIP). File names with date (`wedge-session-2026-11-27.csv`).
 
-7. **UI-Platzierung (Nutzerentscheidung):** "Alle exportieren" in den Einstellungen; Einzel-Export-Button in der Session-Zusammenfassung. Kein Export-Button in der Sessions-Übersicht.
+7. **UI placement (user decision):** "Alle exportieren" in the settings; single-export button in the session summary. No export button in the sessions overview.
 
-8. **Keine Alt-Sessions** (Nutzerentscheidung): Sessions ohne Toleranz-Felder existieren nicht; kein Fallback.
+8. **No legacy sessions** (user decision): sessions without tolerance fields do not exist; no fallback.
 
-9. **Leerfälle:** Session ohne Schläge → Header-only-Datei; keine Sessions → Hinweis, keine Datei.
+9. **Empty cases:** session without shots → header-only file; no sessions → notice, no file.
 
 ## Risks / Trade-offs
 
-- [Gemischte Einheiten in einer Datei] → bewusst (Rohwerttreue); `unit`-Spalte macht es eindeutig
-- [iOS-Download-Verhalten (Share-Sheet statt Datei-Download)] → Blob+Anchor ist der etablierte Weg; manueller iPhone-Test als Verifikation
-- [Große Historie im Alle-Export] → Datenmenge klein (wenige hundert Bytes pro Schlag); In-Memory-Erzeugung unkritisch
-- [Schema-Drift zwischen App- und Server-Export] → gemeinsame Spalten-Definition/Doku; beide Changes referenzieren dieselbe Reihenfolge
+- [Mixed units in one file] → deliberate (raw-value fidelity); the `unit` column makes it unambiguous
+- [iOS download behaviour (share sheet instead of file download)] → blob+anchor is the established path; manual iPhone test as verification
+- [Large history in the all-sessions export] → small data volume (a few hundred bytes per shot); in-memory generation uncritical
+- [Schema drift between app and server export] → shared column definition/documentation; both changes reference the same order
 
 ## Migration Plan
 
-1. CSV-Modul + Export-Service mit Tests
+1. CSV module + export service with tests
 2. Buttons in statsView/configView
-3. Manueller iPhone-Test (Download/Share, Flugmodus)
-4. Rollback: Buttons entfernen; keine Datenänderung
+3. Manual iPhone test (download/share, airplane mode)
+4. Rollback: remove buttons; no data change

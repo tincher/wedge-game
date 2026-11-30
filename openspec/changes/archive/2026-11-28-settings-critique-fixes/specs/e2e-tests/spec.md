@@ -2,84 +2,84 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt den Sync-Entwurf und die Speicherbestätigung ab
+### Requirement: E2E suite covers the sync draft and the save confirmation
 
-Die Playwright-Spec `app/e2e/settings-index.spec.js` SHALL den expliziten Sync-Speicherpfad als zusammenhängenden Ablauf prüfen: Umlegen des Schalters ohne Speichern, sichtbarer Entwurfshinweis und entsperrter Speichern-Button im Viewport, danach Speichern mit „Gespeichert“-Bestätigung in einer `aria-live="polite"`-Zeile und anschließendem Index-Zustand. Die Spec nutzt die Helfer aus `app/e2e/helpers/settings.js` (`openSettings`, `openSync`, `readSettings`) und den Viewport 390×844. Die Assertions MUST beweisen, dass der Schalter allein nichts persistiert (IndexedDB bleibt auf dem alten Wert) und dass die Index-Zusammenfassung den gespeicherten Zustand nennt.
+The Playwright spec `app/e2e/settings-index.spec.js` SHALL check the explicit sync save path as a coherent flow: flipping the switch without saving, visible draft hint and unlocked save button inside the viewport, then saving with a „Gespeichert“ confirmation in an `aria-live="polite"` line and the subsequent index state. The spec uses the helpers from `app/e2e/helpers/settings.js` (`openSettings`, `openSync`, `readSettings`) and the 390×844 viewport. The assertions MUST prove that the switch alone persists nothing (IndexedDB stays on the old value) and that the index summary names the saved state.
 
-#### Scenario: Umlegen markiert den Entwurf, ohne zu speichern
+#### Scenario: Flipping marks the draft without saving
 
-- **WHEN** der Test die Sync-Unterseite öffnet, `#settings-sync-enabled` umlegt und `readSettings` liest
-- **THEN** zeigt `#sync-saved` „Ungespeicherte Änderungen“, der Speichern-Button `#save-sync` liegt vollständig im 844-px-Viewport und IndexedDB enthält weiterhin `syncEnabled: false`
+- **WHEN** the test opens the sync subpage, flips `#settings-sync-enabled` and reads via `readSettings`
+- **THEN** `#sync-saved` shows „Ungespeicherte Änderungen“, the save button `#save-sync` lies fully inside the 844-px viewport and IndexedDB still contains `syncEnabled: false`
 
-#### Scenario: Index nennt den gespeicherten Zustand plus Entwurfshinweis
+#### Scenario: Index names the saved state plus draft hint
 
-- **WHEN** der Test nach dem Umlegen zum Index zurückkehrt und die Sync-Unterseite erneut öffnet
-- **THEN** zeigt die Sync-Zeile „Aus“ und „Ungespeicherte Änderung“, und der Schalter steht durch den Entwurf auf „An“
+- **WHEN** the test returns to the index after flipping and opens the sync subpage again
+- **THEN** the sync row shows „Aus“ and „Ungespeicherte Änderung“, and the switch shows „An“ because of the draft
 
-#### Scenario: Speichern bestätigt und aktualisiert den Index
+#### Scenario: Saving confirms and updates the index
 
-- **WHEN** der Test `#save-sync` klickt
-- **THEN** zeigt `#sync-saved` „Gespeichert“, `document.activeElement` ist `#sync-saved`, IndexedDB enthält `syncEnabled: true`, und nach Zurück zeigt die Sync-Zeile „An“ ohne Entwurfshinweis
+- **WHEN** the test clicks `#save-sync`
+- **THEN** `#sync-saved` shows „Gespeichert“, `document.activeElement` is `#sync-saved`, IndexedDB contains `syncEnabled: true`, and after going back the sync row shows „An“ without a draft hint
 
-#### Scenario: Verbindungstest-Ergebnis ist eine Live-Region
+#### Scenario: Connection test result is a live region
 
-- **WHEN** der Test die Sync-Unterseite rendert
-- **THEN** trägt `#sync-test-result` `role="status"` und `aria-live="polite"`
+- **WHEN** the test renders the sync subpage
+- **THEN** `#sync-test-result` carries `role="status"` and `aria-live="polite"`
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `settings-index.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `settings-index.spec.js`
 
-### Requirement: E2E-Suite prüft Header-Geometrie, Schalter-Trefferflächen und Fokus
+### Requirement: E2E suite checks header geometry, switch hit areas and focus
 
-Die Playwright-Spec `app/e2e/settings-index.spec.js` SHALL bei 390×844 die Kopfzeile jedes Einstellungs-Screens vermessen (Höhe 57 px ±1 px, Titel-Mittelpunkt ±1 px um die Viewport-Mitte, Zurück-Chevron einzeilig), die Toggle-Zeilen auf mindestens 44 px Höhe und `role="switch"` mit zustimmendem `aria-checked` prüfen und den Fokus nach Navigation und Sync-Speichern asserten. Die Messungen erfolgen per `boundingBox()` und `getBoundingClientRect()` im gebauten Bundle; die Spec nutzt `app/e2e/helpers/settings.js`.
+The Playwright spec `app/e2e/settings-index.spec.js` SHALL measure the header of every settings screen at 390×844 (height 57 px ±1 px, title center ±1 px around the viewport center, back chevron on one line), check the toggle rows for at least 44 px height and `role="switch"` with a matching `aria-checked`, and assert the focus after navigation and sync saving. The measurements are taken via `boundingBox()` and `getBoundingClientRect()` in the built bundle; the spec uses `app/e2e/helpers/settings.js`.
 
-#### Scenario: Header bleibt auf allen fünf Screens stabil
+#### Scenario: Header stays stable on all five screens
 
-- **WHEN** der Test die fünf Gruppen öffnet und jeweils die Kopfzeile und den Titel vermisst
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Titel-Mittelpunkt liegt innerhalb 1 px um 195, und der Zurück-Button ist 44×44 px ohne Umbruch
+- **WHEN** the test opens the five groups and measures the header and the title each time
+- **THEN** the header is 57 px (±1 px) high, the title center lies within 1 px of 195, and the back button is 44×44 px without wrapping
 
-#### Scenario: Schalter-Zeilen sind 44 px hoch und melden sich als switch
+#### Scenario: Toggle rows are 44 px high and announce themselves as switch
 
-- **WHEN** der Test Spracheingabe und Sync öffnet
-- **THEN** ist jede `.toggle-row` mindestens 44 px hoch, und `getByRole('switch')` findet den Schalter mit passendem `aria-checked`
+- **WHEN** the test opens voice input and sync
+- **THEN** each `.toggle-row` is at least 44 px high, and `getByRole('switch')` finds the switch with a matching `aria-checked`
 
-#### Scenario: Navigation setzt den Fokus auf die Überschrift
+#### Scenario: Navigation puts the focus on the heading
 
-- **WHEN** der Test vom Index die Gruppe Einheit und Schwelle öffnet und danach zurückgeht
-- **THEN** ist `document.activeElement` jeweils die sichtbare `h1`
+- **WHEN** the test opens the group units and tolerance from the index and then goes back
+- **THEN** `document.activeElement` is the visible `h1` each time
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `settings-index.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `settings-index.spec.js`
 
-### Requirement: E2E-Suite prüft Löschdialog, Bearbeiten-Aktionen und Build-Stempel
+### Requirement: E2E suite checks delete dialog, edit actions and build stamp
 
-Die Playwright-Specs `app/e2e/bag-screen.spec.js` und `app/e2e/settings-build-stamp.spec.js` SHALL die verbleibenden Kritikpunkte abdecken: Escape schließt die Löschbestätigung ohne Löschung und gibt den Fokus auf den Zeilen-Button zurück; eine offene Bearbeitung und eine Löschbestätigung koexistieren nicht; die Bearbeiten-Aktionen sind je mindestens 44 px hoch und einzeilig; der Build-Stempel ist mindestens 12 px groß. Die Bag-Spec nutzt `openSettings`, `addClub` und `readClubRows` aus `app/e2e/helpers/settings.js`, die Build-Spec `openSettings`.
+The Playwright specs `app/e2e/bag-screen.spec.js` and `app/e2e/settings-build-stamp.spec.js` SHALL cover the remaining critique points: Escape closes the delete confirmation without deletion and returns the focus to the row button; an open edit and a delete confirmation do not coexist; the edit actions are each at least 44 px high and on one line; the build stamp is at least 12 px in size. The bag spec uses `openSettings`, `addClub` and `readClubRows` from `app/e2e/helpers/settings.js`, the build spec uses `openSettings`.
 
-#### Scenario: Escape schließt die Löschbestätigung
+#### Scenario: Escape closes the delete confirmation
 
-- **WHEN** der Test einen Schläger löscht antippt und Escape drückt
-- **THEN** ist `#delete-confirm` geschlossen, der Schläger ist noch in der Liste, und `document.activeElement` ist der Löschen-Button der Zeile
+- **WHEN** the test taps delete for a club and presses Escape
+- **THEN** `#delete-confirm` is closed, the club is still in the list, and `document.activeElement` is the delete button of the row
 
-#### Scenario: Löschbestätigung schließt die Bearbeitung
+#### Scenario: Delete confirmation closes the editing
 
-- **WHEN** der Test eine Bearbeitung öffnet und für einen anderen Schläger Löschen antippt
-- **THEN** ist `#club-form` geschlossen und nur die Bestätigung für den angetippten Schläger sichtbar
+- **WHEN** the test opens an edit and taps delete for another club
+- **THEN** `#club-form` is closed and only the confirmation for the tapped club is visible
 
-#### Scenario: Bearbeiten-Aktionen sind einzeilig und 44 px hoch
+#### Scenario: Edit actions are on one line and 44 px high
 
-- **WHEN** der Test die Bearbeitung bei 390 px öffnet
-- **THEN** sind `#cancel-club` und `#save-club` je mindestens 44 px hoch, und ihre Beschriftungen passen in eine Zeile
+- **WHEN** the test opens the editing at 390 px
+- **THEN** `#cancel-club` and `#save-club` are each at least 44 px high, and their labels fit on one line
 
-#### Scenario: Build-Stempel ist mindestens 12 px
+#### Scenario: Build stamp is at least 12 px
 
-- **WHEN** der Test die Einstellungen öffnet
-- **THEN** berechnet der Browser für `#build-stamp` eine Schriftgröße von mindestens 12 px
+- **WHEN** the test opens the settings
+- **THEN** the browser computes a font size of at least 12 px for `#build-stamp`
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `bag-screen.spec.js` und `settings-build-stamp.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `bag-screen.spec.js` and `settings-build-stamp.spec.js`

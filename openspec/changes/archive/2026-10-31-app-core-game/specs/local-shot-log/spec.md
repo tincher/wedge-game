@@ -2,51 +2,51 @@
 
 ## Purpose
 
-Speichert alle Übungsdaten offline-first und verlustfrei auf dem Gerät, damit sie später zuverlässig zum Server synchronisiert und erst nach Bestätigung lokal gelöscht werden können.
+Stores all practice data offline-first and losslessly on the device so that it can later be synchronized reliably to the server and only deleted locally after confirmation.
 
 ## ADDED Requirements
 
-### Requirement: Dauerhafte lokale Persistenz
+### Requirement: Durable local persistence
 
-Sessions und Schläge MUST in IndexedDB auf dem Gerät gespeichert werden und App-Neustarts sowie Neuladen überstehen. Jeder Datensatz erhält eine client-generierte, eindeutige ID (UUID).
+Sessions and shots MUST be stored in IndexedDB on the device and survive app restarts as well as reloads. Every record receives a client-generated, unique ID (UUID).
 
-#### Scenario: Daten überstehen Neustart
+#### Scenario: Data survives restart
 
-- **WHEN** die App nach aufgezeichneten Schlägen geschlossen und wieder geöffnet wird
-- **THEN** sind alle Sessions und Schläge mit denselben IDs wieder verfügbar
+- **WHEN** the app is closed after recorded shots and reopened
+- **THEN** all sessions and shots are available again with the same IDs
 
-### Requirement: Vollständigkeit der Schlagdaten
+### Requirement: Completeness of the shot data
 
-Die App SHALL jeden Schlag vollständig speichern mit: Schlag-ID, Session-ID, Schläger-ID, Ziel-Distanz, Ist-Distanz, Einheit der Distanzen, Modus (Carry/Total), Zeitpunkt und Sync-Status.
+The app SHALL store every shot completely with: shot ID, session ID, club ID, target distance, actual distance, unit of the distances, mode (Carry/Total), timestamp and sync status.
 
-#### Scenario: Gespeicherter Schlag ist vollständig
+#### Scenario: Stored shot is complete
 
-- **WHEN** ein bestätigter Schlag gespeichert wird
-- **THEN** enthält der Datensatz alle genannten Felder mit korrekten Werten
+- **WHEN** a confirmed shot is stored
+- **THEN** the record contains all the named fields with correct values
 
-### Requirement: Einheitentreue
+### Requirement: Unit fidelity
 
-Distanz-Werte MUST in der Einheit gespeichert werden, in der sie eingegeben bzw. angesagt wurden, ohne Umrechnung. Umrechnungen erfolgen ausschließlich zur Anzeige.
+Distance values MUST be stored in the unit in which they were entered or announced, without conversion. Conversions happen exclusively for display.
 
-#### Scenario: Yards bleiben Yards
+#### Scenario: Yards stay yards
 
-- **WHEN** ein Schlag mit 75 Yards bei aktiver Einheit Yards gespeichert und später bei Einheit Meter gelesen wird
-- **THEN** enthält der gespeicherte Datensatz weiterhin exakt den Wert 75 mit Einheit Yards
+- **WHEN** a shot is stored with 75 yards with the active unit yards and later read with the unit meters
+- **THEN** the stored record still contains exactly the value 75 with the unit yards
 
-### Requirement: Sync-Status-Lebenszyklus
+### Requirement: Sync status lifecycle
 
-Neue Datensätze erhalten den Sync-Status `pending`. Der Übergang auf `synchronisiert` bzw. die lokale Löschung erfolgt ausschließlich durch den expliziten Sync-Vorgang (Capability `shot-sync`); diese Capability SHALL niemals selbstständig Daten löschen.
+New records receive the sync status `pending`. The transition to `synchronisiert` or the local deletion happens exclusively through the explicit sync process (capability `shot-sync`); this capability SHALL never delete data on its own.
 
-#### Scenario: Neue Schläge sind ausstehend
+#### Scenario: New shots are pending
 
-- **WHEN** ein Schlag gespeichert wird
-- **THEN** trägt er den Sync-Status `pending` und zählt als ausstehender Datensatz
+- **WHEN** a shot is stored
+- **THEN** it carries the sync status `pending` and counts as a pending record
 
-### Requirement: Referentielle Integrität
+### Requirement: Referential integrity
 
-Jeder Schlag MUSS einer existierenden laufenden oder beendeten Session zugeordnet sein. Das Löschen einzelner Schläge (Undo) SHALL andere Datensätze nicht beeinflussen.
+Every shot MUST be assigned to an existing running or ended session. Deleting individual shots (undo) SHALL not affect other records.
 
-#### Scenario: Schlag ohne Session ist nicht möglich
+#### Scenario: Shot without session is not possible
 
-- **WHEN** kein Session-Kontext besteht
-- **THEN** kann kein Schlag gespeichert werden
+- **WHEN** no session context exists
+- **THEN** no shot can be stored

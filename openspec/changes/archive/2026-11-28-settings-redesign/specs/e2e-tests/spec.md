@@ -2,121 +2,121 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt den Einstellungs-Index ab
+### Requirement: E2E suite covers the settings index
 
-Die Playwright-Spec `app/e2e/settings-index.spec.js` SHALL den Index prüfen: Gruppenzeilen mit Wert-Zusammenfassung und Chevron, kein Speichern-Button, Navigation zu den Unterseiten, das Zurück-Ziel (Statistik bzw. Setup), die Autosave-Rückmeldung und dass eine ungültige Schwelle die Eingabe behält. Die Tests setzen den Viewport pro Test auf 390×844 und nutzen `app/e2e/helpers/settings.js`.
+The Playwright spec `app/e2e/settings-index.spec.js` SHALL check the index: group rows with value summary and chevron, no save button, navigation to the subpages, the back target (statistics or setup), the autosave confirmation and that an invalid threshold keeps the input. The tests set the viewport to 390×844 per test and use `app/e2e/helpers/settings.js`.
 
-#### Scenario: Index zeigt Gruppen und Zusammenfassungen
+#### Scenario: Index shows groups and summaries
 
-- **WHEN** der Test die Einstellungen öffnet
-- **THEN** sind die Gruppenzeilen (Schläger, Einheit und Schwelle, Spracheingabe, Daten, Sync) mit Zusammenfassung und Chevron sichtbar, ohne Speichern-Button
+- **WHEN** the test opens the settings
+- **THEN** the group rows (clubs, units and tolerance, voice input, data, sync) are visible with summary and chevron, without a save button
 
-#### Scenario: Zurück-Ziel aus der Statistik
+#### Scenario: Back target from the statistics
 
-- **WHEN** der Test die Einstellungen aus der Statistik öffnet und Zurück tippt
-- **THEN** landet er wieder in der Statistik
+- **WHEN** the test opens the settings from the statistics and taps back
+- **THEN** it lands back in the statistics
 
-#### Scenario: Ungültige Schwelle behält Eingabe
+#### Scenario: Invalid threshold keeps the input
 
-- **WHEN** der Test eine leere oder 0 Schwelle eingibt
-- **THEN** bleibt die Eingabe im Feld, ein deutscher Inline-Fehler erscheint und aria-invalid ist gesetzt
+- **WHEN** the test enters an empty or 0 threshold
+- **THEN** the input stays in the field, a German inline error appears and aria-invalid is set
 
-### Requirement: E2E-Suite deckt die Schläger-Seite ab
+### Requirement: E2E suite covers the club page
 
-Die Playwright-Spec `app/e2e/bag-screen.spec.js` SHALL die Schläger-Seite prüfen: aufsteigende Reihenfolge, Anlegen hinter `+ Hinzufügen`, expliziten Bearbeitungsmodus (Titel/Abbrechen/hervorgehobene Zeile), Löschen mit Bestätigung und Rückgängig, Leerzustand, Kürzung langer Namen (`document.scrollWidth === document.clientWidth`), Trefferflächen per `boundingBox()` und zugängliche Namen. Ein berechnetes Kontrast-Paar (Weiß auf Primär bzw. Gefahr) SHALL mit mindestens 4.5:1 assertet werden. Schläger werden deterministisch über die UI oder IndexedDB angelegt, nie über zufällige UUID-Reihenfolge.
+The Playwright spec `app/e2e/bag-screen.spec.js` SHALL check the club page: ascending order, creation behind `+ Hinzufügen`, explicit edit mode (title/cancel/highlighted row), deletion with confirmation and undo, empty state, truncation of long names (`document.scrollWidth === document.clientWidth`), hit areas via `boundingBox()` and accessible names. One computed contrast pair (white on primary or danger) SHALL be asserted at at least 4.5:1. Clubs are created deterministically via the UI or IndexedDB, never via random UUID order.
 
-#### Scenario: Reihenfolge und Anlegen
+#### Scenario: Order and creation
 
-- **WHEN** der Test Schläger mit unterschiedlichen Mindestdistanzen anlegt
-- **THEN** ist die Liste aufsteigend sortiert und das Formular erscheint erst nach `+ Hinzufügen`
+- **WHEN** the test creates clubs with different minimum distances
+- **THEN** the list is sorted ascending and the form appears only after `+ Hinzufügen`
 
-#### Scenario: Bearbeitungsmodus sichtbar
+#### Scenario: Edit mode visible
 
-- **WHEN** der Test eine Zeile antippt
-- **THEN** erscheint ein Panel mit Titel „Schläger bearbeiten – <Name>“, Abbrechen und „Änderungen speichern“, die Zeile ist hervorgehoben und das Namensfeld fokussiert
+- **WHEN** the test taps a row
+- **THEN** a panel appears titled „Schläger bearbeiten – <Name>“, with cancel and „Änderungen speichern“, the row is highlighted and the name field is focused
 
-#### Scenario: Löschen mit Rückgängig
+#### Scenario: Deletion with undo
 
-- **WHEN** der Test einen Schläger löscht und Rückgängig tippt
-- **THEN** ist der Schläger wieder in der Liste
+- **WHEN** the test deletes a club and taps undo
+- **THEN** the club is back in the list
 
-#### Scenario: Kein horizontaler Scroll und große Trefferflächen
+#### Scenario: No horizontal scroll and large hit areas
 
-- **WHEN** der Test einen langen Namen anlegt und die Zeilen bei 390 px vermisst
-- **THEN** ist `document.scrollWidth === document.clientWidth`, die Zeilen-Buttons sind ≥44×44 px mit ≥12 px Abstand und der zugängliche Name enthält den Schlägernamen
+- **WHEN** the test creates a long name and measures the rows at 390 px
+- **THEN** `document.scrollWidth === document.clientWidth`, the row buttons are ≥44×44 px with ≥12 px spacing and the accessible name contains the club name
 
-#### Scenario: Kontrast-Paar erfüllt AA
+#### Scenario: Contrast pair meets AA
 
-- **WHEN** der Test die berechnete Vordergrund-/Hintergrundfarbe eines Primär- bzw. Gefahr-Buttons prüft
-- **THEN** beträgt das Kontrastverhältnis mindestens 4.5:1
+- **WHEN** the test checks the computed foreground/background color of a primary or danger button
+- **THEN** the contrast ratio is at least 4.5:1
 
-### Requirement: E2E-Suite deckt die Speicherpfade ab
+### Requirement: E2E suite covers the save paths
 
-Die Playwright-Spec `app/e2e/settings-saves.spec.js` SHALL prüfen, dass kein stiller Entwurfsverlust auftritt: ein Schläger-Speichern verwirft keinen Schwellen-Entwurf, ein Einheitwechsel löscht keinen neuen Schläger-Entwurf, und Zurück lässt keine Änderung fallen. Zudem SHALL ein Einheitwechsel nur `settings.unit` schreiben und gespeicherte Sessions/Toleranzen unverändert lassen.
+The Playwright spec `app/e2e/settings-saves.spec.js` SHALL check that no silent draft loss occurs: saving a club does not discard a threshold draft, a unit change does not delete a new club draft, and back does not drop a change. In addition, a unit change SHALL write only `settings.unit` and leave saved sessions/tolerances unchanged.
 
-#### Scenario: Schläger-Speichern behält Schwellen-Entwurf
+#### Scenario: Saving a club keeps the threshold draft
 
-- **WHEN** der Test eine Schwelle tippt und einen Schläger speichert
-- **THEN** bleibt der Schwellen-Entwurf erhalten
+- **WHEN** the test types a threshold and saves a club
+- **THEN** the threshold draft is kept
 
-#### Scenario: Einheitwechsel behält Schläger-Entwurf
+#### Scenario: Unit change keeps the club draft
 
-- **WHEN** der Test einen neuen Schläger tippt und die Einheit ändert
-- **THEN** bleibt der Schläger-Entwurf erhalten
+- **WHEN** the test types a new club and changes the unit
+- **THEN** the club draft is kept
 
-#### Scenario: Einheitwechsel schreibt nur die Einheit
+#### Scenario: Unit change writes only the unit
 
-- **WHEN** der Test die Einheit ändert und IndexedDB liest
-- **THEN** ist nur `settings.unit` geändert; Sessions und Toleranzen bleiben unverändert
+- **WHEN** the test changes the unit and reads IndexedDB
+- **THEN** only `settings.unit` is changed; sessions and tolerances remain unchanged
 
-### Requirement: E2E-Suite deckt Build-Stempel und Reload-Entwürfe ab
+### Requirement: E2E suite covers build stamp and reload drafts
 
-Die Playwright-Specs `app/e2e/settings-build-stamp.spec.js` und `app/e2e/settings-reload-drafts.spec.js` SHALL den portierten Gerätefix prüfen: der Build-Stempel ist im Index-Footer sichtbar und wird einmal beim Start geloggt; ein Settings-Entwurf überlebt einen vollen Reload, das Sync-Secret wird nie persistiert, und der Spiegel wird nach Speichern sowie beim Verlassen des Einstellungsbereichs geleert. Beide Specs nutzen `app/e2e/helpers/settings.js` für die Navigation und setzen 390×844. Die Secret-, Clear-on-Save- und Clear-on-Leave-Assertions MUST erhalten bleiben.
+The Playwright specs `app/e2e/settings-build-stamp.spec.js` and `app/e2e/settings-reload-drafts.spec.js` SHALL check the ported device fix: the build stamp is visible in the index footer and is logged once at startup; a settings draft survives a full reload, the sync secret is never persisted, and the mirror is cleared after saving as well as when leaving the settings area. Both specs use `app/e2e/helpers/settings.js` for navigation and set 390×844. The secret, clear-on-save and clear-on-leave assertions MUST be retained.
 
-#### Scenario: Build-Stempel sichtbar
+#### Scenario: Build stamp visible
 
-- **WHEN** der Test die Einstellungen öffnet
-- **THEN** zeigt `#build-stamp` im `#settings-footer` „Build: <HEAD> <UTC-Zeit>“ und die Konsole enthält genau eine Build-Zeile
+- **WHEN** the test opens the settings
+- **THEN** `#build-stamp` in the `#settings-footer` shows „Build: <HEAD> <UTC-Zeit>“ and the console contains exactly one build line
 
-#### Scenario: Entwurf überlebt Reload ohne Secret
+#### Scenario: Draft survives reload without the secret
 
-- **WHEN** der Test URL und Schwelle tippt, das Secret tippt und die Seite neu lädt
-- **THEN** sind URL und Schwelle wieder da, das Secret steht auf dem gespeicherten Wert und der sessionStorage-Eintrag enthält weder Secret-Wert noch Secret-Feld-ID
+- **WHEN** the test types URL and threshold, types the secret and reloads the page
+- **THEN** URL and threshold are back, the secret shows the saved value and the sessionStorage entry contains neither the secret value nor the secret field ID
 
-#### Scenario: Speichern und Verlassen leeren den Spiegel
+#### Scenario: Saving and leaving clear the mirror
 
-- **WHEN** der Test speichert bzw. den Einstellungsbereich verlässt
-- **THEN** ist der sessionStorage-Eintrag leer und ein Reload zeigt die gespeicherten Werte
+- **WHEN** the test saves or leaves the settings area
+- **THEN** the sessionStorage entry is empty and a reload shows the saved values
 
-### Requirement: Settings-Helfer sind zentral gepflegt
+### Requirement: Settings helpers are maintained centrally
 
-Die E2E-Suite SHALL die Settings-Helfer in `app/e2e/helpers/settings.js` bündeln: `openSettings(page)`, `openBag(page)`, `addClub(page, {name,min,max})`, `readClubRows(page)`. Die bestehenden Importe aus `app/e2e/helpers/voiceMocks.js` SHALL weiter funktionieren (Re-Export oder bewusste Aktualisierung aller Importeure); Voice-Mocks bleiben in `voiceMocks.js`.
+The E2E suite SHALL bundle the settings helpers in `app/e2e/helpers/settings.js`: `openSettings(page)`, `openBag(page)`, `addClub(page, {name,min,max})`, `readClubRows(page)`. The existing imports from `app/e2e/helpers/voiceMocks.js` SHALL keep working (re-export or deliberate update of all importers); voice mocks stay in `voiceMocks.js`.
 
-#### Scenario: Helfer zentral gepflegt
+#### Scenario: Helpers maintained centrally
 
-- **WHEN** sich das Settings-UI ändert
-- **THEN** muss nur die gemeinsame Hilfsdatei angepasst werden, nicht jeder Spec einzeln
+- **WHEN** the settings UI changes
+- **THEN** only the shared helper file has to be adjusted, not every spec individually
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive der neuen Specs `settings-index.spec.js`, `bag-screen.spec.js`, `settings-saves.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including the new specs `settings-index.spec.js`, `bag-screen.spec.js`, `settings-saves.spec.js`
 
-### Requirement: Bestehende Settings-Specs sind auf die neuen Seiten migriert
+### Requirement: Existing settings specs are migrated to the new pages
 
-Die E2E-Suite SHALL die bestehenden Settings-Specs auf Index + Unterseiten migrieren, ohne Assertions abzuschwächen: `settings.spec.js`, `clubs.spec.js`, `offline.spec.js`, `sync.spec.js`, `session-tolerance.spec.js`, `csv-export.spec.js`, `server-csv-export.spec.js`, `settings-model-download.spec.js`, `voice-settings.spec.js`, `voice-input.spec.js`, `voice-session.spec.js`, `session-flow.spec.js`, `session-input.spec.js` und `club-units.spec.js`. Selektoren wandern auf die neuen Seiten (z. B. `#settings-unit`/`#settings-threshold` auf Einheit und Schwelle, die Sync-IDs auf Sync, `#export-all-csv`/`#export-server-csv` auf Daten); die Schläger-IDs und `.club-list` bleiben auf der Schläger-Seite. Die drei Sync-Szenarien des anderen Leads („the first connection test on a freshly opened settings view keeps the typed URL“, „tapping the connection test with a finger keeps the typed URL“, „a finishing auto-sync keeps a settings draft typed while it was running“) SHALL wortgleich bleiben und auf den neuen Seiten bestehen.
+The E2E suite SHALL migrate the existing settings specs to index + subpages without weakening assertions: `settings.spec.js`, `clubs.spec.js`, `offline.spec.js`, `sync.spec.js`, `session-tolerance.spec.js`, `csv-export.spec.js`, `server-csv-export.spec.js`, `settings-model-download.spec.js`, `voice-settings.spec.js`, `voice-input.spec.js`, `voice-session.spec.js`, `session-flow.spec.js`, `session-input.spec.js` and `club-units.spec.js`. Selectors move to the new pages (e.g. `#settings-unit`/`#settings-threshold` on units and tolerance, the sync IDs on sync, `#export-all-csv`/`#export-server-csv` on data); the club IDs and `.club-list` stay on the club page. The other lead's three sync scenarios ("the first connection test on a freshly opened settings view keeps the typed URL", "tapping the connection test with a finger keeps the typed URL", "a finishing auto-sync keeps a settings draft typed while it was running") SHALL stay word-for-word and pass on the new pages.
 
-#### Scenario: Migrierte Specs bleiben grün
+#### Scenario: Migrated specs stay green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle migrierten Specs (0 failures), ohne dass Assertions abgeschwächt wurden
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all migrated specs pass (0 failures) without any assertion having been weakened
 
-#### Scenario: Sync-Draft-Szenarien bleiben wortgleich
+#### Scenario: Sync draft scenarios stay word-for-word
 
-- **WHEN** die Sync-Specs auf den neuen Seiten laufen
-- **THEN** bestehen die drei Draft-Szenarien mit unveränderten Titeln und Assertions (URL, Knoten-Identität, Fokus, nichts persistiert)
+- **WHEN** the sync specs run on the new pages
+- **THEN** the three draft scenarios pass with unchanged titles and assertions (URL, node identity, focus, nothing persisted)
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive aller migrierten Specs
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including all migrated specs

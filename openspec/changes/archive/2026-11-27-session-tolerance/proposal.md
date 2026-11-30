@@ -2,31 +2,31 @@
 
 ## Why
 
-Die Fehlschlag-Schwelle ist heute eine feste absolute Distanz (Default 5 m), global für alle Sessions. Für das Training soll die Toleranz pro Session wählbar sein – als absolute Distanz oder als Prozentsatz der Ziel-Distanz (z. B. Ziel 80, Ist 74: bei 10 % innerhalb, bei 5 yd außerhalb).
+The miss threshold is today a fixed absolute distance (default 5 m), global for all sessions. For training, the tolerance should be selectable per session – as an absolute distance or as a percentage of the target distance (e.g. target 80, actual 74: within at 10 %, outside at 5 yd).
 
 ## What Changes
 
-- **Zwei Schwellen-Modi**: `absolut` (Distanz ≤ Schwellenwert, in der Session-Einheit) und `prozentual` (Abweichung ≤ Ziel-Distanz × Wert / 100)
-- **Einstellungen**: Default-Modus + Default-Wert konfigurierbar; absolut ganzzahlig in der aktiven Anzeige-Einheit (Default 5 m), prozentual mit Dezimalwerten (z. B. 7.5 %)
-- **Session-Setup**: Modus und Wert werden aus den Einstellungen vorbefüllt und können **nur dort** pro Session überschrieben werden (absoluter Wert in die Session-Einheit umgerechnet); nach dem Start unveränderlich
-- **Session-Datenmodell**: jede Session speichert ihren Schwellen-Modus, Wert und Einheit dauerhaft bei sich
-- **Statistik**: der Innerhalb-Check wird modusabhängig und exakt (ohne Rundung); die Anzeige (Treffer-%, Ø-Abweichung) bleibt wie bisher
-- Keine nachträgliche Anpassung der Schwelle in der Session-Zusammenfassung (bewusste Entscheidung)
+- **Two threshold modes**: `absolut` (distance ≤ threshold value, in the session unit) and `prozentual` (deviation ≤ target distance × value / 100)
+- **Settings**: default mode + default value configurable; absolute as integers in the active display unit (default 5 m), percentage with decimal values (e.g. 7.5 %)
+- **Session setup**: mode and value are pre-filled from the settings and can be overridden **only there** per session (absolute value converted into the session unit); unchangeable after start
+- **Session data model**: every session stores its threshold mode, value and unit permanently with itself
+- **Statistics**: the within check becomes mode-dependent and exact (without rounding); the display (hit %, Ø deviation) stays as before
+- No subsequent adjustment of the threshold in the session summary (deliberate decision)
 
 ## Capabilities
 
 ### New Capabilities
 
-- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+- `e2e-tests`: Playwright E2E coverage of the change (see `specs/e2e-tests/spec.md`)
 
 ### Modified Capabilities
 
-- `club-configuration`: die Fehlschlag-Schwelle wird von einer festen absoluten Distanz zu einem konfigurierbaren Default aus Modus (absolut/prozentual) + Wert
-- `practice-session`: das Session-Setup erlaubt die einmalige Override der Schwelle (Modus + Wert) und speichert sie dauerhaft mit der Session
-- `session-stats`: die Treffergüte-Metriken verwenden die session-eigene Schwelle und einen modusabhängigen, exakten Innerhalb-Check
+- `club-configuration`: the miss threshold changes from a fixed absolute distance to a configurable default from mode (absolute/percentage) + value
+- `practice-session`: the session setup allows the one-time override of the threshold (mode + value) and stores it permanently with the session
+- `session-stats`: the hit-quality metrics use the session's own threshold and a mode-dependent, exact within check
 
 ## Impact
 
-- **`app/`:** `settingsRepo`/`configView` (Modus + Wert), `setupView` (Override-UI), `sessionsRepo`/`sessionMachine` (Session-Felder `toleranceMode`, `tolerance`, `toleranceUnit`), `logic/stats.js` (modusabhängiger Check), Tests
-- **Folge-Changes (Abhängigkeiten):** `server-sync`-Revision übernimmt die Toleranz-Felder in den Session-Payload; `app-csv-export` und `server-csv-export` exportieren sie als self-describing Spalten
-- **Annahme:** es gibt keine Alt-Sessions ohne Toleranz-Felder (kein Fallback nötig)
+- **`app/`:** `settingsRepo`/`configView` (mode + value), `setupView` (override UI), `sessionsRepo`/`sessionMachine` (session fields `toleranceMode`, `tolerance`, `toleranceUnit`), `logic/stats.js` (mode-dependent check), tests
+- **Follow-up changes (dependencies):** the `server-sync` revision takes over the tolerance fields into the session payload; `app-csv-export` and `server-csv-export` export them as self-describing columns
+- **Assumption:** there are no old sessions without tolerance fields (no fallback needed)

@@ -1,8 +1,8 @@
-"""Pydantic-Modelle für den Sync-Batch (``POST /api/sync``).
+"""Pydantic models for the sync batch (``POST /api/sync``).
 
-Die Feldnamen entsprechen exakt dem App-Payload (camelCase). Die Modelle
-validieren Pflichtfelder und Typen; bei einem ungültigen Datensatz antwortet
-FastAPI mit HTTP 422 und einer Fehlerliste, bevor irgendetwas gespeichert wird.
+The field names match the app payload exactly (camelCase). The models validate
+required fields and types; for an invalid record FastAPI answers with HTTP 422
+and an error list before anything is stored.
 """
 
 from __future__ import annotations
@@ -26,8 +26,8 @@ class SessionPayload(BaseModel):
     rangeMin: float
     rangeMax: float
     unit: str
-    # Aus `session-tolerance`: Modus, Wert (Distanz in toleranceUnit oder
-    # Prozent vom Ziel) und Einheit werden mitgespeichert.
+    # From `session-tolerance`: mode, value (distance in toleranceUnit or
+    # percent of the target) and unit are stored along with the session.
     toleranceMode: str
     tolerance: float
     toleranceUnit: str
@@ -40,7 +40,7 @@ class ShotPayload(BaseModel):
     sessionId: str
     clubId: str
     clubName: str
-    # Eine Aufzeichnung ohne Ist-Distanz ist ungültig (→ 422).
+    # A recording without an actual distance is invalid (→ 422).
     targetDistance: float
     actualDistance: float
     unit: str

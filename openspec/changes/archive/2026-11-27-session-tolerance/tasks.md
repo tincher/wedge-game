@@ -1,22 +1,22 @@
 # Tasks
 
-## 1. Einstellungen: Default-Modus und -Wert
+## 1. Settings: Default Mode and Value
 
-- [x] 1.1 `settingsRepo`: neues Feld `thresholdMode` ('absolute' | 'percent', Default 'absolute') ergänzen; `threshold`/`thresholdUnit` bleiben. Verify: vitest – Defaults und Update von `thresholdMode` funktionieren
-- [x] 1.2 `configView`: Modus-Auswahl (absolut/prozentual) + Wert-Eingabe; absolut ganzzahlig validieren (Fehlermeldung bei Dezimal), prozentual Dezimalwerte erlauben; Einheit-Anzeige nur im absoluten Modus. Verify: vitest – Moduswechsel, Validierung und Speichern korrekt
+- [x] 1.1 `settingsRepo`: add new field `thresholdMode` ('absolute' | 'percent', default 'absolute'); `threshold`/`thresholdUnit` remain. Verify: vitest – defaults and update of `thresholdMode` work
+- [x] 1.2 `configView`: mode selection (absolute/percentage) + value input; validate absolute as integer (error message on decimal), allow decimal values for percentage; unit display only in absolute mode. Verify: vitest – mode switch, validation and saving correct
 
-## 2. Session-Setup und Datenmodell
+## 2. Session Setup and Data Model
 
-- [x] 2.1 `sessionsRepo`/`sessionMachine`: Session-Felder `toleranceMode`, `tolerance`, `toleranceUnit` beim Start speichern; absoluten Default exakt in die Session-Einheit umrechnen (1 yd = 0.9144 m, keine Rundung); prozentual übernimmt den Wert und speichert die Session-Einheit als `toleranceUnit`. Verify: vitest mit fake-indexeddb – Felder korrekt gespeichert, Umrechnung exakt
-- [x] 2.2 `setupView`: Schwellen-Override (Modus + Wert, vorbefüllt aus den Settings) im Setup; Änderungen wirken nur auf die Session, nicht auf die Settings. Verify: vitest – Override wird übernommen, Settings bleiben unverändert; ohne Override gilt der Default
+- [x] 2.1 `sessionsRepo`/`sessionMachine`: store session fields `toleranceMode`, `tolerance`, `toleranceUnit` at start; convert the absolute default exactly into the session unit (1 yd = 0.9144 m, no rounding); percentage takes over the value and stores the session unit as `toleranceUnit`. Verify: vitest with fake-indexeddb – fields stored correctly, conversion exact
+- [x] 2.2 `setupView`: threshold override (mode + value, pre-filled from the settings) in the setup; changes affect only the session, not the settings. Verify: vitest – override is adopted, settings remain unchanged; without override the default applies
 
-## 3. Statistik: modusabhängiger, exakter Check
+## 3. Statistics: Mode-Dependent, Exact Check
 
-- [x] 3.1 `logic/stats.js`: `computeStats` erhält die session-eigene Schwelle (Modus, Wert, Einheit); Innerhalb-Check modusabhängig und ohne Rundung (absolute Schwelle exakt in Anzeige-Einheit umrechnen; prozentual gegen Ziel × Wert / 100). Ø-Abweichung bleibt gerundet. Verify: vitest – absolut/percent, Grenzfälle (Abweichung exakt gleich Schwelle), Einheitenwechsel; Beispiel Ziel 80/Ist 74: 10 % innerhalb, 5 yd außerhalb
-- [x] 3.2 `statsView`/`app.js`: Statistik nutzt die Schwelle der Session statt der globalen Settings; Anzeige (Treffer-%, Ø) unverändert. Verify: vitest – Session mit abweichender Schwelle zeigt korrekte Prozente; bestehende statsView-Tests grün
+- [x] 3.1 `logic/stats.js`: `computeStats` receives the session's own threshold (mode, value, unit); within check mode-dependent and without rounding (convert absolute threshold exactly into the display unit; percentage against target × value / 100). The Ø deviation remains rounded. Verify: vitest – absolute/percent, edge cases (deviation exactly equal to threshold), unit switch; example target 80/actual 74: within at 10 %, outside at 5 yd
+- [x] 3.2 `statsView`/`app.js`: statistics use the session's threshold instead of the global settings; display (hit %, Ø) unchanged. Verify: vitest – session with deviating threshold shows correct percentages; existing statsView tests green
 
-## 4. Verifikation
+## 4. Verification
 
-- [x] 4.1 Gesamte App-Suite grün (`npm test`); E2E-Flow: Session mit prozentualer Schwelle starten, Schläge erfassen, Zusammenfassung prüfen. Verify: Suite grün; Trefferanzeige entspricht dem exakten modusabhängigen Check
-- [x] 4.2 E2E: `app/e2e/session-tolerance.spec.js` (Playwright) gemäß e2e-tests-Spec-DELTA – Setup-Vorbefüllung, Override nur pro Session, exakte percent/absolute-Auswertung in der Zusammenfassung, Persistenz über Reload. Verify: `npm run test:e2e` grün, inkl. neuer Spec
-- [x] 4.3 Manueller iPhone-Test: Setup-Override bedienen, Session beenden, Zusammenfassung offline prüfen. Verify: Schwelle bleibt mit der Session gespeichert und wird korrekt ausgewertet — manueller iPhone-Test vom User gewaived (2026-11-27), automatisiert via 4.2 + offline.spec.js abgedeckt
+- [x] 4.1 Entire app suite green (`npm test`); E2E flow: start a session with percentage threshold, record shots, check the summary. Verify: suite green; hit display matches the exact mode-dependent check
+- [x] 4.2 E2E: `app/e2e/session-tolerance.spec.js` (Playwright) according to the e2e-tests spec DELTA – setup pre-fill, override only per session, exact percent/absolute evaluation in the summary, persistence across reload. Verify: `npm run test:e2e` green, incl. new spec
+- [x] 4.3 Manual iPhone test: operate the setup override, end the session, check the summary offline. Verify: threshold remains stored with the session and is evaluated correctly — manual iPhone test waived by the user (2026-11-27), covered automatically via 4.2 + offline.spec.js

@@ -2,37 +2,37 @@
 
 ## Context
 
-Zielgerät iPhone (Safari, Home-Screen-PWA). Kernanforderung: App-Shell nach Kaltstart im Flugmodus laden – auch nachdem die App aus dem Task-Manager gewischt und das Gerät neu gestartet wurde. Vergleich: notfall.ms (einzelner handgeschriebener SW) funktioniert, unsere Workbox-generierter SW nicht.
+Target device iPhone (Safari, home-screen PWA). Core requirement: load the app shell after cold start in airplane mode – even after the app was swiped away from the task manager and the device was restarted. Comparison: notfall.ms (single hand-written SW) works, our Workbox-generated SW does not.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Einzelner, importScripts-freier `sw.js` (iOS cached importScripts in PWAs unzuverlässig)
-- `/` (start_url) explizit im Precache
-- SW-Registrierung mit `updateViaCache: 'none'`, damit iOS `sw.js` nie aus dem HTTP-Cache nimmt
-- Build produziert zuverlässig `sw.js` (browserslist-Umgebungsfehler fixen)
-- Gerätetest-Dokumentation für Flugmodus + Neustart
+- Single, importScripts-free `sw.js` (iOS caches importScripts unreliably in PWAs)
+- `/` (start_url) explicitly in the precache
+- SW registration with `updateViaCache: 'none'` so that iOS never takes `sw.js` from the HTTP cache
+- Build reliably produces `sw.js` (fix the browserslist environment error)
+- Device-test documentation for airplane mode + restart
 
 **Non-Goals:**
-- WebKit-Bug 225083 (intermittierender Fehlstart nach Neustart+Offline) ist ein Systembug, code-seitig nicht behebbar
-- 7-Tage-Löschregel (iOS löscht ungenutzte PWA-Daten) – Mitigation kommt mit server-sync (regelmäßiger Sync = regelmäßiges Öffnen)
+- WebKit bug 225083 (intermittent failed start after restart+offline) is a system bug, not fixable on the code side
+- 7-day deletion rule (iOS deletes unused PWA data) – mitigation comes with server-sync (regular sync = regular opening)
 
 ## Decisions
 
-1. **`inlineWorkboxRuntime: true` statt injectManifest.** Ein einzelnes `sw.js` ohne externe Importe eliminiert die Klasse „importScripts wird in iOS-PWA nicht gecacht" (bekannt seit iOS 11.4, Workbox issue #1494). injectManifest wäre flexibler, aber unnötig – wir brauchen keine eigene SW-Logik, nur die Runtime inline.
+1. **`inlineWorkboxRuntime: true` instead of injectManifest.** A single `sw.js` without external imports eliminates the class "importScripts is not cached in iOS PWA" (known since iOS 11.4, Workbox issue #1494). injectManifest would be more flexible, but unnecessary – we need no own SW logic, only the runtime inline.
 
-2. **`additionalManifestEntries: [{ url: '/', revision: null }]`** weil `globPatterns: ['**/*.{js,...}']` die root URL ohne Dateiendung nicht matcht. Ohne diesen Eintrag läuft die Start-Navigation offline nur über `NavigationRoute(createHandlerBoundToURL('index.html'))` – ein zusätzlicher Handler-Hop, der auf iOS-Kaltstarts zusätzliche Fehlerquelle ist.
+2. **`additionalManifestEntries: [{ url: '/', revision: null }]`** because `globPatterns: ['**/*.{js,...}']` does not match the root URL without a file extension. Without this entry the start navigation runs offline only via `NavigationRoute(createHandlerBoundToURL('index.html'))` – an additional handler hop that is an extra source of error on iOS cold starts.
 
-3. **Eigene Registrierung in `main.js` mit `updateViaCache: 'none'`** statt generiertem `registerSW.js` (`injectRegister: false`). iOS soll `sw.js` bei Update-Checks immer frisch vom Server holen; ein HTTP-gecachter `sw.js` kann sonst einen veralteten Worker über Neustarts hinweg konservieren.
+3. **Own registration in `main.js` with `updateViaCache: 'none'`** instead of the generated `registerSW.js` (`injectRegister: false`). iOS should always fetch `sw.js` fresh from the server on update checks; an HTTP-cached `sw.js` can otherwise preserve an outdated worker across restarts.
 
-4. **BROWSERSLIST-Env-Pin in `vite.config.js` + `package.json#build`.** workbox-build startet browserslist, das vom Projektroot aufwärts nach `package.json`/`browserslist`/`.browserslistrc` sucht. In sandboxed Umgebungen (EPERM auf `$HOME/package.json`) rethrowt browserslist und der Build abbricht – mit „Unable to write the service worker file", **nachdem** JS/CSS schon geschrieben sind. Das sah nach erfolgreichem Build aus, lieferte aber kein `sw.js`. Explizite Env verhindert den Verzeichnis-Walk.
+4. **BROWSERSLIST env pin in `vite.config.js` + `package.json#build`.** workbox-build starts browserslist, which searches from the project root upwards for `package.json`/`browserslist`/`.browserslistrc`. In sandboxed environments (EPERM on `$HOME/package.json`) browserslist rethrows and the build aborts – with „Unable to write the service worker file", **after** JS/CSS have already been written. That looked like a successful build but delivered no `sw.js`. An explicit env prevents the directory walk.
 
-5. **`controllerchange` → einmaliger Reload** in `app.js`: iOS-Home-Screen-PWAs wechseln nicht automatisch auf einen neuen Worker; ohne Reload läuft die Seite mit dem alten SW weiter. Guard `window.__swReloaded` verhindert Reload-Schleifen.
+5. **`controllerchange` → one-time reload** in `app.js`: iOS home-screen PWAs do not switch to a new worker automatically; without a reload the page keeps running with the old SW. The guard `window.__swReloaded` prevents reload loops.
 
-6. **SW-Status über `serviceWorker.ready` / `getRegistration().active`** statt nur `navigator.serviceWorker.controller`: iOS meldet `controller` in Home-Screen-PWAs nach dem Kaltstart oft als `null`, obwohl der Worker aktiv ist und Requests bedient. Ohne diese Korrektur hängt die Statusanzeige auf „Initialisieren …“, obwohl der Flugmodus längst funktioniert.
+6. **SW status via `serviceWorker.ready` / `getRegistration().active`** instead of only `navigator.serviceWorker.controller`: iOS often reports `controller` as `null` in home-screen PWAs after cold start, although the worker is active and serves requests. Without this correction the status display hangs on „Initialisieren …" although airplane mode has long been working.
 
 ## Risks / Trade-offs
 
-- `revision: null` für `/` bedeutet: die Precache-URL `/` wird ohne Revision gecacht; bei `index.html` liegt zusätzlich ein revisionierter Eintrag vor. Workbox löst beides korrekt auf (NavigationRoute + direkter Precache-Hit).
-- `updateViaCache: 'none'` erhöht Update-Check-Traffic minimal (nur `sw.js`, wenige KB) – vernachlässigbar im Heimnetz.
-- Neustart+Offline bleibt theoretisch anfällig für WebKit-Bug 225083; dokumentiertes Restrisiko, kein Workaround auf App-Ebene bekannt.
+- `revision: null` for `/` means: the precache URL `/` is cached without a revision; for `index.html` there is additionally a revisioned entry. Workbox resolves both correctly (NavigationRoute + direct precache hit).
+- `updateViaCache: 'none'` increases update-check traffic minimally (only `sw.js`, a few KB) – negligible in the home network.
+- Restart+offline remains theoretically susceptible to WebKit bug 225083; documented residual risk, no workaround at app level known.

@@ -2,21 +2,21 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Sessions-Übersicht
+### Requirement: Sessions overview
 
-Die App SHALL eine Übersicht aller lokal gespeicherten Sessions anzeigen, neueste zuerst. Jeder Eintrag zeigt Startzeitpunkt, Schlägername, Modus (Carry/Total), die Range der Session und die Anzahl der gespeicherten Schläge. Bei ausgeschaltetem Sync oder Speichermodus "local first" sind das alle bisherigen Sessions; im Modus "minimal local" können synced Sessions jenseits der Aufbewahrungsfrist nach erfolgreichem Server-Kontakt lokal entfernt werden (Capability `shot-sync`) und erscheinen dann nicht mehr in der Übersicht.
+The app SHALL show an overview of all locally stored sessions, newest first. Every entry shows start time, club name, mode (carry/total), the range of the session and the number of stored shots. With sync switched off or storage mode "local first", these are all previous sessions; in the mode "minimal local", synced sessions beyond the retention period can be removed locally after successful server contact (capability `shot-sync`) and then no longer appear in the overview.
 
-#### Scenario: Übersicht listet alle Sessions
+#### Scenario: Overview lists all sessions
 
-- **WHEN** der Nutzer die Sessions-Übersicht öffnet und 3 Sessions existieren
-- **THEN** werden alle 3 Sessions angezeigt, sortiert nach Startzeitpunkt absteigend, jeweils mit Datum, Schläger, Modus, Range und Schlaganzahl
+- **WHEN** the user opens the sessions overview and 3 sessions exist
+- **THEN** all 3 sessions are displayed, sorted by start time descending, each with date, club, mode, range and shot count
 
-#### Scenario: Keine Sessions vorhanden
+#### Scenario: No sessions present
 
-- **WHEN** der Nutzer die Sessions-Übersicht öffnet und noch keine Session gespeichert wurde
-- **THEN** erscheint ein verständlicher Hinweis wie "Noch keine Sessions vorhanden"
+- **WHEN** the user opens the sessions overview and no session has been stored yet
+- **THEN** an understandable notice appears such as "Noch keine Sessions vorhanden"
 
-#### Scenario: Aufbewahrung entfernt alte synced Sessions
+#### Scenario: Retention removes old synced sessions
 
-- **WHEN** der Speichermodus "minimal local" ist und eine synced Session nach erfolgreichem Server-Kontakt jenseits der Frist liegt
-- **THEN** erscheint diese Session nicht mehr in der Übersicht; alle übrigen Sessions bleiben unverändert sichtbar
+- **WHEN** the storage mode is "minimal local" and a synced session lies beyond the period after successful server contact
+- **THEN** this session no longer appears in the overview; all remaining sessions remain visible unchanged

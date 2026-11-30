@@ -1,38 +1,38 @@
 ## Context
 
-Siehe proposal.md – Why. Die `.env.schema`-Kommentare (Zeilen ~10–11 und der `WEDGE_SYNC_SECRET`-Block) formulieren Verschlüsselung pauschal; `server/src/server/env.py` übernimmt sie als Doku-Strings, weil es per `@generatePythonEnv` aus der Schema entsteht. `docker-compose.varlock.yml` mountet `.env.local` bereits read-only, `.gitignore` ignoriert sie, und der Pre-Commit-Hook scannt unverändert.
+See proposal.md – Why. The `.env.schema` comments (lines ~10–11 and the `WEDGE_SYNC_SECRET` block) phrase encryption in blanket terms; `server/src/server/env.py` takes them over as doc strings, because it is generated from the schema via `@generatePythonEnv`. `docker-compose.varlock.yml` already mounts `.env.local` read-only, `.gitignore` ignores it, and the pre-commit hook scans unchanged.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Spec und Doku beschreiben dieselbe Regel: Host = verschlüsselt, Container = plaintext erlaubt, Repo = nie Klartext.
-- Das generierte Env-Modul bleibt exakt aus der Schema ableitbar (nur Kommentare ändern sich).
-- Sicherheitsintent unverändert: gitignored, read-only Mount, Pre-Commit-Scan, keine Secrets im Repo.
+- Spec and documentation describe the same rule: host = encrypted, container = plaintext allowed, repo = never plaintext.
+- The generated env module remains derivable exactly from the schema (only comments change).
+- Security intent unchanged: gitignored, read-only mount, pre-commit scan, no secrets in the repo.
 
 **Non-Goals:**
 
-- Keine Änderung an Hook-Logik, `.gitignore`, Compose-Dateien, README/AGENTS.md.
-- Keine neue Playwright-Spec und keine App-/Server-Logikänderung.
+- No change to hook logic, `.gitignore`, compose files, README/AGENTS.md.
+- No new Playwright spec and no app/server logic change.
 
 ## Decisions
 
-1. **MODIFIED statt ADDED für „Keine Klartext-Secrets im Repo".** Die bestehende Anforderung wird vollständig ersetzt, damit keine zweite, widersprüchliche Regel entsteht. *Alternative:* zusätzliche Ausnahme-Anforderung – verworfen, weil zwei Requirements mit gegensätzlichem Wortlaut die Archivierung überleben würden.
+1. **MODIFIED instead of ADDED for "No plaintext secrets in the repo".** The existing requirement is replaced in full, so that no second, contradictory rule arises. *Alternative:* an additional exception requirement – rejected, because two requirements with opposing wording would survive the archiving.
 
-2. **Host/Container als zwei benannte Workflows in derselben Anforderung.** Die Verschlüsselungs-Pflicht bleibt für den Entwickler-Rechner bestehen; der Container-Fall wird als erlaubte Ausnahme mit denselben Schutzauflagen (gitignored, read-only, nie committet) formuliert. *Alternative:* Verschlüsselung ganz streichen – verworfen, weil der Host-Schutz und die Agent-Sicherheit erhalten bleiben müssen.
+2. **Host/container as two named workflows in the same requirement.** The encryption obligation remains for the developer machine; the container case is formulated as a permitted exception with the same protective conditions (gitignored, read-only, never committed). *Alternative:* drop encryption entirely – rejected, because host protection and agent safety must be preserved.
 
-3. **Schema-Kommentare als einzige Quelle der generierten Doku.** Die Kommentare werden getrennt nach Host- und Container-Workflow formuliert; `env.py` wird per `varlock load` regeneriert und mitcommittet, damit Code-Kommentare und Schema nie auseinanderlaufen. *Alternative:* `env.py` manuell anpassen – verworfen, der Datei-Header verbietet es und die Regeneration würde die Änderung überschreiben.
+3. **Schema comments as the only source of the generated documentation.** The comments are phrased separately for host and container workflow; `env.py` is regenerated via `varlock load` and committed along, so that code comments and schema never diverge. *Alternative:* adjust `env.py` manually – rejected, the file header forbids it and regeneration would overwrite the change.
 
-4. **E2E als CI-/Smoke-Schritte.** Weil kein browser-sichtbares Verhalten betroffen ist, deckt die e2e-tests-Delta-Spec Schema-Validierung, pytest, Hook-Blockade und die unveränderte App-Suite ab, statt eine neue Spec-Datei zu verlangen.
+4. **E2E as CI/smoke steps.** Because no browser-visible behaviour is affected, the e2e-tests delta spec covers schema validation, pytest, hook blocking and the unchanged app suite instead of demanding a new spec file.
 
 ## Risks / Trade-offs
 
-- [Missverständnis „plaintext ist jetzt überall ok"] → Die Spec nennt den Container-Fall ausdrücklich als Ausnahme und wiederholt gitignored/read-only/nie committet; der Host-Absatz bleibt normativ.
-- [Drift zwischen Schema-Kommentar und generiertem Modul] → `env.py` wird im selben Commit regeneriert; `varlock load` ist der Verifikationsschritt.
-- [Hook deckt den Container-Fall nicht ab] → Bewusst: der Hook schützt das Repo, nicht das Host-Dateisystem; der Container-Mount ist read-only und außerhalb von Git.
+- [Misunderstanding "plaintext is now fine everywhere"] → The spec names the container case expressly as an exception and repeats gitignored/read-only/never committed; the host paragraph remains normative.
+- [Drift between schema comment and generated module] → `env.py` is regenerated in the same commit; `varlock load` is the verification step.
+- [Hook does not cover the container case] → Deliberate: the hook protects the repo, not the host filesystem; the container mount is read-only and outside git.
 
 ## Migration Plan
 
-1. Delta-Specs und Tasks schreiben, `openspec validate --strict` grün.
-2. `.env.schema`-Kommentare anpassen, `env.py` regenerieren, pytest laufen lassen.
-3. `openspec archive` ausführen; Rollback ist ein Revert der beiden Dateien plus Spec-Änderung – kein Datenbezug.
+1. Write delta specs and tasks, `openspec validate --strict` green.
+2. Adjust `.env.schema` comments, regenerate `env.py`, run pytest.
+3. Run `openspec archive`; rollback is a revert of the two files plus the spec change – no data involvement.

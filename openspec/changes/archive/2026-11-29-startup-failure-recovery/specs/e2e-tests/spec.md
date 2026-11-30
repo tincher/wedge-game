@@ -2,134 +2,134 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt Startfehler-Klassen, Watchdog und Statuserholung ab
+### Requirement: E2E suite covers start failure classes, watchdog and status recovery
 
-Die Playwright-Spec `app/e2e/startup-recovery.spec.js` SHALL die drei Startfehler-Klassen, die vollflächige Watchdog-Fehlerfläche samt Eskalation und Safe-Area, den zeitlich begrenzten Vorbereitungsstatus sowie dessen Wiederholung am gebauten Bundle prüfen. Die Spec arbeitet ohne Mikrofon, TTS oder ASR-Modell: Sie blockiert gezielt das App-Bundle (`**/assets/*.js`), `window.indexedDB`, die Service-Worker-Registrierung (`**/sw.js`) oder verzögert Antworten; die Voice-Mocks aus `app/e2e/helpers/voiceMocks.js` werden nicht benötigt. Für den Sync-Hinweis nutzt die Spec die Helfer `openSettings`, `openSync` und `readSettings` aus `app/e2e/helpers/settings.js` und konfiguriert Sync wie in `app/e2e/sync.spec.js`. `page.clock` (install + `fastForward`) macht Watchdog- und Status-Fristen deterministisch. Die bestehende `app/e2e/startup.spec.js` SHALL auf die neue Anatomie angepasst werden (Überschrift plus Ursachenzeile statt einer einzelnen `#boot-text`-Meldung, Fehlerzustand statt dauerhaftem „Wird vorbereitet …“ bei blockierter Registrierung), ohne ihre bisherigen Zusicherungen abzuschwächen.
+The Playwright spec `app/e2e/startup-recovery.spec.js` SHALL check the three start error classes, the full-surface watchdog error surface including escalation and safe area, the time-limited preparation status as well as its retry on the built bundle. The spec works without a microphone, TTS or ASR model: it specifically blocks the app bundle (`**/assets/*.js`), `window.indexedDB`, the service worker registration (`**/sw.js`) or delays responses; the voice mocks from `app/e2e/helpers/voiceMocks.js` are not needed. For the sync notice the spec uses the helpers `openSettings`, `openSync` and `readSettings` from `app/e2e/helpers/settings.js` and configures sync as in `app/e2e/sync.spec.js`. `page.clock` (install + `fastForward`) makes watchdog and status deadlines deterministic. The existing `app/e2e/startup.spec.js` SHALL be adapted to the new anatomy (heading plus cause line instead of a single `#boot-text` message, error state instead of permanent „Wird vorbereitet …“ with a blocked registration), without weakening its previous assurances.
 
-#### Scenario: Startfehler nennt die Speicherklasse auf Deutsch
+#### Scenario: Start error names the storage class in German
 
-- **WHEN** die Spec `window.indexedDB` vor dem Laden entfernt und `/` öffnet
-- **THEN** zeigt `section.boot-error` die Überschrift „Die App konnte nicht gestartet werden.“, die Ursachenzeile „Der Speicher der App ist nicht verfügbar.“, die Handlungszeile „Schließe den Privatmodus oder gib Speicher frei und lade die App neu.“ und „Erneut laden“; „Technische Details“ ist geschlossen und die sichtbare Ursachenzeile enthält keinen englischen Engine-Text
+- **WHEN** the spec removes `window.indexedDB` before loading and opens `/`
+- **THEN** `section.boot-error` shows the heading „Die App konnte nicht gestartet werden.“, the cause line „Der Speicher der App ist nicht verfügbar.“, the action line „Schließe den Privatmodus oder gib Speicher frei und lade die App neu.“ and „Erneut laden“; „Technische Details“ is closed and the visible cause line contains no English engine text
 
-#### Scenario: Voller Speicher wird als solcher benannt
+#### Scenario: Full storage is named as such
 
-- **WHEN** die Spec `indexedDB.open` mit einem `QuotaExceededError` scheitern lässt
-- **THEN** zeigt die Fehlerfläche „Der Gerätespeicher ist voll.“ und „Gib Speicher frei und lade die App neu.“
+- **WHEN** the spec makes `indexedDB.open` fail with a `QuotaExceededError`
+- **THEN** the error surface shows „Der Gerätespeicher ist voll.“ and „Gib Speicher frei und lade die App neu.“
 
-#### Scenario: Watchdog zeigt eine Fläche mit Details
+#### Scenario: Watchdog shows a surface with details
 
-- **WHEN** die Spec das App-Bundle abbricht, `page.clock` installiert und 10 100 ms vorspult
-- **THEN** hat `#boot` die Klasse `boot-failed`, zeigt die Überschrift „Die App konnte nicht geladen werden.“, die Ursachenzeile, ein `details` mit „Details“, und `#boot-retry` ist sichtbar; „Wird geladen …“ ist nicht mehr zu sehen
+- **WHEN** the spec aborts the app bundle, installs `page.clock` and fast-forwards 10 100 ms
+- **THEN** `#boot` has the class `boot-failed`, shows the heading „Die App konnte nicht geladen werden.“, the cause line, a `details` with „Details“, and `#boot-retry` is visible; „Wird geladen …“ is no longer visible
 
-#### Scenario: Watchdog-Aktion liegt bei 320 px im unteren Drittel
+#### Scenario: Watchdog action lies in the lower third at 320 px
 
-- **WHEN** die Spec die Watchdog-Fläche bei 320×568 rendert
-- **THEN** ist `#boot-retry` vollständig im Viewport und seine Oberkante liegt unterhalb von 378 px
+- **WHEN** the spec renders the watchdog surface at 320×568
+- **THEN** `#boot-retry` is fully within the viewport and its top edge lies below 378 px
 
-#### Scenario: Zweiter Fehlschlag eskaliert
+#### Scenario: Second failure escalates
 
-- **WHEN** die Watchdog-Fläche erscheint, die Spec „Erneut laden“ klickt, die App erneut nicht rendert und die Frist erneut abläuft
-- **THEN** lautet die Ursachenzeile „Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.“, und `sessionStorage` enthält die erhöhte Versuchszahl
+- **WHEN** the watchdog surface appears, the spec clicks „Erneut laden“, the app does not render again and the deadline expires again
+- **THEN** the cause line reads „Auch nach dem Neuladen wurde die App nicht geladen. Öffne sie mit Internetverbindung, damit sie sich speichern kann, und lade danach neu.“, and `sessionStorage` contains the incremented attempt number
 
-#### Scenario: Erfolgreicher Start löscht den Versuchszähler
+#### Scenario: Successful start clears the attempt counter
 
-- **WHEN** die Spec die Versuchszahl vor dem Laden setzt und die App normal startet
-- **THEN** ist der `sessionStorage`-Eintrag entfernt
+- **WHEN** the spec sets the attempt number before loading and the app starts normally
+- **THEN** the `sessionStorage` entry is removed
 
-#### Scenario: Safe-Area hält beide Aktionen frei
+#### Scenario: Safe area keeps both actions clear
 
-- **WHEN** die Spec `--safe-bottom: 34px` setzt und die Watchdog- sowie die Startfehler-Fläche bei 390×844 vermisst
-- **THEN** endet `#boot-retry` bzw. `.boot-error-retry` jeweils mindestens 50 px über der Viewport-Unterkante
+- **WHEN** the spec sets `--safe-bottom: 34px` and measures the watchdog as well as the start error surface at 390×844
+- **THEN** `#boot-retry` or `.boot-error-retry` respectively ends at least 50 px above the viewport lower edge
 
-#### Scenario: Abgelehnte Registrierung beendet „Wird vorbereitet …“
+#### Scenario: Rejected registration ends „Wird vorbereitet …“
 
-- **WHEN** die Spec `**/sw.js` abbricht und `/` öffnet
-- **THEN** zeigt `.status-bar.failed` „Offline-Modus konnte nicht eingerichtet werden.“, den Hinweis „Die App funktioniert weiter, ist aber nicht offline verfügbar.“ und den Button „Erneut versuchen“
+- **WHEN** the spec aborts `**/sw.js` and opens `/`
+- **THEN** `.status-bar.failed` shows „Offline-Modus konnte nicht eingerichtet werden.“, the notice „Die App funktioniert weiter, ist aber nicht offline verfügbar.“ and the button „Erneut versuchen“
 
-#### Scenario: Hängende Registrierung endet nach 15 s
+#### Scenario: Hanging registration ends after 15 s
 
-- **WHEN** die Spec die `sw.js`-Antwort hängen lässt, `page.clock` installiert und 15 100 ms vorspult
-- **THEN** wechselt die Statuszeile in den Fehlerzustand
+- **WHEN** the spec lets the `sw.js` response hang, installs `page.clock` and fast-forwards 15 100 ms
+- **THEN** the status line switches to the error state
 
-#### Scenario: Laufende Installation bleibt in Vorbereitung
+#### Scenario: Running installation stays in preparation
 
-- **WHEN** die Spec nach dem Laden eine installierende Registrierung meldet und 15 100 ms vorspult
-- **THEN** zeigt die Statuszeile weiterhin „Wird vorbereitet …“ und keine Fehlerklasse
+- **WHEN** the spec reports an installing registration after loading and fast-forwards 15 100 ms
+- **THEN** the status line still shows „Wird vorbereitet …“ and no error class
 
-#### Scenario: Wiederholen setzt den Status zurück
+#### Scenario: Retry resets the status
 
-- **WHEN** die Spec im Fehlerzustand „Erneut versuchen“ klickt und die zweite `sw.js`-Antwort hängen lässt
-- **THEN** zeigt die Statuszeile wieder „Wird vorbereitet …“, und es wurde ein weiterer `sw.js`-Request gestartet
+- **WHEN** the spec clicks „Erneut versuchen“ in the error state and lets the second `sw.js` response hang
+- **THEN** the status line shows „Wird vorbereitet …“ again, and another `sw.js` request was started
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `startup-recovery.spec.js` und der angepassten `startup.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `startup-recovery.spec.js` and the adapted `startup.spec.js`
 
-### Requirement: E2E-Suite deckt den ruhigen Sync-Hinweis ab
+### Requirement: E2E suite covers the quiet sync notice
 
-Die Playwright-Spec `app/e2e/startup-recovery.spec.js` SHALL den Sync-Fehlerbanner am gebauten Bundle prüfen: Raster statt randlos, neutrale Fläche mit Amber-Akzent statt Gefahr-Rot, `role="alert"`, deutsche Meldung ohne HTTP-Code, Schließen und „Erneut synchronisieren“. Die Spec mockt `/api/health` und `/api/sync` per `page.route` wie `app/e2e/sync.spec.js` und nutzt `openSettings`, `openSync` und `readSettings` aus `app/e2e/helpers/settings.js`, um Sync zu konfigurieren. Die 401-Copy-Assertion in `app/e2e/sync.spec.js` SHALL auf die neue Meldung umgestellt werden (weiterhin „Sync abgelehnt“, „Secret“ und „Daten bleiben lokal“, zusätzlich kein „401“ im Meldungstext), ohne die Datenzusicherungen zu ändern.
+The Playwright spec `app/e2e/startup-recovery.spec.js` SHALL check the sync error banner on the built bundle: grid instead of edge-to-edge, neutral surface with amber accent instead of danger red, `role="alert"`, German message without HTTP code, dismiss and „Erneut synchronisieren“. The spec mocks `/api/health` and `/api/sync` via `page.route` like `app/e2e/sync.spec.js` and uses `openSettings`, `openSync` and `readSettings` from `app/e2e/helpers/settings.js` to configure sync. The 401 copy assertion in `app/e2e/sync.spec.js` SHALL be switched to the new message (still „Sync abgelehnt“, „Secret“ and „Daten bleiben lokal“, additionally no „401“ in the message text), without changing the data assurances.
 
-#### Scenario: Hinweis sitzt im Raster und ist nicht rot
+#### Scenario: Notice sits in the grid and is not red
 
-- **WHEN** Sync konfiguriert ist, `/api/sync` mit 401 antwortet und eine Session beendet wird
-- **THEN** liegt `.error-banner-sync` mindestens 16 px vom linken und rechten Viewport-Rand entfernt, und seine berechnete Hintergrundfarbe ist nicht `--danger`
+- **WHEN** sync is configured, `/api/sync` answers with 401 and a session is ended
+- **THEN** `.error-banner-sync` lies at least 16 px away from the left and right viewport edge, and its computed background color is not `--danger`
 
-#### Scenario: Meldung führt mit der Handlung
+#### Scenario: Message leads with the action
 
-- **WHEN** der Sync-Hinweis erscheint
-- **THEN** lautet sein Text „Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.“ und enthält weder „401“ noch eine englische Fehlermeldung
+- **WHEN** the sync notice appears
+- **THEN** its text reads „Sync abgelehnt: Server-URL und Secret prüfen. Daten bleiben lokal.“ and contains neither „401“ nor an English error message
 
-#### Scenario: Kontrast des Hinweises erreicht AA
+#### Scenario: Contrast of the notice meets AA
 
-- **WHEN** die Spec Vordergrund- und Hintergrundfarbe des Sync-Hinweises berechnet
-- **THEN** beträgt das Kontrastverhältnis mindestens 4.5:1
+- **WHEN** the spec calculates the foreground and background color of the sync notice
+- **THEN** the contrast ratio is at least 4.5:1
 
-#### Scenario: Schließen entfernt nur den Hinweis
+#### Scenario: Dismiss removes only the notice
 
-- **WHEN** die Spec „Schließen“ klickt
-- **THEN** ist `.error-banner-sync` nicht mehr im DOM, das Setup bleibt sichtbar und die Schläge bleiben unverändert gespeichert
+- **WHEN** the spec clicks „Schließen“
+- **THEN** `.error-banner-sync` is no longer in the DOM, the setup stays visible and the shots remain stored unchanged
 
-#### Scenario: Erneut synchronisieren sendet einen weiteren Sync
+#### Scenario: Resync sends another sync
 
-- **WHEN** die Spec „Erneut synchronisieren“ klickt
-- **THEN** geht genau ein weiterer `POST /api/sync` mit `Authorization: Bearer <secret>` an den Server
+- **WHEN** the spec clicks „Erneut synchronisieren“
+- **THEN** exactly one more `POST /api/sync` with `Authorization: Bearer <secret>` goes to the server
 
-#### Scenario: Neuer Fehler erscheint nach dem Schließen
+#### Scenario: New error appears after dismissal
 
-- **WHEN** der Hinweis geschlossen wurde und ein weiterer Sync mit 401 ablehnt
-- **THEN** erscheint `.error-banner-sync` erneut mit derselben Meldung
+- **WHEN** the notice was dismissed and another sync rejects with 401
+- **THEN** `.error-banner-sync` appears again with the same message
 
-#### Scenario: Datenfehler bleibt rot
+#### Scenario: Data error stays red
 
-- **WHEN** ein Daten-/Ladefehler (kein Sync-Fehler) als Banner erscheint
-- **THEN** verwendet der Banner weiterhin die Gefahr-Hintergrundfarbe und nicht die Sync-Gestaltung
+- **WHEN** a data/load error (not a sync error) appears as a banner
+- **THEN** the banner still uses the danger background color and not the sync styling
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `startup-recovery.spec.js`, `sync.spec.js` und `startup.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `startup-recovery.spec.js`, `sync.spec.js` and `startup.spec.js`
 
-### Requirement: E2E-Suite beweist stabile Live-Regionen
+### Requirement: E2E suite proves stable live regions
 
-Die Playwright-Spec `app/e2e/startup-recovery.spec.js` SHALL nachweisen, dass Statuszeile und Fehlerbanner bei Renders und Navigation ohne Zustandsänderung nicht neu aufgebaut werden. Sie vergleicht die Knotenidentität über einen Screen-Wechsel (Setup → Einstellungen → Setup) und beobachtet den Textknoten der Statuszeile mit einem `MutationObserver`; für den Banner zählt sie die `[role="alert"]`-Knoten nach einem unrelated Render. Die Spec setzt den Viewport auf 390×844 und nutzt `openSettings` aus `app/e2e/helpers/settings.js`.
+The Playwright spec `app/e2e/startup-recovery.spec.js` SHALL prove that status line and error banner are not rebuilt on renders and navigation without a state change. It compares the node identity across a screen change (setup → settings → setup) and observes the text node of the status line with a `MutationObserver`; for the banner it counts the `[role="alert"]` nodes after an unrelated render. The spec sets the viewport to 390×844 and uses `openSettings` from `app/e2e/helpers/settings.js`.
 
-#### Scenario: Statuszeile bleibt derselbe Knoten
+#### Scenario: Status line stays the same node
 
-- **WHEN** die Spec den `.status-bar`-Knoten vor der Navigation merkt, die Einstellungen öffnet und zurückkehrt
-- **THEN** ist `document.querySelector('.status-bar')` derselbe Knoten
+- **WHEN** the spec notes the `.status-bar` node before the navigation, opens the settings and returns
+- **THEN** `document.querySelector('.status-bar')` is the same node
 
-#### Scenario: Unveränderter Status löst keine Textänderung aus
+#### Scenario: Unchanged status triggers no text change
 
-- **WHEN** die Statuszeile „Offline-fähig“ zeigt und die Spec einen Screen-Wechsel ohne Statusänderung ausführt
-- **THEN** hat der `MutationObserver` keine Textänderung an der Statuszeile aufgezeichnet
+- **WHEN** the status line shows „Offline-fähig“ and the spec performs a screen change without a status change
+- **THEN** the `MutationObserver` has recorded no text change at the status line
 
-#### Scenario: Derselbe Fehler wird nicht doppelt angesagt
+#### Scenario: The same error is not announced twice
 
-- **WHEN** ein Sync-Fehler angezeigt wird und die Spec einen unrelated Render auslöst (z. B. Ansicht öffnen und zurück)
-- **THEN** existiert genau ein `[role="alert"]`-Knoten, und es ist derselbe Knoten wie zuvor
+- **WHEN** a sync error is displayed and the spec triggers an unrelated render (e.g. open a view and go back)
+- **THEN** exactly one `[role="alert"]` node exists, and it is the same node as before
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `startup-recovery.spec.js`, `startup.spec.js`, `sync.spec.js` und `navigation.spec.js`
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `startup-recovery.spec.js`, `startup.spec.js`, `sync.spec.js` and `navigation.spec.js`

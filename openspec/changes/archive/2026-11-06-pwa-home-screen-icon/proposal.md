@@ -1,38 +1,38 @@
 ## Why
 
-Die Wedge Game PWA erscheint auf dem iPhone-Home-Screen mit einem generischen Platzhalter-Icon (dunkler Hintergrund, grüner Kreis, weißer "W"-Buchstabe). Das vorhandene Motiv `Polished Golf Wedge on Lush Fairway.png` im Projekt-Root zeigt einen Golf-Wedge auf einem grünen Fairway und ist als Icon-Motiv komponiert (Schärfe auf dem Wedge, unscharfer Hintergrund). Es soll das Home-Screen-Icon der App ersetzen, damit die App beim Start vom Home-Screen erkennbar ist.
+The Wedge Game PWA appears on the iPhone home screen with a generic placeholder icon (dark background, green circle, white "W" letter). The existing motif `Polished Golf Wedge on Lush Fairway.png` in the project root shows a golf wedge on a green fairway and is composed as an icon motif (sharp on the wedge, blurred background). It should replace the app's home-screen icon so that the app is recognizable when started from the home screen.
 
-Das Motiv liegt als quadratisches 1254x1254-PNG mit einem hellen Rand (links/rechts/oben je 54-61 px, unten 63 px) und bereits abgerundeten Ecken vor. Dieser Rand und die doppelte Eckenrundung (Motiv-Rundung plus iOS-Squircle-Maske) würden als weißer Rahmen bzw. als abgeschnittene Ecken im Icon sichtbar werden und müssen beim Erzeugen der Icon-Dateien entfernt werden.
+The motif exists as a square 1254x1254 PNG with a light border (left/right/top 54-61 px each, bottom 63 px) and already rounded corners. This border and the double corner rounding (motif rounding plus iOS squircle mask) would become visible as a white frame or as cut-off corners in the icon and must be removed when generating the icon files.
 
 ## What Changes
 
-- Neues Home-Screen-Icon aus dem vorhandenen Motiv `Polished Golf Wedge on Lush Fairway.png` erzeugen:
-  - Den hellen Rand entfernen (Crop auf die Motiv-Bounding-Box x 55..1199, y 61..1190, anschliessend Resampling auf quadratisch 1145x1145).
-  - Die im Motiv enthaltene Eckenrundung nicht übernehmen: das Motiv wird randlos bis an den Icon-Rand gestreckt, damit die von iOS aufgelegte Icon-Maske sauber über die Ecken greift.
-  - Ableitung als reproduzierbares Skript `app/scripts/generate_icons.py` (Pillow), das die gemessenen Crop-Koordinaten als Konstanten enthält und das Quellmotiv im Projekt-Root referenziert (wird mit diesem Change versioniert).
-  - Ausgabe als `app/public/icon-192.png` und `app/public/icon-512.png`.
-- `apple-touch-icon` in `app/index.html` auf das neue 192er-Bild umstellen (dieser Tag bestimmt das Home-Screen-Icon auf iOS Safari).
-- Manifest-Icons in `app/vite.config.js` mit `purpose: 'any'` deklarieren.
-- Die Icon-Dateien so dimensionieren und komprimieren, dass sie precached werden können, ohne die Offline-Größe der App unnötig zu belasten.
+- Generate a new home-screen icon from the existing motif `Polished Golf Wedge on Lush Fairway.png`:
+  - Remove the light border (crop to the motif bounding box x 55..1199, y 61..1190, then resample to square 1145x1145).
+  - Do not adopt the corner rounding contained in the motif: the motif is stretched edge-to-edge up to the icon edge so that the icon mask applied by iOS fits cleanly over the corners.
+  - Derivation as a reproducible script `app/scripts/generate_icons.py` (Pillow) that contains the measured crop coordinates as constants and references the source motif in the project root (versioned with this change).
+  - Output as `app/public/icon-192.png` and `app/public/icon-512.png`.
+- Switch `apple-touch-icon` in `app/index.html` to the new 192 image (this tag determines the home-screen icon on iOS Safari).
+- Declare the manifest icons in `app/vite.config.js` with `purpose: 'any'`.
+- Dimension and compress the icon files so that they can be precached without unnecessarily burdening the app's offline size.
 
-**Out of Scope:** Android-Launcher-Icon, `maskable`-Icon-Variante und die Optimierung für adaptive Icon-Masken. Die App wird ausschliesslich auf iOS als Home-Screen-PWA verwendet.
+**Out of Scope:** Android launcher icon, `maskable` icon variant and optimization for adaptive icon masks. The app is used exclusively on iOS as a home-screen PWA.
 
-**Nicht-BREAKING**: Der App-Start, die Kernfunktionalität und die bestehenden Specs für Trainingssitzung, Voice-Input, Statistik und Konfiguration bleiben unverändert. Es handelt sich um Branding/Metadaten der PWA-Installation, nicht um Laufzeitverhalten.
+**Non-BREAKING**: The app start, the core functionality and the existing specs for training session, voice input, statistics and configuration remain unchanged. This concerns branding/metadata of the PWA installation, not runtime behavior.
 
 ## Capabilities
 
 ### New Capabilities
-- `pwa-home-screen-branding`: Die PWA muss auf dem iOS-Home-Screen mit dem Golf-Wedge-Motiv als Icon erscheinen – ohne hellen Rand, ohne doppelte Eckenrundung, in den von iOS erwarteten Größen.
+- `pwa-home-screen-branding`: The PWA must appear on the iOS home screen with the golf wedge motif as icon – without a light border, without double corner rounding, in the sizes expected by iOS.
 
 ### Modified Capabilities
-<!-- Keine. Bestehende Capabilities beschreiben Laufzeitverhalten der App
-     (Sessions, Shots, Voice, Stats, Konfiguration); dieses Change berührt
-     ausschliesslich Installations-Metadaten. -->
+<!-- None. Existing capabilities describe runtime behavior of the app
+     (sessions, shots, voice, stats, configuration); this change touches
+     only installation metadata. -->
 
 ## Impact
 
-- **Neu:** `app/public/icon-192.png`, `app/public/icon-512.png` (ersetzen die bisherigen Platzhalter-Dateien mit identischen Namen), `app/scripts/generate_icons.py`.
-- **Geändert:** `app/vite.config.js` (`manifest.icons` um `purpose: 'any'` ergänzen). `app/index.html` bleibt unverändert — der bestehende `apple-touch-icon`-Tag zeigt bereits auf `/icon-192.png`.
-- **Quelldatei:** `Polished Golf Wedge on Lush Fairway.png` (1,8 MB, 1254x1254) im Projekt-Root wird mit diesem Change ins Repo committed (bisher untracked), damit das Ableitungsskript auf einem frischen Clone lauffähig ist; das Bild selbst bleibt inhaltlich unverändert.
-- **Betroffen von Offline/Build:** Die Icon-PNGs fallen unter die Workbox-`globPatterns` (`**/*.png`) und werden precached. Das Vosk-Modell unter `app/public/models/` ist ein `.zip` und fällt nicht darunter (runtimeCaching). Die 8-MB-Grenze (`maximumFileSizeToCacheInBytes`) gilt pro Datei — die Icon-Korridore (512er ≤ 150 KB, 192er ≤ 60 KB) liegen weit darunter.
-- **Nicht betroffen:** Sämtliche UI-Views, das Styling (`app/src/style.css`), Datenbank- und Sync-Logik, E2E-Tests der Trainingsabläufe.
+- **New:** `app/public/icon-192.png`, `app/public/icon-512.png` (replace the previous placeholder files with identical names), `app/scripts/generate_icons.py`.
+- **Changed:** `app/vite.config.js` (add `purpose: 'any'` to `manifest.icons`). `app/index.html` remains unchanged — the existing `apple-touch-icon` tag already points to `/icon-192.png`.
+- **Source file:** `Polished Golf Wedge on Lush Fairway.png` (1,8 MB, 1254x1254) in the project root is committed to the repo with this change (previously untracked) so that the derivation script runs on a fresh clone; the image itself remains unchanged in content.
+- **Affected by offline/build:** The icon PNGs fall under the Workbox `globPatterns` (`**/*.png`) and are precached. The Vosk model under `app/public/models/` is a `.zip` and does not fall under it (runtimeCaching). The 8-MB limit (`maximumFileSizeToCacheInBytes`) applies per file — the icon corridors (512 ≤ 150 KB, 192 ≤ 60 KB) are far below it.
+- **Not affected:** All UI views, the styling (`app/src/style.css`), database and sync logic, E2E tests of the training flows.

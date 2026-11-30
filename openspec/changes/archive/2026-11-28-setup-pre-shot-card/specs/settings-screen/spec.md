@@ -1,25 +1,25 @@
 ## MODIFIED Requirements
 
-### Requirement: Schwellen-Einheit in Label und Hinweis
+### Requirement: Threshold unit in label and hint
 
-Die App SHALL die absolute Toleranz weiterhin in `thresholdUnit` speichern (Semantik unverändert, `session-tolerance`). Das sichtbare Label SHALL **„Toleranz“** heißen und die Einheit ausgeschrieben nennen (z. B. „Toleranz (Meter)“, im Prozent-Modus „(%)“). Der Hinweis SHALL in einem Satz erklären, wann ein Schlag als Treffer zählt, dann die gespeicherte Einheit nennen und das auf höchstens eine Nachkommastelle gerundete Äquivalent in der aktiven Anzeige-Einheit angeben, wenn diese abweicht. Die Index-Zusammenfassung SHALL Anzeige-Einheit und Toleranz getrennt ausweisen (z. B. „Yards · Toleranz 5 m“).
+The app SHALL continue to store the absolute tolerance in `thresholdUnit` (semantics unchanged, `session-tolerance`). The visible label SHALL be **„Toleranz“** and spell out the unit (e.g. „Toleranz (Meter)“, in percent mode „(%)“). The hint SHALL explain in one sentence when a shot counts as a hit, then name the stored unit and state the equivalent in the active display unit rounded to at most one decimal place, when the latter differs. The index summary SHALL state display unit and tolerance separately (e.g. „Yards · Toleranz 5 m“).
 
-#### Scenario: Label und Hinweis erklären die gespeicherte Einheit
+#### Scenario: Label and hint explain the stored unit
 
-- **WHEN** die Anzeige-Einheit Yards ist und Einheit und Schwelle geöffnet wird
-- **THEN** lautet das Label „Toleranz (Meter)“, und der Hinweis erklärt den Trefferbegriff, nennt Meter als gespeicherte Einheit sowie das Äquivalent in Yards (5,5 yd)
+- **WHEN** the display unit is yards and units and tolerance is opened
+- **THEN** the label reads „Toleranz (Meter)“, and the hint explains the hit term, names meters as the stored unit as well as the equivalent in yards (5,5 yd)
 
-#### Scenario: Prozent-Modus bleibt bei Prozent
+#### Scenario: Percent mode stays with percent
 
-- **WHEN** der Nutzer den Modus prozentual wählt
-- **THEN** lautet das Label „Toleranz (%)“, und der Hinweis nennt den Anteil der Ziel-Distanz ohne Distanz-Einheit
+- **WHEN** the user selects the percentage mode
+- **THEN** the label reads „Toleranz (%)“, and the hint names the share of the target distance without a distance unit
 
-#### Scenario: Index trennt Anzeige-Einheit und Toleranz
+#### Scenario: Index separates display unit and tolerance
 
-- **WHEN** der Nutzer den Index mit Anzeige-Einheit Yards und absoluter Toleranz 5 m öffnet
-- **THEN** lautet die Zusammenfassung „Yards · Toleranz 5 m“
+- **WHEN** the user opens the index with display unit yards and absolute tolerance 5 m
+- **THEN** the summary reads „Yards · Toleranz 5 m“
 
-#### Scenario: Trefferbegriff wird erklärt
+#### Scenario: Hit term is explained
 
-- **WHEN** der Nutzer die Unterseite „Einheit und Schwelle“ öffnet
-- **THEN** steht im Hinweis ein Satz, der sagt, dass ein Schlag als Treffer zählt, wenn seine Abweichung höchstens der Toleranz entspricht
+- **WHEN** the user opens the subpage „Einheit und Schwelle“
+- **THEN** the hint contains a sentence saying that a shot counts as a hit when its deviation is at most the tolerance
