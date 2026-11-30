@@ -7,6 +7,7 @@
  * asr.js). Keep this module free of runtime imports.
  */
 
+/** UI state machine of the voice input, reported via `onStatus`. */
 export const VOICE_STATES = {
   IDLE: 'idle',
   LOADING: 'loading',
@@ -15,6 +16,7 @@ export const VOICE_STATES = {
   ERROR: 'error',
 }
 
+/** Model keys mapped to the archive name served under `/models/`. */
 export const ASR_MODELS = {
   vosk: 'vosk-model-small-de-0.15',
 }
