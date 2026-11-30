@@ -2,26 +2,26 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt den App-CSV-Export ab
+### Requirement: E2E suite covers the app CSV export
 
-Die Playwright-E2E-Suite (`app/e2e/csv-export.spec.js`) SHALL sicherstellen, dass der Einzel-Export in der Session-Zusammenfassung und der Alle-Export in den Einstellungen in einem echten Browser gegen das gebaute Bundle einen Download mit korrektem Dateinamen und CSV-Inhalt auslösen – vollständig offline (Service Worker aktiv, `context.setOffline(true)`). Downloads werden über `page.waitForEvent('download')` abgefangen und der Inhalt per `download.createReadStream()` bzw. als Text geprüft.
+The Playwright E2E suite (`app/e2e/csv-export.spec.js`) SHALL ensure that the single export in the session summary and the all-sessions export in the settings trigger a download with the correct file name and CSV content in a real browser against the built bundle – fully offline (service worker active, `context.setOffline(true)`). Downloads are caught via `page.waitForEvent('download')` and the content is checked via `download.createReadStream()` or as text.
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `csv-export.spec.js`
+#### Scenario: All E2E tests run green
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `csv-export.spec.js`
 
-#### Scenario: Einzel-Export in der Session-Zusammenfassung
-- **WHEN** eine Session mit 2 Schlägen gespielt und beendet wird und in der Zusammenfassung auf "CSV exportieren" (`#export-session-csv`) geklickt wird
-- **THEN** feuert ein Download-Event mit Dateinamen-Muster `wedge-session-<datum>.csv`; der Inhalt beginnt mit der Header-Zeile des einheitlichen Schemas und enthält genau 2 Datenzeilen (eine pro Schlag) mit Session-Metadaten, Toleranz-Spalten und `within_threshold`
+#### Scenario: Single export in the session summary
+- **WHEN** a session with 2 shots is played and ended and "CSV exportieren" (`#export-session-csv`) is clicked in the summary
+- **THEN** a download event fires with the file-name pattern `wedge-session-<datum>.csv`; the content starts with the header row of the uniform schema and contains exactly 2 data rows (one per shot) with session metadata, tolerance columns and `within_threshold`
 
-#### Scenario: Alle-Export in den Einstellungen
-- **WHEN** in den Einstellungen auf "Alle exportieren" (`#export-all-csv`) geklickt wird
-- **THEN** feuert ein Download-Event mit Dateinamen-Muster `wedge-all-sessions-<datum>.csv`; der Inhalt enthält eine Zeile pro aufgezeichnetem Schlag aller lokalen Sessions
+#### Scenario: All-sessions export in the settings
+- **WHEN** "Alle exportieren" (`#export-all-csv`) is clicked in the settings
+- **THEN** a download event fires with the file-name pattern `wedge-all-sessions-<datum>.csv`; the content contains one row per recorded shot of all local sessions
 
-#### Scenario: Export funktioniert offline
-- **WHEN** der Service Worker aktiv ist, `context.setOffline(true)` gesetzt wird und ein CSV-Export ausgelöst wird
-- **THEN** wird der Download trotzdem vollständig ausgeliefert (kein Server involviert)
+#### Scenario: Export works offline
+- **WHEN** the service worker is active, `context.setOffline(true)` is set and a CSV export is triggered
+- **THEN** the download is still delivered completely (no server involved)
 
-#### Scenario: Leerfall ohne Sessions
-- **WHEN** keine Sessions lokal gespeichert sind und "Alle exportieren" geklickt wird
-- **THEN** erscheint ein Hinweis (statt Download), dass keine Daten vorhanden sind
+#### Scenario: Empty case without sessions
+- **WHEN** no sessions are stored locally and "Alle exportieren" is clicked
+- **THEN** a notice appears (instead of a download) that no data is present

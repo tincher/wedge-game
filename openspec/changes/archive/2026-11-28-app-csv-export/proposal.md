@@ -2,32 +2,32 @@
 
 ## Why
 
-Die Trainingsdaten sollen für externe Auswertung (Excel, Numbers, pandas) und als Backup exportierbar sein – vollständig offline, da die App offline-first ist und die Daten lokal in IndexedDB liegen.
+The training data should be exportable for external analysis (Excel, Numbers, pandas) and as a backup – fully offline, since the app is offline-first and the data lives locally in IndexedDB.
 
 ## What Changes
 
-- **CSV-Export einer einzelnen Session** über einen Button in der Session-Zusammenfassung
-- **CSV-Export aller lokal gespeicherten Sessions** (eine kombinierte Datei) über einen Button in den Einstellungen
-- **Eine Zeile pro Schlag**, Session-Metadaten pro Zeile wiederholt; identisches Schema für Einzel- und Alle-Export
-- **Rohwerttreue**: gespeicherte Werte und Einheiten ohne Umrechnung/Rundung; Abweichung als exakte ganzzahlige Differenz in der Einheit des Schlags
-- **Self-describing Schema** mit den Toleranz-Feldern der Session (`tolerance_mode`, `session_tolerance`, `tolerance_unit` – immer gefüllt) und `within_threshold`, berechnet aus der session-eigenen Schwelle (exakter Check)
-- **Format**: Komma-getrennt, Punkt-Dezimal, ISO-Zeitstempel, UTF-8, Header; Dateinamen `wedge-session-<datum>.csv` / `wedge-all-sessions-<datum>.csv`
-- Export ist vollständig offline (kein Server beteiligt)
+- **CSV export of a single session** via a button in the session summary
+- **CSV export of all locally stored sessions** (one combined file) via a button in the settings
+- **One row per shot**, session metadata repeated per row; identical schema for single and all-sessions export
+- **Raw-value fidelity**: stored values and units without conversion/rounding; deviation as exact integer difference in the shot's unit
+- **Self-describing schema** with the session's tolerance fields (`tolerance_mode`, `session_tolerance`, `tolerance_unit` – always filled) and `within_threshold`, computed from the session's own threshold (exact check)
+- **Format**: comma-separated, dot decimal, ISO timestamp, UTF-8, header; file names `wedge-session-<datum>.csv` / `wedge-all-sessions-<datum>.csv`
+- Export is fully offline (no server involved)
 
 ## Capabilities
 
 ### New Capabilities
 
-- `e2e-tests`: Playwright-E2E-Abdeckung des Changes (siehe `specs/e2e-tests/spec.md`)
+- `e2e-tests`: Playwright E2E coverage of the change (see `specs/e2e-tests/spec.md`)
 
-- `session-export`: App-seitiger CSV-Export einzelner Sessions und aller lokal gespeicherten Sessions – rohwerttreu, self-describing und offline
+- `session-export`: app-side CSV export of single sessions and of all locally stored sessions – raw-value faithful, self-describing and offline
 
 ### Modified Capabilities
 
-Keine. (Die Export-Buttons ergänzen bestehende Views, ohne deren Anforderungen zu ändern.)
+None. (The export buttons extend existing views without changing their requirements.)
 
 ## Impact
 
-- **`app/`:** neues CSV-Modul (`logic/`), Export-Service (liest Sessions/Shots aus den Repos), Buttons in `statsView` (Einzel-Export) und `configView` (Alle-Export), Download über Blob/Anchor (iOS-Safari-tauglich), Tests
-- **Abhängigkeit:** `session-tolerance` (Session-Felder `toleranceMode`/`tolerance`/`toleranceUnit` und exakter Innerhalb-Check); Annahme: keine Alt-Sessions ohne diese Felder
-- **Composition:** `server-csv-export` nutzt dasselbe Schema serverseitig; Zusammen mit der `server-sync`-Revision deckt der App-Export alle unsynced Sessions + synced Sessions der letzten Aufbewahrungsfrist ab (bei "minimal local"), bei "local first" die gesamte Historie
+- **`app/`:** new CSV module (`logic/`), export service (reads sessions/shots from the repos), buttons in `statsView` (single export) and `configView` (export all), download via blob/anchor (iOS-Safari-compatible), tests
+- **Dependency:** `session-tolerance` (session fields `toleranceMode`/`tolerance`/`toleranceUnit` and the exact within check); assumption: no legacy sessions without these fields
+- **Composition:** `server-csv-export` uses the same schema server-side; together with the `server-sync` revision, the app export covers all unsynced sessions + synced sessions within the last retention period (with "minimal local"), and with "local first" the entire history

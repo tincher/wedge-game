@@ -2,21 +2,21 @@
 
 ## ADDED Requirements
 
-### Requirement: Nachgereichtes Session-Ende erreicht den Server
+### Requirement: Subsequently supplied session end reaches the server
 
-Eine Session kann bereits synchronisiert worden sein, während sie noch offen war. Wird sie später lokal geschlossen (regulär oder automatisch nach 24 Stunden), SHALL der nächste Sync ihr `endedAt` nachreichen. Der Server MUST einen erneuten Batch mit derselben Session-ID annehmen und `ended_at` aktualisieren, ohne andere gespeicherte Felder der Session zu verändern oder einen Fehler zu melden. Ein späterer Batch ohne `endedAt` MUST ein bereits gespeichertes Ende nicht löschen. Die lokale Markierung bleibt bestätigungsbasiert (`synced` erst nach ACK).
+A session may already have been synchronised while it was still open. If it is closed locally later (regularly or automatically after 24 hours), the next sync SHALL supply its `endedAt` afterwards. The server MUST accept a repeated batch with the same session ID and update `ended_at` without changing other stored fields of the session or reporting an error. A later batch without `endedAt` MUST not delete an already stored end. The local marking remains confirmation-based (`synced` only after ACK).
 
-#### Scenario: Offene Session wird nachträglich beendet
+#### Scenario: Open session is ended subsequently
 
-- **WHEN** eine offene Session bereits mit `endedAt: null` synchronisiert wurde, später automatisch geschlossen wird und der nächste Sync sie erneut sendet
-- **THEN** aktualisiert der Server `ended_at` auf den nachgereichten Zeitpunkt, die Session bleibt einmalig, und der Client markiert sie nach ACK als `synced`
+- **WHEN** an open session has already been synchronised with `endedAt: null`, is closed automatically later and the next sync sends it again
+- **THEN** the server updates `ended_at` to the subsequently supplied point in time, the session stays unique, and the client marks it as `synced` after the ACK
 
-#### Scenario: Ein Ende wird nicht durch null gelöscht
+#### Scenario: An end is not deleted by null
 
-- **WHEN** der Server bereits ein `ended_at` für eine Session gespeichert hat und ein weiterer Batch dieselbe Session ohne `endedAt` sendet
-- **THEN** bleibt das gespeicherte `ended_at` unverändert
+- **WHEN** the server has already stored an `ended_at` for a session and a further batch sends the same session without `endedAt`
+- **THEN** the stored `ended_at` remains unchanged
 
-#### Scenario: Server-Test deckt den Upsert ab
+#### Scenario: Server test covers the upsert
 
-- **WHEN** `varlock run -- uv run --project server pytest` ausgeführt wird
-- **THEN** prüft `server/tests/test_db.py` den Session-Upsert (`ended_at` gesetzt, andere Felder unverändert, `null` löscht kein Ende) und alle Server-Tests sind grün
+- **WHEN** `varlock run -- uv run --project server pytest` is executed
+- **THEN** `server/tests/test_db.py` checks the session upsert (`ended_at` set, other fields unchanged, `null` deletes no end) and all server tests are green

@@ -1,31 +1,31 @@
 # Tasks
 
-## 1. Server: Datenbankschicht
+## 1. Server: database layer
 
-- [x] 1.1 DB-Modul `db.py` als austauschbare Storage-Schicht: Verbindung über `WEDGE_DB_PATH` (Default `server/data/wedge.db`), Schema per `CREATE TABLE IF NOT EXISTS` für `clubs`, `sessions` (inkl. `tolerance_mode`, `tolerance`, `tolerance_unit`), `shots` gemäß design.md. Verify: pytest legt temporäre DB an und prüft Tabellen und Toleranz-Spalten
-- [x] 1.2 Insert-Funktionen: `INSERT OR IGNORE` für sessions/shots, Upsert für clubs, transaktional; Abfragen für Bestand und Einzel-Sessions (Basis für `server-csv-export`). Verify: pytest – Insert, doppelter Insert (kein Duplikat), Club-Upsert grün
+- [x] 1.1 DB module `db.py` as a replaceable storage layer: connection via `WEDGE_DB_PATH` (default `server/data/wedge.db`), schema via `CREATE TABLE IF NOT EXISTS` for `clubs`, `sessions` (incl. `tolerance_mode`, `tolerance`, `tolerance_unit`), `shots` per design.md. Verify: pytest creates a temporary DB and checks tables and tolerance columns
+- [x] 1.2 Insert functions: `INSERT OR IGNORE` for sessions/shots, upsert for clubs, transactional; queries for the data set and single sessions (basis for `server-csv-export`). Verify: pytest – insert, double insert (no duplicate), club upsert green
 
-## 2. Server: Sync-Endpunkt und Auth
+## 2. Server: sync endpoint and auth
 
-- [x] 2.1 Pydantic-Modelle für den Batch (clubs, sessions inkl. Toleranz-Feldern, shots) definieren. Verify: `/docs` zeigt das Schema; ungültiges JSON → 422
-- [x] 2.2 `POST /api/sync`: Validierung, eine Transaktion pro Batch, ACK-Listen. Verify: pytest – Erfolg (200 + ACKs + Daten), doppelter Batch (keine Duplikate), ungültiger Batch (422, DB leer)
-- [x] 2.3 Shared-Secret-Prüfung (`WEDGE_SYNC_SECRET`, Bearer): ohne/falsches Secret → 401, nichts gespeichert; fail closed ohne konfiguriertes Secret; `/api/health` bleibt offen. Verify: pytest – alle Auth-Fälle grün
+- [x] 2.1 Define Pydantic models for the batch (clubs, sessions incl. tolerance fields, shots). Verify: `/docs` shows the schema; invalid JSON → 422
+- [x] 2.2 `POST /api/sync`: validation, one transaction per batch, ACK lists. Verify: pytest – success (200 + ACKs + data), double batch (no duplicates), invalid batch (422, DB empty)
+- [x] 2.3 Shared secret check (`WEDGE_SYNC_SECRET`, bearer): without/wrong secret → 401, nothing stored; fail closed without a configured secret; `/api/health` remains open. Verify: pytest – all auth cases green
 
-## 3. App: Sync-Einstellungen
+## 3. App: sync settings
 
-- [x] 3.1 Settings-Felder: `syncEnabled` (Default false), `serverUrl` (Default: vorgefüllt mit der öffentlichen Cloudflare-Produktions-URL; nie leer – leere URL = nicht konfiguriert, kein same-origin-Fallback), `syncSecret`, `storageMode` ('local-first' Default | 'minimal-local'), `retentionDays` (Default 30). Verify: vitest – Defaults und Updates korrekt
-- [x] 3.2 Sync-Bereich in `configView`: Toggle, URL-/Secret-Eingabe, Speichermodus-Wahl, Frist-Eingabe, Verbindungstest (`GET /api/health`), Anzeige ausstehender Datensätze und letzter Sync. Verify: vitest + manueller Test – Toggle aus verhindert jeden Sync; Verbindungstest zeigt erreichbar/Fehler
+- [x] 3.1 Settings fields: `syncEnabled` (default false), `serverUrl` (default: prefilled with the public Cloudflare production URL; never empty – empty URL = not configured, no same-origin fallback), `syncSecret`, `storageMode` ('local-first' default | 'minimal-local'), `retentionDays` (default 30). Verify: vitest – defaults and updates correct
+- [x] 3.2 Sync section in `configView`: toggle, URL/secret input, storage mode choice, period input, connection test (`GET /api/health`), display of pending records and last sync. Verify: vitest + manual test – toggle off prevents any sync; connection test shows reachable/error
 
-## 4. App: Sync-Service
+## 4. App: sync service
 
-- [x] 4.1 `syncService.js`: Snapshot pending (clubs → sessions → shots), fetch mit Bearer + 15-s-Timeout, ACK-Auswertung → Markierung als `synced` (keine Löschung), `lastSync` speichern; Inflight-Guard. Verify: vitest mit gemocktem fetch – Request-Aufbau, Markierung exakt der geackten IDs, Teil-ACK markiert nur Teilmenge
-- [x] 4.2 Fehlerpfade: Netz/Timeout/401/ungültige Antwort → nichts ändern, verständliche Meldung. Verify: vitest – alle Fehlerfälle lassen Daten unverändert pending
-- [x] 4.3 Cleanup-Modul: nur bei "minimal-local", nur synced Sessions älter als `retentionDays` (ab startedAt), nur nach erfolgreichem Server-Kontakt; entfernt Session + ihre Schläge. Verify: vitest mit fake-indexeddb – local-first nie Cleanup; offline nie Cleanup; unsynced nie Cleanup; Fristgrenze korrekt; 40-Tage-synced-Session nach erfolgreichem Sync entfernt
-- [x] 4.4 Auto-Trigger: App-Öffnen (online + konfiguriert) und Session-Ende (online + konfiguriert) lösen Sync aus; manueller Button bleibt. Verify: vitest – Triggerbedingungen (offline/aus → kein Sync); Session-Ende triggert Upload
+- [x] 4.1 `syncService.js`: snapshot pending (clubs → sessions → shots), fetch with bearer + 15 s timeout, ACK evaluation → marking as `synced` (no deletion), store `lastSync`; inflight guard. Verify: vitest with mocked fetch – request structure, marking of exactly the acked IDs, partial ACK marks only a subset
+- [x] 4.2 Error paths: network/timeout/401/invalid response → change nothing, understandable message. Verify: vitest – all error cases leave data unchanged pending
+- [x] 4.3 Cleanup module: only with "minimal-local", only synced sessions older than `retentionDays` (from startedAt), only after successful server contact; removes session + its shots. Verify: vitest with fake-indexeddb – local-first never cleanup; offline never cleanup; unsynced never cleanup; period boundary correct; 40 day synced session removed after successful sync
+- [x] 4.4 Auto triggers: app open (online + configured) and session end (online + configured) trigger sync; manual button remains. Verify: vitest – trigger conditions (offline/off → no sync); session end triggers upload
 
-## 5. End-to-End-Verifikation
+## 5. End-to-end verification
 
-- [x] 5.1 Integrationstest: Server lokal (oder Stack aus `docker-deployment`) starten, Sync mit URL+Secret aktivieren, 3 Schläge aufzeichnen, Session beenden → Auto-Sync. Verify: Daten in SQLite (inkl. Toleranz), lokal als synced markiert und vorhanden, Wiederholung erzeugt keine Duplikate; Server aus → Daten bleiben pending
-- [x] 5.2 Aufbewahrung End-to-End: "minimal-local" mit kurzer Frist, synced Session altern lassen (Test-Uhr), erfolgreichen Sync auslösen. Verify: alte synced Session lokal entfernt, neuere/unsynced bleiben; Server nicht erreichbar → nichts entfernt — abgedeckt durch `retention.test.js` (Test-Uhr: 40/60 Tage, unsynced bleibt) und `sync.spec.js` ("minimal local", 0 Tage, nach erfolgreichem Sync); real gegen den Compose-Stack für 5.1 verifiziert
-- [x] 5.3 E2E: `app/e2e/sync.spec.js` (Playwright, Server via `page.route`-Mocks) gemäß e2e-tests-Spec-DELTA – Auto-Sync am Session-Ende mit Bearer-Header und ACK-Markierung (Keep-and-Mark), kein Sync bei deaktiviert/offline, 401/Offline lassen Daten pending, Verbindungstest, "minimal-local"-Cleanup, manueller Button. Verify: `npm run test:e2e` grün, inkl. neuer Spec
-- [x] 5.4 iPhone-Test gegen `tincher.de` (Dev): Sync aktivieren, Auto-Trigger beim Öffnen/Session-Ende, Flugmodus-Verhalten. Verify: Sync erfolgreich, Offline-Pfade unverändert nutzbar — nicht in dieser Sandbox möglich (kein iPhone); manueller Test durch Lead/User — User-iPhone-Test 2026-11-28 bestanden (Sync, Flugmodus, Export)
+- [x] 5.1 Integration test: start the server locally (or the stack from `docker-deployment`), enable sync with URL+secret, record 3 shots, end the session → auto-sync. Verify: data in SQLite (incl. tolerance), marked locally as synced and present, repetition creates no duplicates; server off → data stays pending
+- [x] 5.2 Retention end to end: "minimal-local" with a short period, age a synced session (test clock), trigger a successful sync. Verify: old synced session removed locally, newer/unsynced remain; server unreachable → nothing removed — covered by `retention.test.js` (test clock: 40/60 days, unsynced remains) and `sync.spec.js` ("minimal local", 0 days, after successful sync); verified for real against the compose stack for 5.1
+- [x] 5.3 E2E: `app/e2e/sync.spec.js` (Playwright, server via `page.route` mocks) according to the e2e-tests spec DELTA – auto-sync at session end with bearer header and ACK marking (keep-and-mark), no sync when deactivated/offline, 401/offline leave data pending, connection test, "minimal-local" cleanup, manual button. Verify: `npm run test:e2e` green, incl. new spec
+- [x] 5.4 iPhone test against `tincher.de` (dev): enable sync, auto trigger on open/session end, airplane mode behaviour. Verify: sync successful, offline paths usable unchanged — not possible in this sandbox (no iPhone); manual test by lead/user — user iPhone test 2026-11-28 passed (sync, airplane mode, export)

@@ -2,81 +2,81 @@
 
 ## ADDED Requirements
 
-### Requirement: E2E-Suite deckt Browser-Verlauf, Deep-Links und In-App-Zurück ab
+### Requirement: E2E suite covers browser history, deep links and in-app back
 
-Die Playwright-Spec `app/e2e/navigation.spec.js` SHALL das Routing am gebauten Bundle prüfen: URL je Screen, Browser Back/Forward, Einstellungs-Unterseiten im Verlauf, Deep-Link-Reload (auch offline nach aktivem Service Worker), In-App-Zurück ohne Doppeleinträge, Entwurfssicherheit sowie die Wiederherstellung von Session und Statistik aus der URL. Die Spec nutzt die Helfer aus `app/e2e/helpers/settings.js` (`openSettings`, `openUnit`, `openSync`, `addClub`, `readSettings`) und für Session-Tests `installVoiceMocks`/`startSession` aus `app/e2e/helpers/voiceMocks.js`; sie setzt den Viewport auf 390×844 wie die übrigen Settings-Specs.
+The Playwright spec `app/e2e/navigation.spec.js` SHALL check routing against the built bundle: URL per screen, browser back/forward, settings subpages in the history, deep-link reload (also offline after an active service worker), in-app back without duplicate entries, draft safety as well as the restoration of session and statistics from the URL. The spec uses the helpers from `app/e2e/helpers/settings.js` (`openSettings`, `openUnit`, `openSync`, `addClub`, `readSettings`) and, for session tests, `installVoiceMocks`/`startSession` from `app/e2e/helpers/voiceMocks.js`; it sets the viewport to 390×844 like the other settings specs.
 
-#### Scenario: Einstellungen öffnen, URL ändern, Back
+#### Scenario: Open settings, change URL, back
 
-- **WHEN** der Test vom Setup die Einstellungen öffnet und `page.goBack()` ausführt
-- **THEN** lautet das Fragment vor dem Back `#/einstellungen`, danach ist das Setup sichtbar und das Fragment leer
+- **WHEN** the test opens the settings from the setup and executes `page.goBack()`
+- **THEN** the fragment before the back is `#/einstellungen`, afterwards the setup is visible and the fragment empty
 
-#### Scenario: Sessions öffnen, URL ändern, Back
+#### Scenario: Open sessions, change URL, back
 
-- **WHEN** der Test vom Setup die Sessions-Liste öffnet und `page.goBack()` ausführt
-- **THEN** lautet das Fragment vor dem Back `#/sessions`, danach ist wieder das Setup sichtbar
+- **WHEN** the test opens the sessions list from the setup and executes `page.goBack()`
+- **THEN** the fragment before the back is `#/sessions`, afterwards the setup is visible again
 
-#### Scenario: Forward stellt den Screen wieder her
+#### Scenario: Forward restores the screen
 
-- **WHEN** der Test nach dem Back `page.goForward()` ausführt
-- **THEN** ist wieder der zuvor verlassene Screen samt Fragment sichtbar
+- **WHEN** the test executes `page.goForward()` after the back
+- **THEN** the previously left screen including fragment is visible again
 
-#### Scenario: Browser Back während einer Session
+#### Scenario: Browser back during a session
 
-- **WHEN** der Test eine Session startet, `page.goBack()` und danach `page.goForward()` ausführt
-- **THEN** ist nach dem Back das Setup sichtbar, nach dem Forward wieder die Session mit Numpad unter derselben `#/session/<id>`-URL
+- **WHEN** the test starts a session, executes `page.goBack()` and then `page.goForward()`
+- **THEN** the setup is visible after the back, and after the forward the session with numpad under the same `#/session/<id>` URL
 
-#### Scenario: Einstellungs-Unterseite liegt im Verlauf
+#### Scenario: Settings subpage is in the history
 
-- **WHEN** der Test vom Index „Einheit und Schwelle“ öffnet und zweimal `page.goBack()` ausführt
-- **THEN** ist nach dem ersten Back der Index (`#/einstellungen`) und nach dem zweiten das Setup (`/`) sichtbar
+- **WHEN** the test opens „Einheit und Schwelle“ from the index and executes `page.goBack()` twice
+- **THEN** the index (`#/einstellungen`) is visible after the first back and the setup (`/`) after the second
 
-#### Scenario: Deep-Link-Reload stellt die Unterseite wieder her
+#### Scenario: Deep-link reload restores the subpage
 
-- **WHEN** der Test `/#/einstellungen/sync` öffnet und die Seite neu lädt
-- **THEN** ist die Sync-Unterseite sichtbar und das Fragment unverändert
+- **WHEN** the test opens `/#/einstellungen/sync` and reloads the page
+- **THEN** the sync subpage is visible and the fragment unchanged
 
-#### Scenario: Deep-Link funktioniert offline
+#### Scenario: Deep link works offline
 
-- **WHEN** der Service Worker aktiv ist, der Test offline geht und `/#/sessions` lädt bzw. neu lädt
-- **THEN** ist die Sessions-Liste sichtbar (App-Shell aus dem Precache)
+- **WHEN** the service worker is active, the test goes offline and loads or reloads `/#/sessions`
+- **THEN** the sessions list is visible (app shell from the precache)
 
-#### Scenario: In-App-Zurück arbeitet mit dem Verlauf
+#### Scenario: In-app back works with the history
 
-- **WHEN** der Test eine Unterseite öffnet und `#config-back` tippt
-- **THEN** ist der Index sichtbar, das Fragment ist `#/einstellungen`, und ein anschließendes Browser-Back führt zum Setup (kein doppelter Eintrag)
+- **WHEN** the test opens a subpage and taps `#config-back`
+- **THEN** the index is visible, the fragment is `#/einstellungen`, and a subsequent browser back leads to the setup (no duplicate entry)
 
-#### Scenario: Entwurf überlebt Index und Unterseite
+#### Scenario: Draft survives index and subpage
 
-- **WHEN** der Test auf „Einheit und Schwelle“ eine Schwelle tippt, zum Index und wieder zurück navigiert
-- **THEN** steht der getippte Wert weiterhin im Feld
+- **WHEN** the test taps a threshold on „Einheit und Schwelle“ and navigates to the index and back again
+- **THEN** the tapped value is still in the field
 
-#### Scenario: Browser Back aus den Einstellungen verwirft den Entwurf
+#### Scenario: Browser back from the settings discards the draft
 
-- **WHEN** der Test auf der Sync-Unterseite eine URL tippt und dann zweimal `page.goBack()` ausführt
-- **THEN** bleibt der Entwurf beim ersten Back (Index) erhalten und ist nach dem zweiten Back (Setup) aus dem sessionStorage-Spiegel entfernt
+- **WHEN** the test types a URL on the sync subpage and then executes `page.goBack()` twice
+- **THEN** the draft is preserved after the first back (index) and removed from the sessionStorage mirror after the second back (setup)
 
-#### Scenario: Kein History-Eintrag aus In-Place-Renders
+#### Scenario: No history entry from in-place renders
 
-- **WHEN** der Test auf der Sync-Unterseite speichert und die History-Länge vorher/nachher vergleicht
-- **THEN** ist sie unverändert und das Fragment gleich
+- **WHEN** the test saves on the sync subpage and compares the history length before/after
+- **THEN** it is unchanged and the fragment the same
 
-#### Scenario: Session-Reload setzt die Session fort
+#### Scenario: Session reload resumes the session
 
-- **WHEN** der Test eine Session startet, die Session-URL neu lädt
-- **THEN** ist das Numpad sichtbar, die URL zeigt weiterhin `#/session/<id>` und die Session ist offen
+- **WHEN** the test starts a session and reloads the session URL
+- **THEN** the numpad is visible, the URL still shows `#/session/<id>` and the session is open
 
-#### Scenario: Statistik-Reload lädt aus IndexedDB
+#### Scenario: Statistics reload loads from IndexedDB
 
-- **WHEN** der Test eine Session beendet und die Statistik-URL neu lädt
-- **THEN** zeigt die Statistik dieselbe Session und dieselben Schläge
+- **WHEN** the test ends a session and reloads the statistics URL
+- **THEN** the statistics show the same session and the same shots
 
-#### Scenario: Bestandsfluss ohne Regression
+#### Scenario: Existing flow without regression
 
-- **WHEN** der Test über die Einstellungen einen Schläger anlegt und die Seite verlässt
-- **THEN** funktioniert der Flow wie zuvor und die URL folgt den Screens
+- **WHEN** the test creates a club via the settings and leaves the page
+- **THEN** the flow works as before and the URL follows the screens
 
-#### Scenario: Alle E2E-Tests laufen grün
+#### Scenario: All E2E tests run green
 
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `navigation.spec.js` und der bestehenden Specs, ohne dass eine bestehende Spec abgeschwächt wurde
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `navigation.spec.js` and the existing specs, without any existing spec having been weakened

@@ -2,21 +2,21 @@
 
 ## ADDED Requirements
 
-### Requirement: Build-Stempel folgt dem gebauten Commit auch ohne Git-Metadaten
+### Requirement: Build stamp follows the built commit also without git metadata
 
-Der Build-Stempel (`__WEDGE_BUILD__`, angezeigt als `#build-stamp`) SHALL aus folgender Rangfolge entstehen: (1) `WEDGE_BUILD_STAMP` aus der Build-Umgebung, getrimmt und unverändert als Stempel übernommen; (2) sonst `<kurzer Git-HEAD> <UTC-Build-Zeit>` aus dem Checkout; (3) sonst `unknown`. Ein leerer oder nur aus Leerzeichen bestehender `WEDGE_BUILD_STAMP` MUST wie „nicht gesetzt“ behandelt werden. Damit nennt der Footer auch in einem Container-Build, dessen Kontext kein `.git` enthält, den Commit, aus dem das Image gebaut wurde. Das Stempelformat und die Anzeige im Footer („Build: <Stempel>“, ≥12 px, gedämpft, zusätzlich einmal in der Konsole) bleiben unverändert.
+The build stamp (`__WEDGE_BUILD__`, shown as `#build-stamp`) SHALL arise from the following precedence: (1) `WEDGE_BUILD_STAMP` from the build environment, trimmed and taken over unchanged as the stamp; (2) otherwise `<short git HEAD> <UTC build time>` from the checkout; (3) otherwise `unknown`. An empty `WEDGE_BUILD_STAMP` or one consisting only of whitespace MUST be treated as „not set“. This way the footer names the commit the image was built from also in a container build whose context contains no `.git`. The stamp format and the display in the footer („Build: <stamp>“, ≥12 px, muted, additionally once in the console) remain unchanged.
 
-#### Scenario: Build-Env gewinnt gegen den Git-Fallback
+#### Scenario: Build env wins against the git fallback
 
-- **WHEN** der Build mit `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z"` ausgeführt wird
-- **THEN** enthält das gebaute Bundle genau diesen Stempel, und der Footer zeigt „Build: deadbeef 2026-11-28T00:00:00Z“ – auch wenn im Build-Kontext ein anderer HEAD oder gar kein `.git` vorhanden ist
+- **WHEN** the build is executed with `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z"`
+- **THEN** the built bundle contains exactly this stamp, and the footer shows „Build: deadbeef 2026-11-28T00:00:00Z“ – even if the build context has a different HEAD or no `.git` at all
 
-#### Scenario: Ohne Env-Wert bleibt der lokale Git-Fallback
+#### Scenario: Without env value the local git fallback remains
 
-- **WHEN** `npm run build` ohne `WEDGE_BUILD_STAMP` ausgeführt wird
-- **THEN** besteht der Stempel aus dem kurzen HEAD des Checkouts und der UTC-Build-Zeit
+- **WHEN** `npm run build` is executed without `WEDGE_BUILD_STAMP`
+- **THEN** the stamp consists of the short HEAD of the checkout and the UTC build time
 
-#### Scenario: Container ohne Stempel und ohne Git bleibt „unknown“
+#### Scenario: Container without stamp and without git stays „unknown“
 
-- **WHEN** ein Docker-Build ohne `WEDGE_BUILD_STAMP` läuft (Kontext ohne `.git`)
-- **THEN** bricht der Build nicht ab, und der Footer zeigt „Build: unknown <UTC-Build-Zeit>“
+- **WHEN** a Docker build runs without `WEDGE_BUILD_STAMP` (context without `.git`)
+- **THEN** the build does not abort, and the footer shows „Build: unknown <UTC build time>“

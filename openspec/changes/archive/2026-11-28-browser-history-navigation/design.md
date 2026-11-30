@@ -2,85 +2,85 @@
 
 ## Context
 
-`app/src/ui/app.js` hält den sichtbaren Screen in `state.view` (`'setup' | 'config' | 'session' | 'stats' | 'sessions'`) und die Einstellungs-Unterseite in `state.configScreen` (`'index' | 'clubs' | 'unit' | 'voice' | 'data' | 'sync'`). Alle Screens werden aus diesen Feldern gerendert; die URL bleibt unverändert. Es gibt keine History-API, keinen Hash und keinen `popstate`-Handler. Die App ist eine offline-first PWA: `vite-plugin-pwa` precacht `/` (plus Assets und Vosk-Modell) und beantwortet Navigationen offline aus dem Cache.
+`app/src/ui/app.js` keeps the visible screen in `state.view` (`'setup' | 'config' | 'session' | 'stats' | 'sessions'`) and the settings subpage in `state.configScreen` (`'index' | 'clubs' | 'unit' | 'voice' | 'data' | 'sync'`). All screens are rendered from these fields; the URL stays unchanged. There is no history API, no hash and no `popstate` handler. The app is an offline-first PWA: `vite-plugin-pwa` precaches `/` (plus assets and the Vosk model) and answers navigations offline from the cache.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Jeder Top-Level- und Einstellungs-Screen ist über eine lesbare URL adressierbar.
-- Browser Back/Forward verhalten sich wie in einer normalen Multi-Page-App; Back auf dem ersten Screen verlässt die App.
-- Reload und geteilte Deep-Links stellen den Screen her, auch offline; eine laufende Session wird fortgesetzt.
-- Bestehende In-App-Zurück-Buttons legen keine doppelten Einträge an; Entwürfe überleben Navigationen wie bisher.
-- Keine sichtbaren Änderungen, kein Framework, keine neue Abhängigkeit.
+- Every top-level and settings screen is addressable via a readable URL.
+- Browser back/forward behave as in a normal multi-page app; back on the first screen leaves the app.
+- Reload and shared deep links restore the screen, also offline; a running session is resumed.
+- Existing in-app back buttons create no duplicate entries; drafts survive navigations as before.
+- No visible changes, no framework, no new dependency.
 
 **Non-Goals:**
-- Echte Pfad-Routen (`/sessions`) ohne Hash. Sie bräuchten einen SPA-Fallback im Caddy/Server und würden den Offline-Precache-Pfad verändern.
-- Ein generischer Navigations-Stack, verschachtelte Routen oder URL-Parameter für Filter/Scrollposition.
-- Änderungen an View-Markup, Styles, Session-/Sync-/Export-Semantik.
-- Wiederherstellung der exakten laufenden Ziel-Distanz nach einem Reload (sie wird nicht persistiert; siehe Entscheidung 6).
+- Real path routes (`/sessions`) without hash. They would need an SPA fallback in Caddy/server and would change the offline precache path.
+- A generic navigation stack, nested routes or URL parameters for filters/scroll position.
+- Changes to view markup, styles, session/sync/export semantics.
+- Restoring the exact running target distance after a reload (it is not persisted; see decision 6).
 
 ## Decisions
 
-### 1. Hash-Routing statt Pfad-Routing
+### 1. Hash routing instead of path routing
 
-Die Route steht im Fragment (`#/sessions`). *Grund:* Ein Fragment wird nie an den Server geschickt. `/` bleibt die einzige Navigation, die der Service Worker precacht; Deep-Links und Reloads funktionieren offline ohne neue Precache-Einträge oder Server-Rewrites. Pfad-Routen würden im Deployment (`Caddy`, `vite preview`, iOS-Home-Screen) einen Fallback auf `index.html` für jeden Pfad verlangen und damit die offline precachte Shell-Logik berühren. *Alternative:* History-API mit echten Pfaden – verworfen (Server-/Precache-Risiko, kein Nutzen für eine installierte PWA).
+The route lives in the fragment (`#/sessions`). *Reason:* a fragment is never sent to the server. `/` remains the only navigation the service worker precaches; deep links and reloads work offline without new precache entries or server rewrites. Path routes would require a fallback to `index.html` for every path in the deployment (`Caddy`, `vite preview`, iOS home screen) and would thus touch the offline precached shell logic. *Alternative:* history API with real paths – rejected (server/precache risk, no benefit for an installed PWA).
 
-### 2. URL-Schema
+### 2. URL schema
 
 | Screen | Route |
 | --- | --- |
-| Setup / Onboarding | `/` (kein Fragment) |
-| Laufende Session | `#/session/<sessionId>` |
-| Session-Zusammenfassung | `#/statistik/<sessionId>` |
-| Sessions-Liste | `#/sessions` |
-| Einstellungen (Index) | `#/einstellungen` |
-| Schläger | `#/einstellungen/schlaeger` |
-| Einheit und Schwelle | `#/einstellungen/einheit` |
-| Spracheingabe | `#/einstellungen/sprache` |
-| Daten | `#/einstellungen/daten` |
+| Setup / Onboarding | `/` (no fragment) |
+| Running session | `#/session/<sessionId>` |
+| Session summary | `#/statistik/<sessionId>` |
+| Sessions list | `#/sessions` |
+| Settings (index) | `#/einstellungen` |
+| Clubs | `#/einstellungen/schlaeger` |
+| Unit and threshold | `#/einstellungen/einheit` |
+| Voice input | `#/einstellungen/sprache` |
+| Data | `#/einstellungen/daten` |
 | Sync | `#/einstellungen/sync` |
 
-Deutsche, kleingeschriebene Segmente entsprechen den sichtbaren Überschriften (`lang="de"`). Setup bleibt ohne Fragment, damit die Start-URL exakt die precachte `/` ist. `#/statistik` ohne ID wird beim Parsen akzeptiert (In-Memory-Fall), aber immer mit ID erzeugt. Unbekannte Routen werden kanonisch auf `/` ersetzt.
+German, lower-case segments match the visible headings (`lang="de"`). Setup stays without a fragment, so that the start URL is exactly the precached `/`. `#/statistik` without an ID is accepted when parsing (in-memory case) but always produced with an ID. Unknown routes are canonically replaced with `/`.
 
-### 3. Ein Router-Modul kapselt Parsen, Formatieren und History
+### 3. A router module encapsulates parsing, formatting and history
 
-`app/src/ui/router.js` exportiert `parseHash`, `formatRoute` und `createRouter`. Der Router kennt keine App-Zustände: Er liest `location.hash`, schreibt über `history.pushState`/`replaceState` und meldet jede anzuwendende Route über `onRoute(route, meta)`.
+`app/src/ui/router.js` exports `parseHash`, `formatRoute` and `createRouter`. The router knows no app state: it reads `location.hash`, writes via `history.pushState`/`replaceState` and reports every route to be applied via `onRoute(route, meta)`.
 
-- **Push vs. Replace:** Normale Screen-Wechsel pushen genau einen Eintrag. `replace` wird nur benutzt, wenn ein Screen keinen eigenen Verlaufseintrag verdient: Kanonisierung beim Start, Deep-Link-Fallback der In-App-Zurück-Buttons und Session-Ende (die Session-URL wird durch die Statistik-URL ersetzt, damit Back nicht in eine beendete Session führt).
-- **Kein Schreiben ohne Änderung:** Ist die Ziel-Route bereits die aktuelle, passiert nichts (kein Eintrag, kein Render). In-Place-Renders (`render()` für Sync-Status, Countdown, Undo) rufen den Router nie auf.
-- **Ein Listener:** `popstate` (und `hashchange` als Fallback für manuell editierte Fragmente) liest Route und History-Index. `pushState`/`replaceState` feuern selbst kein `popstate`; damit entstehen keine Doppel-Renders.
-- **Index-Marke:** Jeder Eintrag trägt `{ wedgeIndex }` im History-State. Der Router hält einen Stack der von ihm erzeugten Routen. So weiß er, ob es einen internen Vorgänger gibt (`index > 0`) oder ob ein Deep-Link vorliegt (`index === 0`).
+- **Push vs. replace:** normal screen changes push exactly one entry. `replace` is used only when a screen does not deserve its own history entry: canonisation at start, the deep-link fallback of the in-app back buttons and session end (the session URL is replaced by the statistics URL, so that back does not lead into a finished session).
+- **No writing without change:** if the target route is already the current one, nothing happens (no entry, no render). In-place renders (`render()` for sync status, countdown, undo) never call the router.
+- **One listener:** `popstate` (and `hashchange` as a fallback for manually edited fragments) reads route and history index. `pushState`/`replaceState` do not fire `popstate` themselves; hence no double renders.
+- **Index marker:** every entry carries `{ wedgeIndex }` in the history state. The router keeps a stack of the routes it created. This way it knows whether an internal predecessor exists (`index > 0`) or whether a deep link is present (`index === 0`).
 
-### 4. In-App-Zurück: sofort anwenden, dann einen Eintrag zurück
+### 4. In-app back: apply immediately, then one entry back
 
-`router.back(fallbackRoute)` liest die vorherige Route aus dem eigenen Stack, wendet sie **sofort** an (der Nutzer sieht den Screenwechsel synchron, wie heute) und ruft danach `history.back()`. Den daraus folgenden `popstate` erkennt der Router am erwarteten Index+Hash und überspringt den erneuten Aufruf von `onRoute`. So entsteht kein doppelter Eintrag und kein doppelter Render.
+`router.back(fallbackRoute)` reads the previous route from its own stack, applies it **immediately** (the user sees the screen change synchronously, as today) and then calls `history.back()`. The router recognises the resulting `popstate` by the expected index+hash and skips the repeated call of `onRoute`. This way there is no duplicate entry and no double render.
 
-Bei `index === 0` (Deep-Link, z. B. direkt `#/einstellungen/sync`) gibt es keinen internen Vorgänger: Der Router **ersetzt** den aktuellen Eintrag durch das Fallback-Ziel (Einstellungs-Unterseite → Index, Index → Ursprung aus `configBackTarget`, Sessions → Setup). Danach verlässt Back die App, statt den Nutzer in der App zu halten.
+At `index === 0` (deep link, e.g. directly `#/einstellungen/sync`) there is no internal predecessor: the router **replaces** the current entry with the fallback target (settings subpage → index, index → origin from `configBackTarget`, sessions → setup). Afterwards back leaves the app instead of keeping the user in it.
 
-*Alternative:* Nur `history.back()` und auf `popstate` warten – verworfen, weil die bestehenden Helfer (`startSession`/`gotoSettingsIndex` in `app/e2e/helpers/`) nach dem Klick synchron die Sichtbarkeit prüfen und sonst mehrfach zurückklicken.
+*Alternative:* only `history.back()` and wait for `popstate` – rejected, because the existing helpers (`startSession`/`gotoSettingsIndex` in `app/e2e/helpers/`) check visibility synchronously after the click and would otherwise click back several times.
 
-### 5. `app.js` wendet Routen an, statt `state.view` direkt zu setzen
+### 5. `app.js` applies routes instead of setting `state.view` directly
 
-`applyRoute(route)` ist die einzige Stelle, die `state.view`, `state.configScreen` und `state.machine` aus der URL ableitet. Sie lädt die nötigen Daten (Pending-Zähler beim Betreten der Einstellungen, Sessions-Liste, Session + Schläge aus IndexedDB) und rendert danach. Aufrufe werden über eine Promise-Kette serialisiert, damit ein schneller Back/Forward-Wechsel nicht von einem älteren, langsameren Ladevorgang überschrieben wird. Fokus auf die neue Überschrift bleibt für Nicht-Initial-Navigationen erhalten (`focusViewHeading`).
+`applyRoute(route)` is the only place that derives `state.view`, `state.configScreen` and `state.machine` from the URL. It loads the necessary data (pending counters when entering the settings, sessions list, session + shots from IndexedDB) and then renders. Calls are serialised via a promise chain, so that a fast back/forward change is not overwritten by an older, slower load. Focusing the new heading is preserved for non-initial navigations (`focusViewHeading`).
 
-### 6. Deep-Link-/Reload-Wiederherstellung
+### 6. Deep-link/reload restoration
 
-- **Einstellungen/Sessions:** Daten kommen aus IndexedDB; kein Netzwerk nötig. Der sessionStorage-Entwurf wird wie bisher beim Start in `state.configDraft` gesät und vom Render restauriert.
-- **Statistik:** Die URL trägt die Session-ID. Fehlt die Session im Speicher, wird sie per `getSession` + `getShotsBySession` geladen und die Maschine in `session-ended` gesetzt. Eine unbekannte ID leitet per Replace auf `/` um.
-- **Session:** Die URL trägt die Session-ID. Ist die Session beendet, wird per Replace auf `#/statistik/<id>` umgeleitet. Ist sie offen, wird sie fortgesetzt: Schläge laden, Maschine mit `startSession` + `beginInput` aufbauen und – bei aktivierter Sprache – das Zuhören starten. Die zuletzt angesagte Ziel-Distanz wird nicht persistiert; nach dem Reload wird ein neues Ziel aus dem Session-Bereich gezogen (kein stilles Beenden der Session). Die Ansage unterbleibt, weil ein Reload keine Nutzergeste ist.
-- Beim Verlassen der Session-Ansicht (Browser-Zurück oder Navigation) werden Countdown und Mikrofon gestoppt; Forward/Deep-Link startet das Zuhören wieder.
+- **Settings/sessions:** data comes from IndexedDB; no network needed. The sessionStorage draft is seeded into `state.configDraft` at start as before and restored by the render.
+- **Statistics:** the URL carries the session ID. If the session is missing in memory, it is loaded via `getSession` + `getShotsBySession` and the machine is set to `session-ended`. An unknown ID redirects to `/` via replace.
+- **Session:** the URL carries the session ID. If the session is finished, it is redirected to `#/statistik/<id>` via replace. If it is open, it is resumed: load shots, build the machine with `startSession` + `beginInput` and – with voice enabled – start listening. The last announced target distance is not persisted; after the reload a new target is drawn from the session range (no silent end of the session). The announcement is omitted because a reload is no user gesture.
+- When leaving the session view (browser back or navigation), countdown and microphone are stopped; forward/deep link starts listening again.
 
-### 7. Entwürfe
+### 7. Drafts
 
-`applyRoute` verwirft den Einstellungs-Entwurf genau dann, wenn die vorherige Ansicht `config` war und die neue es nicht ist – unabhängig davon, ob der Wechsel per In-App-Zurück oder Browser-Zurück kam. Wechsel innerhalb der Einstellungen (Index ↔ Unterseite) behalten den Entwurf. Das entspricht dem heutigen Verhalten von `dropConfigDraft` und lässt `settingsDraftStorage.js` unverändert.
+`applyRoute` discards the settings draft exactly when the previous view was `config` and the new one is not – regardless of whether the change came from in-app back or browser back. Changes within the settings (index ↔ subpage) keep the draft. This matches the current behaviour of `dropConfigDraft` and leaves `settingsDraftStorage.js` unchanged.
 
-### 8. Keine neue Abhängigkeit
+### 8. No new dependency
 
-Parsen und History-Management sind wenige Dutzend Zeilen Vanilla-JS. Eine Routing-Bibliothek wäre eine neue Abhängigkeit ohne Nutzen für sechs Routen und würde dem Framework-freien App-Grundsatz widersprechen.
+Parsing and history management are a few dozen lines of vanilla JS. A routing library would be a new dependency without benefit for six routes and would contradict the framework-free app principle.
 
 ## Risks / Trade-offs
 
-- **Sofort angewendetes In-App-Zurück:** Zwischen dem sofortigen Render und dem `popstate` liegt ein Task. Klickt jemand in diesem Fenster erneut, kann der Verlauf kurzzeitig doppelt zurückspringen. Der Router überspringt den erwarteten Pop anhand von Index+Hash; die Race ist praktisch nicht erreichbar (Playwright-Klicks dauern länger als der Pop-Task) und wird im Router-Unit-Test abgedeckt.
-- **Session-Resume mit neuem Ziel:** Nach einem Reload mitten in einer Session ist die vorherige Ziel-Distanz weg (nicht persistiert). Ein neues Ziel ist die ehrlichste Variante; die Session wird nicht stillschweigend beendet.
-- **Session-Ende ersetzt den Eintrag:** Back führt von der Statistik zum Screen vor der Session, nicht in die beendete Session. Das verhindert eine tote Session-Ansicht und entspricht dem Muster „Formular → Ergebnis“.
-- **Bestehende E2E-Helfer:** Sie prüfen Sichtbarkeit nach Klicks; durch das sofortige Anwenden bleiben sie unverändert gültig. Die volle Suite ist das Regressionsnetz.
+- **Immediately applied in-app back:** one task lies between the immediate render and the `popstate`. If someone clicks again within this window, the history can briefly jump back twice. The router skips the expected pop based on index+hash; the race is practically unreachable (Playwright clicks take longer than the pop task) and is covered in the router unit test.
+- **Session resume with a new target:** after a reload in the middle of a session the previous target distance is gone (not persisted). A new target is the most honest variant; the session is not silently ended.
+- **Session end replaces the entry:** back leads from the statistics to the screen before the session, not into the finished session. This prevents a dead session view and matches the "form → result" pattern.
+- **Existing E2E helpers:** they check visibility after clicks; thanks to immediate application they remain valid unchanged. The full suite is the regression net.

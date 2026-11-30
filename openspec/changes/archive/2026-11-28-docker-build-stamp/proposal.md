@@ -2,35 +2,35 @@
 
 ## Why
 
-Der sichtbare Build-Stempel (`#build-stamp` im Settings-Footer) zeigt im Docker-Deployment immer „Build: unknown …“. Genau dieses Deployment testet der Nutzer auf dem iPhone, also ist die einzige Info, mit der sich eine veraltete precache-Shell erkennen lässt, dort wertlos.
+In the Docker deployment the visible build stamp (`#build-stamp` in the settings footer) always shows „Build: unknown …“. That is exactly the deployment the user tests on the iPhone, so the only piece of information that can reveal a stale precache shell is worthless there.
 
-Ursache (verifiziert): `app/vite.config.js` liest den Stempel aus `git rev-parse --short HEAD`. `.dockerignore` schließt `.git` aus, und `app/Dockerfile` baut `npm run build` im Container ohne Git-Metadaten. `readGitHead()` fällt deshalb auf `unknown` zurück, und jedes Web-Image trägt denselben nutzlosen Stempel.
+Cause (verified): `app/vite.config.js` reads the stamp from `git rev-parse --short HEAD`. `.dockerignore` excludes `.git`, and `app/Dockerfile` runs `npm run build` in the container without git metadata. `readGitHead()` therefore falls back to `unknown`, and every web image carries the same useless stamp.
 
 ## What Changes
 
-- **Stempel-Quelle mit Vorrang:** `app/vite.config.js` liest zuerst `WEDGE_BUILD_STAMP` (getrimmt, unverändert übernommen), dann wie bisher `git HEAD + UTC`, sonst `unknown`. Leerer/fehlender Env-Wert ändert das lokale Verhalten nicht.
-- **Build-Arg statt `.git` im Kontext:** `app/Dockerfile` nimmt `ARG WEDGE_BUILD_STAMP=""` an und reicht ihn als `ENV` an `npm run build` weiter. Der Build-Kontext bleibt unverändert (kein `.git`).
-- **Compose-Verdrahtung:** `docker-compose.yml` übergibt `WEDGE_BUILD_STAMP: "${WEDGE_BUILD_STAMP:-}"` an `web.build.args`. Leer bleibt „unknown“ im Container.
-- **Build-Wrapper:** Neu `scripts/docker-build.sh` (POSIX sh, ausführbar) berechnet `<kurzer HEAD> <UTC>` aus dem aktuellen Checkout (auch detached HEAD), exportiert den Wert und ruft `docker compose build "$@"`. Ohne Git: laute Warnung, Build läuft mit „unknown“ weiter – der Stempel darf kein Deployment verhindern.
-- **Dokumentation:** README-Deployment und AGENTS.md-Docker-Abschnitt nennen `sh scripts/docker-build.sh`, erklären „unknown“ bei direktem `docker compose build`, den Vergleich Footer-Stempel ↔ deployter Commit gegen veraltete precache-Shells und die Falle `docker compose restart` ohne Rebuild.
-- **Smoke-Check statt UI-Test:** Es ändert sich kein Browser-Verhalten, nur der zur Build-Zeit eingesetzte Wert. Nachgewiesen wird die Verdrahtung durch einen Build mit gesetztem `WEDGE_BUILD_STAMP` und einen Grep im gebauten Bundle; die bestehende Playwright-Spec `app/e2e/settings-build-stamp.spec.js` deckt die Anzeige weiter ab.
+- **Stamp source with precedence:** `app/vite.config.js` first reads `WEDGE_BUILD_STAMP` (trimmed, taken over unchanged), then as before `git HEAD + UTC`, otherwise `unknown`. An empty/missing env value does not change the local behaviour.
+- **Build arg instead of `.git` in the context:** `app/Dockerfile` accepts `ARG WEDGE_BUILD_STAMP=""` and passes it on as `ENV` to `npm run build`. The build context remains unchanged (no `.git`).
+- **Compose wiring:** `docker-compose.yml` passes `WEDGE_BUILD_STAMP: "${WEDGE_BUILD_STAMP:-}"` to `web.build.args`. When empty, it stays „unknown“ in the container.
+- **Build wrapper:** new `scripts/docker-build.sh` (POSIX sh, executable) computes `<short HEAD> <UTC>` from the current checkout (also detached HEAD), exports the value and calls `docker compose build "$@"`. Without git: loud warning, the build continues with „unknown“ – the stamp must not block a deployment.
+- **Documentation:** the README deployment section and the AGENTS.md Docker section name `sh scripts/docker-build.sh`, explain „unknown“ on a direct `docker compose build`, the comparison of footer stamp ↔ deployed commit against stale precache shells and the pitfall of `docker compose restart` without a rebuild.
+- **Smoke check instead of a UI test:** no browser behaviour changes, only the value set at build time. The wiring is proven by a build with a set `WEDGE_BUILD_STAMP` and a grep in the built bundle; the existing Playwright spec `app/e2e/settings-build-stamp.spec.js` continues to cover the display.
 
 ## Capabilities
 
 ### New Capabilities
 
-- keine
+- none
 
 ### Modified Capabilities
 
-- `settings-screen`: Der Build-Stempel im Footer nennt den vom Build gelieferten Commit auch dann, wenn der Build-Kontext kein `.git` enthält; ohne Env-Wert bleibt der bisherige Git-Fallback.
-- `e2e-tests`: Dokumentierter Build-Smoke-Check (Stempel im gebauten Bundle) plus unveränderte, grüne E2E-Suite; keine neue Playwright-Spec, da kein neues Browser-Verhalten entsteht.
+- `settings-screen`: the build stamp in the footer names the commit supplied by the build also when the build context contains no `.git`; without an env value the previous git fallback remains.
+- `e2e-tests`: documented build smoke check (stamp in the built bundle) plus an unchanged, green E2E suite; no new Playwright spec, since no new browser behaviour arises.
 
-`voice-shot-entry`, `practice-session`, `shot-sync`, `session-export` und `server-export` bleiben unberührt.
+`voice-shot-entry`, `practice-session`, `shot-sync`, `session-export` and `server-export` remain untouched.
 
 ## Impact
 
-- **Build/Deployment:** `app/vite.config.js`, `app/Dockerfile`, `docker-compose.yml`, neu `scripts/docker-build.sh`.
-- **Dokumentation:** `README.md` (Deployment), `AGENTS.md` (Docker-Deployment).
-- **Tests:** kein neuer Testcode; Verifikation per Build-Smoke (Grep im Bundle) und bestehendem Gate (`npm run build`, `npm run test:e2e`, `npm test`).
-- **Out of scope:** `.git` in den Build-Kontext aufnehmen, Image-Tags/Labels, CI-Pipeline, Änderungen an Settings-UI oder Stempelformat.
+- **Build/deployment:** `app/vite.config.js`, `app/Dockerfile`, `docker-compose.yml`, new `scripts/docker-build.sh`.
+- **Documentation:** `README.md` (deployment), `AGENTS.md` (Docker deployment).
+- **Tests:** no new test code; verification via build smoke (grep in the bundle) and the existing gate (`npm run build`, `npm run test:e2e`, `npm test`).
+- **Out of scope:** including `.git` in the build context, image tags/labels, CI pipeline, changes to the settings UI or the stamp format.

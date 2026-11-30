@@ -1,25 +1,25 @@
 ## ADDED Requirements
 
-### Requirement: CI-Smoke deckt die Verschlüsselungs-Grenze ab
+### Requirement: CI smoke covers the encryption boundary
 
-Da `env-config-encryption-scope` nur Spec-/Schema-Kommentare und das daraus generierte Env-Modul ändert, SHALL die Abdeckung als CI-/Smoke-Schritt erfolgen; es wird keine neue browser-sichtbare Playwright-Spec benötigt und `app/e2e/env-config.spec.js` bleibt unverändert. Geprüft werden: Schema-Validierung und Regeneration des generierten Moduls, die Server-Testsuite unter `varlock run --`, das unveränderte Blockieren von Klartext-Secrets durch den Pre-Commit-Hook sowie die unveränderte App-Suite. Die bestehenden Playwright-Helfer (`app/e2e/helpers/voiceMocks.js`) und alle übrigen Specs bleiben unberührt.
+Since `env-config-encryption-scope` only changes spec/schema comments and the env module generated from them, the coverage SHALL happen as a CI/smoke step; no new browser-visible Playwright spec is needed and `app/e2e/env-config.spec.js` remains unchanged. Checked are: schema validation and regeneration of the generated module, the server test suite under `varlock run --`, the unchanged blocking of plaintext secrets by the pre-commit hook as well as the unchanged app suite. The existing Playwright helpers (`app/e2e/helpers/voiceMocks.js`) and all remaining specs remain untouched.
 
-#### Scenario: Alle E2E-Tests laufen grün
-- **WHEN** `cd app && npm run test:e2e` ausgeführt wird
-- **THEN** bestehen alle Tests der Suite (0 failures), inklusive `env-config.spec.js`, ohne dass eine Spec angepasst werden musste
+#### Scenario: All E2E tests run green
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `env-config.spec.js`, without any spec having needed adjustment
 
-#### Scenario: Schema und generiertes Modul sind konsistent
-- **WHEN** `varlock load` aus dem Repo-Root nach der Kommentar-Anpassung ausgeführt wird
-- **THEN** validiert die `.env.schema` fehlerfrei, und `server/src/server/env.py` wird deterministisch regeneriert (nur Doku-Strings ändern sich)
+#### Scenario: Schema and generated module are consistent
+- **WHEN** `varlock load` is executed from the repo root after the comment adjustment
+- **THEN** `.env.schema` validates without errors, and `server/src/server/env.py` is regenerated deterministically (only doc strings change)
 
-#### Scenario: Server-Suite bleibt grün
-- **WHEN** `varlock run -- uv run --project server pytest -q` ausgeführt wird
-- **THEN** laufen alle Tests grün, und das generierte Env-Modul lädt weiterhin ohne Fehler
+#### Scenario: Server suite stays green
+- **WHEN** `varlock run -- uv run --project server pytest -q` is executed
+- **THEN** all tests run green, and the generated env module still loads without errors
 
-#### Scenario: Hook blockiert Klartext weiterhin
-- **WHEN** ein im Schema als sensitiv deklarierter Wert im Klartext in eine Datei gestaged und committet werden soll
-- **THEN** blockiert der Pre-Commit-Hook den Commit mit Hinweis auf den Fund (Shell-/CI-Schritt, keine Playwright-Spec)
+#### Scenario: Hook blocks plaintext further on
+- **WHEN** a value declared as sensitive in the schema is staged in plaintext in a file and is to be committed
+- **THEN** the pre-commit hook blocks the commit with a reference to the finding (shell/CI step, not a Playwright spec)
 
-#### Scenario: Container-Override bleibt ohne Repo-Secret
-- **WHEN** `git check-ignore .env.local` und ein Commit-Versuch mit einer plaintext `.env.local` im Arbeitsverzeichnis geprüft werden
-- **THEN** ist die Datei ignoriert, wird nicht committet, und der Container-Modus benötigt keine Code-Änderung
+#### Scenario: Container override stays without a repo secret
+- **WHEN** `git check-ignore .env.local` and a commit attempt with a plaintext `.env.local` in the working directory are checked
+- **THEN** the file is ignored, is not committed, and the container mode needs no code change

@@ -2,33 +2,33 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Schläger bearbeiten und löschen
+### Requirement: Edit and delete clubs
 
-Die App SHALL das Bearbeiten von Name und Range eines Schlägers sowie das Löschen eines Schlägers ermöglichen. Bereits aufgezeichnete Sessions und Schläge eines gelöschten Schlägers MUST erhalten bleiben.
+The app SHALL allow editing a club's name and range as well as deleting a club. Already recorded sessions and shots of a deleted club MUST be preserved.
 
-**Bearbeiten erhält die gespeicherte Einheit.** Beim Speichern eines bearbeiteten Schlägers SHALL die Distanz in der Einheit gespeichert werden, in der sie eingegeben wurde; die gespeicherten Werte eines unveränderten Schlägers MUST unverändert bleiben.
+**Editing preserves the stored unit.** When saving an edited club, the distance SHALL be stored in the unit in which it was entered; the stored values of an unchanged club MUST remain unchanged.
 
-#### Scenario: Range nachträglich anpassen
+#### Scenario: Adjust the range afterwards
 
-- **WHEN** der Nutzer die Maximaldistanz eines vorhandenen Schlägers ändert und speichert
-- **THEN** verwendet der nächste Session-Start die neue Range
+- **WHEN** the user changes the maximum distance of an existing club and saves
+- **THEN** the next session start uses the new range
 
-#### Scenario: Schläger mit Historie löschen
+#### Scenario: Delete a club with history
 
-- **WHEN** der Nutzer einen Schläger löscht, zu dem bereits Schläge aufgezeichnet wurden
-- **THEN** verschwindet der Schläger aus der Auswahl, die aufgezeichneten Schläge bleiben unverändert gespeichert
+- **WHEN** the user deletes a club for which shots have already been recorded
+- **THEN** the club disappears from the selection, the recorded shots remain stored unchanged
 
-#### Scenario: Unveränderten Schläger in Meter-Anzeige speichern
+#### Scenario: Save an unchanged club in the metres display
 
-- **WHEN** die Anzeige-Einheit Meter ist und der Nutzer einen Schläger (100–135 yd) öffnet und ohne Änderung speichert
-- **THEN** bleiben minDistance/maxDistance/unit unverändert (100/135/yd) und die Anzeige bleibt bei 91–123 m
+- **WHEN** the display unit is metres and the user opens a club (100–135 yd) and saves it without a change
+- **THEN** minDistance/maxDistance/unit remain unchanged (100/135/yd) and the display stays at 91–123 m
 
-#### Scenario: Neuen Schläger in Meter-Anzeige anlegen
+#### Scenario: Create a new club in the metres display
 
-- **WHEN** die Anzeige-Einheit Meter ist und der Nutzer einen neuen Schläger 60–110 eingibt
-- **THEN** wird er mit unit m und 60/110 gespeichert
+- **WHEN** the display unit is metres and the user enters a new club 60–110
+- **THEN** it is stored with unit m and 60/110
 
-#### Scenario: Geänderten Wert zurückrechnen
+#### Scenario: Convert a changed value back
 
-- **WHEN** der Nutzer einen Schläger in der Nicht-Standard-Einheit bearbeitet und dabei einen Wert ändert
-- **THEN** wird der neue Wert in die gespeicherte Einheit zurückgerechnet, gerundet wie displayValue
+- **WHEN** the user edits a club in the non-standard unit and changes a value in the process
+- **THEN** the new value is converted back into the stored unit, rounded like displayValue

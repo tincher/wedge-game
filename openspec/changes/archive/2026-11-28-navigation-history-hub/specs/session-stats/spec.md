@@ -2,41 +2,41 @@
 
 ## ADDED Requirements
 
-### Requirement: Zurück und Einstellungen aus der Zusammenfassung
+### Requirement: Back and settings from the summary
 
-Die Session-Zusammenfassung SHALL im Kopf einen 44×44-px-Zurück-Chevron (`←`, zugänglicher Name „Zurück“) links und einen zentrierten, einzeiligen Titel tragen; die Kopfzeile SHALL 57 px (±1 px) hoch sein. Der Chevron SHALL zum Ursprung zurückführen: wurde die Zusammenfassung aus der Sessions-Liste geöffnet, in die Sessions-Liste; nach dem Beenden einer Session oder bei einem Deep-Link ins Setup. Der Weg MUST keinen zusätzlichen History-Eintrag anlegen; bei einem Deep-Link ohne internen Vorgänger SHALL das aktuelle Ziel durch das Setup ersetzt werden. Der Fuß SHALL genau eine primäre Aktion („Neue Session“) und die sekundären Aktionen „CSV exportieren“ und „Einstellungen“ enthalten; ein „Alle Sessions“-Button MUST NOT mehr angeboten werden. „Einstellungen“ SHALL die Einstellungen öffnen, deren Zurück-Chevron wieder in die Zusammenfassung führt.
+The session summary SHALL carry a 44×44 px back chevron (`←`, accessible name „Zurück“) on the left in the header and a centred, single-line title; the header row SHALL be 57 px (±1 px) high. The chevron SHALL lead back to the origin: if the summary was opened from the sessions list, into the sessions list; after ending a session or on a deep link into the setup. The way MUST not create an additional history entry; on a deep link without an internal predecessor the current target SHALL be replaced with the setup. The footer SHALL contain exactly one primary action („Neue Session“) and the secondary actions „CSV exportieren“ and „Einstellungen“; an „Alle Sessions“ button MUST NOT be offered any more. „Einstellungen“ SHALL open the settings, whose back chevron leads back into the summary.
 
-#### Scenario: Zurück in die Sessions-Liste
+#### Scenario: Back into the sessions list
 
-- **WHEN** der Nutzer in der Sessions-Liste eine Session öffnet und in der Zusammenfassung den Zurück-Chevron tippt
-- **THEN** ist wieder die Sessions-Liste sichtbar, die History-Länge ist unverändert, und die Session-URL `#/statistik/<id>` ist verlassen
+- **WHEN** the user opens a session in the sessions list and taps the back chevron in the summary
+- **THEN** the sessions list is visible again, the history length is unchanged, and the session URL `#/statistik/<id>` is left
 
-#### Scenario: Zurück nach dem Session-Ende
+#### Scenario: Back after the session end
 
-- **WHEN** der Nutzer eine Session beendet und in der Zusammenfassung den Zurück-Chevron tippt
-- **THEN** ist wieder das Setup sichtbar
+- **WHEN** the user ends a session and taps the back chevron in the summary
+- **THEN** the setup is visible again
 
-#### Scenario: Deep-Link-Zurück ersetzt auf Setup
+#### Scenario: Deep-link back replaces to the setup
 
-- **WHEN** der Test `#/statistik/<id>` direkt öffnet und den Zurück-Chevron tippt
-- **THEN** ist das Setup sichtbar und die History-Länge unverändert (Replace statt Push)
+- **WHEN** the test opens `#/statistik/<id>` directly and taps the back chevron
+- **THEN** the setup is visible and the history length unchanged (replace instead of push)
 
-#### Scenario: Einstellungen und zurück
+#### Scenario: Settings and back
 
-- **WHEN** der Nutzer in der Zusammenfassung „Einstellungen“ tippt und im Index den Zurück-Chevron tippt
-- **THEN** ist wieder dieselbe Zusammenfassung sichtbar
+- **WHEN** the user taps „Einstellungen“ in the summary and taps the back chevron in the index
+- **THEN** the same summary is visible again
 
-#### Scenario: Kein „Alle Sessions“ mehr im Fuß
+#### Scenario: No „Alle Sessions“ in the footer any more
 
-- **WHEN** die Zusammenfassung gerendert wird
-- **THEN** enthält der Fuß „Neue Session“, „CSV exportieren“ und „Einstellungen“, aber keinen „Alle Sessions“-Button
+- **WHEN** the summary is rendered
+- **THEN** the footer contains „Neue Session“, „CSV exportieren“ and „Einstellungen“, but no „Alle Sessions“ button
 
-#### Scenario: Kopf-Geometrie bei 390 px
+#### Scenario: Header geometry at 390 px
 
-- **WHEN** der Test die Zusammenfassung bei 390×844 öffnet
-- **THEN** ist die Kopfzeile 57 px (±1 px) hoch, der Chevron 44×44 px ohne Umbruch und der Titel-Mittelpunkt innerhalb 1 px um die Viewport-Mitte
+- **WHEN** the test opens the summary at 390×844
+- **THEN** the header row is 57 px (±1 px) high, the chevron 44×44 px without wrapping and the title centre within 1 px around the viewport centre
 
-#### Scenario: Fokus nach Navigation
+#### Scenario: Focus after navigation
 
-- **WHEN** der Nutzer aus der Sessions-Liste eine Session öffnet
-- **THEN** ist die sichtbare `h1` das fokussierte Element
+- **WHEN** the user opens a session from the sessions list
+- **THEN** the visible `h1` is the focused element
