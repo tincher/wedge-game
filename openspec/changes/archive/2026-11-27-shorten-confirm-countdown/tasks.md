@@ -11,7 +11,7 @@
 
 ## 3. Alignment with E2E Planning
 
-- [x] 3.1 In the change `update-e2e-specs-hands-free`, update the text references to `CONFIRM_DELAY_MS = 5000` or „5 s Countdown" in `design.md`, `proposal.md` and `tasks.md` to 3000 ms / 3 s; the generous Playwright wait timeouts planned there (15 000 ms) remain as a buffer. Verify: `grep -rn "5000\|5 s" openspec/changes/update-e2e-specs-hands-free` returns no countdown-related old values any more.
+- [x] 3.1 In the change `update-e2e-specs-hands-free`, update the text references to `CONFIRM_DELAY_MS = 5000` or „5 s countdown“ in `design.md`, `proposal.md` and `tasks.md` to 3000 ms / 3 s; the generous Playwright wait timeouts planned there (15 000 ms) remain as a buffer. Verify: `grep -rn "5000\|5 s" openspec/changes/update-e2e-specs-hands-free` returns no countdown-related old values any more.
 
 ## 4. Verification
 

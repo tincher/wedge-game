@@ -9,7 +9,7 @@ The correction phase after a recognized or manually entered distance currently l
 - The correction/confirmation phase after value recognition or manual entry is shortened from **5 seconds to 3 seconds**.
 - `CONFIRM_DELAY_MS` in `app/src/ui/app.js` is set from `5000` to `3000`.
 - Unit tests that hard-code the 5-second duration (`app/src/ui/app.test.js`) are adapted to 3 seconds.
-- The affected requirements/scenarios in the specs `voice-shot-entry` and `practice-session` are changed from „5 Sekunden" to „3 Sekunden".
+- The affected requirements/scenarios in the specs `voice-shot-entry` and `practice-session` are changed from „5 seconds“ to „3 seconds“.
 
 No change to the countdown mechanism itself (start only after the TTS announcement, reset on new input, 250-ms render interval, manual confirm/correct button remain as before).
 
@@ -21,8 +21,8 @@ _(none)_
 
 ### Modified Capabilities
 
-- `voice-shot-entry`: requirement „Bestätigungspflicht" as well as the scenarios in „Sprachaufnahme per Push-to-Talk", „Audio-Feedback für erkannte Werte" and „Audio-Feedback für Auto-Bestätigung" change the correction phase from 5 to 3 seconds.
-- `practice-session`: requirement „Ergebniserfassung mit Bestätigung" (text and scenarios) changes the correction wait time from 5 to 3 seconds.
+- `voice-shot-entry`: requirement „Mandatory confirmation“ as well as the scenarios in „Voice recording via push-to-talk“, „Audio feedback for recognized values“ and „Audio feedback for auto-confirmation“ change the correction phase from 5 to 3 seconds.
+- `practice-session`: requirement „Result entry with confirmation“ (text and scenarios) changes the correction wait time from 5 to 3 seconds.
 
 ## Impact
 

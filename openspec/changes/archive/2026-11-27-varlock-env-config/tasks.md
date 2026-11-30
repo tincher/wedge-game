@@ -8,15 +8,15 @@
 ## 2. Server: Typed Env Access
 
 - [x] 2.1 Switch `server/src/server/api/config.py` to `ENV.WEDGE_DB_PATH` from `server.env`; default maintenance (PROJECT_ROOT/fallback) is dropped because the schema declares the default. Verify: `varlock run -- uv run python -c "from server.api.config import get_db_path; print(get_db_path())"` outputs `server/data/wedge.db`
-- [x] 2.2 Ensure compatibility: overriding `WEDGE_DB_PATH` via the plain environment variable remains effective (requirement „Kompatible Umgebungsvariablen-Injektion“). Verify: `WEDGE_DB_PATH=/tmp/x.db varlock run -- uv run python -c "…get_db_path()…"` outputs `/tmp/x.db`; existing pytest suite via `varlock run -- uv run pytest` green
-- [x] 2.3 Check the validation error picture (requirement „Validierung scheitert früh beim Start“): temporarily declare an `@required` variable without a value or `WEDGE_PORT` with non-numeric content. Verify: `varlock load` aborts and names the variable and expected type; then restore the schema
+- [x] 2.2 Ensure compatibility: overriding `WEDGE_DB_PATH` via the plain environment variable remains effective (requirement „Compatible environment variable injection“). Verify: `WEDGE_DB_PATH=/tmp/x.db varlock run -- uv run python -c "…get_db_path()…"` outputs `/tmp/x.db`; existing pytest suite via `varlock run -- uv run pytest` green
+- [x] 2.3 Check the validation error picture (requirement „Validation fails early at start“): temporarily declare an `@required` variable without a value or `WEDGE_PORT` with non-numeric content. Verify: `varlock load` aborts and names the variable and expected type; then restore the schema
 
 ## 3. Dev Workflow and Protection
 
 - [x] 3.1 README.md and AGENTS.md: document the varlock installation (standalone binary) and switch all server/test commands to the `varlock run --` prefix (app commands `npm run dev`/`build`/`test` unchanged; only serve/pytest commands). Verify: documentation commands are copy-pasteable and match design.md decision 5
 - [x] 3.2 Create pre-commit hook: `varlock scan --staged` in `.git/hooks/pre-commit` plus a one-line installation note in the README (hooks do not synchronize via Git). Verify: temporarily resolve a `@sensitive` test variable with a plaintext value, stage the value in a file and commit – hook blocks; then clean up
 - [x] 3.3 Install the varlock agent skill for OpenCode (`npx skills add dmno-dev/varlock -a opencode`) and mention it in AGENTS.md (schema checklist, `--agent` flags). Verify: skill file is in the OpenCode skills directory; AGENTS.md refers to it
-- [x] 3.4 Check redaction (requirement „Redaktion sensibler Werte in Ausgaben“): temporarily declare a `@sensitive` variable, start a process via `varlock run` that prints the value to stdout. Verify: output shows the redacted value; then clean up
+- [x] 3.4 Check redaction (requirement „Redaction of sensitive values in output“): temporarily declare a `@sensitive` variable, start a process via `varlock run` that prints the value to stdout. Verify: output shows the redacted value; then clean up
 
 ## 4. End-to-End Verification
 
