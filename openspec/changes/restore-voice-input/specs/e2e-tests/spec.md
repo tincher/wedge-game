@@ -28,8 +28,8 @@ CI stays fast and hermetic, and MUST be reachable by its own npm script.
 
 #### Scenario: Real worker recognises a spoken distance
 
-- **WHEN** `cd app && npm run test:e2e:voice-model` runs against a production
-  build whose effective policy permits the recognizer worker
+- **WHEN** `cd app && npm run test:e2e:voice-model` runs against the production
+  build made from the committed `app/index.html` (no `dist/` patch)
 - **THEN** the voice settings status reaches „Bereit“, the session calls
   `getUserMedia` at least once, and the spoken „dreiundsiebzig“ appears as the
   confirm value `73`
@@ -42,8 +42,8 @@ CI stays fast and hermetic, and MUST be reachable by its own npm script.
 
 #### Scenario: A recognizer that cannot start is visible
 
-- **WHEN** the effective policy blocks the worker's generated code (today's
-  `script-src 'self' 'wasm-unsafe-eval'`)
+- **WHEN** the effective policy blocks the worker's generated code (a policy
+  without `'unsafe-eval'`, e.g. a build whose CSP was "tightened" back)
 - **THEN** the spec fails on the settings status: it shows the actionable error
   within the bounded model wait, `getUserMedia` is never called, and the app
   does not claim to listen

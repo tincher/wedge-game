@@ -19,13 +19,29 @@ Two defects made this invisible, and one made the suite unable to catch it:
 - the E2E suite mocks the whole voice stack (including model loading), so the
   real recognizer was never exercised.
 
-The CSP line itself is deliberately not changed here: the user is deciding
-between loosening the document policy and hosting the worker same-origin with
-its own policy. Everything else that turns silent deafness into a visible,
-actionable failure is in scope.
+The CSP was deliberately left open while the user decided between loosening the
+document policy and hosting the worker same-origin with its own policy. The
+decision is document-level `'unsafe-eval'`: it is one reversible directive in
+the policy that is already shipped in the built image, it needs no change to the
+vendored `vosk-browser` bundle (the blob worker is built inside it), and it is
+what the opt-in real-model spec proved green. `'unsafe-inline'` stays forbidden
+and `object-src` stays `'none'`, so stored or synced text still cannot inject
+script; the render-boundary escaping remains the primary defence, and the
+widened directive only changes what already-injected code could do.
 
 ## What Changes
 
+- **Document policy permits the recognizer worker**: `app/index.html` adds
+  `'unsafe-eval'` to `script-src` next to `'wasm-unsafe-eval'`. Every other
+  directive stays as it was (`'unsafe-inline'` absent, `object-src 'none'`,
+  `base-uri 'self'`, `worker-src 'self' blob:`). This is a deliberate,
+  reversible trade-off, documented in the comment next to the meta tag and in
+  the `untrusted-content-rendering` delta, so it is not "tightened" back into
+  silent deafness.
+- **Policy guard test**: `app/src/csp.test.js` reads `app/index.html` and fails
+  when `script-src` loses either eval source or gains `'unsafe-inline'` or a
+  remote/wildcard source. It runs with `npm test`, unlike the slow real-model
+  proof.
 - **Bounded model initialisation**: the wait for the Vosk worker is limited
   (20 s). A worker that never answers becomes an error instead of a pending
   promise.
@@ -44,7 +60,8 @@ actionable failure is in scope.
   `MediaRecorder`, `AudioContext.decodeAudioData`, `speechSynthesis`), replays
   a committed espeak-ng recording of „dreiundsiebzig“ and asserts the real Vosk
   worker turns it into the confirm value 73. It is excluded from
-  `npm run test:e2e` and reachable via `npm run test:e2e:voice-model`.
+  `npm run test:e2e` and reachable via `npm run test:e2e:voice-model`; it now
+  passes against the committed `index.html` with no `dist/` patch.
 
 ## Capabilities
 
@@ -59,12 +76,17 @@ actionable failure is in scope.
 - `voice-shot-entry`: Bounded model load with a visible, actionable error;
   voice state that only claims to listen when the recorder runs; partial
   transcripts consumed from the worker's `partialresult` event.
-- `untrusted-content-rendering`: the CSP requirement no longer claims that
-  voice input is unaffected; it names the constraint the recognizer actually
-  needs, independent of how the worker is hosted.
+- `untrusted-content-rendering`: the CSP requirement records the chosen option
+  – `script-src` carries both `'wasm-unsafe-eval'` and `'unsafe-eval'` so the
+  blob-hosted recognizer worker can run – with the reason, the residual risk
+  and a unit test that fails if the pair is removed.
 
 ## Impact
 
+- **`app/index.html`**: `script-src` gains `'unsafe-eval'`; the comment next to
+  the meta tag states why. Reversible: reverting the directive is one line and
+  restores the previous (voice-broken) policy.
+- **`app/src/csp.test.js`**: new guard test for the `script-src` directive.
 - **`app/src/voice/asr.js`**: bounded worker wait, user-facing message,
   rejection without a reason mapped to that message.
 - **`app/src/voice/continuousCapture.js`, `recorder.js`, `voiceRuntime.js`
@@ -78,8 +100,14 @@ actionable failure is in scope.
   `app/e2e/helpers/voiceFixture.js`, `app/e2e/fixtures/*`,
   `app/playwright.config.js`, `app/package.json`**: opt-in real-model suite,
   fixture and scripts.
-- **`app/index.html`**: not touched. The CSP decision stays open; the real-model
-  spec currently fails there for that reason and turns green as soon as the
-  effective policy permits the recognizer worker.
+- **Residual risk**: `'unsafe-eval'` allows runtime evaluation of strings, so an
+  XSS that already got script into the page could evaluate generated code.
+  Nothing in the policy is relaxed beyond that, and synced or stored text still
+  cannot become script.
+- **Abandoned alternative**: hosting the recognizer worker same-origin with a
+  policy of its own would keep `'unsafe-eval'` off the document. It is recorded
+  as a possible future tightening, not as a task of this change: it requires
+  replacing or patching the vendored `vosk-browser` blob worker, and it must
+  keep `app/e2e/voice-model.spec.js` green before the directive is removed.
 - **Not affected**: server, sync, storage, manual entry, the deterministic E2E
   mocks.

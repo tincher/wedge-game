@@ -72,22 +72,34 @@
       „voice input is unaffected“ statement with the constraint the recognizer
       actually needs, worded for both CSP options.
 
-## 6. Open: CSP decision
+## 6. CSP decision: document-level `'unsafe-eval'`
 
-- [ ] 6.1 Finalise `app/index.html` according to the user's decision (loosen
-      `script-src` with `'unsafe-eval'`, or host the worker same-origin with its
-      own policy) and rerun `cd app && npm run test:e2e:voice-model` against the
-      unpatched production build. Blocked on the decision; the source CSP line
-      is intentionally untouched by this change.
-- [ ] 6.2 Remove the temporary `'unsafe-eval'` build patch from any local
-      verification run (never committed; `dist/` is gitignored) and confirm the
-      committed source still reproduces the visible error until 6.1 lands.
+- [x] 6.1 `app/index.html`: add `'unsafe-eval'` to `script-src` next to
+      `'wasm-unsafe-eval'`; every other directive unchanged (`'unsafe-inline'`
+      absent, `object-src 'none'`, `base-uri 'self'`, `worker-src 'self'
+      blob:`). The comment next to the meta tag states plainly why eval is
+      required (vendored emscripten worker uses `new Function`, a `blob:`
+      worker inherits the document policy) and that tightening it back breaks
+      voice input. Verify: `cd app && npm run test:e2e:voice-model` green
+      against the unpatched production build – status „Bereit“,
+      `getUserMedia` ≥ 1, confirm value 73 (1 passed, 8.2 s).
+- [x] 6.2 No temporary `dist/` patch is in play: the passing run rebuilt `dist`
+      from the committed source (`npm run test:e2e:voice-model` builds first),
+      so the committed `index.html` alone is the proof. The failing run that
+      recorded the old behaviour is 4.4/4.5.
+- [x] 6.3 Guard test `app/src/csp.test.js`: reads `app/index.html`, asserts
+      `script-src` carries both eval sources, no `'unsafe-inline'`, no
+      remote/wildcard source; deliberately does not pin other directives.
+      Verify: removing `'unsafe-eval'` fails it, restoring it passes; part of
+      `cd app && npm test` (556 tests).
 
 ## 7. Acceptance
 
-- [x] 7.1 `cd app && npm test` green (553 tests).
+- [x] 7.1 `cd app && npm test` green (556 tests, including the new
+      `app/src/csp.test.js`).
 - [x] 7.2 `cd app && npm run test:e2e` green (193 passed, 7 skipped, 0
-      failures) and the real-model spec excluded.
-- [ ] 7.3 On the iPhone with the decided CSP: the permission prompt appears,
-      „Hört zu …“ is only shown once recording, and a spoken „dreiundsiebzig“
-      becomes 73. Needs the user's device.
+      failures) with the real-model spec excluded.
+- [ ] 7.3 On the iPhone: reopen the app so the service worker serves the new
+      build (footer build stamp shows the new commit), then enable voice: the
+      permission prompt appears, „Hört zu …“ is only shown once recording, and
+      a spoken „dreiundsiebzig“ becomes 73. Needs the user's device.
