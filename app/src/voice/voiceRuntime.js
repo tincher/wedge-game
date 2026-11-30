@@ -15,6 +15,13 @@
 let voiceInputPromise = null
 let runtime = null
 
+function importVoiceInput() {
+  return import('./voiceInput.js').then((module) => {
+    runtime = module
+    return module
+  })
+}
+
 /**
  * Loads `voiceInput.js` once. Concurrent and repeated calls share the same
  * promise; a rejection is not cached so a later attempt can succeed.
@@ -22,16 +29,11 @@ let runtime = null
  */
 export function loadVoiceRuntime() {
   if (!voiceInputPromise) {
-    voiceInputPromise = import('./voiceInput.js')
-      .then((module) => {
-        runtime = module
-        return module
-      })
-      .catch((error) => {
-        voiceInputPromise = null
-        runtime = null
-        throw error
-      })
+    voiceInputPromise = importVoiceInput().catch((error) => {
+      voiceInputPromise = null
+      runtime = null
+      throw error
+    })
   }
   return voiceInputPromise
 }

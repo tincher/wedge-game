@@ -45,7 +45,29 @@ const TENS = {
   90: 'neunzig',
 }
 
+const UNKNOWN_TOKEN = '[unk]'
+
 export const MAX_NUMBER_WORD = 250
+
+/** 100–250: "hundert", "zweihundertfünfzig". */
+function toHundredWord(n) {
+  const hundreds = Math.floor(n / 100)
+  const remainder = n % 100
+  const hundredWord = (hundreds === 1 ? '' : UNITS[hundreds]) + 'hundert'
+  if (remainder === 0) return hundredWord
+  return hundredWord + numberToWord(remainder)
+}
+
+/**
+ * 21–99: unit "und" tens, e.g. 73 → "dreiundsiebzig".
+ * "eins" shortens to "ein" before "und" (einundzwanzig, not einsundzwanzig).
+ */
+function toCompoundWord(n) {
+  const tens = Math.floor(n / 10) * 10
+  const unit = n % 10
+  const unitWord = unit === 1 ? 'ein' : UNITS[unit]
+  return unitWord + 'und' + TENS[tens]
+}
 
 /**
  * Returns the German word for a number 1–250 (e.g. 73 → "dreiundsiebzig").
@@ -59,20 +81,9 @@ export function numberToWord(n) {
   if (TEENS[n]) return TEENS[n]
   if (TENS[n]) return TENS[n]
 
-  if (n >= 100) {
-    const hundreds = Math.floor(n / 100)
-    const remainder = n % 100
-    const hundredWord = (hundreds === 1 ? '' : UNITS[hundreds]) + 'hundert'
-    if (remainder === 0) return hundredWord
-    return hundredWord + numberToWord(remainder)
-  }
+  if (n >= 100) return toHundredWord(n)
 
-  // 21–99: unit "und" tens, e.g. 73 → "dreiundsiebzig".
-  // "eins" shortens to "ein" before "und" (einundzwanzig, not einsundzwanzig).
-  const tens = Math.floor(n / 10) * 10
-  const unit = n % 10
-  const unitWord = unit === 1 ? 'ein' : UNITS[unit]
-  return unitWord + 'und' + TENS[tens]
+  return toCompoundWord(n)
 }
 
 /**
@@ -85,6 +96,6 @@ export function buildNumberGrammar() {
   for (let n = 1; n <= MAX_NUMBER_WORD; n++) {
     words.push(numberToWord(n))
   }
-  words.push('[unk]')
+  words.push(UNKNOWN_TOKEN)
   return words
 }
