@@ -2,66 +2,66 @@
 
 ## Purpose
 
-Speichert alle Übungsdaten offline-first und verlustfrei auf dem Gerät, damit sie später zuverlässig zum Server synchronisiert und erst nach Bestätigung lokal gelöscht werden können.
+Stores all practice data offline-first and losslessly on the device, so that it can later be reliably synced to the server and deleted locally only after confirmation.
 
 ## Requirements
 
-### Requirement: Dauerhafte lokale Persistenz
+### Requirement: Durable local persistence
 
-Sessions und Schläge MUST in IndexedDB auf dem Gerät gespeichert werden und App-Neustarts sowie Neuladen überstehen. Jeder Datensatz erhält eine client-generierte, eindeutige ID (UUID).
+Sessions and shots MUST be stored in IndexedDB on the device and survive app restarts as well as reloads. Every record receives a client-generated, unique ID (UUID).
 
-#### Scenario: Daten überstehen Neustart
+#### Scenario: Data survives restart
 
-- **WHEN** die App nach aufgezeichneten Schlägen geschlossen und wieder geöffnet wird
-- **THEN** sind alle Sessions und Schläge mit denselben IDs wieder verfügbar
+- **WHEN** the app is closed after recorded shots and opened again
+- **THEN** all sessions and shots are available again with the same IDs
 
-### Requirement: Vollständigkeit der Schlagdaten
+### Requirement: Completeness of shot data
 
-Die App SHALL jeden Schlag vollständig speichern mit: Schlag-ID, Session-ID, Schläger-ID, Schlägername, Ziel-Distanz, Ist-Distanz, Einheit der Distanzen, Modus (Carry/Total), Zeitpunkt und Sync-Status.
+The app SHALL store every shot completely with: shot ID, session ID, club ID, club name, target distance, actual distance, unit of the distances, mode (carry/total), timestamp and sync status.
 
-#### Scenario: Gespeicherter Schlag ist vollständig
+#### Scenario: Stored shot is complete
 
-- **WHEN** ein bestätigter Schlag gespeichert wird
-- **THEN** enthält der Datensatz alle genannten Felder mit korrekten Werten, einschließlich des Schlägernamens (z. B. "SW")
+- **WHEN** a confirmed shot is stored
+- **THEN** the record contains all named fields with correct values, including the club name (e.g. "SW")
 
-#### Scenario: Schlägername in der Statistik
+#### Scenario: Club name in the statistics
 
-- **WHEN** eine Session mit Schläger SW beendet und die Zusammenfassung angezeigt wird
-- **THEN** zeigt die Statistik pro Schläger "SW" an, niemals "undefined"
+- **WHEN** a session with club SW is ended and the summary is shown
+- **THEN** the statistics shows "SW" per club, never "undefined"
 
-#### Scenario: Alte Schläge ohne Schlägernamen
+#### Scenario: Old shots without a club name
 
-- **WHEN** ein Schlag vor Einführung des Schlägernamens gespeichert wurde und dessen Session angezeigt wird
-- **THEN** wird der Schlägername aus der zugehörigen Session ergänzt, sodass kein "undefined" angezeigt wird
+- **WHEN** a shot was stored before the introduction of the club name and its session is shown
+- **THEN** the club name is filled in from the associated session, so that no "undefined" is shown
 
-### Requirement: Einheitentreue
+### Requirement: Unit fidelity
 
-Distanz-Werte MUST in der Einheit gespeichert werden, in der sie eingegeben bzw. angesagt wurden, ohne Umrechnung. Umrechnungen erfolgen ausschließlich zur Anzeige.
+Distance values MUST be stored in the unit in which they were entered or announced, without conversion. Conversions happen exclusively for display.
 
-#### Scenario: Yards bleiben Yards
+#### Scenario: Yards stay yards
 
-- **WHEN** ein Schlag mit 75 Yards bei aktiver Einheit Yards gespeichert und später bei Einheit Meter gelesen wird
-- **THEN** enthält der gespeicherte Datensatz weiterhin exakt den Wert 75 mit Einheit Yards
+- **WHEN** a shot with 75 yards is stored with the unit yards active and later read with the unit meters
+- **THEN** the stored record still contains exactly the value 75 with unit yards
 
-### Requirement: Sync-Status-Lebenszyklus
+### Requirement: Sync status lifecycle
 
-Neue Datensätze erhalten den Sync-Status `pending`. Der Übergang auf `synced` erfolgt ausschließlich nach erfolgreichem Sync mit Server-ACK (Capability `shot-sync`). Eine lokale Entfernung erfolgt ausschließlich durch die Aufbewahrungs-Logik derselben Capability (nur synced Sessions jenseits der Frist, nur im Modus "minimal local", nur nach erfolgreichem Server-Kontakt). Diese Capability SHALL niemals selbstständig Daten löschen oder den Sync-Status ändern.
+New records receive the sync status `pending`. The transition to `synced` happens exclusively after a successful sync with server ACK (capability `shot-sync`). A local removal happens exclusively through the retention logic of the same capability (only synced sessions beyond the deadline, only in mode "minimal local", only after successful server contact). This capability SHALL never delete data or change the sync status on its own.
 
-#### Scenario: Neue Schläge sind ausstehend
+#### Scenario: New shots are pending
 
-- **WHEN** ein Schlag gespeichert wird
-- **THEN** trägt er den Sync-Status `pending` und zählt als ausstehender Datensatz
+- **WHEN** a shot is stored
+- **THEN** it carries the sync status `pending` and counts as a pending record
 
-#### Scenario: Markierung statt Löschung nach ACK
+#### Scenario: Marking instead of deletion after ACK
 
-- **WHEN** der Server den Empfang eines Schlags bestätigt
-- **THEN** wird der Schlag lokal als `synced` markiert und bleibt gespeichert; eine Entfernung ist nur über die Aufbewahrungs-Regeln von `shot-sync` möglich
+- **WHEN** the server confirms receipt of a shot
+- **THEN** the shot is marked locally as `synced` and stays stored; a removal is only possible via the retention rules of `shot-sync`
 
-### Requirement: Referentielle Integrität
+### Requirement: Referential integrity
 
-Jeder Schlag MUSS einer existierenden laufenden oder beendeten Session zugeordnet sein. Das Löschen einzelner Schläge (Undo) SHALL andere Datensätze nicht beeinflussen.
+Every shot MUST be assigned to an existing running or ended session. Deleting individual shots (undo) SHALL not affect other records.
 
-#### Scenario: Schlag ohne Session ist nicht möglich
+#### Scenario: A shot without a session is not possible
 
-- **WHEN** kein Session-Kontext besteht
-- **THEN** kann kein Schlag gespeichert werden
+- **WHEN** no session context exists
+- **THEN** no shot can be stored
