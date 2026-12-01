@@ -10,6 +10,10 @@
 #
 # Optionaler varlock-Modus (Schema-Validierung + Log-Redaktion):
 #   docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d
+# Mit öffentlichem Tunnel (Token in .env.local): Compose wertet .env.local
+# nicht aus, deshalb Compose selbst unter varlock starten:
+#   varlock run -- docker compose -f docker-compose.yml -f docker-compose.varlock.yml \
+#     --profile tunnel up -d
 
 name: wedge-game
 
@@ -83,6 +87,8 @@ services:
     # Distroless-Image ohne Shell: keine Guard-Skripte möglich. Das Token wird
     # deshalb locker interpoliert; fehlt es, bricht cloudflared sofort mit
     # einem Token-/Tunnel-Fehler ab, statt still ohne Tunnel weiterzulaufen.
+    # Compose interpoliert nur aus Prozess-Umgebung und .env – nicht aus
+    # .env.local; im varlock-Modus Compose deshalb via `varlock run --` starten.
     # `${WEDGE_TUNNEL_TOKEN:?}` ist bewusst nicht verwendet: Compose wertet
     # Variablen für alle Services aus, auch für inaktive Profile – der
     # Default-Start ohne Token würde dann scheitern.

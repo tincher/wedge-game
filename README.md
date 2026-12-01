@@ -273,17 +273,22 @@ docker compose ps                       # web, server and cloudflared
 touch .env.local   # once; enter unencrypted values/overrides (gitignored)
 sh scripts/docker-build.sh -f docker-compose.yml -f docker-compose.varlock.yml
 docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d
+
+# with public tunnel: the token lives in .env.local, so compose runs under varlock
+varlock run -- docker compose -f docker-compose.yml -f docker-compose.varlock.yml \
+  --profile tunnel up -d
 ```
 
 The override only swaps the server entrypoint (`varlock run -- /usr/local/bin/wedge-server`) and mounts `.env.schema` + `.env.local` read-only. An invalid value prevents startup with a named error message; `@sensitive` values appear redacted in the logs (`▒`). The varlock binary is copied from the versioned image `ghcr.io/dmno-dev/varlock:1.25.0` into the server image (no curl/Node); the app images contain no varlock. In plain mode a small entrypoint adapter (`server/src/server/container_entrypoint.py`) works with the same values – the app code is identical in both modes.
 
+- **Tunnel token in varlock mode:** Compose interpolates `${WEDGE_TUNNEL_TOKEN}` only from the process environment and from the `.env` file next to the compose file – **never** from `.env.local`. The mounted `.env.local` reaches the server container alone, and the distroless cloudflared image cannot run varlock. Start compose itself through the wrapper, so the validated token is in the environment: `varlock run -- docker compose -f docker-compose.yml -f docker-compose.varlock.yml --profile tunnel up -d`. Two silent traps: without `--profile tunnel` the service is not created at all, and with an empty `TUNNEL_TOKEN` cloudflared exits immediately (its logs name the missing token).
 - **Values in the container are plaintext:** The varlock mode brings schema validation at startup and log redaction – **no encryption at rest**. Containers have no encryption backend; varlock falls back to an ephemeral file key there. Host-encrypted values (`varlock("local:…")`) therefore fail with `Decryption failed`, and the container starts in a crash loop. The Docker-mounted `.env.local` (or the plain `.env`) therefore contains the values unencrypted; it is gitignored, mounted read-only and never leaves the host.
 - **Limit of the secret:** At runtime the sync secret lives in process memory (unavoidable for an inbound secret); varlock protects it in logs and in the agent surface. Dev and prod use different secret values.
 
 **Cloudflare tunnel (public operation):** The tunnel is the third compose service `cloudflared` (profile `tunnel`, image `cloudflare/cloudflared:2026.11.2`, no published port). It is token-based and remotely managed: ingress rules live in the Cloudflare dashboard, only the token is in the repo.
 
 1. **Create tunnel:** In the Zero Trust dashboard under *Networks → Tunnels*, create a tunnel and copy the token.
-2. **Store token:** Write `WEDGE_TUNNEL_TOKEN=<token>` into the gitignored `.env` next to the compose file (never commit; `.env.schema` only declares the variable).
+2. **Store token:** Write `WEDGE_TUNNEL_TOKEN=<token>` into the gitignored `.env` next to the compose file (never commit; `.env.schema` only declares the variable). In the optional varlock mode the token may live in `.env.local` instead – then compose must be started via `varlock run --` (see above), because `.env.local` is not a compose interpolation source.
 3. **Ingress rule:** Public hostname → service `HTTP` → `web:80`. The target state `http://web:80` is additionally documented as label `wedge.tunnel.ingress` on the service; the deployment smoke test checks it, cloudflared itself only reads the token.
 4. **Start and check:**
 
@@ -296,7 +301,8 @@ The override only swaps the server entrypoint (`varlock run -- /usr/local/bin/we
    In the dashboard exactly one connector of the tunnel must be healthy; the public hostname serves the app.
 5. **Disable the old host-wide service:** If `cloudflared` still runs as a systemd or ad-hoc process, `systemctl disable --now cloudflared` (or stop the service) – otherwise two connectors serve the same tunnel.
 
-- **Missing token:** The tunnel container does not start or aborts immediately; `docker compose --profile tunnel up -d` without `WEDGE_TUNNEL_TOKEN` shows the cloudflared error in the container logs instead of silently continuing without a tunnel. `docker compose up -d` without a profile is unaffected and still starts only `web` and `server`.
+- **Missing token:** The tunnel container does not start or aborts immediately; `docker compose --profile tunnel up -d` without `WEDGE_TUNNEL_TOKEN` shows the cloudflared error in the container logs instead of silently continuing without a tunnel. The signature is `"cloudflared tunnel run" requires the ID or name of the tunnel to run` with `restart` flip-flopping (`exited with code 255`): cloudflared then sees **no** token at all. Check what actually arrived in the container with `docker inspect wedge-game-cloudflared-1 --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -c '^TUNNEL_TOKEN=.\+'` (`0` = empty). In the varlock mode this means compose did not run under `varlock run --` (or it ran with `sudo` without `-E`, which drops the environment): `.env.local` alone never reaches the interpolation. `docker compose up -d` without a profile is unaffected and still starts only `web` and `server`.
+- **Wrong origin in the dashboard:** `ERR Unable to reach the origin service … dial tcp [::1]:8080: connect: connection refused` with `originService=http://localhost:8080` means the remote-managed ingress still points at the **host's** loopback port instead of the container. The cloudflared container has no process on its own `localhost:8080` (the web port is bound to `127.0.0.1` on the host and listens on `:80` inside the compose network). Fix it in the dashboard: *Networks → Tunnels → <tunnel> → Public Hostname → edit* → service type `HTTP`, URL `web:80` – the same target as the label `wedge.tunnel.ingress`. Changing the ingress needs no container restart; cloudflared reloads the remotely managed configuration. Verify with `curl -sS https://<public-host>/api/health`.
 - **Rollback:** `docker compose --profile tunnel down` stops the tunnel; `web` and `server` keep running, `curl http://localhost:8080/api/health` stays green, the public hostname no longer answers.
 - **Limit:** DNS, public hostname, edge settings (WAF, Access) and the ingress rules stay in the dashboard; a later switch to a local `config.yml` would be its own change. The token is readable by anyone with Docker/root access on the VM – unavoidable for a runtime secret.
 

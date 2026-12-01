@@ -12,6 +12,10 @@
 # Verschlüsselungs-Backend, host-verschlüsselte Werte scheitern beim Start mit
 # "Decryption failed". Der Modus liefert Schema-Validierung beim Start und
 # Log-Redaktion, keine Verschlüsselung at rest. Details im README.
+#
+# Tunnel: .env.local ist KEINE Compose-Interpolationsquelle. Das Token aus
+# .env.local kommt nur an cloudflared, wenn Compose selbst unter varlock läuft
+# (varlock run -- docker compose … --profile tunnel up -d).
 
 services:
   server:
