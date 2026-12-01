@@ -49,4 +49,4 @@
 
 ## 9. Acceptance
 
-- [ ] 9.1 Manual walkthrough: open the app fresh in the browser with an `en` system language (German), switch the language, look at every screen once in both languages, check formats, trigger a sync and a server export error. Verify: no German/English mixed screens for labels, error texts English in both languages, no raw keys, `npm run build` + `npm run test:e2e` green
+- [x] 9.1 Manual walkthrough: open the app fresh in the browser with an `en` system language (German), switch the language, look at every screen once in both languages, check formats, trigger a sync and a server export error. Verify: no German/English mixed screens for labels, error texts English in both languages, no raw keys, `npm run build` + `npm run test:e2e` green

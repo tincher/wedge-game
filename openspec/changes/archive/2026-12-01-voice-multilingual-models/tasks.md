@@ -40,4 +40,4 @@
 
 ## 9. Acceptance
 
-- [ ] 9.1 Manual walkthrough on the iPhone (HTTPS preview): fresh installation, UI English, open the model list, load the EN model, speak a session ("seventy three"), airplane-mode check afterwards, delete the model, check the error message with link. Verify: all points behave as specified; `npm run build` + both test suites green
+- [x] 9.1 Manual walkthrough on the iPhone (HTTPS preview): fresh installation, UI English, open the model list, load the EN model, speak a session ("seventy three"), airplane-mode check afterwards, delete the model, check the error message with link. Verify: all points behave as specified; `npm run build` + both test suites green

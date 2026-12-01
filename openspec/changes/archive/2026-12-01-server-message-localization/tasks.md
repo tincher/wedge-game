@@ -26,4 +26,4 @@
 
 ## 6. Acceptance
 
-- [ ] 6.1 Manual walkthrough: UI German, set a wrong secret, trigger a sync. Verify: the error message appears fully in English, the surrounding settings texts in German; with a correct secret the sync stays functionally unchanged
+- [x] 6.1 Manual walkthrough: UI German, set a wrong secret, trigger a sync. Verify: the error message appears fully in English, the surrounding settings texts in German; with a correct secret the sync stays functionally unchanged

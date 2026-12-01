@@ -1189,3 +1189,89 @@ CI stays fast and hermetic, and MUST be reachable by its own npm script.
 - **WHEN** `cd app && npm run test:e2e` is executed
 - **THEN** all tests of the suite pass (0 failures), including the existing
   voice specs, and `app/e2e/voice-model.spec.js` is not part of that run
+
+### Requirement: E2E suite is language-deterministic and covers i18n
+
+The E2E suite SHALL control the display language deterministically: all existing specs run with the language fixed to German (for example through a shared helper function that sets the language before the first render), so that their German string assertions stay stable. In addition, the spec `app/e2e/i18n.spec.js` SHALL verify language switching and the local formats against the built bundle: switching to English in the settings with a visible change without a reload, the document's `lang` attribute, the English date/number format and the bilingual option label ("Deutsch" / "English"). Shared helpers SHALL live in `app/e2e/helpers/` (voice mocks such as `app/e2e/helpers/voiceMocks.js` stay untouched; a language-pinning helper is structured the same way).
+
+#### Scenario: All E2E tests run green
+
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `i18n.spec.js`
+
+#### Scenario: Switching to English is visible
+
+- **WHEN** the i18n test sets the language to "English" in the settings
+- **THEN** the settings labels are English without a page reload and the document carries `lang="en"`
+
+#### Scenario: Existing specs stay deterministically German
+
+- **WHEN** an existing spec (e.g. `app/e2e/sync.spec.js`) runs, although its browser language in the runner would be English
+- **THEN** the language-pinning helper enforces German, and the spec's German string assertions still hold
+
+#### Scenario: Formats in English
+
+- **WHEN** the i18n test opens a session history with a stored date after switching
+- **THEN** the date appears in the English Intl format and a decimal distance uses a period as the separator
+
+### Requirement: E2E proves English errors in the German interface
+
+The Playwright suite SHALL prove in the interface pinned to German that error messages are English: a failed server export in `app/e2e/server-csv-export.spec.js` (or the existing settings spec) shows an English error text and no German error fragment, while the surrounding labels stay German. `app/e2e/sync.spec.js` checks the same principle for a failed sync in the German interface. The existing German assertions for labels, success and status messages stay unchanged; language pinning via `app/e2e/helpers/lang.js` remains.
+
+#### Scenario: Server export fails in the German interface
+
+- **WHEN** the spec pinned to German triggers the server export against an unreachable server
+- **THEN** the export message contains the English text (e.g. "Export failed: … unreachable …") and no German error fragment such as „nicht erreichbar", and the surrounding settings texts stay German
+
+#### Scenario: Sync fails in the German interface
+
+- **WHEN** the spec pinned to German triggers a sync against an unreachable server
+- **THEN** the error banner text is English, while buttons and status lines of the interface stay German
+
+### Requirement: English server messages are CI/E2E-verified
+
+The English message rule SHALL be secured in two stages: (1) pytest tests against the app factory (test client) assert identical status codes, headers and English `detail` texts for every cataloged error case with `Accept-Language: de`, `en` and without a header; (2) the deployment spec `app/e2e/deployment.spec.js` checks as a smoke step against the started stack that the same rejection case (401 without/wrong secret) returns the same status and the same English message text with and without `Accept-Language`. In addition, a client-side Playwright spec proves that the German-pinned interface shows English error texts when a server export fails (see `ui-internationalization`). No test may need real user data for this.
+
+#### Scenario: All E2E tests run green
+
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), and the smoke block of the deployment spec contains the language check (skipped without `E2E_BASE_URL` as before)
+
+#### Scenario: pytest ignores the language header
+
+- **WHEN** `varlock run -- uv run --project server pytest` is executed
+- **THEN** tests with `Accept-Language: de`, `en` and without a header exist for auth 401 and export 404 cases, each asserting identical status codes and the same English text
+
+#### Scenario: Smoke against the live stack
+
+- **WHEN** the deployment spec sends the same unauthorized request against `E2E_BASE_URL` with and without `Accept-Language: de`
+- **THEN** the status is 401 both times, the `WWW-Authenticate` header is identical and the message is the same English text both times
+
+#### Scenario: German client shows an English export error
+
+- **WHEN** the German-pinned interface triggers a server export against an unreachable server or with a wrong secret
+- **THEN** the message shows an English error text without a German error fragment
+
+### Requirement: E2E suite simulates model status without a network
+
+The E2E suite SHALL simulate the state of the voice model list deterministically without a real model download: the existing mock `window.__E2E_VOICE_MOCK__` (helper `app/e2e/helpers/voiceMocks.js`) is extended by a configurable model availability (loaded model keys, simulated download progress), so that specs can check loaded, partially loaded and empty states without a network. No spec may trigger the download of a real model. New spec `app/e2e/voice-models.spec.js`: UI English with the English model (mock transcript "seventy three" → 73), UI English with only the German model (mock transcript "dreiundsiebzig" → 73, parsing follows the model), and a missing model (error message with link → navigation to the settings, download action simulates success).
+
+#### Scenario: All E2E tests run green
+
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `voice-models.spec.js`, without any model download
+
+#### Scenario: English recognition with the English model
+
+- **WHEN** the UI is set to English, the English model is mocked as loaded and the test feeds the transcript "seventy three"
+- **THEN** the value 73 appears in the confirmation countdown (`.confirm-value`)
+
+#### Scenario: A missing model leads into the settings
+
+- **WHEN** no model is loaded and the user triggers speech recognition in the session
+- **THEN** the English error message appears with a localized link/button, the test navigates by click into the settings to the model list, and the simulated download completes successfully
+
+#### Scenario: Download does not block the session flow
+
+- **WHEN** a simulated model download runs and the user makes numpad entries in parallel
+- **THEN** manual entry works unchanged (manual entry takes precedence)
