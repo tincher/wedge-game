@@ -8,14 +8,25 @@
 #   docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d
 #
 # Voraussetzung: .env.local existiert neben dem Compose-File (gitignoriert).
+# Fehlt die Datei, bricht Compose mit einer klaren Fehlermeldung ab
+# (create_host_path: false am Mount) – es legt kein Verzeichnis mehr an. Nach
+# dem Anlegen der Datei den Container neu erzeugen:
+#   docker compose -f docker-compose.yml -f docker-compose.varlock.yml \
+#     up -d --force-recreate server
 # Die Werte darin sind plaintext: Container haben kein varlock-
 # Verschlüsselungs-Backend, host-verschlüsselte Werte scheitern beim Start mit
 # "Decryption failed". Der Modus liefert Schema-Validierung beim Start und
 # Log-Redaktion, keine Verschlüsselung at rest. Details im README.
 #
 # Tunnel: .env.local ist KEINE Compose-Interpolationsquelle. Das Token aus
-# .env.local kommt nur an cloudflared, wenn Compose selbst unter varlock läuft
-# (varlock run -- docker compose … --profile tunnel up -d).
+# .env.local kommt nur an cloudflared, wenn Compose die Datei selbst liest
+# oder selbst unter varlock läuft:
+#   docker compose --env-file .env.local -f docker-compose.yml \
+#     -f docker-compose.varlock.yml --profile tunnel up -d
+#   varlock run -- docker compose -f docker-compose.yml \
+#     -f docker-compose.varlock.yml --profile tunnel up -d
+# Ein einfaches `docker compose …` ohne beides liefert cloudflared ein leeres
+# TUNNEL_TOKEN; der Container beendet sich sofort.
 
 services:
   server:
@@ -25,6 +36,11 @@ services:
       # validiert die Konfiguration beim Container-Start.
       - ./.env.schema:/app/.env.schema:ro
       # Lokale Werte/Overrides (nie committet, plaintext – siehe oben). Fehlt
-      # die Datei, legt Docker ein Verzeichnis an und der Start scheitert –
-      # siehe README.
-      - ./.env.local:/app/.env.local:ro
+      # die Datei, bricht Compose ab, statt ein Verzeichnis an dieser Stelle
+      # anzulegen (create_host_path: false); siehe README.
+      - type: bind
+        source: ./.env.local
+        target: /app/.env.local
+        read_only: true
+        bind:
+          create_host_path: false
