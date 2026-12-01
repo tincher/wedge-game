@@ -8,9 +8,25 @@ import { seedHistory } from './helpers/sessionData.js'
 // switch itself, so the German start is the known baseline.
 test.use({ viewport: { width: 390, height: 844 } })
 
-/** Local ISO timestamp, computed in Node so browser and runner agree. */
-function localIso(year, month, day, hour, minute) {
-  return new Date(year, month - 1, day, hour, minute).toISOString()
+/**
+ * Local time today at `hour:minute`, computed in Node so browser and runner
+ * agree on the calendar day. The noon anchor keeps the fixture away from
+ * midnight, where a run could otherwise cross the day the history groups by.
+ */
+function todayAt(hour, minute = 0) {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute)
+}
+
+/** `date` rendered in `locale`, so the assertions never pin a calendar date. */
+function formatIn(locale, date, options) {
+  return new Intl.DateTimeFormat(locale, options).format(date)
+}
+
+/** The English "today" day-group word, taken from `Intl` relative time. */
+function todayTitleEn() {
+  const word = new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(0, 'day')
+  return word.charAt(0).toUpperCase() + word.slice(1)
 }
 
 test('switching to English re-renders the settings immediately and persists without a reload', async ({
@@ -67,8 +83,20 @@ base('a fresh install detects an English browser and starts in English', async (
 })
 
 test('English formats dates and decimals while user data stays untouched', async ({ page }) => {
-  const startedAt = localIso(2026, 11, 30, 15, 30)
-  const endedAt = localIso(2026, 11, 30, 15, 42)
+  // Noon today in local time: the session always lands in the app's "today"
+  // day bucket, whatever the run date and time zone.
+  const START = todayAt(12, 0)
+  const END = todayAt(12, 12)
+  const startedAt = START.toISOString()
+  const endedAt = END.toISOString()
+
+  // The expected renderings come from the same Date the fixture stores, in both
+  // languages: English proves the English format, German proves it did not leak.
+  const enDateTime = formatIn('en', START, { dateStyle: 'medium', timeStyle: 'short' })
+  const enTime = formatIn('en', START, { timeStyle: 'short' })
+  const enDayMonth = formatIn('en', START, { month: 'short', day: 'numeric' })
+  const deDate = formatIn('de', START, { dateStyle: 'medium' })
+  const deDayMonth = formatIn('de', START, { day: '2-digit', month: '2-digit' })
 
   // Let the app create its database once, then seed one deterministic session.
   await page.goto('/')
@@ -103,8 +131,8 @@ test('English formats dates and decimals while user data stays untouched', async
   await expect(page.locator('.stats-view')).toBeVisible()
   await expect(page.locator('.stats-view h1')).toHaveText('Session summary')
   const identity = page.locator('.summary-identity-date')
-  await expect(identity).toContainText('Nov 30')
-  await expect(identity).not.toContainText('30.11.')
+  await expect(identity).toContainText(enDayMonth)
+  await expect(identity).not.toContainText(deDayMonth)
   await expect(page.locator('.session-tolerance')).toContainText('±5.5 yd')
   await expect(page.locator('.session-tolerance')).not.toContainText('5,5')
   await expect(page.locator('.stats-unit')).toHaveText('Distances in yards')
@@ -116,10 +144,11 @@ test('English formats dates and decimals while user data stays untouched', async
   await expect(page.locator('.sessions-view')).toBeVisible()
   await expect(page.locator('.sessions-view h1')).toHaveText('Your sessions')
   const meta = page.locator('.session-item-meta').first()
-  await expect(meta).toContainText('Nov 30, 2026')
-  await expect(meta).not.toContainText('30.11.2026')
-  await expect(meta).toContainText('3:30')
-  await expect(page.locator('.session-group-title').first()).toHaveText('Today')
+  await expect(meta).toContainText(enDateTime)
+  await expect(meta).toContainText(enTime)
+  await expect(meta).not.toContainText(deDate)
+  // The seeded session is today's, so it heads the newest day group.
+  await expect(page.locator('.session-group-title').first()).toHaveText(todayTitleEn())
 
   // Data/export labels follow too (the CSV content itself stays English-only,
   // which is this change's explicit non-goal).
