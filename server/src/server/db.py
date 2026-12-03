@@ -4,11 +4,18 @@ The layer owns the schema and every SQL statement so a later switch (for
 example to Postgres) only affects this module. The standard-library ``sqlite3``
 module is sufficient; there is deliberately no ORM.
 
-The schema comes from ``design.md`` (change ``server-sync``) and is created via
-``CREATE TABLE IF NOT EXISTS`` at startup. Client-generated IDs are primary
-keys; shots are stored idempotently with ``INSERT OR IGNORE``, sessions via
-upsert (a late ``ended_at`` overwrites ``null`` but never erases a stored end),
-and clubs via updating upsert.
+The schema comes from ``design.md`` (change ``server-sync``) and is extended by
+``multi-user-identity`` with the identity tables (``users``, ``auth_sessions``,
+``credentials``, ``magic_link_codes``) and a ``user_id`` column on every data
+table. The schema is created via ``CREATE TABLE IF NOT EXISTS`` at startup and
+an existing database is migrated in place (``ALTER TABLE … ADD COLUMN`` with the
+implicit user as default), so all pre-existing rows belong to the implicit user.
+
+Client-generated IDs are primary keys; shots are stored idempotently with
+``INSERT OR IGNORE``, sessions via upsert (a late ``ended_at`` overwrites
+``null`` but never erases a stored end), and clubs via updating upsert. Every
+data statement is scoped to one user; the session and club upserts are guarded
+by ``user_id`` so a foreign record ID cannot modify another user's row.
 """
 
 from __future__ import annotations
@@ -17,15 +24,56 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
+from uuid import uuid4
 
-SCHEMA = """
+# The implicit user owns all data in ``single`` mode and every pre-existing row
+# after the upgrade. A fixed constant id keeps the migration a plain column
+# default; the account cannot sign in because magic links are never sent to its
+# reserved (``.invalid``) address.
+IMPLICIT_USER_ID = "implicit"
+IMPLICIT_USER_EMAIL = "implicit@invalid"
+
+SCHEMA = f"""
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    created_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    created_at TEXT,
+    expires_at TEXT,
+    revoked_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS credentials (
+    credential_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    public_key TEXT NOT NULL,
+    sign_count INTEGER NOT NULL DEFAULT 0,
+    transports TEXT,
+    created_at TEXT,
+    last_used_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS magic_link_codes (
+    code_hash TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    created_at TEXT,
+    expires_at TEXT,
+    used_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS clubs (
     id TEXT PRIMARY KEY,
     name TEXT,
     min_distance REAL,
     max_distance REAL,
     unit TEXT,
-    updated_at TEXT
+    updated_at TEXT,
+    user_id TEXT NOT NULL DEFAULT '{IMPLICIT_USER_ID}'
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -41,7 +89,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     tolerance_unit TEXT,
     started_at TEXT,
     ended_at TEXT,
-    received_at TEXT
+    received_at TEXT,
+    user_id TEXT NOT NULL DEFAULT '{IMPLICIT_USER_ID}'
 );
 
 CREATE TABLE IF NOT EXISTS shots (
@@ -54,12 +103,26 @@ CREATE TABLE IF NOT EXISTS shots (
     unit TEXT,
     mode TEXT,
     created_at TEXT,
-    received_at TEXT
+    received_at TEXT,
+    user_id TEXT NOT NULL DEFAULT '{IMPLICIT_USER_ID}'
 );
+"""
 
+# Created after the column migration: an old database does not have ``user_id``
+# yet, so the indexes must not run before ``_add_user_id_columns``.
+INDEXES = """
 CREATE INDEX IF NOT EXISTS shots_by_session ON shots (session_id);
 CREATE INDEX IF NOT EXISTS sessions_by_started_at ON sessions (started_at);
+CREATE INDEX IF NOT EXISTS clubs_by_user ON clubs (user_id);
+CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions (user_id);
+CREATE INDEX IF NOT EXISTS shots_by_user ON shots (user_id);
+CREATE INDEX IF NOT EXISTS auth_sessions_by_user ON auth_sessions (user_id);
+CREATE INDEX IF NOT EXISTS credentials_by_user ON credentials (user_id);
+CREATE INDEX IF NOT EXISTS magic_link_codes_by_email ON magic_link_codes (email);
 """
+
+# Tables that gained a ``user_id`` with ``multi-user-identity``.
+_USER_SCOPED_TABLES = ("clubs", "sessions", "shots")
 
 # Export query without the optional session filter or ordering; both are
 # appended per call so the SQL itself stays in one place.
@@ -100,8 +163,22 @@ class Storage:
         self.db_path = Path(db_path)
 
     def init_schema(self) -> None:
+        """Create or migrate the schema and ensure the implicit user exists.
+
+        Idempotent and safe on an existing database: missing tables are
+        created, a missing ``user_id`` column is added with the implicit user as
+        default (so old rows are attributed automatically, no data loss) and the
+        implicit ``users`` row is inserted when absent.
+        """
+
         with self._connect() as connection:
             connection.executescript(SCHEMA)
+            _add_missing_user_id_columns(connection)
+            connection.executescript(INDEXES)
+            connection.execute(
+                "INSERT OR IGNORE INTO users (id, email, created_at) VALUES (?, ?, ?)",
+                (IMPLICIT_USER_ID, IMPLICIT_USER_EMAIL, _now()),
+            )
 
     def store_batch(
         self,
@@ -193,12 +270,217 @@ class Storage:
             rows = connection.execute(query, params).fetchall()
         return [dict(row) for row in rows]
 
-    def counts(self) -> dict[str, int]:
+    def counts(self, user_id: str | None = None) -> dict[str, int]:
+        """Row counts per data table, optionally for one user.
+
+        Introspection helper (tests, diagnostics); the API never calls it without
+        a user.
+        """
+
         with self._connect() as connection:
             return {
-                table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-                for table in ("clubs", "sessions", "shots")
+                table: connection.execute(
+                    f"SELECT COUNT(*) FROM {table}" + _user_filter(table, user_id),
+                    () if user_id is None else (user_id,),
+                ).fetchone()[0]
+                for table in _USER_SCOPED_TABLES
             }
+
+    # --- Identity: users, sessions, codes, passkeys (multi-user-identity) ---
+    #
+    # Every statement here lives in this module so the auth code contains no
+    # SQL. Hashes and credentials are stored exactly as given (already hashed /
+    # base64url-encoded by the caller).
+
+    def get_user(self, user_id: str) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM users WHERE id = ?", (user_id,)
+            ).fetchone()
+        return dict(row) if row else None
+
+    def find_user_by_email(self, email: str) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM users WHERE email = ?", (email,)
+            ).fetchone()
+        return dict(row) if row else None
+
+    def get_or_create_user(
+        self, email: str, *, legacy_email: str | None = None
+    ) -> tuple[dict[str, Any], bool]:
+        """Return the user for ``email``, creating the account when new.
+
+        One transaction: the account insert and the optional legacy claim (see
+        :meth:`claim_implicit_rows`) succeed or fail together. ``legacy_email``
+        is the configured ``WEDGE_AUTH_LEGACY_USER_EMAIL``; the claim only runs
+        for exactly that address, so every other account starts empty.
+        """
+
+        created = False
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM users WHERE email = ?", (email,)
+            ).fetchone()
+            if row is None:
+                user_id = _new_user_id()
+                connection.execute(
+                    "INSERT INTO users (id, email, created_at) VALUES (?, ?, ?)",
+                    (user_id, email, _now()),
+                )
+                row = connection.execute(
+                    "SELECT * FROM users WHERE id = ?", (user_id,)
+                ).fetchone()
+                created = True
+
+            if legacy_email and legacy_email == email:
+                _claim_implicit_rows(connection, row["id"])
+
+        return dict(row), created
+
+    def claim_implicit_rows(self, user_id: str) -> dict[str, int]:
+        """Reassign the implicit user's rows to ``user_id``; idempotent.
+
+        Returns the number of reassigned rows per table. A second call returns
+        zeros because nothing is left with the implicit user.
+        """
+
+        with self._connect() as connection:
+            return _claim_implicit_rows(connection, user_id)
+
+    def create_auth_session(
+        self,
+        *,
+        token_hash: str,
+        user_id: str,
+        created_at: str,
+        expires_at: str,
+    ) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO auth_sessions (token_hash, user_id, created_at, expires_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (token_hash, user_id, created_at, expires_at),
+            )
+
+    def get_auth_session(self, token_hash: str) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM auth_sessions WHERE token_hash = ?", (token_hash,)
+            ).fetchone()
+        return dict(row) if row else None
+
+    def revoke_auth_session(self, token_hash: str, *, revoked_at: str) -> bool:
+        """Mark one session token revoked; ``False`` when it did not exist."""
+
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE auth_sessions SET revoked_at = ? "
+                "WHERE token_hash = ? AND revoked_at IS NULL",
+                (revoked_at, token_hash),
+            )
+        return cursor.rowcount > 0
+
+    def create_magic_link(
+        self, *, code_hash: str, email: str, created_at: str, expires_at: str
+    ) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO magic_link_codes (code_hash, email, created_at, expires_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (code_hash, email, created_at, expires_at),
+            )
+
+    def consume_magic_link(self, code_hash: str, *, now: str) -> dict[str, Any] | None:
+        """Burn a magic-link code atomically and return its row.
+
+        ``None`` for an unknown, already used or expired code: the three cases
+        are indistinguishable to the caller (and therefore to the client).
+        """
+
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE magic_link_codes SET used_at = ? "
+                "WHERE code_hash = ? AND used_at IS NULL AND expires_at > ?",
+                (now, code_hash, now),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = connection.execute(
+                "SELECT * FROM magic_link_codes WHERE code_hash = ?", (code_hash,)
+            ).fetchone()
+        return dict(row) if row else None
+
+    def save_credential(
+        self,
+        *,
+        credential_id: str,
+        user_id: str,
+        public_key: str,
+        sign_count: int,
+        transports: str | None,
+        created_at: str,
+    ) -> bool:
+        """Store a passkey for the user; re-registering the same id refreshes it.
+
+        The ``user_id`` guard mirrors the data tables: the update only applies to
+        the owner's row, so a foreign credential id cannot be taken over.
+        ``False`` means the id belongs to another account.
+        """
+
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO credentials (
+                    credential_id, user_id, public_key, sign_count,
+                    transports, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(credential_id) DO UPDATE SET
+                    public_key = excluded.public_key,
+                    sign_count = excluded.sign_count,
+                    transports = excluded.transports,
+                    created_at = excluded.created_at
+                WHERE credentials.user_id = excluded.user_id
+                """,
+                (
+                    credential_id,
+                    user_id,
+                    public_key,
+                    sign_count,
+                    transports,
+                    created_at,
+                ),
+            )
+        return cursor.rowcount > 0
+
+    def get_credential(self, credential_id: str) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM credentials WHERE credential_id = ?", (credential_id,)
+            ).fetchone()
+        return dict(row) if row else None
+
+    def credentials_for_user(self, user_id: str) -> list[dict[str, Any]]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM credentials WHERE user_id = ? ORDER BY created_at",
+                (user_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def touch_credential(
+        self, *, credential_id: str, sign_count: int, used_at: str
+    ) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                "UPDATE credentials SET sign_count = ?, last_used_at = ? "
+                "WHERE credential_id = ?",
+                (sign_count, used_at, credential_id),
+            )
 
     # --- Internals ---------------------------------------------------------
 
@@ -295,3 +577,58 @@ def _insert_shot(
             received_at,
         ),
     )
+
+
+# --- Schema migration -------------------------------------------------------
+
+
+def _add_missing_user_id_columns(connection: sqlite3.Connection) -> None:
+    """Add ``user_id`` to a database created before ``multi-user-identity``.
+
+    ``NOT NULL DEFAULT <implicit id>`` attributes every pre-existing row to the
+    implicit user, so the upgrade keeps all data and needs no backfill. A fresh
+    database already has the column and is left untouched.
+    """
+
+    for table in _USER_SCOPED_TABLES:
+        columns = {
+            row[1] for row in connection.execute(f"PRAGMA table_info({table})")
+        }
+        if "user_id" not in columns:
+            connection.execute(
+                "ALTER TABLE {table} ADD COLUMN user_id TEXT NOT NULL DEFAULT '{default}'".format(
+                    table=table, default=IMPLICIT_USER_ID
+                )
+            )
+
+
+def _user_filter(table: str, user_id: str | None) -> str:
+    """SQL fragment ``WHERE <table>.user_id = ?`` unless no user is given."""
+
+    return "" if user_id is None else f" WHERE {table}.user_id = ?"
+
+
+def _new_user_id() -> str:
+    """A stable, opaque account id (client records stay independent of it)."""
+
+    return f"user-{uuid4().hex}"
+
+
+def _claim_implicit_rows(
+    connection: sqlite3.Connection, user_id: str
+) -> dict[str, int]:
+    """Reassign every implicit-user row to ``user_id`` inside a transaction.
+
+    One idempotent ``UPDATE`` per table; the implicit account keeps no data, so
+    a second call (a later sign-in) reassigns nothing. Rows of other accounts are
+    never touched because the statement filters on the implicit id.
+    """
+
+    claimed: dict[str, int] = {}
+    for table in _USER_SCOPED_TABLES:
+        cursor = connection.execute(
+            f"UPDATE {table} SET user_id = ? WHERE user_id = ?",
+            (user_id, IMPLICIT_USER_ID),
+        )
+        claimed[table] = cursor.rowcount
+    return claimed
