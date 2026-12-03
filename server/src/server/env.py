@@ -54,8 +54,63 @@ class Env(TypedDict):
     No default: in the host workflow from the encrypted .env.local
     (`varlock encrypt`), in the container from a plain environment variable or
     the read-only mounted plaintext .env.local (prod, its own value).
+    Only used in `single` auth mode.
 
     🔐 Sensitive
+    """
+    WEDGE_AUTH_MODE: Literal["single", "multi"]
+    """Authentication mode of this instance. `single` = shared secret for everyone,
+    `multi` = user accounts with per-user data isolation.
+
+    Valid values: \"single\" | \"multi\"
+    """
+    WEDGE_AUTH_RP_ID: NotRequired[str]
+    """WebAuthn relying-party id: the domain only (no scheme, no port), e.g.
+    `tincher.de`. Required in `multi` mode.
+    """
+    WEDGE_AUTH_ORIGIN: NotRequired[str]
+    """WebAuthn origin the browser sends with the ceremony: scheme + host (and port
+    if any), e.g. `https://tincher.de`. Required in `multi` mode.
+    """
+    WEDGE_AUTH_MAGIC_LINK_URL: NotRequired[str]
+    """Base URL the emailed magic link points back to (the app URL); the server
+    appends `#verify=<code>`, e.g. `https://tincher.de`. Required in `multi` mode.
+    """
+    WEDGE_AUTH_VERIFY_RATE_LIMIT: int
+    """Attempts against the magic-link verify endpoint per client IP within
+    15 minutes; beyond it the server answers HTTP 429.
+    """
+    WEDGE_AUTH_TOKEN_TTL: int
+    """Lifetime of a session token in days; expired tokens are rejected."""
+    WEDGE_AUTH_ALLOW_REGISTRATION: bool
+    """Open self-registration: when false, only already-registered emails can sign
+    in; an unknown email quietly gets no link.
+    """
+    WEDGE_AUTH_LEGACY_USER_EMAIL: NotRequired[str]
+    """Email of the account that claims the implicit user's pre-existing rows on a
+    `single` → `multi` switch (one-time, idempotent). No default: without it the
+    rows stay with the implicit user and are visible to no account.
+    """
+    WEDGE_SMTP_HOST: NotRequired[str]
+    """SMTP relay for magic-link delivery (stdlib smtplib, STARTTLS on port 587).
+    `multi` mode requires a host and a from address; username/password are
+    optional (no-auth relay) but must be set together.
+    """
+    WEDGE_SMTP_PORT: int
+    """TCP port of the SMTP relay: 587 (STARTTLS, default) or 465 (implicit TLS)."""
+    WEDGE_SMTP_USERNAME: NotRequired[str]
+    """SMTP username (leave empty for a relay without authentication).
+
+    🔐 Sensitive
+    """
+    WEDGE_SMTP_PASSWORD: NotRequired[str]
+    """SMTP password matching WEDGE_SMTP_USERNAME.
+
+    🔐 Sensitive
+    """
+    WEDGE_SMTP_FROM: NotRequired[str]
+    """Envelope/From address of the magic-link email (e.g. `wedge@example.com`).
+    Required in `multi` mode.
     """
 
 
@@ -127,14 +182,108 @@ class EnvAttrs:
         No default: in the host workflow from the encrypted .env.local
         (`varlock encrypt`), in the container from a plain environment variable or
         the read-only mounted plaintext .env.local (prod, its own value).
+        Only used in `single` auth mode.
 
         🔐 Sensitive
         """
         return self._values.get("WEDGE_SYNC_SECRET")
 
+    @property
+    def WEDGE_AUTH_MODE(self) -> Literal["single", "multi"]:
+        """Authentication mode of this instance. `single` = shared secret for everyone,
+        `multi` = user accounts with per-user data isolation.
+
+        Valid values: \"single\" | \"multi\"
+        """
+        return self._values["WEDGE_AUTH_MODE"]
+
+    @property
+    def WEDGE_AUTH_RP_ID(self) -> str | None:
+        """WebAuthn relying-party id: the domain only (no scheme, no port), e.g.
+        `tincher.de`. Required in `multi` mode.
+        """
+        return self._values.get("WEDGE_AUTH_RP_ID")
+
+    @property
+    def WEDGE_AUTH_ORIGIN(self) -> str | None:
+        """WebAuthn origin the browser sends with the ceremony: scheme + host (and port
+        if any), e.g. `https://tincher.de`. Required in `multi` mode.
+        """
+        return self._values.get("WEDGE_AUTH_ORIGIN")
+
+    @property
+    def WEDGE_AUTH_MAGIC_LINK_URL(self) -> str | None:
+        """Base URL the emailed magic link points back to (the app URL); the server
+        appends `#verify=<code>`, e.g. `https://tincher.de`. Required in `multi` mode.
+        """
+        return self._values.get("WEDGE_AUTH_MAGIC_LINK_URL")
+
+    @property
+    def WEDGE_AUTH_VERIFY_RATE_LIMIT(self) -> int:
+        """Attempts against the magic-link verify endpoint per client IP within
+        15 minutes; beyond it the server answers HTTP 429.
+        """
+        return self._values["WEDGE_AUTH_VERIFY_RATE_LIMIT"]
+
+    @property
+    def WEDGE_AUTH_TOKEN_TTL(self) -> int:
+        """Lifetime of a session token in days; expired tokens are rejected."""
+        return self._values["WEDGE_AUTH_TOKEN_TTL"]
+
+    @property
+    def WEDGE_AUTH_ALLOW_REGISTRATION(self) -> bool:
+        """Open self-registration: when false, only already-registered emails can sign
+        in; an unknown email quietly gets no link.
+        """
+        return self._values["WEDGE_AUTH_ALLOW_REGISTRATION"]
+
+    @property
+    def WEDGE_AUTH_LEGACY_USER_EMAIL(self) -> str | None:
+        """Email of the account that claims the implicit user's pre-existing rows on a
+        `single` → `multi` switch (one-time, idempotent). No default: without it the
+        rows stay with the implicit user and are visible to no account.
+        """
+        return self._values.get("WEDGE_AUTH_LEGACY_USER_EMAIL")
+
+    @property
+    def WEDGE_SMTP_HOST(self) -> str | None:
+        """SMTP relay for magic-link delivery (stdlib smtplib, STARTTLS on port 587).
+        `multi` mode requires a host and a from address; username/password are
+        optional (no-auth relay) but must be set together.
+        """
+        return self._values.get("WEDGE_SMTP_HOST")
+
+    @property
+    def WEDGE_SMTP_PORT(self) -> int:
+        """TCP port of the SMTP relay: 587 (STARTTLS, default) or 465 (implicit TLS)."""
+        return self._values["WEDGE_SMTP_PORT"]
+
+    @property
+    def WEDGE_SMTP_USERNAME(self) -> str | None:
+        """SMTP username (leave empty for a relay without authentication).
+
+        🔐 Sensitive
+        """
+        return self._values.get("WEDGE_SMTP_USERNAME")
+
+    @property
+    def WEDGE_SMTP_PASSWORD(self) -> str | None:
+        """SMTP password matching WEDGE_SMTP_USERNAME.
+
+        🔐 Sensitive
+        """
+        return self._values.get("WEDGE_SMTP_PASSWORD")
+
+    @property
+    def WEDGE_SMTP_FROM(self) -> str | None:
+        """Envelope/From address of the magic-link email (e.g. `wedge@example.com`).
+        Required in `multi` mode.
+        """
+        return self._values.get("WEDGE_SMTP_FROM")
+
 
 # Keys whose values are sensitive — use this to build your own redaction / leak-scanning.
-SENSITIVE_KEYS: frozenset[str] = frozenset({"WEDGE_TUNNEL_TOKEN", "WEDGE_SYNC_SECRET"})
+SENSITIVE_KEYS: frozenset[str] = frozenset({"WEDGE_TUNNEL_TOKEN", "WEDGE_SYNC_SECRET", "WEDGE_SMTP_USERNAME", "WEDGE_SMTP_PASSWORD"})
 
 
 def load_env() -> Env:

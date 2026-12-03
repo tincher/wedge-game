@@ -16,7 +16,73 @@ def test_plain_env_uses_container_defaults() -> None:
     assert config["WEDGE_PORT"]["value"] == 8000
     assert config["WEDGE_DB_PATH"]["value"] == "/data/wedge.db"
     assert config["WEDGE_ENV"]["value"] == "production"
+    assert config["WEDGE_AUTH_MODE"]["value"] == "single"
+    assert config["WEDGE_AUTH_VERIFY_RATE_LIMIT"]["value"] == 10
+    assert config["WEDGE_AUTH_TOKEN_TTL"]["value"] == 30
+    assert config["WEDGE_AUTH_ALLOW_REGISTRATION"]["value"] is True
     assert "WEDGE_SYNC_SECRET" not in config
+    assert "WEDGE_AUTH_RP_ID" not in config
+    assert "WEDGE_SMTP_HOST" not in config
+
+
+def test_plain_env_passes_multi_mode_configuration_through() -> None:
+    config = plain_env(
+        {
+            "WEDGE_AUTH_MODE": "multi",
+            "WEDGE_AUTH_RP_ID": "tincher.de",
+            "WEDGE_AUTH_ORIGIN": "https://tincher.de",
+            "WEDGE_AUTH_MAGIC_LINK_URL": "https://tincher.de",
+            "WEDGE_AUTH_VERIFY_RATE_LIMIT": "5",
+            "WEDGE_AUTH_TOKEN_TTL": "7",
+            "WEDGE_AUTH_ALLOW_REGISTRATION": "false",
+            "WEDGE_AUTH_LEGACY_USER_EMAIL": "owner@example.com",
+            "WEDGE_SMTP_HOST": "smtp.example.com",
+            "WEDGE_SMTP_PORT": "465",
+            "WEDGE_SMTP_USERNAME": "wedge",
+            "WEDGE_SMTP_PASSWORD": "secret",
+            "WEDGE_SMTP_FROM": "wedge@example.com",
+        }
+    )["config"]
+
+    assert config["WEDGE_AUTH_MODE"]["value"] == "multi"
+    assert config["WEDGE_AUTH_RP_ID"]["value"] == "tincher.de"
+    assert config["WEDGE_AUTH_ORIGIN"]["value"] == "https://tincher.de"
+    assert config["WEDGE_AUTH_MAGIC_LINK_URL"]["value"] == "https://tincher.de"
+    assert config["WEDGE_AUTH_VERIFY_RATE_LIMIT"]["value"] == 5
+    assert config["WEDGE_AUTH_TOKEN_TTL"]["value"] == 7
+    assert config["WEDGE_AUTH_ALLOW_REGISTRATION"]["value"] is False
+    assert config["WEDGE_AUTH_LEGACY_USER_EMAIL"]["value"] == "owner@example.com"
+    assert config["WEDGE_SMTP_HOST"]["value"] == "smtp.example.com"
+    assert config["WEDGE_SMTP_PORT"]["value"] == 465
+    assert config["WEDGE_SMTP_FROM"]["value"] == "wedge@example.com"
+
+    # The blob is readable by the generated env module (typed values).
+    values = {key: entry["value"] for key, entry in config.items()}
+    assert values["WEDGE_AUTH_ALLOW_REGISTRATION"] is False
+    assert values["WEDGE_AUTH_VERIFY_RATE_LIMIT"] == 5
+
+
+def test_plain_env_rejects_an_unknown_auth_mode() -> None:
+    with pytest.raises(ConfigError, match="WEDGE_AUTH_MODE must be one of"):
+        plain_env({"WEDGE_AUTH_MODE": "team"})
+
+
+@pytest.mark.parametrize(
+    "name, value",
+    [
+        ("WEDGE_AUTH_VERIFY_RATE_LIMIT", "0"),
+        ("WEDGE_AUTH_TOKEN_TTL", "-1"),
+        ("WEDGE_SMTP_PORT", "70000"),
+    ],
+)
+def test_plain_env_rejects_out_of_range_numbers(name: str, value: str) -> None:
+    with pytest.raises(ConfigError, match=name):
+        plain_env({name: value})
+
+
+def test_plain_env_rejects_a_non_boolean_registration_toggle() -> None:
+    with pytest.raises(ConfigError, match="WEDGE_AUTH_ALLOW_REGISTRATION"):
+        plain_env({"WEDGE_AUTH_ALLOW_REGISTRATION": "maybe"})
 
 
 def test_plain_env_coerces_values_and_includes_secret() -> None:

@@ -26,8 +26,13 @@ DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8000
 DEFAULT_DB_PATH = "/data/wedge.db"
 DEFAULT_ENV = "production"
+DEFAULT_AUTH_MODE = "single"
+DEFAULT_VERIFY_RATE_LIMIT = 10
+DEFAULT_TOKEN_TTL_DAYS = 30
+DEFAULT_SMTP_PORT = 587
 
 VALID_ENVS = ("development", "production")
+VALID_AUTH_MODES = ("single", "multi")
 
 _PORT_ERROR = "WEDGE_PORT must be an integer between 1 and 65535"
 
@@ -51,11 +56,48 @@ def plain_env(environ: Mapping[str, str]) -> dict[str, Any]:
         "WEDGE_HOST": _string("WEDGE_HOST", environ.get("WEDGE_HOST"), DEFAULT_HOST),
         "WEDGE_PORT": _port(environ.get("WEDGE_PORT")),
         "WEDGE_ENV": _runtime_env(environ.get("WEDGE_ENV")),
+        "WEDGE_AUTH_MODE": _auth_mode(environ.get("WEDGE_AUTH_MODE")),
+        "WEDGE_AUTH_VERIFY_RATE_LIMIT": _int_in_range(
+            "WEDGE_AUTH_VERIFY_RATE_LIMIT",
+            environ.get("WEDGE_AUTH_VERIFY_RATE_LIMIT"),
+            DEFAULT_VERIFY_RATE_LIMIT,
+            minimum=1,
+        ),
+        "WEDGE_AUTH_TOKEN_TTL": _int_in_range(
+            "WEDGE_AUTH_TOKEN_TTL",
+            environ.get("WEDGE_AUTH_TOKEN_TTL"),
+            DEFAULT_TOKEN_TTL_DAYS,
+            minimum=1,
+        ),
+        "WEDGE_AUTH_ALLOW_REGISTRATION": _boolean(
+            "WEDGE_AUTH_ALLOW_REGISTRATION",
+            environ.get("WEDGE_AUTH_ALLOW_REGISTRATION"),
+            default=True,
+        ),
     }
 
-    secret = environ.get("WEDGE_SYNC_SECRET")
-    if secret:
-        values["WEDGE_SYNC_SECRET"] = secret
+    for key in (
+        "WEDGE_SYNC_SECRET",
+        # Sensitive auth values: passed through only when set.
+        "WEDGE_AUTH_RP_ID",
+        "WEDGE_AUTH_ORIGIN",
+        "WEDGE_AUTH_MAGIC_LINK_URL",
+        "WEDGE_AUTH_LEGACY_USER_EMAIL",
+        "WEDGE_SMTP_HOST",
+        "WEDGE_SMTP_USERNAME",
+        "WEDGE_SMTP_PASSWORD",
+        "WEDGE_SMTP_FROM",
+    ):
+        value = environ.get(key)
+        if value:
+            values[key] = value
+
+    smtp_port = _int_in_range(
+        "WEDGE_SMTP_PORT", environ.get("WEDGE_SMTP_PORT"), DEFAULT_SMTP_PORT,
+        minimum=1, maximum=65535,
+    )
+    if "WEDGE_SMTP_HOST" in values:
+        values["WEDGE_SMTP_PORT"] = smtp_port
 
     return {"config": {key: {"value": value} for key, value in values.items()}}
 
@@ -128,6 +170,51 @@ def _runtime_env(raw: str | None) -> str:
         allowed = " | ".join(VALID_ENVS)
         raise ConfigError(f"WEDGE_ENV must be one of {allowed} (got {raw!r})")
     return value
+
+
+def _auth_mode(raw: str | None) -> str:
+    """Parse ``WEDGE_AUTH_MODE``; empty means the schema default ``single``."""
+
+    value = DEFAULT_AUTH_MODE if raw is None or raw == "" else raw
+    if value not in VALID_AUTH_MODES:
+        allowed = " | ".join(VALID_AUTH_MODES)
+        raise ConfigError(f"WEDGE_AUTH_MODE must be one of {allowed} (got {raw!r})")
+    return value
+
+
+def _int_in_range(
+    name: str,
+    raw: str | None,
+    default: int,
+    *,
+    minimum: int,
+    maximum: int | None = None,
+) -> int:
+    """Parse an integer option; empty means the schema default."""
+
+    if raw is None or raw == "":
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ConfigError(f"{name} must be an integer (got {raw!r})") from None
+    if value < minimum or (maximum is not None and value > maximum):
+        bounds = f"between {minimum} and {maximum}" if maximum else f"at least {minimum}"
+        raise ConfigError(f"{name} must be {bounds} (got {raw!r})")
+    return value
+
+
+def _boolean(name: str, raw: str | None, *, default: bool) -> bool:
+    """Parse a boolean option; empty means the schema default."""
+
+    if raw is None or raw == "":
+        return default
+    candidate = raw.strip().lower()
+    if candidate in {"1", "true", "yes", "on"}:
+        return True
+    if candidate in {"0", "false", "no", "off"}:
+        return False
+    raise ConfigError(f"{name} must be true or false (got {raw!r})")
 
 
 if __name__ == "__main__":
