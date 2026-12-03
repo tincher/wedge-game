@@ -177,6 +177,7 @@ export async function initApp(container) {
     render,
     setSyncError,
     countPendingRecords: data.countPendingRecords,
+    reloadData: data.loadData,
     updateSyncTestResultInPlace: inPlace.updateSyncTestResultInPlace,
     updateSyncStatusInPlace: inPlace.updateSyncStatusInPlace,
     updateAuthSectionInPlace: inPlace.updateAuthSectionInPlace,
@@ -185,6 +186,7 @@ export async function initApp(container) {
     state,
     data,
     setError,
+    onSignedIn: sync.handleSignedIn,
     updateAuthSectionInPlace: inPlace.updateAuthSectionInPlace,
   })
   const errorBanner = createErrorBanner({
@@ -611,8 +613,14 @@ export async function initApp(container) {
   }
 
   // Auto-sync on app open (only when sync is enabled, the device is online
-  // and pending records exist). Fire-and-forget: the app stays usable.
-  void sync.maybeAutoSync()
+  // and pending records exist). Fire-and-forget: the app stays usable. A
+  // magic-link sign-in is the one explicit case that restores first (pull,
+  // then the pending push) – a plain start never pulls.
+  if (bootAuth?.account) {
+    void sync.handleSignedIn()
+  } else {
+    void sync.maybeAutoSync()
+  }
 
   // With voice disabled nothing is imported at all; the model archive is only
   // fetched for an explicitly enabled voice.

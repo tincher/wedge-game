@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js'
 import { getSettings, updateSettings } from '../repos/settingsRepo.js'
-import { syncNow, testConnection } from '../sync/syncService.js'
+import { pullSnapshot, syncNow, testConnection } from '../sync/syncService.js'
 import { runRetentionCleanup } from '../sync/retention.js'
 import { discoverAuthMode } from '../auth/authService.js'
 
@@ -11,11 +11,17 @@ import { discoverAuthMode } from '../auth/authService.js'
  * are patched in place by the injected updaters, because rebuilding the
  * settings form would revert what the user just typed.
  *
+ * Pull restore (from `pull-restore-sync`) hangs off this controller: a sign-in,
+ * a successful connection test and the manual "sync now" pull the server
+ * snapshot before pushing, while the automatic triggers (app open, session end)
+ * only push – a plain app start never contacts the server for a restore.
+ *
  * @param {{
  *   state: object,
  *   render: () => void,
  *   setSyncError: (message: string) => void,
  *   countPendingRecords: () => Promise<number>,
+ *   reloadData?: () => Promise<void>,
  *   updateSyncTestResultInPlace: () => void,
  *   updateSyncStatusInPlace: () => void,
  *   updateAuthSectionInPlace: () => void,
@@ -26,10 +32,22 @@ export function createSyncController({
   render,
   setSyncError,
   countPendingRecords,
+  reloadData,
   updateSyncTestResultInPlace,
   updateSyncStatusInPlace,
   updateAuthSectionInPlace,
 }) {
+  /**
+   * Pulls the snapshot and merges it locally. Success refreshes the loaded
+   * clubs/settings so a restored bag is visible without a reload; failures are
+   * returned for the caller to report.
+   */
+  async function runPull(options = {}) {
+    const result = await pullSnapshot(options)
+    if (result.status === 'success') await reloadData?.()
+    return result
+  }
+
   /** Connection test of the settings form (the result line is patched in place). */
   async function handleTestSyncConnection({ serverUrl, syncSecret }) {
     state.syncTestResult = { ok: null, message: t('sync.testing') }
@@ -60,6 +78,20 @@ export function createSyncController({
           ? t('sync.serverReachableSignIn')
           : t('sync.serverReachable'),
       }
+      if (!signInRequired) {
+        // A successful test is an explicit server contact, so it restores right
+        // away (restore in `single` mode after entering URL + secret). It pulls
+        // with the values from the form, not the stored ones: they do not have
+        // to be saved first. A failure shows in the status line – the test
+        // itself only claims that the server is reachable.
+        const pulled = await runPull({
+          serverUrl,
+          syncSecret,
+          authMode: mode,
+          sessionToken: state.account?.token,
+        })
+        state.syncResult = pulled.status === 'error' ? pulled : null
+      }
       // A successful connection test is a successful server contact – the
       // retention rules may now run (they are still gated by "minimal-local").
       if (state.settings?.syncEnabled) {
@@ -74,7 +106,7 @@ export function createSyncController({
   }
 
   /** Runs one sync attempt and renders its outcome as a banner/status. */
-  async function runSyncTrigger() {
+  async function runSyncTrigger({ pull = false } = {}) {
     if (state.syncing) return
     if (!navigator.onLine) {
       state.syncResult = { status: 'offline', message: t('errors.sync.offline') }
@@ -91,7 +123,7 @@ export function createSyncController({
     if (state.view === 'config') render()
 
     try {
-      const result = await syncNow()
+      const result = await syncNow({ pull })
       state.syncResult = result
       if (result.status === 'error') {
         setSyncError(result.message)
@@ -99,6 +131,9 @@ export function createSyncController({
         state.syncError = null
         state.dismissedError = null
       }
+      // Restored records were merged into the database: re-read the loaded
+      // collections so the next screen shows them.
+      if (result.restored) await reloadData?.()
     } catch (error) {
       setSyncError(error instanceof Error ? error.message : String(error))
     } finally {
@@ -112,12 +147,33 @@ export function createSyncController({
   }
 
   /**
+   * Restore after a sign-in (magic link at boot or passkey in the settings).
+   *
+   * The pull runs first and is part of the explicit sign-in, so it does not
+   * depend on the sync switch; the following push keeps its gate and only sends
+   * local pending records (a fresh device has none).
+   */
+  async function handleSignedIn() {
+    const pulled = await runPull()
+    state.pendingCount = await countPendingRecords()
+    if (pulled.status === 'error') {
+      setSyncError(pulled.message)
+      updateSyncStatusInPlace()
+      if (state.view === 'config') render()
+      return
+    }
+    updateSyncStatusInPlace()
+    await maybeAutoSync()
+  }
+
+  /**
    * Auto triggers (app open, session end) only run when sync is enabled,
    * the device is online and pending records exist. The manual button calls
    * with `force: true` and always contacts the server (also for an empty batch,
-   * which is the successful contact the retention cleanup needs).
+   * which is the successful contact the retention cleanup needs); it also pulls
+   * first, which makes it the manual restore.
    */
-  async function maybeAutoSync({ force = false } = {}) {
+  async function maybeAutoSync({ force = false, pull = false } = {}) {
     if (!state.settings?.syncEnabled) {
       if (force) {
         state.syncResult = { status: 'disabled', message: t('sync.disabled') }
@@ -140,14 +196,14 @@ export function createSyncController({
         return
       }
     }
-    await runSyncTrigger()
+    await runSyncTrigger({ pull })
   }
 
   /** Dismissed banner of an earlier attempt is cleared before a forced retry. */
   function retrySync() {
     state.dismissedError = null
-    void maybeAutoSync({ force: true })
+    void maybeAutoSync({ force: true, pull: true })
   }
 
-  return { handleTestSyncConnection, maybeAutoSync, retrySync }
+  return { handleTestSyncConnection, handleSignedIn, maybeAutoSync, retrySync }
 }

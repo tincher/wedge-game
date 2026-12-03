@@ -467,7 +467,7 @@ export function createConfigScreen({
       onDownloadVoiceModel: handleDownloadVoiceModel,
       onDeleteVoiceModel: handleDeleteVoiceModel,
       onTestSyncConnection: sync.handleTestSyncConnection,
-      onSyncNow: () => sync.maybeAutoSync({ force: true }),
+      onSyncNow: () => sync.maybeAutoSync({ force: true, pull: true }),
       onExportAll: exportAllSessionsCsv,
       onExportServer: () =>
         exportServerCsv({

@@ -33,10 +33,17 @@ function errorText(error) {
  *   state: object,
  *   data: object,
  *   setError: (message: string) => void,
+ *   onSignedIn?: () => Promise<void>|void,
  *   updateAuthSectionInPlace: () => void,
  * }} options
  */
-export function createAccountController({ state, data, setError, updateAuthSectionInPlace }) {
+export function createAccountController({
+  state,
+  data,
+  setError,
+  onSignedIn,
+  updateAuthSectionInPlace,
+}) {
   function authUi() {
     if (!state.authUi) state.authUi = defaultAuthUi()
     return state.authUi
@@ -99,6 +106,13 @@ export function createAccountController({ state, data, setError, updateAuthSecti
       })
       state.account = await saveSession(session)
       resetAuthUi()
+      patch()
+      // Signing in is the explicit restore trigger: pull the account's
+      // snapshot (and push local pending records afterwards). Fire-and-forget,
+      // so the settings screen stays responsive; failures show as the sync
+      // banner / status line.
+      void onSignedIn?.()
+      return
     } catch (error) {
       ui.error = errorText(error)
       ui.busy = false
