@@ -230,6 +230,18 @@ Server tests:
 varlock run -- uv run --project server pytest
 ```
 
+**Training pipeline:** `uv run train` trains the weighted distance distribution per club from the synced Carry shots and exports it as JSON under `server/models/<user_id>/<club_id>/` (gitignored); the registry table `models` points at the current model. Models are per user and club:
+
+```bash
+# from the repo root (varlock provides the configuration, e.g. WEDGE_DB_PATH)
+varlock run -- uv run --project server train --help
+varlock run -- uv run --project server train --user alice@example.com
+varlock run -- uv run --project server train --all-users     # default without --user
+varlock run -- uv run --project server train --club "Sand wedge" --min-samples 50
+```
+
+Without `--user` every account is trained over its own clubs and shots. The model is served per authenticated user at `GET /api/model/{club_id}` (404 when no model is registered) and listed at `GET /api/models`. ClearML logging is optional: it is used when `WEDGE_CLEARML=1` (default) and the `clearml` package is installed, otherwise training prints a warning and continues.
+
 ### Deployment (Docker Compose)
 
 The stack consists of three containers: **Caddy** serves the production build of the PWA and proxies `/api/*` same-origin to **FastAPI**; in the default start only these two run. The third container, **cloudflared**, connects the stack to the internet via Cloudflare Tunnel and starts exclusively through the Compose profile `tunnel`. The SQLite file lives in the named volume `wedge-data` (`WEDGE_DB_PATH=/data/wedge.db`). The prerequisite is Docker with Compose v2.
@@ -330,9 +342,9 @@ Expected is the current `git rev-parse --short HEAD` with UTC build time; `preve
 - `app/src/i18n/` – i18next instance, language catalogs (`locales/de.json`, `locales/en.json`), the English error catalog (`locales/errors.json`) and format helpers
 - `server/src/server/api/` – FastAPI app factory and endpoints
 - `server/src/server/env.py` – generated, typed env module (from `.env.schema`)
-- `server/src/server/training/` – placeholder for the ML training pipeline
+- `server/src/server/training/` – training pipeline (`uv run train`): data load, weighting, export, optional ClearML, CLI
 - `server/data/` – SQLite database (gitignored, except `.gitkeep`)
-- `server/models/` – ML models (gitignored, except `.gitkeep`)
+- `server/models/` – trained models per user and club (gitignored, except `.gitkeep`)
 
 ## Conventions
 

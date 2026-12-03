@@ -1,23 +1,46 @@
 # Spec Delta
 
+## Purpose
+
+`training-pipeline` is a pure server change: the proposal states "No app changes",
+so there is no training UI and no browser-visible behaviour in this change.
+Following `AGENTS.md` ("pure server/config changes cover E2E as CI/smoke steps in
+the same delta spec"), this delta covers the training path as server-side
+smoke/CI coverage instead of a Playwright spec. The model-guided target
+announcements in the app belong to `model-inference-app` and are verified by that
+change's E2E delta; no `app/e2e` spec and no voice mocks are added here.
+
 ## ADDED Requirements
 
-### Requirement: E2E test covers the training → model download path
+### Requirement: The training → registry → endpoint path is covered end to end on the server
 
-Since the training pipeline runs server-side (pytest covers CLI/weighting/endpoints), a Playwright E2E test (`app/e2e/training-pipeline.spec.js`) SHALL verify the complete path in the browser against a lightweight HTTP stub started locally in the test: the training artifact is served as model JSON, the app loads it via `GET /api/model/<club_id>` and plays a session with model-guided announcements. The stub replaces the real server (`page.route` on `**/api/model/**`), the training itself remains on the pytest side.
+The training path SHALL be verified without a browser: pytest seeds a database,
+runs the training pipeline (the same functions the CLI calls), asserts the
+exported artifact and the registry row, and reads both endpoints through
+FastAPI's `TestClient`. The concrete modules are
+`server/tests/test_training_export.py` (export, registry, unknown format,
+reproducibility, ClearML fallback, CLI user targeting) and
+`server/tests/test_model_api.py` (`GET /api/model/{club_id}`, `GET /api/models`,
+404, freshness without restart, cross-user isolation). `server/tests/test_db.py`
+additionally asserts that the registry table exists after `init_schema()` (the
+same call the app factory and the CLI make).
 
-#### Scenario: All E2E tests run green
-- **WHEN** `cd app && npm run test:e2e` is executed
-- **THEN** all tests of the suite pass (0 failures), including `training-pipeline.spec.js`
+#### Scenario: CI gate runs the training and model API suites
+- **WHEN** `varlock run -- uv run --project server pytest` is executed
+- **THEN** all tests pass (0 failures), including `test_training_export.py` and `test_model_api.py`
 
-#### Scenario: From training to the model in the app
-- **WHEN** a model JSON (as created by the `uv run train` export: `club_id`, `unit: "m"`, `weights`, `generated_at`, `sample_count`) is served via `page.route('**/api/model/<club_id>')`, the app loads the model in setup and starts a session
-- **THEN** the target announcements appear according to the model weights (with a unique maximum weight deterministically this value), the model is cached locally
+#### Scenario: Training creates the artifact and the registry, the endpoints serve them
+- **WHEN** a seeded database is trained (CLI or pipeline) and `GET /api/model/<club_id>` and `GET /api/models` are called with the owner's credentials
+- **THEN** the model file exists under `server/models/<user_id>/<club_id>/`, the registry row points at it, `GET /api/model/<club_id>` returns the complete model JSON (`club_id`, `club_name`, `unit`, `threshold`, `epsilon`, `generated_at`, `sample_count`, `weights`) and `GET /api/models` lists the club with `club_id`, `club_name`, `generated_at`, `sample_count`
 
-#### Scenario: Model overview in setup
-- **WHEN** `GET /api/models` answers with a list of entries
-- **THEN** the model status display shows the known clubs with generation date
+#### Scenario: Untrained and foreign clubs answer 404
+- **WHEN** `GET /api/model/<club_id>` is called for a club without a model, or for a club that belongs to another user
+- **THEN** the endpoint answers HTTP 404 with the English text "No model is registered for club …" and never returns the other user's model
 
-#### Scenario: 404 without trained model
-- **WHEN** `GET /api/model/<club_id>` returns 404
-- **THEN** the target selection remains uniform random in the configured range; the app keeps recording normally
+#### Scenario: No app E2E spec is added by this change
+- **WHEN** the change is implemented
+- **THEN** `app/e2e/` contains no spec file for this change and the existing suite still passes unchanged via `cd app && npm run test:e2e`
+
+#### Scenario: Model-guided announcements stay with model-inference-app
+- **WHEN** the app-side behaviour (download the model, choose targets by weight, fall back to uniform on 404) is to be verified in a browser
+- **THEN** that verification comes from the `model-inference-app` E2E delta, not from this change

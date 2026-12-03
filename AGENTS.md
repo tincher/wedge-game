@@ -2,7 +2,7 @@
 
 ## Project overview
 
-Wedge Game is an offline-first Progressive Web App (PWA) for golf distance training on the iPhone. The app works fully locally; optionally it synchronizes to its own server (default URL `https://tincher.de`, sync off by default). The FastAPI server under `server/` accepts the sync data, the ML training pipeline is still a placeholder. ML-guided target announcements are planned for later phases.
+Wedge Game is an offline-first Progressive Web App (PWA) for golf distance training on the iPhone. The app works fully locally; optionally it synchronizes to its own server (default URL `https://tincher.de`, sync off by default). The FastAPI server under `server/` accepts the sync data and trains a weighted distance distribution per club (`uv run train`); ML-guided target announcements in the app are planned for a later phase.
 
 ## Repo layout
 
@@ -16,9 +16,9 @@ Wedge Game is an offline-first Progressive Web App (PWA) for golf distance train
 │   └── src/                # app source code
 ├── server/                 # FastAPI + training pipeline (Python via uv)
 │   ├── src/server/api/     # FastAPI app factory and endpoints
-│   ├── src/server/training/# placeholder for ML training
+│   ├── src/server/training/# training pipeline (uv run train)
 │   ├── data/               # SQLite database (gitignored)
-│   ├── models/             # ML models (gitignored)
+│   ├── models/             # trained models (gitignored)
 │   └── pyproject.toml      # uv project, Python ≥ 3.11
 ├── openspec/               # OpenSpec planning artifacts
 ├── README.md               # project overview and dev commands
