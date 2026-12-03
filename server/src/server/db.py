@@ -7,7 +7,8 @@ module is sufficient; there is deliberately no ORM.
 The schema comes from ``design.md`` (change ``server-sync``) and is extended by
 ``multi-user-identity`` with the identity tables (``users``, ``auth_sessions``,
 ``credentials``, ``magic_link_codes``) and a ``user_id`` column on every data
-table. The schema is created via ``CREATE TABLE IF NOT EXISTS`` at startup and
+table, and by ``training-pipeline`` with the ``models`` registry (per user and
+club). The schema is created via ``CREATE TABLE IF NOT EXISTS`` at startup and
 an existing database is migrated in place (``ALTER TABLE … ADD COLUMN`` with the
 implicit user as default), so all pre-existing rows belong to the implicit user.
 
@@ -106,6 +107,22 @@ CREATE TABLE IF NOT EXISTS shots (
     received_at TEXT,
     user_id TEXT NOT NULL DEFAULT '{IMPLICIT_USER_ID}'
 );
+
+-- Model registry (training-pipeline): the pointer to the current model file
+-- per user and club. The path is an absolute file path; the model JSON itself
+-- lives under server/models/ (gitignored).
+CREATE TABLE IF NOT EXISTS models (
+    user_id TEXT NOT NULL,
+    club_id TEXT NOT NULL,
+    club_name TEXT NOT NULL,
+    path TEXT NOT NULL,
+    generated_at TEXT NOT NULL,
+    sample_count INTEGER NOT NULL,
+    threshold REAL NOT NULL,
+    epsilon REAL NOT NULL,
+    format TEXT NOT NULL,
+    PRIMARY KEY (user_id, club_id)
+);
 """
 
 # Created after the column migration: an old database does not have ``user_id``
@@ -119,6 +136,7 @@ CREATE INDEX IF NOT EXISTS shots_by_user ON shots (user_id);
 CREATE INDEX IF NOT EXISTS auth_sessions_by_user ON auth_sessions (user_id);
 CREATE INDEX IF NOT EXISTS credentials_by_user ON credentials (user_id);
 CREATE INDEX IF NOT EXISTS magic_link_codes_by_email ON magic_link_codes (email);
+CREATE INDEX IF NOT EXISTS models_by_user ON models (user_id);
 """
 
 # Tables that gained a ``user_id`` with ``multi-user-identity``.
@@ -313,6 +331,133 @@ class Storage:
                 ).fetchone()[0]
                 for table in _USER_SCOPED_TABLES
             }
+
+    # --- Training pipeline: input and model registry (training-pipeline) ----
+    #
+    # The training CLI reads the raw shots through :meth:`training_shots` and
+    # writes the registry through :meth:`register_model`; the API reads it back
+    # through :meth:`get_model` / :meth:`models_for_user`. The model files
+    # themselves are never touched here (only their path is stored).
+
+    def all_users(self) -> list[dict[str, Any]]:
+        """Every account, implicit one included, ordered by email.
+
+        The training CLI uses it for "train for all users"; the rows carry the
+        email so the output can name who was trained.
+        """
+
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM users ORDER BY email"
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def training_shots(
+        self, *, user_id: str, club_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        """The user's shots joined with their club row, for training.
+
+        Every mode is returned (the training layer selects Carry); the join
+        matches ``user_id`` and is a ``LEFT JOIN`` so a shot whose club row is
+        missing still arrives, with ``NULL`` club metadata. Ordered by club and
+        creation time so repeated loads are identical.
+        """
+
+        query = """
+            SELECT
+                sh.id AS shot_id,
+                sh.club_id AS club_id,
+                sh.club_name AS shot_club_name,
+                sh.target_distance AS target_distance,
+                sh.actual_distance AS actual_distance,
+                sh.unit AS unit,
+                sh.mode AS mode,
+                sh.created_at AS created_at,
+                c.name AS club_name,
+                c.unit AS club_unit
+            FROM shots sh
+            LEFT JOIN clubs c ON c.id = sh.club_id AND c.user_id = sh.user_id
+            WHERE sh.user_id = ?
+        """
+        params: list[Any] = [user_id]
+        if club_id is not None:
+            query += " AND sh.club_id = ?"
+            params.append(club_id)
+        query += " ORDER BY sh.club_id, sh.created_at, sh.id"
+
+        with self._connect() as connection:
+            rows = connection.execute(query, tuple(params)).fetchall()
+        return [dict(row) for row in rows]
+
+    def register_model(
+        self,
+        *,
+        user_id: str,
+        club_id: str,
+        club_name: str,
+        path: str,
+        generated_at: str,
+        sample_count: int,
+        threshold: float,
+        epsilon: float,
+        format: str,
+    ) -> None:
+        """Point the user's club at ``path`` in one atomic statement.
+
+        The upsert is the registry transaction: either the whole row (including
+        the new file path) is visible to the API or the previous model stays
+        current. ``(user_id, club_id)`` is the key, so two accounts can own a
+        club with the same client-generated id without touching each other.
+        """
+
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO models (
+                    user_id, club_id, club_name, path, generated_at,
+                    sample_count, threshold, epsilon, format
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(user_id, club_id) DO UPDATE SET
+                    club_name = excluded.club_name,
+                    path = excluded.path,
+                    generated_at = excluded.generated_at,
+                    sample_count = excluded.sample_count,
+                    threshold = excluded.threshold,
+                    epsilon = excluded.epsilon,
+                    format = excluded.format
+                """,
+                (
+                    user_id,
+                    club_id,
+                    club_name,
+                    path,
+                    generated_at,
+                    sample_count,
+                    threshold,
+                    epsilon,
+                    format,
+                ),
+            )
+
+    def get_model(self, club_id: str, *, user_id: str) -> dict[str, Any] | None:
+        """The user's registry entry for ``club_id``; foreign ids are ``None``."""
+
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM models WHERE user_id = ? AND club_id = ?",
+                (user_id, club_id),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def models_for_user(self, user_id: str) -> list[dict[str, Any]]:
+        """All registry entries of one user, ordered by club name."""
+
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM models WHERE user_id = ? ORDER BY club_name, club_id",
+                (user_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     # --- Identity: users, sessions, codes, passkeys (multi-user-identity) ---
     #

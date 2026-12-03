@@ -124,11 +124,28 @@ def test_init_schema_creates_tables_and_tolerance_columns(tmp_path) -> None:
         }
         assert {"clubs", "sessions", "shots"} <= tables
         assert {"users", "auth_sessions", "credentials", "magic_link_codes"} <= tables
+        # training-pipeline creates its registry at startup as well.
+        assert "models" in tables
 
         session_columns = {
             row[1] for row in connection.execute("PRAGMA table_info(sessions)")
         }
         assert {"tolerance_mode", "tolerance", "tolerance_unit"} <= session_columns
+
+        model_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(models)")
+        }
+        assert {
+            "user_id",
+            "club_id",
+            "club_name",
+            "path",
+            "generated_at",
+            "sample_count",
+            "threshold",
+            "epsilon",
+            "format",
+        } <= model_columns
 
         for table in ("clubs", "sessions", "shots"):
             columns = {
@@ -174,6 +191,8 @@ def test_existing_single_mode_database_opens_with_user_columns_and_keeps_data(
     assert storage.counts() == {"clubs": 1, "sessions": 1, "shots": 1}
     assert storage.counts(IMPLICIT_USER_ID) == {"clubs": 1, "sessions": 1, "shots": 1}
     assert storage.get_user(IMPLICIT_USER_ID)["email"] == IMPLICIT_USER_EMAIL
+    # A pre-training-pipeline database gains the (empty) model registry.
+    assert storage.models_for_user(IMPLICIT_USER_ID) == []
 
     with sqlite3.connect(db_path) as connection:
         for table in ("clubs", "sessions", "shots"):
