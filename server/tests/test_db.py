@@ -195,6 +195,10 @@ def test_existing_single_mode_database_opens_with_user_columns_and_keeps_data(
     assert storage.get_session("session-1", user_id=IMPLICIT_USER_ID)["club_name"] == "SW"
     # `shot-1` already existed in the legacy database; the other nine are new.
     assert storage.counts()["shots"] == 10
+    # The export join (user-scoped) still finds the legacy session.
+    exported = storage.export_shots(user_id=IMPLICIT_USER_ID)
+    assert len(exported) == 10
+    assert {row["session_club_name"] for row in exported} == {"SW"}
 
 
 def test_legacy_database_keeps_working_on_a_second_server_start(tmp_path) -> None:
