@@ -1,8 +1,9 @@
 """FastAPI application factory and HTTP endpoints.
 
 The factory wires configuration, storage and the routes together. Handlers stay
-thin: validation lives in the Pydantic models, SQL in :mod:`server.db` and CSV
-serialization in :mod:`server.csv_export`. Authentication is resolved by
+thin: validation lives in the Pydantic models, SQL in :mod:`server.db`, CSV
+serialization in :mod:`server.csv_export` and the restore snapshot in
+:mod:`server.snapshot`. Authentication is resolved by
 :func:`server.api.auth.require_user` and the auth endpoints live in
 :mod:`server.api.auth_routes`.
 """
@@ -25,6 +26,7 @@ from server.csv_export import build_csv, export_file_name
 from server.db import Storage
 from server.messages import msg
 from server.models import SyncAck, SyncBatch
+from server.snapshot import build_snapshot
 
 from .auth import AuthenticatedUser, require_user
 from .auth_routes import register_auth_routes
@@ -68,6 +70,7 @@ def create_app(
 
     _register_health_route(app)
     _register_sync_route(app, store)
+    _register_data_route(app, store)
     _register_export_route(app, store)
     register_auth_routes(app)
     return app
@@ -98,6 +101,23 @@ def _register_sync_route(app: FastAPI, store: Storage) -> None:
             shots=[shot.model_dump() for shot in batch.shots],
         )
         return SyncAck(**ack)
+
+
+def _register_data_route(app: FastAPI, store: Storage) -> None:
+    @app.get("/api/data", response_model=SyncBatch)
+    def data(user: AuthenticatedUser = Depends(require_user)) -> SyncBatch:
+        """Return the authenticated user's complete data set as one snapshot.
+
+        The snapshot uses the same shape the client sends to ``POST /api/sync``
+        (clubs, sessions, shots), so the app can merge it by record ID. It is
+        scoped by ``require_user`` exactly like sync and export: the shared
+        secret resolves to the implicit user in ``single`` mode, a session token
+        to its account in ``multi`` mode, and every rejection is a 401 without
+        data. Only clubs/sessions/shots are returned – device settings stay
+        local.
+        """
+
+        return SyncBatch(**build_snapshot(store, user.user_id))
 
 
 def _register_export_route(app: FastAPI, store: Storage) -> None:
