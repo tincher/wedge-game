@@ -5,6 +5,7 @@
  */
 
 import { getSettings, updateSettings } from '../repos/settingsRepo.js'
+import { getAccount } from '../repos/accountRepo.js'
 import { markClubsSynced } from '../repos/clubsRepo.js'
 import { markSessionsSynced } from '../repos/sessionsRepo.js'
 import { markShotsSynced } from '../repos/shotsRepo.js'
@@ -12,6 +13,7 @@ import { runRetentionCleanup } from './retention.js'
 import { authHeaders, fetchWithTimeout, normalizeServerUrl } from './httpClient.js'
 import { describeError } from './syncErrors.js'
 import { buildSnapshot } from './syncPayload.js'
+import { authCredentials } from '../auth/credentials.js'
 import { t } from '../i18n/index.js'
 
 export { buildSnapshot, isPending } from './syncPayload.js'
@@ -26,7 +28,7 @@ let inflight = null
  * The result that stops a sync before any network contact, or `null` when the
  * settings allow one.
  */
-function blockedSyncResult(settings) {
+function blockedSyncResult(settings, account) {
   if (!settings.syncEnabled) {
     return { status: 'disabled', message: t('sync.disabled') }
   }
@@ -35,6 +37,11 @@ function blockedSyncResult(settings) {
   }
   if (!normalizeServerUrl(settings.serverUrl)) {
     return { status: 'unconfigured', message: t('errors.sync.noServerUrl') }
+  }
+  // In multi mode the bearer is the account session token; without a session
+  // the upload would be rejected, so the data stays local without a request.
+  if (settings.authMode === 'multi' && !account?.token) {
+    return { status: 'signedOut', message: t('errors.sync.signedOut') }
   }
   return null
 }
@@ -58,7 +65,7 @@ function invalidAckResult() {
  * @returns {Promise<{ack: Object}|{failure: Object}>} the parsed acknowledgement
  *   or the user-facing failure result.
  */
-async function uploadBatch(baseUrl, settings, batch) {
+async function uploadBatch(baseUrl, credentials, batch) {
   let response
   try {
     response = await fetchWithTimeout(
@@ -67,7 +74,7 @@ async function uploadBatch(baseUrl, settings, batch) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...authHeaders(settings.syncSecret),
+          ...authHeaders(credentials),
         },
         body: JSON.stringify(batch),
       },
@@ -142,15 +149,15 @@ async function finishSync(settings, batch, ack) {
 }
 
 async function runSync() {
-  const settings = await getSettings()
+  const [settings, account] = await Promise.all([getSettings(), getAccount()])
 
-  const blocked = blockedSyncResult(settings)
+  const blocked = blockedSyncResult(settings, account)
   if (blocked) return blocked
 
   const baseUrl = normalizeServerUrl(settings.serverUrl)
   const batch = await buildSnapshot()
 
-  const upload = await uploadBatch(baseUrl, settings, batch)
+  const upload = await uploadBatch(baseUrl, authCredentials(settings, account), batch)
   if (upload.failure) return upload.failure
   if (!hasAckShape(upload.ack)) return invalidAckResult()
 
@@ -165,8 +172,11 @@ export function isSyncInflight() {
 /**
  * Connection test against `GET /api/health`. Throws an Error with a
  * user-readable message on failure; never touches local data.
+ *
+ * The health endpoint is public, but the test still carries the credential the
+ * next sync would use, so a multi-mode server sees the account session token.
  */
-export async function testConnection({ serverUrl, syncSecret } = {}) {
+export async function testConnection({ serverUrl, syncSecret, authMode, sessionToken } = {}) {
   const baseUrl = normalizeServerUrl(serverUrl)
   if (!baseUrl) {
     throw new Error(t('errors.sync.noServerUrl'))
@@ -176,7 +186,14 @@ export async function testConnection({ serverUrl, syncSecret } = {}) {
   try {
     response = await fetchWithTimeout(
       `${baseUrl}/api/health`,
-      { method: 'GET', headers: authHeaders(syncSecret) },
+      {
+        method: 'GET',
+        headers: authHeaders({
+          mode: authMode === 'multi' ? 'multi' : 'single',
+          secret: syncSecret,
+          token: sessionToken,
+        }),
+      },
       HEALTH_TIMEOUT_MS
     )
   } catch (error) {

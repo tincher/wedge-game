@@ -12,14 +12,15 @@
  *   wedge.draft.<scope>        -> { "<field-id>": "<value>" | <checked boolean> }
  *   wedge.draft.<scope>.focus  -> { id, selectionStart?, selectionEnd?, selectionDirection? }
  *
- * SECURITY RULE: the sync secret is a credential and is NEVER persisted – not
- * even in per-tab sessionStorage. `#settings-sync-secret` is excluded by field
- * id in `SECRET_FIELD_IDS`; that rule travels with this module when the sync
- * settings move to their own screen. Removing the entry leaks the secret.
+ * SECURITY RULE: the sync secret and the account session token are credentials
+ * and are NEVER persisted – not even in per-tab sessionStorage.
+ * `#settings-sync-secret` and `#settings-auth-token` are excluded by field id in
+ * `SECRET_FIELD_IDS`; that rule travels with this module when the sync settings
+ * move to their own screen. Removing the entry leaks the credential.
  */
 export const DRAFT_KEY_PREFIX = 'wedge.draft.'
 
-const SECRET_FIELD_IDS = new Set(['settings-sync-secret'])
+const SECRET_FIELD_IDS = new Set(['settings-sync-secret', 'settings-auth-token'])
 const DRAFT_DEBOUNCE_MS = 200
 const FIELD_SELECTOR = 'input, select, textarea'
 

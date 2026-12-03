@@ -124,6 +124,25 @@ describe('settingsDraftStorage', () => {
     expect(freshRoot.contains(document.activeElement)).toBe(false)
   })
 
+  it('never persists the account session token', () => {
+    // The account flow renders the email but never the session token; the
+    // exclusion list still names the token's field id so a future field (or a
+    // browser autofill) can never write it into the mirror.
+    const root = document.createElement('div')
+    root.innerHTML =
+      '<input id="settings-auth-email" value="a@example.com">' +
+      '<input id="settings-auth-token" value="session-token">'
+    document.body.appendChild(root)
+
+    saveDraft(SCOPE, root)
+
+    const rawValues = sessionStorage.getItem(VALUES_KEY)
+    expect(rawValues).toContain('a@example.com')
+    expect(rawValues).not.toContain('session-token')
+    expect(rawValues).not.toContain('settings-auth-token')
+    expect(readDraft(SCOPE)).not.toHaveProperty('settings-auth-token')
+  })
+
   it('clears values and focus', () => {
     const root = createRoot('sync')
     root.querySelector('#settings-server').value = 'https://typo.example.test'

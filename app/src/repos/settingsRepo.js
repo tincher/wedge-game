@@ -43,6 +43,10 @@ export function defaultSettings() {
     // Sync is off by default; the app is fully local until the user enables it.
     syncEnabled: false,
     syncSecret: '',
+    // The server's auth mode, discovered on the connection test. `single` is
+    // the fail-safe default: an older server (or no contact yet) keeps the
+    // unchanged shared-secret flow. `multi` shows the account sign-in instead.
+    authMode: 'single',
     // 'local-first' keeps everything on the device forever; 'minimal-local'
     // removes synced sessions older than `retentionDays` after a successful
     // server contact.

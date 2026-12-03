@@ -20,9 +20,24 @@ export function normalizeServerUrl(value) {
   }
 }
 
-/** `Authorization` header for the shared secret; empty when no secret is set. */
-export function authHeaders(secret) {
-  return secret ? { Authorization: `Bearer ${secret}` } : {}
+/**
+ * `Authorization` header for a request to the data endpoints.
+ *
+ * Accepts either the bare shared secret (the single-mode call sites and their
+ * tests) or a credentials object `{ mode, secret, token }`: in `multi` mode the
+ * bearer is the account session token, never the shared secret.
+ *
+ * @param {string | { mode?: string, secret?: string, token?: string | null } | null} [credentials]
+ * @returns {{ Authorization?: string }}
+ */
+export function authHeaders(credentials) {
+  const token =
+    credentials && typeof credentials === 'object'
+      ? credentials.mode === 'multi'
+        ? credentials.token
+        : credentials.secret
+      : credentials
+  return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
 /** Fetches `url`, aborting after `timeoutMs`; the timer is always cleared. */
