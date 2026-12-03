@@ -1,7 +1,7 @@
 /**
- * One-shot upload sync: tests the server connection, uploads pending clubs,
- * sessions and shots and marks the acknowledged IDs as synced. Never deletes
- * local data; concurrent calls share a single in-flight run.
+ * One-shot sync: optionally pulls the server snapshot first, then uploads
+ * pending clubs, sessions and shots and marks the acknowledged IDs as synced.
+ * Never deletes local data; concurrent calls share a single in-flight run.
  */
 
 import { getSettings, updateSettings } from '../repos/settingsRepo.js'
@@ -13,11 +13,13 @@ import { runRetentionCleanup } from './retention.js'
 import { authHeaders, fetchWithTimeout, normalizeServerUrl } from './httpClient.js'
 import { describeError } from './syncErrors.js'
 import { buildSnapshot } from './syncPayload.js'
+import { pullSnapshot } from './pullService.js'
 import { authCredentials } from '../auth/credentials.js'
 import { t } from '../i18n/index.js'
 
 export { buildSnapshot, isPending } from './syncPayload.js'
 export { normalizeServerUrl } from './httpClient.js'
+export { pullSnapshot } from './pullService.js'
 
 const SYNC_TIMEOUT_MS = 15000
 const HEALTH_TIMEOUT_MS = 15000
@@ -148,20 +150,33 @@ async function finishSync(settings, batch, ack) {
   }
 }
 
-async function runSync() {
+async function runSync({ pull = false } = {}) {
   const [settings, account] = await Promise.all([getSettings(), getAccount()])
 
   const blocked = blockedSyncResult(settings, account)
   if (blocked) return blocked
 
   const baseUrl = normalizeServerUrl(settings.serverUrl)
+
+  // Pull first, then push: restored records are `synced` before the upload
+  // snapshot is built, so a pull can never trigger a re-upload of the very data
+  // it just restored. A failed pull aborts the run – its message says that the
+  // data stays local, and the push would most likely fail for the same reason.
+  let restored = null
+  if (pull) {
+    const pulled = await pullSnapshot()
+    if (pulled.status === 'error') return pulled
+    if (pulled.status === 'success') restored = pulled.restored
+  }
+
   const batch = await buildSnapshot()
 
   const upload = await uploadBatch(baseUrl, authCredentials(settings, account), batch)
   if (upload.failure) return upload.failure
   if (!hasAckShape(upload.ack)) return invalidAckResult()
 
-  return finishSync(settings, batch, upload.ack)
+  const result = await finishSync(settings, batch, upload.ack)
+  return restored ? { ...result, restored } : result
 }
 
 /** Whether a sync run is currently in flight. */
@@ -217,13 +232,18 @@ export async function testConnection({ serverUrl, syncSecret, authMode, sessionT
 /**
  * Runs one sync. Concurrent calls share the in-flight run (inflight guard).
  *
+ * `pull: true` restores the server snapshot before the upload (manual "sync
+ * now", sign-in and the connection test use it); the automatic triggers
+ * (app open, session end) only push, so the app stays offline-first and never
+ * contacts the server for a restore on a plain start.
+ *
  * Success marks exactly the acknowledged IDs as `synced` (Keep-and-Mark, never
  * delete) and persists `lastSyncAt`/`lastSyncCount`. Any failure leaves every
  * local record unchanged (pending) and returns a readable message.
  */
-export function syncNow() {
+export function syncNow({ pull = false } = {}) {
   if (inflight) return inflight
-  inflight = runSync().finally(() => {
+  inflight = runSync({ pull }).finally(() => {
     inflight = null
   })
   return inflight

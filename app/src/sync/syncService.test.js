@@ -299,6 +299,96 @@ describe('syncService', () => {
     expect(isPending((await getAllShots())[0])).toBe(true)
   })
 
+  it('pulls before it pushes when the run asks for a restore', async () => {
+    await seed({ shots: 1 })
+    await enableSync()
+
+    const order = []
+    fetch.mockImplementation(async (url, options) => {
+      const kind = options.method === 'GET' ? 'pull' : 'push'
+      order.push({ kind, url })
+      if (kind === 'pull') return jsonResponse({ clubs: [], sessions: [], shots: [] })
+      return jsonResponse(ACK_ALL(JSON.parse(options.body)))
+    })
+
+    const result = await syncNow({ pull: true })
+
+    expect(result.status).toBe('success')
+    // The snapshot read always precedes the upload of the same run.
+    expect(order.map((entry) => entry.kind)).toEqual(['pull', 'push'])
+    expect(order[0].url).toBe('https://sync.example.test/api/data')
+    expect(order[1].url).toBe('https://sync.example.test/api/sync')
+    expect(result.restored).toEqual({ clubs: 0, sessions: 0, shots: 0, kept: 0 })
+    // The local pending records were still pushed (a pull never replaces them).
+    expect(result.acked).toEqual({ clubs: 1, sessions: 1, shots: 1 })
+  })
+
+  it('does not push back the records it just restored', async () => {
+    await enableSync()
+
+    const pushed = []
+    fetch.mockImplementation(async (url, options) => {
+      if (options.method === 'GET') {
+        return jsonResponse({
+          clubs: [{ id: 'club-remote', name: 'PW', minDistance: 90, maxDistance: 130, unit: 'yd' }],
+          sessions: [],
+          shots: [],
+        })
+      }
+      const batch = JSON.parse(options.body)
+      pushed.push(batch)
+      return jsonResponse(ACK_ALL(batch))
+    })
+
+    const result = await syncNow({ pull: true })
+
+    expect(result.status).toBe('success')
+    expect(result.restored).toEqual({ clubs: 1, sessions: 0, shots: 0, kept: 0 })
+    // Restored records are `synced`, so the upload batch stays empty.
+    expect(pushed[0]).toEqual({
+      settings: { language: null },
+      clubs: [],
+      sessions: [],
+      shots: [],
+    })
+    const clubs = await (await getDB()).getAll('clubs')
+    expect(clubs).toMatchObject([{ id: 'club-remote', syncStatus: 'synced' }])
+  })
+
+  it('does not push when the pull failed', async () => {
+    await seed({ shots: 1 })
+    await enableSync()
+
+    const order = []
+    fetch.mockImplementation(async (url, options) => {
+      order.push(options.method)
+      return jsonResponse({ detail: 'no' }, 401)
+    })
+
+    const result = await syncNow({ pull: true })
+
+    expect(result.status).toBe('error')
+    expect(result.code).toBe(401)
+    // No upload after a failed restore: the same credential would fail it too.
+    expect(order).toEqual(['GET'])
+    expect((await getAllShots())[0].syncStatus).toBe('pending')
+  })
+
+  it('only pulls when the caller asks for it', async () => {
+    await seed({ shots: 1 })
+    await enableSync()
+    fetch.mockImplementation(async (url, options) =>
+      jsonResponse(ACK_ALL(JSON.parse(options.body)))
+    )
+
+    await syncNow()
+
+    // The automatic triggers (app open, session end) stay push-only.
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      'https://sync.example.test/api/sync',
+    ])
+  })
+
   it('guards against concurrent runs', async () => {
     await seed({ shots: 1 })
     await enableSync()
