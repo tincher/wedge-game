@@ -12,6 +12,9 @@
  *  - shots:    { id, sessionId, clubId, clubName, targetDistance, actualDistance, unit, mode, createdAt, syncStatus }
  *  - account:  { id: "global", token, email, userId, expiresAt, signedIn }
  *              (the multi-user session token; never mirrored into a draft)
+ *  - models:   { clubId, payload, fetchedAt } – the downloaded distance model
+ *              of one club (`payload` unchanged server JSON); device-local,
+ *              never synced
  *
  * `toleranceMode` ('absolute' | 'percent') and `tolerance` (distance in
  * `toleranceUnit` or percent of the target) are copied from the settings at
@@ -22,9 +25,10 @@
 import { openDB } from 'idb'
 
 const DB_NAME = 'wedge-game'
-// v2 adds the `account` store (multi-user session token). The upgrade is purely
-// additive, so an existing v1 database keeps every training record.
-const DB_VERSION = 2
+// v2 adds the `account` store (multi-user session token), v3 the `models`
+// store (downloaded distance models). Both upgrades are purely additive, so an
+// existing database keeps every training record.
+const DB_VERSION = 3
 
 let dbPromise = null
 
@@ -52,6 +56,12 @@ function upgrade(db) {
   // draft mirror), which is exported and synced.
   if (!db.objectStoreNames.contains('account')) {
     db.createObjectStore('account', { keyPath: 'id' })
+  }
+
+  // Downloaded distance models are device-local and never synced: the server
+  // trains them per user, the app only caches the last explicit download.
+  if (!db.objectStoreNames.contains('models')) {
+    db.createObjectStore('models', { keyPath: 'clubId' })
   }
 }
 
