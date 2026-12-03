@@ -189,9 +189,10 @@ def test_existing_single_mode_database_opens_with_user_columns_and_keeps_data(
     # The migrated database keeps working: a new sync batch lands and reads back.
     batch = make_batch()
     storage.store_batch(
+        user_id=IMPLICIT_USER_ID,
         clubs=batch["clubs"], sessions=batch["sessions"], shots=batch["shots"]
     )
-    assert storage.get_session("session-1")["club_name"] == "SW"
+    assert storage.get_session("session-1", user_id=IMPLICIT_USER_ID)["club_name"] == "SW"
     # `shot-1` already existed in the legacy database; the other nine are new.
     assert storage.counts()["shots"] == 10
 
@@ -205,7 +206,7 @@ def test_legacy_database_keeps_working_on_a_second_server_start(tmp_path) -> Non
     reopened.init_schema()
 
     assert reopened.counts() == {"clubs": 1, "sessions": 1, "shots": 1}
-    assert reopened.get_session("session-1")["id"] == "session-1"
+    assert reopened.get_session("session-1", user_id=IMPLICIT_USER_ID)["id"] == "session-1"
 
 
 def test_store_batch_is_idempotent_and_upserts_clubs(tmp_path) -> None:
@@ -214,6 +215,7 @@ def test_store_batch_is_idempotent_and_upserts_clubs(tmp_path) -> None:
 
     batch = make_batch()
     first = storage.store_batch(
+        user_id=IMPLICIT_USER_ID,
         clubs=batch["clubs"], sessions=batch["sessions"], shots=batch["shots"]
     )
     assert first == {
@@ -224,6 +226,7 @@ def test_store_batch_is_idempotent_and_upserts_clubs(tmp_path) -> None:
     assert storage.counts() == {"clubs": 1, "sessions": 1, "shots": 10}
 
     second = storage.store_batch(
+        user_id=IMPLICIT_USER_ID,
         clubs=batch["clubs"], sessions=batch["sessions"], shots=batch["shots"]
     )
     assert second == first
@@ -231,6 +234,7 @@ def test_store_batch_is_idempotent_and_upserts_clubs(tmp_path) -> None:
 
     # A renamed club updates master data without touching historical shots.
     storage.store_batch(
+        user_id=IMPLICIT_USER_ID,
         clubs=[{**batch["clubs"][0], "name": "GW", "maxDistance": 120}],
         sessions=[],
         shots=[],
@@ -250,18 +254,19 @@ def test_session_upsert_fills_late_ended_at_and_never_erases_it(tmp_path) -> Non
     open_session = {**batch["sessions"][0], "endedAt": None}
 
     # The session was synced while still open.
-    storage.store_batch(clubs=[], sessions=[open_session], shots=[])
-    assert storage.get_session("session-1")["ended_at"] is None
+    storage.store_batch(user_id=IMPLICIT_USER_ID, clubs=[], sessions=[open_session], shots=[])
+    assert storage.get_session("session-1", user_id=IMPLICIT_USER_ID)["ended_at"] is None
 
     # A later batch carries the late end. Other fields in that batch (a renamed
     # club) must not overwrite the stored session.
     late_end = "2026-11-28T09:00:00.000Z"
     storage.store_batch(
+        user_id=IMPLICIT_USER_ID,
         clubs=[],
         sessions=[{**open_session, "clubName": "GW", "endedAt": late_end}],
         shots=[],
     )
-    session = storage.get_session("session-1")
+    session = storage.get_session("session-1", user_id=IMPLICIT_USER_ID)
     assert session["ended_at"] == late_end
     assert session["club_name"] == "SW"
     assert session["mode"] == "carry"
@@ -269,8 +274,8 @@ def test_session_upsert_fills_late_ended_at_and_never_erases_it(tmp_path) -> Non
     assert storage.counts()["sessions"] == 1
 
     # A later batch without endedAt does not erase the stored end.
-    storage.store_batch(clubs=[], sessions=[{**open_session, "endedAt": None}], shots=[])
-    assert storage.get_session("session-1")["ended_at"] == late_end
+    storage.store_batch(user_id=IMPLICIT_USER_ID, clubs=[], sessions=[{**open_session, "endedAt": None}], shots=[])
+    assert storage.get_session("session-1", user_id=IMPLICIT_USER_ID)["ended_at"] == late_end
 
 
 def test_queries_return_persisted_sessions_and_shots(tmp_path) -> None:
@@ -279,10 +284,11 @@ def test_queries_return_persisted_sessions_and_shots(tmp_path) -> None:
     storage.init_schema()
     batch = make_batch()
     storage.store_batch(
+        user_id=IMPLICIT_USER_ID,
         clubs=batch["clubs"], sessions=batch["sessions"], shots=batch["shots"]
     )
 
-    session = storage.get_session("session-1")
+    session = storage.get_session("session-1", user_id=IMPLICIT_USER_ID)
     assert session is not None
     assert session["tolerance_mode"] == "percent"
     assert session["tolerance"] == 10

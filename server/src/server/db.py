@@ -146,7 +146,7 @@ _EXPORT_SHOTS_SELECT = """
         se.started_at AS started_at,
         se.ended_at AS ended_at
     FROM shots sh
-    JOIN sessions se ON se.id = sh.session_id
+    JOIN sessions se ON se.id = sh.session_id AND se.user_id = sh.user_id
 """
 
 _EXPORT_SHOTS_ORDER = " ORDER BY se.started_at DESC, sh.created_at ASC, sh.id ASC"
@@ -183,11 +183,12 @@ class Storage:
     def store_batch(
         self,
         *,
+        user_id: str,
         clubs: Iterable[dict[str, Any]],
         sessions: Iterable[dict[str, Any]],
         shots: Iterable[dict[str, Any]],
     ) -> dict[str, list[str]]:
-        """Store one validated sync batch in a single transaction.
+        """Store one validated sync batch for ``user_id`` in one transaction.
 
         Returns the ACK lists with the IDs of every record in the batch.
         Sessions and shots are idempotent (client IDs are primary keys); clubs
@@ -195,6 +196,10 @@ class Storage:
         historical sessions or shots. A session may already be stored while it
         was still open: a later batch fills in its ``ended_at`` without
         overwriting any other stored field or erasing an existing end.
+
+        Every record is written with the submitting user, and the club/session
+        upserts only update a row of that same user – a foreign record ID in the
+        batch is acknowledged but leaves the other user's row untouched.
         """
 
         clubs = list(clubs)
@@ -204,11 +209,11 @@ class Storage:
 
         with self._connect() as connection:
             for club in clubs:
-                _upsert_club(connection, club, received_at)
+                _upsert_club(connection, club, received_at, user_id)
             for session in sessions:
-                _upsert_session(connection, session, received_at)
+                _upsert_session(connection, session, received_at, user_id)
             for shot in shots:
-                _insert_shot(connection, shot, received_at)
+                _insert_shot(connection, shot, received_at, user_id)
 
         return {
             "ackedClubIds": [club["id"] for club in clubs],
@@ -217,53 +222,76 @@ class Storage:
         }
 
     # --- Queries (basis for server-csv-export) -----------------------------
+    #
+    # The API only ever calls these with the resolved user; ``None`` (whole pool)
+    # exists for diagnostics and the migration tests.
 
-    def all_clubs(self) -> list[dict[str, Any]]:
-        with self._connect() as connection:
-            rows = connection.execute("SELECT * FROM clubs ORDER BY name").fetchall()
-        return [dict(row) for row in rows]
-
-    def all_sessions(self) -> list[dict[str, Any]]:
+    def all_clubs(self, user_id: str | None = None) -> list[dict[str, Any]]:
         with self._connect() as connection:
             rows = connection.execute(
-                "SELECT * FROM sessions ORDER BY started_at"
+                "SELECT * FROM clubs" + _user_filter("clubs", user_id) + " ORDER BY name",
+                () if user_id is None else (user_id,),
             ).fetchall()
         return [dict(row) for row in rows]
 
-    def get_session(self, session_id: str) -> dict[str, Any] | None:
+    def all_sessions(self, user_id: str | None = None) -> list[dict[str, Any]]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM sessions"
+                + _user_filter("sessions", user_id)
+                + " ORDER BY started_at",
+                () if user_id is None else (user_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_session(self, session_id: str, *, user_id: str) -> dict[str, Any] | None:
+        """The session of ``user_id``; a foreign or unknown ID is ``None``."""
+
         with self._connect() as connection:
             row = connection.execute(
-                "SELECT * FROM sessions WHERE id = ?", (session_id,)
+                "SELECT * FROM sessions WHERE id = ? AND user_id = ?",
+                (session_id, user_id),
             ).fetchone()
         return dict(row) if row else None
 
-    def all_shots(self, session_id: str | None = None) -> list[dict[str, Any]]:
+    def all_shots(
+        self, session_id: str | None = None, user_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        query = "SELECT * FROM shots"
+        conditions: list[str] = []
+        params: list[Any] = []
+        if session_id is not None:
+            conditions.append("session_id = ?")
+            params.append(session_id)
+        if user_id is not None:
+            conditions.append("user_id = ?")
+            params.append(user_id)
+        if conditions:
+            query += " WHERE " + " AND ".join(conditions)
+        query += " ORDER BY created_at"
+
         with self._connect() as connection:
-            if session_id is None:
-                rows = connection.execute(
-                    "SELECT * FROM shots ORDER BY created_at"
-                ).fetchall()
-            else:
-                rows = connection.execute(
-                    "SELECT * FROM shots WHERE session_id = ? ORDER BY created_at",
-                    (session_id,),
-                ).fetchall()
+            rows = connection.execute(query, tuple(params)).fetchall()
         return [dict(row) for row in rows]
 
-    def export_shots(self, session_id: str | None = None) -> list[dict[str, Any]]:
-        """Shots joined with their session context for the CSV export.
+    def export_shots(
+        self, session_id: str | None = None, *, user_id: str
+    ) -> list[dict[str, Any]]:
+        """The user's shots joined with their session context for the CSV export.
 
         Sessions are ordered newest first, shots by ``created_at``; ``id`` is
-        the deterministic tie-breaker for identical timestamps. A shot whose
-        session is missing is not exportable (INNER JOIN): the export is built
-        per session, exactly like the app's all-export.
+        the deterministic tie-breaker for identical timestamps. The join also
+        matches ``user_id``, so a shot that points at a foreign session cannot
+        leak that session's metadata. A shot whose own session is missing is not
+        exportable (INNER JOIN): the export is built per session, exactly like
+        the app's all-export.
         """
 
-        query = _EXPORT_SHOTS_SELECT
-        params: tuple[Any, ...] = ()
+        query = _EXPORT_SHOTS_SELECT + " WHERE sh.user_id = ?"
+        params: tuple[Any, ...] = (user_id,)
         if session_id is not None:
-            query += " WHERE sh.session_id = ?"
-            params = (session_id,)
+            query += " AND sh.session_id = ?"
+            params += (session_id,)
         query += _EXPORT_SHOTS_ORDER
 
         with self._connect() as connection:
@@ -324,18 +352,28 @@ class Storage:
             ).fetchone()
             if row is None:
                 user_id = _new_user_id()
-                connection.execute(
-                    "INSERT INTO users (id, email, created_at) VALUES (?, ?, ?)",
-                    (user_id, email, _now()),
-                )
-                row = connection.execute(
-                    "SELECT * FROM users WHERE id = ?", (user_id,)
-                ).fetchone()
-                created = True
+                try:
+                    connection.execute(
+                        "INSERT INTO users (id, email, created_at) VALUES (?, ?, ?)",
+                        (user_id, email, _now()),
+                    )
+                except sqlite3.IntegrityError:
+                    # Another request created the same account concurrently; the
+                    # unique email column decides, and we sign that row in.
+                    row = connection.execute(
+                        "SELECT * FROM users WHERE email = ?", (email,)
+                    ).fetchone()
+                else:
+                    row = connection.execute(
+                        "SELECT * FROM users WHERE id = ?", (user_id,)
+                    ).fetchone()
+                    created = True
 
-            if legacy_email and legacy_email == email:
+            if row is not None and legacy_email and legacy_email == email:
                 _claim_implicit_rows(connection, row["id"])
 
+        if row is None:
+            raise RuntimeError(f"account for {email!r} could not be created")
         return dict(row), created
 
     def claim_implicit_rows(self, user_id: str) -> dict[str, int]:
@@ -493,20 +531,29 @@ class Storage:
 
 
 def _upsert_club(
-    connection: sqlite3.Connection, club: dict[str, Any], received_at: str
+    connection: sqlite3.Connection,
+    club: dict[str, Any],
+    received_at: str,
+    user_id: str,
 ) -> None:
-    """Insert or refresh one club's master data."""
+    """Insert or refresh one club's master data for ``user_id``.
+
+    The ``WHERE clubs.user_id = excluded.user_id`` guard turns a conflicting
+    insert into a no-op unless the stored row belongs to the submitting user, so
+    a foreign club id can never be overwritten.
+    """
 
     connection.execute(
         """
-        INSERT INTO clubs (id, name, min_distance, max_distance, unit, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO clubs (id, name, min_distance, max_distance, unit, updated_at, user_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
             min_distance = excluded.min_distance,
             max_distance = excluded.max_distance,
             unit = excluded.unit,
             updated_at = excluded.updated_at
+        WHERE clubs.user_id = excluded.user_id
         """,
         (
             club["id"],
@@ -515,24 +562,33 @@ def _upsert_club(
             club["maxDistance"],
             club["unit"],
             received_at,
+            user_id,
         ),
     )
 
 
 def _upsert_session(
-    connection: sqlite3.Connection, session: dict[str, Any], received_at: str
+    connection: sqlite3.Connection,
+    session: dict[str, Any],
+    received_at: str,
+    user_id: str,
 ) -> None:
-    """Insert one session or fill in a late ``ended_at`` without other changes."""
+    """Insert one session or fill in a late ``ended_at``, scoped to ``user_id``.
+
+    The ``user_id`` guard makes a foreign session id a no-op: the other user's
+    row stays exactly as it is.
+    """
 
     connection.execute(
         """
         INSERT INTO sessions (
             id, club_id, club_name, mode, range_min, range_max, unit,
             tolerance_mode, tolerance, tolerance_unit, started_at,
-            ended_at, received_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ended_at, received_at, user_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             ended_at = COALESCE(excluded.ended_at, sessions.ended_at)
+        WHERE sessions.user_id = excluded.user_id
         """,
         (
             session["id"],
@@ -548,21 +604,25 @@ def _upsert_session(
             session.get("startedAt"),
             session.get("endedAt"),
             received_at,
+            user_id,
         ),
     )
 
 
 def _insert_shot(
-    connection: sqlite3.Connection, shot: dict[str, Any], received_at: str
+    connection: sqlite3.Connection,
+    shot: dict[str, Any],
+    received_at: str,
+    user_id: str,
 ) -> None:
-    """Insert one shot, ignoring an already stored client-generated ID."""
+    """Insert one shot for ``user_id``, ignoring an already stored ID."""
 
     connection.execute(
         """
         INSERT OR IGNORE INTO shots (
             id, session_id, club_id, club_name, target_distance,
-            actual_distance, unit, mode, created_at, received_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            actual_distance, unit, mode, created_at, received_at, user_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             shot["id"],
@@ -575,6 +635,7 @@ def _insert_shot(
             shot.get("mode"),
             shot.get("createdAt"),
             received_at,
+            user_id,
         ),
     )
 

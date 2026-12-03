@@ -20,4 +20,4 @@ def test_create_app_registers_health_route() -> None:
     app = create_app()
 
     assert isinstance(app, FastAPI)
-    assert "/api/health" in {route.path for route in app.routes}
+    assert "/api/health" in app.openapi()["paths"]

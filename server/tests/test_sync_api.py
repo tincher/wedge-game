@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from server.api import create_app
 from server.api import auth
-from server.db import Storage
+from server.db import IMPLICIT_USER_ID, Storage
 from server.messages import MESSAGES
 
 SECRET = "test-secret"
@@ -88,7 +88,7 @@ def test_sync_stores_batch_and_returns_all_acks(client, storage) -> None:
     }
     assert storage.counts() == {"clubs": 1, "sessions": 1, "shots": 10}
 
-    session = storage.get_session("session-1")
+    session = storage.get_session("session-1", user_id=IMPLICIT_USER_ID)
     assert session["tolerance_mode"] == "percent"
     assert session["tolerance"] == 10
     assert session["tolerance_unit"] == "yd"

@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 
 from server.api import auth, create_app
 from server.csv_export import CSV_COLUMNS, csv_field, export_file_name, format_number
-from server.db import Storage
+from server.db import IMPLICIT_USER_ID, Storage
 from server.messages import MESSAGES
 
 SECRET = "export-secret"
@@ -102,7 +102,9 @@ def shot_payload(
 
 
 def seed(storage: Storage, sessions: list[dict], shots: list[dict]) -> None:
-    storage.store_batch(clubs=[], sessions=sessions, shots=shots)
+    storage.store_batch(
+        user_id=IMPLICIT_USER_ID, clubs=[], sessions=sessions, shots=shots
+    )
 
 
 def auth_headers(secret: str = SECRET) -> dict[str, str]:
