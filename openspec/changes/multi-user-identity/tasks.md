@@ -25,12 +25,12 @@
 
 ## 6. App sign-in and account state
 
-- [ ] 6.1 Add server auth-mode discovery (`GET /api/auth/mode`) to the sync connection path and render the secret field (single) or sign-in flow (multi) accordingly; verify the sync settings view updates without a full-render regression
-- [ ] 6.2 Add the account state (session token in IndexedDB, email, signed-in flag), `authHeaders` sending the session token in `multi` mode, and sign-out that revokes the token, warns when unsynced `pending` records would be lost, and only then clears local data; verify unit tests cover the token never entering the settings draft mirror
-- [ ] 6.3 Intercept a `#verify=<code>` magic-link fragment at boot, before the hash router runs: call the verify endpoint once, store the session token, strip the fragment, and show the server's English error for invalid/expired/used codes; verify unit tests cover the boot handling and the fragment cleanup
-- [ ] 6.4 Add the sign-in screen and signed-in account display (email + sign-out) with the i18n strings in both `de` and `en` catalogs; verify `cd app && npm test` green and the i18n parity test passes
+- [x] 6.1 Add server auth-mode discovery (`GET /api/auth/mode`) to the sync connection path and render the secret field (single) or sign-in flow (multi) accordingly; verify the sync settings view updates without a full-render regression
+- [x] 6.2 Add the account state (session token in IndexedDB, email, signed-in flag), `authHeaders` sending the session token in `multi` mode, and sign-out that revokes the token, warns when unsynced `pending` records would be lost, and only then clears local data; verify unit tests cover the token never entering the settings draft mirror
+- [x] 6.3 Intercept a `#verify=<code>` magic-link fragment at boot, before the hash router runs: call the verify endpoint once, store the session token, strip the fragment, and show the server's English error for invalid/expired/used codes; verify unit tests cover the boot handling and the fragment cleanup
+- [x] 6.4 Add the sign-in screen and signed-in account display (email + sign-out) with the i18n strings in both `de` and `en` catalogs; verify `cd app && npm test` green and the i18n parity test passes
 
 ## 7. E2E and localization
 
 - [x] 7.1 Add the new auth error messages to `server/src/server/messages.py` (English only, including the HTTP 429 rate-limit message) and use them in the auth endpoints; verify the server-localization tests cover identical English text with and without `Accept-Language`
-- [ ] 7.2 Add the Playwright spec `app/e2e/account.spec.js` (mode discovery, sign-in vs secret field, session-token sync header, `#verify=` deep-link sign-in at boot, WebAuthn via a mocked `navigator.credentials` / CDP virtual authenticator, sign-out warning with pending data and clearing of local data) using the shared helpers; verify `cd app && npm run test:e2e` green including the new spec
+- [x] 7.2 Add the Playwright spec `app/e2e/account.spec.js` (mode discovery, sign-in vs secret field, session-token sync header, `#verify=` deep-link sign-in at boot, WebAuthn via a mocked `navigator.credentials` / CDP virtual authenticator, sign-out warning with pending data and clearing of local data) using the shared helpers; verify `cd app && npm run test:e2e` green including the new spec
