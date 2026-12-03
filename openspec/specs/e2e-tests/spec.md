@@ -1309,3 +1309,55 @@ The Playwright spec `app/e2e/account.spec.js` SHALL test the app-side sign-in an
 
 - **WHEN** `cd app && npm run test:e2e` is executed
 - **THEN** all tests of the suite pass (0 failures), including `account.spec.js`
+
+### Requirement: E2E suite covers the app-side restore flow
+
+The Playwright spec `app/e2e/restore.spec.js` SHALL test the app-side pull and merge against a mocked server: `page.route('**/api/data', …)` delivers a controlled snapshot and `page.route('**/api/sync', …)` answers with ACK lists, so no real server is needed. Checked are: a sign-in on a fresh device pulls the snapshot and shows the restored history; an existing record is refreshed rather than duplicated; and locally-pending records are not deleted by the pull. The spec uses the shared helpers from `app/e2e/helpers/voiceMocks.js` and `app/e2e/helpers/settings.js`.
+
+#### Scenario: Restore shows history on a fresh device
+
+- **WHEN** the test signs in and `**/api/data` returns a snapshot with a session and its shots
+- **THEN** the history view shows that session after the pull, with the records marked synced
+
+#### Scenario: Pull does not duplicate or delete
+
+- **WHEN** the snapshot contains a club ID already present locally and the device has a pending local record
+- **THEN** the club is updated in place (no duplicate), and the pending record is retained
+
+#### Scenario: All E2E tests run green
+
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `restore.spec.js`
+
+### Requirement: The training → registry → endpoint path is covered end to end on the server
+
+The training path SHALL be verified without a browser: pytest seeds a database,
+runs the training pipeline (the same functions the CLI calls), asserts the
+exported artifact and the registry row, and reads both endpoints through
+FastAPI's `TestClient`. The concrete modules are
+`server/tests/test_training_export.py` (export, registry, unknown format,
+reproducibility, ClearML fallback, CLI user targeting) and
+`server/tests/test_model_api.py` (`GET /api/model/{club_id}`, `GET /api/models`,
+404, freshness without restart, cross-user isolation). `server/tests/test_db.py`
+additionally asserts that the registry table exists after `init_schema()` (the
+same call the app factory and the CLI make).
+
+#### Scenario: CI gate runs the training and model API suites
+- **WHEN** `varlock run -- uv run --project server pytest` is executed
+- **THEN** all tests pass (0 failures), including `test_training_export.py` and `test_model_api.py`
+
+#### Scenario: Training creates the artifact and the registry, the endpoints serve them
+- **WHEN** a seeded database is trained (CLI or pipeline) and `GET /api/model/<club_id>` and `GET /api/models` are called with the owner's credentials
+- **THEN** the model file exists under `server/models/<user_id>/<club_id>/`, the registry row points at it, `GET /api/model/<club_id>` returns the complete model JSON (`club_id`, `club_name`, `unit`, `threshold`, `epsilon`, `generated_at`, `sample_count`, `weights`) and `GET /api/models` lists the club with `club_id`, `club_name`, `generated_at`, `sample_count`
+
+#### Scenario: Untrained and foreign clubs answer 404
+- **WHEN** `GET /api/model/<club_id>` is called for a club without a model, or for a club that belongs to another user
+- **THEN** the endpoint answers HTTP 404 with the English text "No model is registered for club …" and never returns the other user's model
+
+#### Scenario: No app E2E spec is added by this change
+- **WHEN** the change is implemented
+- **THEN** `app/e2e/` contains no spec file for this change and the existing suite still passes unchanged via `cd app && npm run test:e2e`
+
+#### Scenario: Model-guided announcements stay with model-inference-app
+- **WHEN** the app-side behaviour (download the model, choose targets by weight, fall back to uniform on 404) is to be verified in a browser
+- **THEN** that verification comes from the `model-inference-app` E2E delta, not from this change
