@@ -36,6 +36,14 @@ The upload path (`POST /api/sync`) stays as-is. The client pulls first (on sign-
 
 Records that arrive from the server are written with `syncStatus: 'synced'` (not `pending`), since the server is authoritative for them. Only locally-created pending records push. This keeps the confirmation-based marking invariant intact.
 
+### 5. The pull is an opt-in step of one sync run
+
+`syncNow({ pull: true })` reads the snapshot and then uploads; the automatic triggers (app open, session end) call it without `pull`. So a plain app start never contacts the server for a restore, and the manual "Jetzt synchronisieren" is the refresh. Sign-in triggers the pull explicitly (in `single` mode also a successful connection test); the pull runs before the first push, and a failed pull aborts the run because the push would fail on the same credential. The sync switch does not gate the restore on an explicit sign-in: without it, a signed-in user would see an empty device until they enable the switch.
+
+### 6. A pull never overwrites pending local records
+
+The snapshot is merged by record ID, but a local record that is still `pending` is left exactly as it is (and is pushed right after). Without this rule the pull would overwrite a local edit with the older server copy and then mark it `synced` — the edit would be lost even though it was never uploaded. Inserted records and refreshed `synced` records are the server's data. A server without the endpoint (404/405) counts as "nothing to restore" instead of an error, so the unchanged push keeps working against older deployments.
+
 ## Risks / Trade-offs
 
 - **[Large snapshot for many users]** → full snapshots are small for golf data; if this ever grows, incremental sync is a later follow-up, not a change to this contract.
