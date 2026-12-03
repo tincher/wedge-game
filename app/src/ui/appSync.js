@@ -1,7 +1,8 @@
 import { t } from '../i18n/index.js'
-import { getSettings } from '../repos/settingsRepo.js'
+import { getSettings, updateSettings } from '../repos/settingsRepo.js'
 import { syncNow, testConnection } from '../sync/syncService.js'
 import { runRetentionCleanup } from '../sync/retention.js'
+import { discoverAuthMode } from '../auth/authService.js'
 
 /**
  * Sync glue for the settings screen and the automatic triggers.
@@ -17,6 +18,7 @@ import { runRetentionCleanup } from '../sync/retention.js'
  *   countPendingRecords: () => Promise<number>,
  *   updateSyncTestResultInPlace: () => void,
  *   updateSyncStatusInPlace: () => void,
+ *   updateAuthSectionInPlace: () => void,
  * }} options
  */
 export function createSyncController({
@@ -26,6 +28,7 @@ export function createSyncController({
   countPendingRecords,
   updateSyncTestResultInPlace,
   updateSyncStatusInPlace,
+  updateAuthSectionInPlace,
 }) {
   /** Connection test of the settings form (the result line is patched in place). */
   async function handleTestSyncConnection({ serverUrl, syncSecret }) {
@@ -36,8 +39,27 @@ export function createSyncController({
     // failing test (e.g. a typo) the user had to re-enter everything.
     updateSyncTestResultInPlace()
     try {
-      await testConnection({ serverUrl, syncSecret })
-      state.syncTestResult = { ok: true, message: t('sync.serverReachable') }
+      await testConnection({
+        serverUrl,
+        syncSecret,
+        authMode: state.settings?.authMode,
+        sessionToken: state.account?.token,
+      })
+      // The server is the single source of truth for the auth mode. The
+      // credential block is patched in place (never a full render), so the
+      // typed URL and the focus survive the switch.
+      const mode = await discoverAuthMode(serverUrl)
+      if (mode !== (state.settings?.authMode === 'multi' ? 'multi' : 'single')) {
+        state.settings = await updateSettings({ authMode: mode })
+        updateAuthSectionInPlace?.()
+      }
+      const signInRequired = mode === 'multi' && !state.account?.token
+      state.syncTestResult = {
+        ok: true,
+        message: signInRequired
+          ? t('sync.serverReachableSignIn')
+          : t('sync.serverReachable'),
+      }
       // A successful connection test is a successful server contact – the
       // retention rules may now run (they are still gated by "minimal-local").
       if (state.settings?.syncEnabled) {

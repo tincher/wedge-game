@@ -69,6 +69,17 @@ export function createInPlaceUpdates({ state, container, render }) {
   }
 
   /**
+   * Re-renders only the credential block of the sync screen (auth mode
+   * discovery, sign-in state). A full render would rebuild the server URL field
+   * the user may be typing into.
+   */
+  function updateAuthSectionInPlace() {
+    const view = container.querySelector?.('.sync-view')
+    if (!view?.updateAuthSection) return
+    view.updateAuthSection()
+  }
+
+  /**
    * Patches only the session's voice line. Switching from "starting" to
    * "listening" must not touch the countdown or the buttons – a full session
    * patch here would overwrite the announcement placeholder of a running
@@ -120,6 +131,7 @@ export function createInPlaceUpdates({ state, container, render }) {
     updateSessionVoiceStatusInPlace,
     updateSyncTestResultInPlace,
     updateSyncStatusInPlace,
+    updateAuthSectionInPlace,
     updateSessionViewInPlace,
   }
 }

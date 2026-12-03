@@ -758,6 +758,41 @@ body {
   color: var(--danger-text);
 }
 
+/* Credential step: shared secret (single) or the account flow (multi). */
+.sync-account-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.sync-account-email {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* Sign-out warns before it discards unsynced records. */
+.sync-signout-warning {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--warning);
+  border-radius: 10px;
+}
+
+.sync-signout-warning p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.sync-signout-warning .sync-signout-title {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
 /* Sync is the one explicit-save group: its action sticks to the bottom of the
    viewport so the user never has to scroll past the form to save. The surface
    is opaque and carries the same 1px edge as the rest of the system. */

@@ -7,8 +7,14 @@ import { escapeHtml } from './escapeHtml.js'
 import { getStoredSyncValues, syncValuesDiffer } from './configSyncDraft.js'
 import { getSyncStatusText, getSyncTestResultText } from './configLabels.js'
 import { settingsHeader, wireBack } from './configDomHelpers.js'
+import {
+  buildAuthViewModel,
+  credentialSectionHtml,
+  bindCredentialSection,
+  refreshCredentialSection,
+} from './configSyncAccountView.js'
 
-function syncValueFieldsHtml({ syncEnabled, serverUrl, syncSecret, storageMode, retentionDays }) {
+function syncValueFieldsHtml({ syncEnabled, serverUrl, storageMode, retentionDays }) {
   return `
       <label class="toggle-row" for="settings-sync-enabled">
         <span>${t('config.sync.enable')}</span>
@@ -18,9 +24,6 @@ function syncValueFieldsHtml({ syncEnabled, serverUrl, syncSecret, storageMode, 
 
       <label for="settings-server">${t('config.sync.serverUrl')}</label>
       <input id="settings-server" type="url" value="${escapeHtml(serverUrl)}" placeholder="${t('config.sync.serverUrlPlaceholder')}">
-
-      <label for="settings-sync-secret">${t('config.sync.sharedSecret')}</label>
-      <input id="settings-sync-secret" type="password" value="${escapeHtml(syncSecret)}" autocomplete="off" placeholder="${t('config.sync.secretPlaceholder')}">
 
       <label for="settings-storage-mode">${t('config.sync.storageMode')}</label>
       <select id="settings-storage-mode">
@@ -66,20 +69,30 @@ function syncActionsHtml({
   `
 }
 
-function syncFormHtml({ values, ...status }) {
+function syncFormHtml({ values, auth, ...status }) {
   return `
     ${settingsHeader(t('config.sync.title'))}
     <form class="settings-form sync-form" id="settings-form" novalidate>
 ${syncValueFieldsHtml(values)}
+${credentialSectionHtml(auth)}
 ${syncActionsHtml({ syncEnabled: values.syncEnabled, ...status })}
     </form>
   `
 }
 
-function createSyncContext({ el, values, syncing, onUpdateSettings, onTestSyncConnection, onSyncNow }) {
+function createSyncContext({
+  el,
+  values,
+  syncing,
+  authHandlers,
+  onUpdateSettings,
+  onTestSyncConnection,
+  onSyncNow,
+}) {
   return {
     el,
     syncing,
+    authHandlers: authHandlers ?? {},
     onUpdateSettings,
     onTestSyncConnection,
     onSyncNow,
@@ -90,7 +103,6 @@ function createSyncContext({ el, values, syncing, onUpdateSettings, onTestSyncCo
       saveBar: el.querySelector('#sync-save-bar'),
       syncToggle: el.querySelector('#settings-sync-enabled'),
       serverInput: el.querySelector('#settings-server'),
-      secretInput: el.querySelector('#settings-sync-secret'),
       storageModeSelect: el.querySelector('#settings-storage-mode'),
       retentionInput: el.querySelector('#settings-retention-days'),
       retentionError: el.querySelector('#settings-retention-error'),
@@ -99,11 +111,20 @@ function createSyncContext({ el, values, syncing, onUpdateSettings, onTestSyncCo
   }
 }
 
-function readSyncFormValues(el) {
+/**
+ * The live secret value. In `multi` mode the field is not rendered at all, so
+ * the stored value is kept untouched instead of being read from a missing node.
+ */
+function readSecretValue(el, stored) {
+  const input = el.querySelector('#settings-sync-secret')
+  return input ? input.value : stored?.syncSecret ?? ''
+}
+
+function readSyncFormValues(el, stored) {
   return {
     syncEnabled: el.querySelector('#settings-sync-enabled').checked,
     serverUrl: el.querySelector('#settings-server').value,
-    syncSecret: el.querySelector('#settings-sync-secret').value,
+    syncSecret: readSecretValue(el, stored),
     storageMode: el.querySelector('#settings-storage-mode').value,
     retentionDays: el.querySelector('#settings-retention-days').value,
   }
@@ -117,7 +138,7 @@ function readSyncFormValues(el) {
 function refreshSyncDirtyState(ctx) {
   const { saveBar, savedEl, syncToggle } = ctx.refs
   syncToggle.setAttribute('aria-checked', String(syncToggle.checked))
-  const dirty = syncValuesDiffer(ctx.storedSync, readSyncFormValues(ctx.el))
+  const dirty = syncValuesDiffer(ctx.storedSync, readSyncFormValues(ctx.el, ctx.storedSync))
   saveBar.classList.toggle('dirty', dirty)
   if (dirty) {
     // Only touch the live region when the text actually changes: re-setting
@@ -171,7 +192,9 @@ function submitSyncForm(ctx, event) {
   ctx.onUpdateSettings?.({
     serverUrl: ctx.refs.serverInput.value.trim(),
     syncEnabled: ctx.refs.syncToggle.checked,
-    syncSecret: ctx.refs.secretInput.value,
+    // A mode switch may have replaced the credential block: read the live
+    // secret at submit time, never a captured node.
+    syncSecret: readSecretValue(ctx.el, ctx.storedSync),
     storageMode: ctx.refs.storageModeSelect.value,
     retentionDays,
   })
@@ -193,7 +216,7 @@ function bindSyncControls(ctx) {
   el.querySelector('#test-connection')?.addEventListener('click', () => {
     ctx.onTestSyncConnection?.({
       serverUrl: refs.serverInput.value.trim(),
-      syncSecret: refs.secretInput.value,
+      syncSecret: readSecretValue(ctx.el, ctx.storedSync),
     })
   })
 
@@ -202,14 +225,39 @@ function bindSyncControls(ctx) {
 
 /** Renders the sync screen with its stored values and live status lines. */
 export function renderSyncSettingsView({
-  settings, pendingCount = 0, syncTestResult = null, syncResult = null, syncing = false,
-  onUpdateSettings, onTestSyncConnection, onSyncNow, onBack,
+  settings,
+  pendingCount = 0,
+  syncTestResult = null,
+  syncResult = null,
+  syncing = false,
+  authMode,
+  account = null,
+  authUi = null,
+  authHandlers = {},
+  buildAuthState,
+  onUpdateSettings,
+  onTestSyncConnection,
+  onSyncNow,
+  onBack,
 }) {
   const el = document.createElement('section')
   el.className = 'view config-view sync-view'
   const values = getStoredSyncValues(settings)
+  // The settings wiring owns the live account state; a plain render falls back
+  // to the props (unit tests and direct callers).
+  const authState = () =>
+    buildAuthState?.() ??
+    buildAuthViewModel({
+      // A direct caller may pass the mode as a prop or only in the settings.
+      authMode: authMode ?? settings?.authMode,
+      account,
+      pendingCount,
+      authUi,
+      secret: values.syncSecret,
+    })
   el.innerHTML = syncFormHtml({
     values,
+    auth: authState(),
     syncing,
     testText: getSyncTestResultText(syncTestResult),
     syncStatusText: getSyncStatusText({ pendingCount, settings, syncResult }),
@@ -221,11 +269,16 @@ export function renderSyncSettingsView({
     el,
     values,
     syncing,
+    authHandlers,
     onUpdateSettings,
     onTestSyncConnection,
     onSyncNow,
   })
   bindSyncControls(ctx)
+  bindCredentialSection(el, ctx.authHandlers)
+  // In-place credential update (mode discovery, sign-in state). Never a full
+  // render: the server URL the user is typing must survive.
+  el.updateAuthSection = () => refreshCredentialSection(el, authState(), ctx.authHandlers)
   wireBack(el, onBack)
   return el
 }

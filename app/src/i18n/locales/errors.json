@@ -34,7 +34,18 @@
     "timeout": "Request timed out – server unreachable.",
     "unexpectedResponse": "Unexpected response from the server.",
     "unreachable": "Server unreachable.",
+    "signedOut": "Sign-in required. Data stays local.",
     "withDetail": "{{message}} Data stays local."
+  },
+  "auth": {
+    "unreachable": "The server is unreachable. The app stays signed out.",
+    "requestFailed": "The sign-in link could not be requested (HTTP {{status}}).",
+    "verifyFailed": "Sign-in failed. The app stays signed out.",
+    "logoutFailed": "Signing out on the server failed. The session was removed from this device.",
+    "passkeyUnsupported": "Passkeys are not available in this browser.",
+    "passkeyCancelled": "The passkey ceremony was cancelled.",
+    "passkeyFailed": "Passkey sign-in failed.",
+    "passkeyRegisterFailed": "The passkey could not be registered."
   },
   "export": {
     "failed": "Export failed: {{message}}",

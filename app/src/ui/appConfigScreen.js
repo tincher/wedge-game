@@ -8,6 +8,7 @@ import {
   focusClubRow,
 } from './configView.js'
 import { captureConfigDraft, restoreConfigDraft } from './configDraft.js'
+import { buildAuthViewModel } from './configSyncAccountView.js'
 import {
   persistDraftOnInput,
   readDraft,
@@ -60,6 +61,7 @@ const CLUB_DRAFT_IDS = ['club-name', 'club-min', 'club-max', 'club-id']
  *   data: object,
  *   voice: object,
  *   sync: object,
+ *   account: object,
  * }} options
  */
 export function createConfigScreen({
@@ -72,6 +74,7 @@ export function createConfigScreen({
   data,
   voice,
   sync,
+  account,
 }) {
   let undoTimer = null
 
@@ -407,6 +410,21 @@ export function createConfigScreen({
     return router.back({ view: 'config', configScreen: 'index' })
   }
 
+  /**
+   * Live account state of the sync screen. The credential block re-renders
+   * itself in place after a mode discovery or a sign-in, so this reads the
+   * current state instead of the props captured at mount time.
+   */
+  function buildAuthState() {
+    return buildAuthViewModel({
+      authMode: state.settings?.authMode,
+      account: state.account,
+      pendingCount: state.pendingCount,
+      authUi: state.authUi,
+      secret: state.settings?.syncSecret,
+    })
+  }
+
   /** Props of the settings view for the current route. */
   function buildViewProps() {
     return {
@@ -421,6 +439,19 @@ export function createConfigScreen({
       syncing: state.syncing,
       bagUi: state.bagUi,
       undoClub: state.undoClub,
+      authMode: state.settings?.authMode,
+      account: state.account,
+      authUi: state.authUi,
+      buildAuthState,
+      authHandlers: {
+        onEmailChange: account.handleEmailChange,
+        onRequestMagicLink: account.handleRequestMagicLink,
+        onPasskeySignIn: account.handlePasskeySignIn,
+        onAddPasskey: account.handleAddPasskey,
+        onSignOut: account.handleSignOut,
+        onCancelSignOut: account.handleCancelSignOut,
+        onSignOutConfirm: account.handleSignOutConfirm,
+      },
       // The index reports the stored truth; "unsaved" only adds a marker
       // for a draft that actually differs (see hasSyncDraft).
       unsavedDrafts: {
@@ -442,6 +473,8 @@ export function createConfigScreen({
         exportServerCsv({
           serverUrl: state.settings?.serverUrl,
           syncSecret: state.settings?.syncSecret,
+          authMode: state.settings?.authMode,
+          sessionToken: state.account?.token,
         }),
       onBack: back,
       onNavigate: navigate,

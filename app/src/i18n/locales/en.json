@@ -55,6 +55,7 @@
     "retry": "Sync again",
     "testing": "Testing connection …",
     "serverReachable": "Server reachable.",
+    "serverReachableSignIn": "Server reachable – sign-in required.",
     "disabled": "Sync is disabled.",
     "noPending": "No pending data – server contact successful.",
     "synced_one": "{{count}} record synced.",
@@ -272,7 +273,25 @@
       "statusPending_other": "Pending: {{count}} records",
       "statusLastSync_one": "Last sync: {{date}} ({{count}} record)",
       "statusLastSync_other": "Last sync: {{date}} ({{count}} records)",
-      "statusNoSync": "Last sync: none yet"
+      "statusNoSync": "Last sync: none yet",
+      "account": {
+        "title": "Account",
+        "signInHint": "This server uses accounts. Sign in with an email link or a passkey.",
+        "emailLabel": "Email address",
+        "emailPlaceholder": "you@example.com",
+        "sendLink": "Send sign-in link",
+        "linkSent": "If the address is valid, the sign-in link is on its way. Open it on this device.",
+        "passkeySignIn": "Sign in with a passkey",
+        "signedInAs": "Signed in as {{email}}",
+        "addPasskey": "Add a passkey",
+        "passkeyAdded": "Passkey saved.",
+        "signOut": "Sign out",
+        "signOutTitle": "Sign out?",
+        "signOutPending_one": "{{count}} record is not on the server yet and will be lost when you sign out.",
+        "signOutPending_other": "{{count}} records are not on the server yet and will be lost when you sign out.",
+        "signOutLocal": "The local training data (clubs, sessions, shots) is removed from this device. The server keeps its copy.",
+        "signOutConfirm": "Sign out and delete locally"
+      }
     },
     "bag": {
       "title": "Clubs",

@@ -55,6 +55,7 @@
     "retry": "Erneut synchronisieren",
     "testing": "Teste Verbindung …",
     "serverReachable": "Server erreichbar.",
+    "serverReachableSignIn": "Server erreichbar – Anmeldung erforderlich.",
     "disabled": "Sync ist deaktiviert.",
     "noPending": "Keine ausstehenden Daten – Server-Kontakt erfolgreich.",
     "synced_one": "{{count}} Datensatz synchronisiert.",
@@ -272,7 +273,25 @@
       "statusPending_other": "Ausstehend: {{count}} Datensätze",
       "statusLastSync_one": "Letzter Sync: {{date}} ({{count}} Datensatz)",
       "statusLastSync_other": "Letzter Sync: {{date}} ({{count}} Datensätze)",
-      "statusNoSync": "Letzter Sync: noch keiner"
+      "statusNoSync": "Letzter Sync: noch keiner",
+      "account": {
+        "title": "Konto",
+        "signInHint": "Dieser Server nutzt Konten. Melde dich per E-Mail-Link oder Passkey an.",
+        "emailLabel": "E-Mail-Adresse",
+        "emailPlaceholder": "du@example.com",
+        "sendLink": "Anmelde-Link senden",
+        "linkSent": "Wenn die Adresse gültig ist, ist der Anmelde-Link unterwegs. Öffne ihn auf diesem Gerät.",
+        "passkeySignIn": "Mit Passkey anmelden",
+        "signedInAs": "Angemeldet als {{email}}",
+        "addPasskey": "Passkey hinzufügen",
+        "passkeyAdded": "Passkey gespeichert.",
+        "signOut": "Abmelden",
+        "signOutTitle": "Abmelden?",
+        "signOutPending_one": "{{count}} Datensatz ist noch nicht auf dem Server und geht beim Abmelden verloren.",
+        "signOutPending_other": "{{count}} Datensätze sind noch nicht auf dem Server und gehen beim Abmelden verloren.",
+        "signOutLocal": "Die lokalen Trainingsdaten (Schläger, Sessions, Schläge) werden von diesem Gerät entfernt. Auf dem Server bleiben sie erhalten.",
+        "signOutConfirm": "Abmelden und lokal löschen"
+      }
     },
     "bag": {
       "title": "Schläger",

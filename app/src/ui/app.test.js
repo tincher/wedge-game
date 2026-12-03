@@ -23,6 +23,18 @@ vi.mock('../repos/settingsRepo.js', () => ({
   updateSettings: vi.fn((updates) => Promise.resolve({ unit: 'yd', thresholdMode: 'absolute', threshold: 5, thresholdUnit: 'm', ttsLang: 'de-DE', voiceEnabled: true, ...updates })),
 }))
 
+// The account store lives in IndexedDB. This suite runs on fake timers (so
+// fake-indexeddb requests never complete) and mocks every repository; the
+// account is mocked like the others (the store itself is covered by
+// repos/accountRepo.test.js).
+vi.mock('../repos/accountRepo.js', () => ({
+  emptyAccount: vi.fn(() => ({ id: 'global', token: null, email: null, userId: null, expiresAt: null, signedIn: false })),
+  isSignedIn: vi.fn((account) => Boolean(account?.token)),
+  getAccount: vi.fn(() => Promise.resolve({ id: 'global', token: null, email: null, userId: null, expiresAt: null, signedIn: false })),
+  saveSession: vi.fn((session) => Promise.resolve({ id: 'global', ...session, signedIn: true })),
+  clearAccount: vi.fn(() => Promise.resolve({ id: 'global', token: null, email: null, userId: null, expiresAt: null, signedIn: false })),
+}))
+
 vi.mock('../repos/sessionsRepo.js', () => ({
   createSession: vi.fn((data) => {
     const session = { id: 'session-1', ...data, startedAt: new Date().toISOString(), endedAt: null }
@@ -1948,6 +1960,8 @@ describe('app', () => {
     expect(serverCsvExportService.exportServerCsv).toHaveBeenCalledWith({
       serverUrl: 'https://sync.example.test',
       syncSecret: 'secret',
+      authMode: undefined,
+      sessionToken: null,
     })
   })
 

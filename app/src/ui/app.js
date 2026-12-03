@@ -12,6 +12,8 @@
 
 import { getSession } from '../repos/sessionsRepo.js'
 import { updateSettings } from '../repos/settingsRepo.js'
+import { getAccount } from '../repos/accountRepo.js'
+import { handleBootVerify } from '../auth/bootVerify.js'
 import { createMachine, transition, states } from '../state/sessionMachine.js'
 import { randomInteger } from '../logic/randomTarget.js'
 import { renderSetupView } from './setupView.js'
@@ -32,6 +34,7 @@ import { createConfirmCountdown } from './appCountdown.js'
 import { createVoiceController } from './appVoice.js'
 import { createSessionFlow } from './appSessionFlow.js'
 import { createConfigScreen } from './appConfigScreen.js'
+import { createAccountController, defaultAuthUi } from './appAccount.js'
 
 // Detaches the language listener of a previous initApp call (tests mount the
 // app repeatedly; only the newest instance may own the mounted screen).
@@ -59,6 +62,10 @@ function createInitialState() {
     machine: createMachine(),
     clubs: [],
     settings: null,
+    // Multi-user account of this device (at most one): the session token lives
+    // in its own IndexedDB store, never in `settings` (see accountRepo).
+    account: null,
+    authUi: defaultAuthUi(),
     // Pre-shot card state. It lives here, not in the DOM, so a re-render (an
     // online-status change, a sync error) keeps the selection.
     setup: null,
@@ -172,6 +179,13 @@ export async function initApp(container) {
     countPendingRecords: data.countPendingRecords,
     updateSyncTestResultInPlace: inPlace.updateSyncTestResultInPlace,
     updateSyncStatusInPlace: inPlace.updateSyncStatusInPlace,
+    updateAuthSectionInPlace: inPlace.updateAuthSectionInPlace,
+  })
+  const account = createAccountController({
+    state,
+    data,
+    setError,
+    updateAuthSectionInPlace: inPlace.updateAuthSectionInPlace,
   })
   const errorBanner = createErrorBanner({
     state,
@@ -219,6 +233,7 @@ export async function initApp(container) {
     data,
     voice,
     sync,
+    account,
   })
 
   /**
@@ -574,9 +589,26 @@ export async function initApp(container) {
   // reported but never keep the app from starting.
   await data.closeStaleSessionsSafely()
   state.pendingCount = await data.countPendingRecords()
+  state.account = await getAccount()
+  // A magic-link `#verify=<code>` fragment is handled here, before the hash
+  // router canonicalizes it away: the code is verified exactly once and
+  // stripped from the URL (see auth/bootVerify.js). This is the only network
+  // call at boot, and only when the URL actually carries a code.
+  const bootAuth = await handleBootVerify({ settings: state.settings })
+  if (bootAuth?.account) {
+    state.account = bootAuth.account
+    state.authUi = defaultAuthUi()
+  } else if (bootAuth?.error) {
+    setError(bootAuth.error)
+  }
   // The URL decides the first screen (reload/deep link), not a hard-coded
   // setup render. applyRoute loads whatever data that screen needs.
   await router.start()
+  // The link was followed to sign in, so land on the account's sync settings
+  // (the place the sign-in was requested from).
+  if (bootAuth?.account) {
+    await router.replace({ view: 'config', configScreen: 'sync' })
+  }
 
   // Auto-sync on app open (only when sync is enabled, the device is online
   // and pending records exist). Fire-and-forget: the app stays usable.
