@@ -92,7 +92,16 @@
     "facts": "{{mode}} · Toleranz {{tolerance}}",
     "factsNoTolerance": "{{mode}} · Toleranz –",
     "start": "Session starten",
-    "starting": "Startet …"
+    "starting": "Startet …",
+    "modelLoad": "Modell laden",
+    "modelLoading": "Lädt …",
+    "modelNone": "Kein Modell geladen – Ziele zufällig im Bereich.",
+    "modelActive": "Modell aktiv",
+    "modelGenerated": "Stand {{date}}",
+    "modelSamples_one": "{{count}} Schlag",
+    "modelSamples_other": "{{count}} Schläge",
+    "modelNotAvailable": "Noch kein Modell verfügbar",
+    "modelRangeMismatch": "Modellbereich {{modelMin}}–{{modelMax}} {{unit}} weicht von der eingestellten Spanne ab."
   },
   "session": {
     "clubAndMode": "{{club}} · {{mode}}",

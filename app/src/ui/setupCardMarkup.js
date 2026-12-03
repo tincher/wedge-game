@@ -58,6 +58,19 @@ function renderClubSection(model) {
   `
 }
 
+function renderModelSection() {
+  return `
+    <section class="setup-model" id="setup-model">
+      <div class="setup-model-row">
+        <p class="setup-model-status" id="model-status" role="status" aria-live="polite"></p>
+        <button type="button" class="btn btn-secondary setup-change" id="load-model">${t('setup.modelLoad')}</button>
+      </div>
+      <p class="setup-model-notice" id="model-notice" role="alert" hidden></p>
+      <p class="setup-model-notice" id="model-range-notice" hidden></p>
+    </section>
+  `
+}
+
 function renderRangeSummary(unit) {
   return `
     <div class="setup-display">
@@ -160,6 +173,7 @@ export function renderSetupCardMarkup({ unit, maxRange, voiceEnabled, model }) {
     ${renderSetupHeader()}
     <section class="pre-shot">
       ${renderClubSection(model)}
+      ${renderModelSection()}
       ${renderRangeSummary(unit)}
       ${renderModeSection()}
       ${renderRangeSection({ unit, maxRange, voiceEnabled, model })}

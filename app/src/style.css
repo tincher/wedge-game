@@ -470,6 +470,57 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Downloaded model: one status line, one explicit action. The badge is Rope
+   Line like the origin marker – green stays with the start action. */
+.setup-model {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.setup-model-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.setup-model-status {
+  min-width: 0;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--placeholder);
+  overflow-wrap: anywhere;
+}
+
+.setup-model-badge {
+  margin-right: 6px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--border);
+  color: var(--text-h);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.setup-model-meta {
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.setup-model-notice {
+  margin: 0;
+  min-height: 0;
+  font-size: 0.8125rem;
+  color: var(--placeholder);
+}
+
+.setup-model-notice.error {
+  color: var(--danger-text);
+}
+
 .setup-adjusts {
   display: flex;
   flex-direction: column;

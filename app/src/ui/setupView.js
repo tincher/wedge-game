@@ -14,6 +14,9 @@
  */
 
 import { t } from '../i18n/index.js'
+import { formatDate } from '../i18n/format.js'
+import { displayValue } from '../logic/units.js'
+import { modelRange } from '../logic/weightedSampler.js'
 import {
   MANUAL_RANGE_MAX,
   VOICE_RANGE_MAX,
@@ -71,6 +74,10 @@ function queryCardNodes(el) {
     startReason: byId('start-reason'),
     rangeReset: byId('range-reset'),
     toleranceReset: byId('tolerance-reset'),
+    modelStatus: byId('model-status'),
+    modelNotice: byId('model-notice'),
+    modelRangeNotice: byId('model-range-notice'),
+    loadModel: byId('load-model'),
     modeInputs: Array.from(el.querySelectorAll('input[name="mode"]')),
   }
 }
@@ -169,6 +176,91 @@ function syncAdjustMarkers({ nodes, state }) {
   nodes.toleranceAdjust.hidden = !diffs.tolerance
 }
 
+/** The cached model payload of the card's club, or `null` (in-memory read). */
+function modelOf(ctx) {
+  return ctx.modelFor?.(ctx.state.model.clubId) ?? null
+}
+
+/**
+ * Status block of the selected club's model: date and sample size when one is
+ * active, otherwise the plain "random targets" state. The server payload is
+ * untrusted like every stored record, so it is rendered per DOM, never as
+ * markup.
+ */
+function syncModelStatus(ctx) {
+  const { nodes, state, modelLoading } = ctx
+  const payload = modelOf(ctx)
+  nodes.modelStatus.replaceChildren()
+
+  if (payload) {
+    const badge = document.createElement('span')
+    badge.className = 'setup-model-badge'
+    badge.textContent = t('setup.modelActive')
+    nodes.modelStatus.appendChild(badge)
+
+    const date = formatDate(payload.generated_at)
+    const samples = Number(payload.sample_count)
+    const meta = [
+      date ? t('setup.modelGenerated', { date }) : '',
+      Number.isFinite(samples) ? t('setup.modelSamples', { count: samples }) : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    if (meta) {
+      const metaEl = document.createElement('span')
+      metaEl.className = 'setup-model-meta'
+      metaEl.textContent = meta
+      nodes.modelStatus.appendChild(metaEl)
+    }
+  } else {
+    nodes.modelStatus.textContent = t('setup.modelNone')
+  }
+
+  const loading = modelLoading === state.model.clubId
+  nodes.loadModel.textContent = loading ? t('setup.modelLoading') : t('setup.modelLoad')
+  nodes.loadModel.disabled = loading
+  if (loading) nodes.loadModel.setAttribute('aria-busy', 'true')
+  else nodes.loadModel.removeAttribute('aria-busy')
+}
+
+/** Download notice for the selected club: 404 (localized) or technical error. */
+function syncModelNotice(ctx) {
+  const { nodes, state, modelNotice } = ctx
+  const notice = modelNotice && modelNotice.clubId === state.model.clubId ? modelNotice : null
+  const text = !notice
+    ? ''
+    : notice.kind === 'notFound'
+      ? t('setup.modelNotAvailable')
+      : (notice.message ?? '')
+  nodes.modelNotice.textContent = text
+  nodes.modelNotice.hidden = !text
+  nodes.modelNotice.classList.toggle('error', Boolean(notice) && notice.kind !== 'notFound')
+}
+
+/**
+ * The model range may deviate from the configured range (e.g. it was retrained
+ * for another range). It is only announced, never blocked: the model range is
+ * the more consistent data basis (design decision 5).
+ */
+function syncModelRangeNotice(ctx) {
+  const { nodes, state, unit } = ctx
+  const payload = modelOf(ctx)
+  const range = payload ? modelRange(payload.weights) : null
+  const configured = { min: Number(state.model.rangeMin), max: Number(state.model.rangeMax) }
+  if (!range) {
+    nodes.modelRangeNotice.hidden = true
+    nodes.modelRangeNotice.textContent = ''
+    return
+  }
+  const modelMin = displayValue(range.min, 'm', unit)
+  const modelMax = displayValue(range.max, 'm', unit)
+  const deviates = modelMin !== configured.min || modelMax !== configured.max
+  nodes.modelRangeNotice.textContent = deviates
+    ? t('setup.modelRangeMismatch', { modelMin, modelMax, unit })
+    : ''
+  nodes.modelRangeNotice.hidden = !deviates
+}
+
 function syncToleranceControls({ nodes, state, unit }) {
   const percent = isPercentMode(state)
   nodes.toleranceMode.value = state.model.toleranceMode
@@ -204,6 +296,9 @@ function syncStartButton({ nodes, state, starting }, validity) {
  */
 function syncCard(ctx) {
   syncIdentity(ctx)
+  syncModelStatus(ctx)
+  syncModelNotice(ctx)
+  syncModelRangeNotice(ctx)
   syncToleranceText(ctx)
   syncAdjustMarkers(ctx)
   syncToleranceControls(ctx)
@@ -280,6 +375,14 @@ function wireClubSelect(ctx) {
     fillToleranceInput(nodes, state)
     toggleDisclosure(ctx, 'clubOpened', nodes.clubDisclosure, nodes.clubRow, false)
     nodes.clubDisclosure.focus()
+  })
+}
+
+function wireModelSection(ctx) {
+  const { nodes, state, onLoadModel } = ctx
+  nodes.loadModel.addEventListener('click', () => {
+    if (nodes.loadModel.disabled) return
+    onLoadModel?.(state.model.clubId)
   })
 }
 
@@ -413,8 +516,12 @@ function initCard(el, options) {
     maxRange,
     starting,
     toleranceDefaults,
+    modelFor: options.modelFor,
+    modelNotice: options.modelNotice,
+    modelLoading: options.modelLoading,
     onSetupChange: options.onSetupChange,
     onStartSession: options.onStartSession,
+    onLoadModel: options.onLoadModel,
   }
 
   appendClubOptions(nodes.clubSelect, clubs, unit)
@@ -425,6 +532,7 @@ function initCard(el, options) {
 
   wireClubDisclosure(ctx)
   wireClubSelect(ctx)
+  wireModelSection(ctx)
   wireModeInputs(ctx)
   wireDisclosures(ctx)
   wireRangeInputs(ctx)
@@ -442,6 +550,11 @@ function initCard(el, options) {
  * @param {boolean} [options.starting] - An in-flight start disables the action.
  * @param {(setup: object) => void} [options.onSetupChange]
  * @param {(shot: object) => void} [options.onStartSession]
+ * @param {(clubId: string) => object|null} [options.modelFor] - Cached model
+ *   payload of a club (in-memory; `null` without one).
+ * @param {{ clubId: string, kind: 'notFound'|'error', message?: string }|null} [options.modelNotice]
+ * @param {string|null} [options.modelLoading] - Club id whose download runs.
+ * @param {(clubId: string) => void} [options.onLoadModel]
  * @param {() => void} [options.onCreateClub]
  * @param {() => void} [options.onOpenConfig]
  * @param {() => void} [options.onOpenSessions]
@@ -454,6 +567,10 @@ export function renderSetupView({
   starting = false,
   onSetupChange,
   onStartSession,
+  modelFor,
+  modelNotice = null,
+  modelLoading = null,
+  onLoadModel,
   onCreateClub,
   onOpenConfig,
   onOpenSessions,
@@ -491,8 +608,12 @@ export function renderSetupView({
     maxRange,
     starting,
     toleranceDefaults,
+    modelFor,
+    modelNotice,
+    modelLoading,
     onSetupChange,
     onStartSession,
+    onLoadModel,
   })
   return el
 }

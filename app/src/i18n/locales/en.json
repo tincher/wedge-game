@@ -92,7 +92,16 @@
     "facts": "{{mode}} · Tolerance {{tolerance}}",
     "factsNoTolerance": "{{mode}} · Tolerance –",
     "start": "Start session",
-    "starting": "Starting …"
+    "starting": "Starting …",
+    "modelLoad": "Load model",
+    "modelLoading": "Loading …",
+    "modelNone": "No model loaded – targets are random within the range.",
+    "modelActive": "Model active",
+    "modelGenerated": "Generated {{date}}",
+    "modelSamples_one": "{{count}} shot",
+    "modelSamples_other": "{{count}} shots",
+    "modelNotAvailable": "No model available yet",
+    "modelRangeMismatch": "The model covers {{modelMin}}–{{modelMax}} {{unit}}, which deviates from the configured range."
   },
   "session": {
     "clubAndMode": "{{club}} · {{mode}}",

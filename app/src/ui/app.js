@@ -16,6 +16,7 @@ import { getAccount } from '../repos/accountRepo.js'
 import { handleBootVerify } from '../auth/bootVerify.js'
 import { createMachine, transition, states } from '../state/sessionMachine.js'
 import { randomInteger } from '../logic/randomTarget.js'
+import { createTargetSelector } from '../logic/targetSelector.js'
 import { renderSetupView } from './setupView.js'
 import { renderSessionView } from './sessionView.js'
 import { focusViewHeading } from './configView.js'
@@ -33,6 +34,7 @@ import { createSyncController } from './appSync.js'
 import { createConfirmCountdown } from './appCountdown.js'
 import { createVoiceController } from './appVoice.js'
 import { createSessionFlow } from './appSessionFlow.js'
+import { createModelController } from './appModels.js'
 import { createConfigScreen } from './appConfigScreen.js'
 import { createAccountController, defaultAuthUi } from './appAccount.js'
 
@@ -69,6 +71,14 @@ function createInitialState() {
     // Pre-shot card state. It lives here, not in the DOM, so a re-render (an
     // online-status change, a sync error) keeps the selection.
     setup: null,
+    // Downloaded distance models as a `clubId → payload` map, loaded from
+    // IndexedDB at boot: the setup status and the target selector read them
+    // synchronously and offline.
+    models: new Map(),
+    // Club id of an in-flight model download (the button is disabled then).
+    modelLoading: null,
+    // Notice of the last download attempt (404 or technical error) for one club.
+    modelNotice: null,
     // True between the tap on the primary action and the session view; makes a
     // second tap while the target is announced a no-op.
     starting: false,
@@ -170,6 +180,10 @@ export async function initApp(container) {
   })
 
   const data = createDataStore({ state, setError })
+  // The target selector is the single place that decides between the model
+  // draw and the uniform fallback; it reads the in-memory model cache.
+  const targetSelector = createTargetSelector({ getModel: (clubId) => state.models.get(clubId) ?? null })
+  const models = createModelController({ state, render })
   const inPlace = createInPlaceUpdates({ state, container, render })
   const statusBar = createStatusBar({ state, container })
   const sync = createSyncController({
@@ -482,6 +496,10 @@ export async function initApp(container) {
         clubs: state.clubs,
         settings: state.settings,
         starting: state.starting,
+        modelFor: models.modelFor,
+        modelNotice: state.modelNotice,
+        modelLoading: state.modelLoading,
+        onLoadModel: models.handleLoadModel,
         onSetupChange: (next) => {
           state.setup = next
         },

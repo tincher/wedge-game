@@ -2,14 +2,15 @@ import { getAllClubs } from '../repos/clubsRepo.js'
 import { getSettings } from '../repos/settingsRepo.js'
 import { getAllSessions, closeStaleSessions } from '../repos/sessionsRepo.js'
 import { getAllShots, getShotsBySession } from '../repos/shotsRepo.js'
+import { getAllStoredModels } from '../repos/modelsRepo.js'
 import { isPending } from '../sync/syncService.js'
 import { computeHistoryStats, computeSessionResult } from '../logic/historyStats.js'
 import { resolveSetupDefaults } from './setupView.js'
 
 /**
- * Reads repository data into the app state: clubs/settings, the setup defaults,
- * the session history rows, the shots of the running session and the pending
- * sync count.
+ * Reads repository data into the app state: clubs/settings, the cached models,
+ * the setup defaults, the session history rows, the shots of the running
+ * session and the pending sync count.
  *
  * Nothing here renders; the caller decides when the new state becomes visible.
  *
@@ -39,10 +40,20 @@ function countShotsBySession(shots) {
 }
 
 export function createDataStore({ state, setError }) {
+  /**
+   * Clubs, settings and the cached models. The models are kept in memory as a
+   * `clubId → payload` map: the setup status and the target selector read them
+   * synchronously, and they must work without the network.
+   */
   async function loadData() {
-    const [clubs, settings] = await Promise.all([getAllClubs(), getSettings()])
+    const [clubs, settings, models] = await Promise.all([
+      getAllClubs(),
+      getSettings(),
+      getAllStoredModels(),
+    ])
     state.clubs = clubs
     state.settings = settings
+    state.models = new Map(models.map((record) => [record.clubId, record.payload]))
   }
 
   /**

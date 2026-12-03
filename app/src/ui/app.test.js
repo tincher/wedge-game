@@ -23,6 +23,16 @@ vi.mock('../repos/settingsRepo.js', () => ({
   updateSettings: vi.fn((updates) => Promise.resolve({ unit: 'yd', thresholdMode: 'absolute', threshold: 5, thresholdUnit: 'm', ttsLang: 'de-DE', voiceEnabled: true, ...updates })),
 }))
 
+// Downloaded distance models also live in IndexedDB. The app keeps the cached
+// payloads in memory after `loadData`, so this suite only needs repo stubs; the
+// download service itself is covered by models/modelService.test.js.
+vi.mock('../repos/modelsRepo.js', () => ({
+  getStoredModel: vi.fn(() => Promise.resolve(null)),
+  getAllStoredModels: vi.fn(() => Promise.resolve([])),
+  saveModel: vi.fn(),
+  deleteStoredModel: vi.fn(),
+}))
+
 // The account store lives in IndexedDB. This suite runs on fake timers (so
 // fake-indexeddb requests never complete) and mocks every repository; the
 // account is mocked like the others (the store itself is covered by
