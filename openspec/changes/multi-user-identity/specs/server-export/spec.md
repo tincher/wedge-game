@@ -42,3 +42,12 @@ The export endpoint MUST authenticate every request and release no data without 
 
 - **WHEN** user A calls `GET /api/export?session=<user-B-session>` with a valid session for A
 - **THEN** the server answers HTTP 404 and does not return user B's data
+
+### Requirement: Foreign record IDs cannot be overwritten via sync
+
+The sync upserts for sessions and clubs SHALL be guarded by `user_id`: an `ON CONFLICT(id)` update SHALL only apply when the stored row belongs to the submitting user. In `multi` mode a batch containing another user's session or club ID SHALL therefore leave that row untouched, without error and without revealing the other user's data.
+
+#### Scenario: Foreign session or club ID in a batch is ignored
+
+- **WHEN** user B uploads a batch that resubmits user A's session or club ID
+- **THEN** user A's stored row is unchanged; the batch is otherwise processed normally for B's own records
