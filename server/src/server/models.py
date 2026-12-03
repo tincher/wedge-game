@@ -58,3 +58,13 @@ class SyncAck(BaseModel):
     ackedClubIds: list[str]
     ackedSessionIds: list[str]
     ackedShotIds: list[str]
+
+
+class ModelSummary(BaseModel):
+    """One registry entry of ``GET /api/models`` (the model itself is downloaded
+    per club via ``GET /api/model/{club_id}``)."""
+
+    club_id: str
+    club_name: str
+    generated_at: str
+    sample_count: int

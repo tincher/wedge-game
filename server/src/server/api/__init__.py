@@ -10,7 +10,9 @@ serialization in :mod:`server.csv_export` and the restore snapshot in
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 
@@ -25,12 +27,14 @@ from server.auth.rate_limit import VerifyRateLimiter
 from server.csv_export import build_csv, export_file_name
 from server.db import Storage
 from server.messages import msg
-from server.models import SyncAck, SyncBatch
+from server.models import ModelSummary, SyncAck, SyncBatch
 from server.snapshot import build_snapshot
 
 from .auth import AuthenticatedUser, require_user
 from .auth_routes import register_auth_routes
 from .config import get_db_path
+
+logger = logging.getLogger(__name__)
 
 
 def create_app(
@@ -72,6 +76,7 @@ def create_app(
     _register_sync_route(app, store)
     _register_data_route(app, store)
     _register_export_route(app, store)
+    _register_model_routes(app, store)
     register_auth_routes(app)
     return app
 
@@ -154,3 +159,62 @@ def _register_export_route(app: FastAPI, store: Storage) -> None:
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
+
+
+def _register_model_routes(app: FastAPI, store: Storage) -> None:
+    @app.get("/api/model/{club_id}", response_class=Response)
+    def model(club_id: str, user: AuthenticatedUser = Depends(require_user)) -> Response:
+        """Return the user's current model for ``club_id`` as stored JSON.
+
+        The registry row is read per request and the file is read fresh from
+        disk (no in-process cache), so a retrained model is served immediately
+        without a server restart. A missing registry entry and a registry entry
+        whose file vanished both answer 404 with the same English text; the
+        second case is additionally logged as a warning. Another user's club id
+        is simply unknown here (the registry lookup is user-scoped), so it
+        answers 404 exactly like an untrained club.
+        """
+
+        entry = store.get_model(club_id, user_id=user.user_id)
+        if entry is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=msg("model_not_found", club=club_id),
+            )
+
+        path = Path(entry["path"])
+        try:
+            content = path.read_text(encoding="utf-8")
+        except OSError as error:
+            logger.warning(
+                "model file for club %s of user %s is unreadable: %s",
+                club_id,
+                user.user_id,
+                error,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=msg("model_not_found", club=club_id),
+            ) from error
+
+        return Response(content=content, media_type="application/json")
+
+    @app.get("/api/models", response_model=list[ModelSummary])
+    def models(user: AuthenticatedUser = Depends(require_user)) -> list[ModelSummary]:
+        """List the user's registered models (one entry per trained club).
+
+        The overview is a projection of the registry, not of the files: a club
+        appears as soon as its training registered a model and keeps exactly one
+        entry (always the newest run). Only entries of the authenticated user are
+        returned.
+        """
+
+        return [
+            ModelSummary(
+                club_id=entry["club_id"],
+                club_name=entry["club_name"],
+                generated_at=entry["generated_at"],
+                sample_count=entry["sample_count"],
+            )
+            for entry in store.models_for_user(user.user_id)
+        ]
