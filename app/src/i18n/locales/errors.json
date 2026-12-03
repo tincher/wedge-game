@@ -81,6 +81,17 @@
   "session": {
     "unknownState": "Unknown state"
   },
+  "model": {
+    "noServerUrl": "No server URL configured – the model cannot be loaded.",
+    "offline": "Offline – the model cannot be loaded.",
+    "signedOut": "Sign-in required – the model cannot be loaded.",
+    "timeout": "Model download timed out. The local model stays unchanged.",
+    "unreachable": "Server unreachable. The local model stays unchanged.",
+    "httpStatus": "Model download failed (HTTP {{status}}). The local model stays unchanged.",
+    "invalid": "Invalid model response. The local model stays unchanged.",
+    "failed": "Model download failed. The local model stays unchanged.",
+    "withDetail": "{{message}} The local model stays unchanged."
+  },
   "voice": {
     "status": "Error: {{error}}",
     "loadFailed": "Loading failed",
