@@ -142,3 +142,26 @@ export async function readStore(page, storeName) {
     storeName
   )
 }
+
+/**
+ * Writes records into one object store, for seeding a device before the next
+ * boot (e.g. a locally pending record that a pull must not lose).
+ */
+export async function writeStore(page, storeName, records) {
+  return page.evaluate(
+    ({ store, rows }) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('wedge-game')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const tx = db.transaction(store, 'readwrite')
+          for (const row of rows) tx.objectStore(store).put(row)
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+          tx.onabort = () => reject(tx.error)
+        }
+      }),
+    { store: storeName, rows: records }
+  )
+}

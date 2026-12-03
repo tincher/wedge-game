@@ -43,6 +43,20 @@ async function mockSyncServer(page, { syncStatus = 401 } = {}) {
     route.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ok"}' })
   )
 
+  // Restore pull (`pull-restore-sync`): the manual "Jetzt synchronisieren"
+  // reads the snapshot first. These specs are about the push error surface, so
+  // an empty snapshot keeps the POST /api/sync the subject of the test.
+  await page.route('**/api/auth/mode', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '{"authMode":"single"}' })
+  )
+  await page.route('**/api/data', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: '{"clubs":[],"sessions":[],"shots":[]}',
+    })
+  )
+
   await page.route('**/api/sync', async (route) => {
     const request = route.request()
     requests.push({

@@ -49,6 +49,11 @@ export function sessionPayload() {
   }
 }
 
+/** An empty restore snapshot (nothing to restore yet). */
+export function emptySnapshot() {
+  return { clubs: [], sessions: [], shots: [] }
+}
+
 function json(route, body, status = 200, headers = {}) {
   return route.fulfill({
     status,
@@ -62,11 +67,21 @@ function json(route, body, status = 200, headers = {}) {
  * Installs the mocked auth server and returns the recorded requests.
  *
  * @param {import('@playwright/test').Page} page
- * @param {{ authMode?: 'single'|'multi', verifyStatus?: number, verifyDetail?: string }} [options]
+ * @param {{
+ *   authMode?: 'single'|'multi',
+ *   verifyStatus?: number,
+ *   verifyDetail?: string,
+ *   snapshot?: {clubs: object[], sessions: object[], shots: object[]},
+ * }} [options] `snapshot` is what `GET /api/data` answers (the restore pull).
  */
 export async function mockAuthServer(
   page,
-  { authMode = 'multi', verifyStatus = 200, verifyDetail = 'This sign-in link is invalid or has expired.' } = {}
+  {
+    authMode = 'multi',
+    verifyStatus = 200,
+    verifyDetail = 'This sign-in link is invalid or has expired.',
+    snapshot = emptySnapshot(),
+  } = {}
 ) {
   const requests = {
     mode: [],
@@ -78,6 +93,7 @@ export async function mockAuthServer(
     registerOptions: [],
     registerVerify: [],
     sync: [],
+    data: [],
   }
 
   await page.route('**/api/health', (route) =>
@@ -143,6 +159,16 @@ export async function mockAuthServer(
       ackedSessionIds: body.sessions.map((session) => session.id),
       ackedShotIds: body.shots.map((shot) => shot.id),
     })
+  })
+
+  // The restore snapshot (`pull-restore-sync`): a sign-in, a successful
+  // connection test and the manual "sync now" read it before pushing.
+  await page.route('**/api/data', async (route) => {
+    requests.data.push({
+      headers: route.request().headers(),
+      method: route.request().method(),
+    })
+    await json(route, snapshot)
   })
 
   return requests

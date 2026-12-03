@@ -99,6 +99,28 @@ async function endSession(page) {
   await expect(page.locator('h1')).toHaveText('Session-Zusammenfassung')
 }
 
+// The restore pull (`pull-restore-sync`) is covered by `restore.spec.js`. Here
+// it only has to stay out of the way: a successful connection test and the
+// manual "Jetzt synchronisieren" pull before pushing, so these specs answer the
+// snapshot endpoint and the auth-mode discovery with an empty, single-mode
+// answer instead of letting a request leave the browser.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/auth/mode', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: '{"authMode":"single"}',
+    })
+  )
+  await page.route('**/api/data', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: '{"clubs":[],"sessions":[],"shots":[]}',
+    })
+  )
+})
+
 test('auto-sync at session end sends bearer batch and keeps acked records (Keep-and-Mark)', async ({ page }) => {
   await installVoiceMocks(page)
   const requests = await mockSyncServer(page)
