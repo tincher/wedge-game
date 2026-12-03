@@ -1,0 +1,231 @@
+import { test, expect } from './helpers/lang.js'
+import { openSettings, addClub, openSync } from './helpers/voiceMocks.js'
+import { readSettings, readStore, writeSettings } from './helpers/settings.js'
+import {
+  ACCOUNT_EMAIL,
+  SERVER_URL,
+  SESSION_TOKEN,
+  b64urlFixture,
+  expectSignedIn,
+  installWebAuthnMock,
+  mockAuthServer,
+} from './helpers/accountMocks.js'
+
+/**
+ * App half of the multi-user identity change: mode discovery, the sign-in /
+ * account UI, the magic-link deep link at boot, the session-token sync header
+ * and sign-out with the pending-data warning.
+ *
+ * Everything runs against a mocked server (see helpers/accountMocks.js); the
+ * WebAuthn ceremony uses a `navigator.credentials` double, so no real
+ * authenticator and no HTTPS relying party are needed.
+ */
+
+/**
+ * Opens the app with a verify fragment as a fresh document. Navigating to the
+ * same URL with only a different fragment is a same-document navigation and
+ * would not run the boot handler at all.
+ */
+async function openWithVerifyCode(page, code) {
+  await page.goto('about:blank')
+  await page.goto(`/#verify=${code}`)
+}
+
+async function writeAccountSettings(page, overrides = {}) {
+  await page.goto('/')
+  // Wait for the first boot: it persists the detected UI language into the
+  // settings record, so writing earlier would be overwritten by that boot.
+  await expect(page.locator('.setup-view')).toBeVisible()
+  await writeSettings(page, {
+    serverUrl: SERVER_URL,
+    authMode: 'multi',
+    ...overrides,
+  })
+}
+
+test('multi mode shows the sign-in flow instead of the secret field', async ({ page }) => {
+  const requests = await mockAuthServer(page, { authMode: 'multi' })
+
+  await openSettings(page)
+  await openSync(page)
+  // The field the user is typing into must survive the mode discovery.
+  await page.fill('#settings-server', SERVER_URL)
+  await page.evaluate(() => {
+    window.__serverNode = document.querySelector('#settings-server')
+  })
+
+  await page.click('#test-connection')
+
+  await expect(page.locator('#sync-test-result')).toContainText('Anmeldung erforderlich')
+  await expect(page.locator('#sync-credentials')).toHaveAttribute('data-auth-mode', 'multi')
+  await expect(page.locator('#auth-send-link')).toBeVisible()
+  await expect(page.locator('#settings-auth-email')).toBeVisible()
+  await expect(page.locator('#settings-sync-secret')).toHaveCount(0)
+
+  // No full render: the same URL node still holds the typed value.
+  const after = await page.evaluate(() => ({
+    value: document.querySelector('#settings-server').value,
+    sameNode: document.querySelector('#settings-server') === window.__serverNode,
+  }))
+  expect(after.value).toBe(SERVER_URL)
+  expect(after.sameNode).toBe(true)
+
+  // The discovered mode is persisted for the next visit.
+  await expect.poll(async () => (await readSettings(page)).authMode).toBe('multi')
+  expect(requests.mode.length).toBeGreaterThanOrEqual(1)
+
+  // The magic-link request from the sign-in flow goes to the typed server.
+  await page.fill('#settings-auth-email', ACCOUNT_EMAIL)
+  await page.click('#auth-send-link')
+  await expect(page.locator('#auth-status')).toContainText('unterwegs')
+  expect(requests.magicLink).toHaveLength(1)
+  expect(requests.magicLink[0].body).toEqual({ email: ACCOUNT_EMAIL })
+})
+
+test('single mode keeps the shared-secret field and no account UI', async ({ page }) => {
+  await mockAuthServer(page, { authMode: 'single' })
+
+  await openSettings(page)
+  await openSync(page)
+  await page.fill('#settings-server', SERVER_URL)
+  await page.click('#test-connection')
+
+  await expect(page.locator('#sync-test-result')).toContainText('erreichbar')
+  await expect(page.locator('#sync-credentials')).toHaveAttribute('data-auth-mode', 'single')
+  await expect(page.locator('#settings-sync-secret')).toBeVisible()
+  await expect(page.locator('#auth-send-link')).toHaveCount(0)
+  await expect(page.locator('#auth-sign-out')).toHaveCount(0)
+  await expect.poll(async () => (await readSettings(page)).authMode).toBe('single')
+})
+
+test('a magic-link deep link signs in at boot, once, and strips the code', async ({ page }) => {
+  const requests = await mockAuthServer(page, { authMode: 'multi' })
+  await writeAccountSettings(page)
+
+  await openWithVerifyCode(page, 'code-abc')
+
+  // The app lands on the account's sync screen with the email shown.
+  await expect(page.locator('.sync-view')).toBeVisible()
+  await expectSignedIn(page)
+  expect(requests.verify).toHaveLength(1)
+  expect(requests.verify[0].body).toEqual({ code: 'code-abc' })
+  expect(page.url()).not.toContain('verify=')
+
+  // The token lives in the account store (never in the settings record).
+  const account = await readStore(page, 'account')
+  expect(account).toHaveLength(1)
+  expect(account[0].token).toBe(SESSION_TOKEN)
+  const settings = await readSettings(page)
+  expect(JSON.stringify(settings)).not.toContain(SESSION_TOKEN)
+})
+
+test('an invalid verify code shows the English error and leaves the user signed out', async ({
+  page,
+}) => {
+  const requests = await mockAuthServer(page, { authMode: 'multi', verifyStatus: 401 })
+  await writeAccountSettings(page)
+
+  await openWithVerifyCode(page, 'used-code')
+
+  await expect(page.locator('.error-banner')).toContainText(
+    'This sign-in link is invalid or has expired.'
+  )
+  expect(requests.verify).toHaveLength(1)
+  expect(page.url()).not.toContain('verify=')
+  expect(await readStore(page, 'account')).toHaveLength(0)
+
+  // The sync area still offers the sign-in flow (still signed out).
+  await page.getByRole('button', { name: 'Einstellungen' }).click()
+  await openSync(page)
+  await expect(page.locator('#auth-send-link')).toBeVisible()
+  await expect(page.locator('#auth-account-email')).toHaveCount(0)
+})
+
+test('sync carries the account session token, never the shared secret', async ({ page }) => {
+  const requests = await mockAuthServer(page, { authMode: 'multi' })
+  await writeAccountSettings(page, { syncEnabled: true, syncSecret: 'shared-secret' })
+
+  await openWithVerifyCode(page, 'code-abc')
+  await expectSignedIn(page)
+
+  await openSettings(page)
+  await addClub(page)
+  await openSync(page)
+  await page.click('#sync-now')
+
+  await expect.poll(() => requests.sync.length, { timeout: 10000 }).toBe(1)
+  expect(requests.sync[0].headers.authorization).toBe(`Bearer ${SESSION_TOKEN}`)
+  expect(requests.sync[0].headers.authorization).not.toBe('Bearer shared-secret')
+  expect(requests.sync[0].body.clubs).toHaveLength(1)
+})
+
+test('passkey sign-in and passkey registration use the WebAuthn ceremony', async ({ page }) => {
+  const requests = await mockAuthServer(page, { authMode: 'multi' })
+  await installWebAuthnMock(page)
+  await writeAccountSettings(page)
+
+  await openSettings(page)
+  await openSync(page)
+  await page.fill('#settings-auth-email', ACCOUNT_EMAIL)
+  await page.click('#auth-passkey-signin')
+
+  await expectSignedIn(page)
+  expect(requests.assertOptions).toHaveLength(1)
+  expect(requests.assertOptions[0].body).toEqual({ email: ACCOUNT_EMAIL })
+  expect(requests.assertVerify).toHaveLength(1)
+  expect(requests.assertVerify[0].body.ceremonyId).toBe('assert-ceremony')
+  // The browser result was serialized back to base64url JSON.
+  const assertion = requests.assertVerify[0].body.credential
+  expect(assertion.rawId).toBe(b64urlFixture('cred-1'))
+  expect(assertion.response.signature).toBe(b64urlFixture('signature'))
+
+  // The app handed the browser ArrayBuffers, not the server's JSON strings.
+  const calls = await page.evaluate(() => window.__E2E_WEBAUTHN__.calls)
+  expect(calls).toEqual([{ kind: 'get', challenge: true }])
+
+  // Registering a passkey for the signed-in account.
+  await page.click('#auth-add-passkey')
+  await expect(page.locator('#auth-status')).toContainText('Passkey gespeichert.')
+  expect(requests.registerOptions).toHaveLength(1)
+  expect(requests.registerOptions[0].authorization).toBe(`Bearer ${SESSION_TOKEN}`)
+  expect(requests.registerVerify).toHaveLength(1)
+  expect(requests.registerVerify[0].body.credential.response.attestationObject).toBe(
+    b64urlFixture('attestation')
+  )
+})
+
+test('sign-out warns about pending data first, then clears local data', async ({ page }) => {
+  const requests = await mockAuthServer(page, { authMode: 'multi' })
+  await writeAccountSettings(page)
+
+  await openWithVerifyCode(page, 'code-abc')
+  await expectSignedIn(page)
+
+  // An unsynced club: the record is only local, so sign-out would lose it.
+  await openSettings(page)
+  await addClub(page)
+  await openSync(page)
+
+  await page.click('#auth-sign-out')
+
+  const warning = page.locator('#auth-signout-warning')
+  await expect(warning).toBeVisible()
+  await expect(warning).toContainText('nicht auf dem Server')
+  await expect(warning).toContainText('beim Abmelden verloren')
+
+  // Warn, then discard: nothing is deleted before the confirmation.
+  expect(await readStore(page, 'clubs')).toHaveLength(1)
+
+  await page.click('#auth-signout-confirm')
+
+  await expect(page.locator('#auth-send-link')).toBeVisible()
+  await expect(page.locator('#auth-account-email')).toHaveCount(0)
+  await expect.poll(async () => (await readStore(page, 'clubs')).length).toBe(0)
+  expect(await readStore(page, 'sessions')).toHaveLength(0)
+  expect(await readStore(page, 'shots')).toHaveLength(0)
+  expect(await readStore(page, 'account')).toHaveLength(0)
+
+  // The session was revoked on the server with the account token.
+  expect(requests.logout).toHaveLength(1)
+  expect(requests.logout[0].authorization).toBe(`Bearer ${SESSION_TOKEN}`)
+})
