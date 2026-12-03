@@ -2,7 +2,6 @@ import { t } from '../i18n/index.js'
 import { createSession, endSession } from '../repos/sessionsRepo.js'
 import { createShot, deleteShot, getShot, restoreShot, updateShot } from '../repos/shotsRepo.js'
 import { createMachine, transition, states } from '../state/sessionMachine.js'
-import { randomInteger } from '../logic/randomTarget.js'
 import { convert } from '../logic/units.js'
 import { isWithinTolerance } from '../logic/stats.js'
 
@@ -26,13 +25,16 @@ const UNDO_WINDOW_MS = 5000
  *   voice: object,
  *   countdown: object,
  *   data: object,
+ *   selectTarget: (clubId: string, rangeMin: number, rangeMax: number, unit: string) =>
+ *     { distance: number, source: 'model'|'random' },
  *   updateSessionViewInPlace: () => void,
  *   clearShotFeedback: () => void,
  *   autoSync: () => Promise<void>,
  * }} options
  *   `run` reports a thrown error as a banner; `clearShotFeedback` drops the
  *   verdict/undo offer of the previous shot; `autoSync` is the fire-and-forget
- *   sync after a session ended.
+ *   sync after a session ended; `selectTarget` is the model-guided/uniform
+ *   target selector (every announcement asks it).
  */
 export function createSessionFlow({
   state,
@@ -43,6 +45,7 @@ export function createSessionFlow({
   voice,
   countdown,
   data,
+  selectTarget,
   updateSessionViewInPlace,
   clearShotFeedback,
   autoSync,
@@ -112,9 +115,16 @@ export function createSessionFlow({
   async function startSession({ clubId, rangeMin, rangeMax, mode, toleranceMode, tolerance }) {
     const club = state.clubs.find((c) => c.id === clubId)
     if (!club) throw new Error(t('errors.clubNotFound'))
-    const targetDistance = randomInteger(rangeMin, rangeMax)
 
     const sessionUnit = state.settings.unit
+    // Model-guided when a model was loaded for the club, uniformly random
+    // otherwise; the distance is already in the session unit.
+    const { distance: targetDistance, source: targetSource } = selectTarget(
+      clubId,
+      rangeMin,
+      rangeMax,
+      sessionUnit
+    )
     const resolved = resolveTolerance({ toleranceMode, tolerance, unit: sessionUnit })
 
     // Unlock the shared feedback AudioContext inside the user gesture.
@@ -145,6 +155,7 @@ export function createSessionFlow({
       type: 'startSession',
       session,
       targetDistance,
+      targetSource,
     })
     // Hands-free: immediately switch to input mode and start listening.
     state.machine = transition(state.machine, { type: 'beginInput' })
@@ -204,11 +215,17 @@ export function createSessionFlow({
     const { session } = state.machine.context
     await data.refreshSessionShots()
 
-    const nextTargetDistance = randomInteger(session.rangeMin, session.rangeMax)
+    const { distance: nextTargetDistance, source: nextTargetSource } = selectTarget(
+      session.clubId,
+      session.rangeMin,
+      session.rangeMax,
+      session.unit
+    )
     state.machine = transition(state.machine, {
       type: 'timeout',
       shot,
       nextTargetDistance,
+      nextTargetSource,
     })
     countdown.clearConfirmCountdown()
     // Auto-advance back to hands-free listening for the next shot.

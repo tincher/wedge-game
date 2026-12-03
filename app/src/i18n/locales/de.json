@@ -127,7 +127,8 @@
     "announcing": "Ansage läuft …",
     "verdictWithinExact": "✓ Innerhalb · genau",
     "verdictWithin": "✓ Innerhalb · {{deviation}} {{unit}}",
-    "verdictOutside": "– {{deviation}} {{unit}} daneben"
+    "verdictOutside": "– {{deviation}} {{unit}} daneben",
+    "modelBadge": "Modell aktiv"
   },
   "sessions": {
     "title": "Deine Sessions",

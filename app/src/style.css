@@ -1447,6 +1447,21 @@ body {
   letter-spacing: 0.05em;
 }
 
+/* Model-guided target: the badge sits next to the announced distance and uses
+   Rope Line like the setup's model badge – the primary action owns green. */
+.model-badge {
+  align-self: center;
+  padding: 2px 10px;
+  border-radius: 10px;
+  background: var(--border);
+  color: var(--text-h);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 /* The display number is capped against the viewport height: at 200 % text it
    yields to the primary action instead of pushing it off screen. */
 .target-value,

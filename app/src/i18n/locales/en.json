@@ -127,7 +127,8 @@
     "announcing": "Announcement running …",
     "verdictWithinExact": "✓ Within · exact",
     "verdictWithin": "✓ Within · {{deviation}} {{unit}}",
-    "verdictOutside": "– {{deviation}} {{unit}} off"
+    "verdictOutside": "– {{deviation}} {{unit}} off",
+    "modelBadge": "Model active"
   },
   "sessions": {
     "title": "Your sessions",

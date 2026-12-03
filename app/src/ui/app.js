@@ -15,7 +15,6 @@ import { updateSettings } from '../repos/settingsRepo.js'
 import { getAccount } from '../repos/accountRepo.js'
 import { handleBootVerify } from '../auth/bootVerify.js'
 import { createMachine, transition, states } from '../state/sessionMachine.js'
-import { randomInteger } from '../logic/randomTarget.js'
 import { createTargetSelector } from '../logic/targetSelector.js'
 import { renderSetupView } from './setupView.js'
 import { renderSessionView } from './sessionView.js'
@@ -235,6 +234,7 @@ export async function initApp(container) {
     voice,
     countdown,
     data,
+    selectTarget: targetSelector.selectTarget,
     updateSessionViewInPlace: inPlace.updateSessionViewInPlace,
     clearShotFeedback,
     autoSync: sync.maybeAutoSync,
@@ -304,15 +304,22 @@ export async function initApp(container) {
     }
     // Keep the session open and restore its shots. The last announced target
     // is not persisted; a reload is no user gesture, so nothing is spoken and
-    // the user gets a fresh target from the session range.
+    // the user gets a fresh target from the session range (model-guided when a
+    // model is cached for the club).
     clearShotFeedback()
     state.sessionShots = await data.loadSessionShots(session)
-    const targetDistance = randomInteger(session.rangeMin, session.rangeMax)
+    const { distance: targetDistance, source: targetSource } = targetSelector.selectTarget(
+      session.clubId,
+      session.rangeMin,
+      session.rangeMax,
+      session.unit
+    )
     state.machine = transition(
       transition(createMachine(), {
         type: 'startSession',
         session,
         targetDistance,
+        targetSource,
       }),
       { type: 'beginInput' }
     )
