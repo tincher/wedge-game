@@ -95,7 +95,7 @@
     "starting": "Startet …",
     "modelLoad": "Modell laden",
     "modelLoading": "Lädt …",
-    "modelNone": "Kein Modell geladen – Ziele zufällig im Bereich.",
+    "modelNone": "Kein Modell geladen",
     "modelActive": "Modell aktiv",
     "modelGenerated": "Stand {{date}}",
     "modelSamples_one": "{{count}} Schlag",

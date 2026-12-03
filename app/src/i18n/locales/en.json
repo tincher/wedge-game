@@ -95,7 +95,7 @@
     "starting": "Starting …",
     "modelLoad": "Load model",
     "modelLoading": "Loading …",
-    "modelNone": "No model loaded – targets are random within the range.",
+    "modelNone": "No model loaded",
     "modelActive": "Model active",
     "modelGenerated": "Generated {{date}}",
     "modelSamples_one": "{{count}} shot",

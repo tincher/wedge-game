@@ -481,10 +481,13 @@ body {
 .setup-model-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
+  /* At 200 % text the action moves under the status instead of squeezing it. */
+  flex-wrap: wrap;
 }
 
 .setup-model-status {
+  flex: 1 1 auto;
   min-width: 0;
   margin: 0;
   font-size: 0.875rem;

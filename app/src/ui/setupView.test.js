@@ -603,7 +603,7 @@ describe('setupView model status', () => {
     const el = renderModel({ modelFor: () => null })
 
     expect(el.querySelector('#model-status').textContent).toBe(
-      'Kein Modell geladen – Ziele zufällig im Bereich.'
+      'Kein Modell geladen'
     )
     expect(el.querySelector('#load-model').textContent).toBe('Modell laden')
     expect(el.querySelector('#load-model').disabled).toBe(false)
@@ -716,8 +716,6 @@ describe('setupView model status', () => {
     select.value = 'club-2'
     select.dispatchEvent(new Event('change'))
 
-    expect(el.querySelector('#model-status').textContent).toBe(
-      'Kein Modell geladen – Ziele zufällig im Bereich.'
-    )
+    expect(el.querySelector('#model-status').textContent).toBe('Kein Modell geladen')
   })
 })
