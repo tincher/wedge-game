@@ -1,8 +1,9 @@
 import { t } from '../i18n/index.js'
 import { getSettings, updateSettings } from '../repos/settingsRepo.js'
 import { pullSnapshot, syncNow, testConnection } from '../sync/syncService.js'
+import { normalizeServerUrl } from '../sync/httpClient.js'
 import { runRetentionCleanup } from '../sync/retention.js'
-import { discoverAuthMode } from '../auth/authService.js'
+import { discoverAuthMode, probeAuthMode } from '../auth/authService.js'
 
 /**
  * Sync glue for the settings screen and the automatic triggers.
@@ -48,6 +49,62 @@ export function createSyncController({
     return result
   }
 
+  // Only the newest auth-mode probe may apply its answer: a typed URL
+  // supersedes a boot-time probe, and a slow answer for an older URL must never
+  // flip the credential block back under the user.
+  let authModeProbeSeq = 0
+
+  /**
+   * Applies a discovered mode to the credential block.
+   *
+   * The setting that may be persisted is `authMode` only, and only when the
+   * probed URL is the stored one: the mode of a URL the user is still typing
+   * stays a live override (`state.discoveredAuthMode`) so leaving the settings
+   * without saving cannot leave a wrong mode behind for another server.
+   * Nothing is re-rendered – the credential block is patched in place, which
+   * keeps the typed URL and the focus.
+   */
+  async function applyDiscoveredAuthMode(baseUrl, mode) {
+    state.discoveredAuthMode = { serverUrl: baseUrl, mode }
+    if (normalizeServerUrl(state.settings?.serverUrl) === baseUrl) {
+      const current = state.settings?.authMode === 'multi' ? 'multi' : 'single'
+      if (mode !== current) state.settings = await updateSettings({ authMode: mode })
+    }
+    updateAuthSectionInPlace?.()
+  }
+
+  /**
+   * Discovers the auth mode of a server URL without a secret, without saving
+   * and without a successful connection test – the endpoint is public, so this
+   * is the earliest point to know whether a shared secret is even the right
+   * credential. A probe without a usable answer changes nothing and stays
+   * silent; an offline device makes no request at all.
+   *
+   * @param {{serverUrl?: string}} [options]
+   * @returns {Promise<'single'|'multi'|null>} the applied mode, or `null`
+   */
+  async function discoverServerAuthMode({ serverUrl } = {}) {
+    const baseUrl = normalizeServerUrl(serverUrl)
+    if (!baseUrl) return null
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null
+    const sequence = ++authModeProbeSeq
+    const mode = await probeAuthMode(baseUrl)
+    if (!mode || sequence !== authModeProbeSeq) return null
+    await applyDiscoveredAuthMode(baseUrl, mode)
+    return mode
+  }
+
+  /**
+   * Boot: discover the stored server's mode as soon as sync is configured, so a
+   * `multi` server shows the sign-in gate on the first visit to the sync screen
+   * instead of the shared-secret field. Fire-and-forget and online-only: a
+   * plain app start (no configured server, offline) stays fully local.
+   */
+  async function discoverStoredServerAuthMode() {
+    if (!state.settings?.syncEnabled) return null
+    return discoverServerAuthMode({ serverUrl: state.settings?.serverUrl })
+  }
+
   /** Connection test of the settings form (the result line is patched in place). */
   async function handleTestSyncConnection({ serverUrl, syncSecret }) {
     state.syncTestResult = { ok: null, message: t('sync.testing') }
@@ -65,12 +122,11 @@ export function createSyncController({
       })
       // The server is the single source of truth for the auth mode. The
       // credential block is patched in place (never a full render), so the
-      // typed URL and the focus survive the switch.
+      // typed URL and the focus survive the switch. Only the stored URL's mode
+      // is persisted here; a typed URL keeps its answer as the live override.
       const mode = await discoverAuthMode(serverUrl)
-      if (mode !== (state.settings?.authMode === 'multi' ? 'multi' : 'single')) {
-        state.settings = await updateSettings({ authMode: mode })
-        updateAuthSectionInPlace?.()
-      }
+      const baseUrl = normalizeServerUrl(serverUrl)
+      if (baseUrl) await applyDiscoveredAuthMode(baseUrl, mode)
       const signInRequired = mode === 'multi' && !state.account?.token
       state.syncTestResult = {
         ok: true,
@@ -205,5 +261,12 @@ export function createSyncController({
     void maybeAutoSync({ force: true, pull: true })
   }
 
-  return { handleTestSyncConnection, handleSignedIn, maybeAutoSync, retrySync }
+  return {
+    discoverServerAuthMode,
+    discoverStoredServerAuthMode,
+    handleTestSyncConnection,
+    handleSignedIn,
+    maybeAutoSync,
+    retrySync,
+  }
 }

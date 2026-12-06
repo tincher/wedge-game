@@ -14,6 +14,11 @@ import {
   refreshCredentialSection,
 } from './configSyncAccountView.js'
 
+// A typed URL is probed once the user pauses: one public mode request per URL,
+// not per keystroke. The answer decides the credential block (single = secret,
+// multi = sign-in) before any save or connection test.
+const AUTH_MODE_DISCOVERY_DELAY_MS = 500
+
 function syncValueFieldsHtml({ syncEnabled, serverUrl, storageMode, retentionDays }) {
   return `
       <label class="toggle-row" for="settings-sync-enabled">
@@ -87,6 +92,7 @@ function createSyncContext({
   authHandlers,
   onUpdateSettings,
   onTestSyncConnection,
+  onDiscoverAuthMode,
   onSyncNow,
 }) {
   return {
@@ -95,6 +101,7 @@ function createSyncContext({
     authHandlers: authHandlers ?? {},
     onUpdateSettings,
     onTestSyncConnection,
+    onDiscoverAuthMode,
     onSyncNow,
     storedSync: values,
     refs: {
@@ -205,6 +212,23 @@ function bindSyncControls(ctx) {
   refs.form.addEventListener('input', () => refreshSyncDirtyState(ctx))
   refs.form.addEventListener('change', () => refreshSyncDirtyState(ctx))
 
+  // The server's auth mode decides whether a shared secret is the right
+  // credential at all, and it is public (`GET /api/auth/mode`). It is therefore
+  // discovered as soon as a URL is typed – debounced, without a secret, a save
+  // or a connection test. Never on render: only the user's input asks the
+  // server.
+  let modeDiscoveryTimer = null
+  refs.serverInput?.addEventListener('input', () => {
+    const serverUrl = refs.serverInput.value.trim()
+    if (modeDiscoveryTimer) clearTimeout(modeDiscoveryTimer)
+    modeDiscoveryTimer = null
+    if (!serverUrl) return
+    modeDiscoveryTimer = setTimeout(() => {
+      modeDiscoveryTimer = null
+      ctx.onDiscoverAuthMode?.({ serverUrl: refs.serverInput.value.trim() })
+    }, AUTH_MODE_DISCOVERY_DELAY_MS)
+  })
+
   el.markSyncSaved = (nextSettings) => markSyncSaved(ctx, nextSettings)
   // app.js re-runs this after restoring a draft (a restored toggle/URL must
   // mark the form dirty even though the initial render happened before it).
@@ -237,6 +261,7 @@ export function renderSyncSettingsView({
   buildAuthState,
   onUpdateSettings,
   onTestSyncConnection,
+  onDiscoverAuthMode,
   onSyncNow,
   onBack,
 }) {
@@ -272,6 +297,7 @@ export function renderSyncSettingsView({
     authHandlers,
     onUpdateSettings,
     onTestSyncConnection,
+    onDiscoverAuthMode,
     onSyncNow,
   })
   bindSyncControls(ctx)

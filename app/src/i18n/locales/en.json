@@ -276,7 +276,7 @@
       "statusNoSync": "Last sync: none yet",
       "account": {
         "title": "Account",
-        "signInHint": "This server uses accounts. Sign in with an email link or a passkey.",
+        "signInHint": "This server uses accounts. Sign in with an email link or a passkey – no shared secret is needed.",
         "emailLabel": "Email address",
         "emailPlaceholder": "you@example.com",
         "sendLink": "Send sign-in link",

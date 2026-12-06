@@ -74,30 +74,48 @@ function failure(response, fallbackKey) {
 }
 
 /**
- * Reads the server's auth mode.
+ * Reads the server's auth mode, or `null` when there is no usable answer.
  *
- * `single` is the fail-safe answer: an older server without the endpoint (404)
- * or an unexpected body keeps the unchanged shared-secret flow. Reachability is
- * the connection test's job, so a network failure also answers `single` here.
+ * The endpoint is public (no secret, no account), so this is the one call the
+ * app may make as soon as a server URL exists – before any credential is
+ * entered. `null` covers an unreachable server, an older server without the
+ * endpoint (404) and an unexpected body: the caller then keeps whatever mode it
+ * has instead of downgrading a `multi` server to `single`.
  *
  * @param {string} serverUrl
- * @returns {Promise<'single'|'multi'>}
+ * @returns {Promise<'single'|'multi'|null>}
  */
-export async function discoverAuthMode(serverUrl) {
+export async function probeAuthMode(serverUrl) {
   const baseUrl = normalizeServerUrl(serverUrl)
-  if (!baseUrl) return 'single'
+  if (!baseUrl) return null
   try {
     const response = await fetchWithTimeout(
       `${baseUrl}/api/auth/mode`,
       { method: 'GET' },
       AUTH_TIMEOUT_MS
     )
-    if (!response.ok) return 'single'
+    if (!response.ok) return null
     const data = await response.json().catch(() => null)
-    return data?.authMode === 'multi' ? 'multi' : 'single'
+    if (data?.authMode === 'multi') return 'multi'
+    if (data?.authMode === 'single') return 'single'
+    return null
   } catch {
-    return 'single'
+    return null
   }
+}
+
+/**
+ * Reads the server's auth mode with the fail-safe `single` answer.
+ *
+ * `single` keeps the unchanged shared-secret flow when the server cannot be
+ * asked (older server, network failure). Use `probeAuthMode` where "no answer"
+ * must not be mistaken for a real `single`.
+ *
+ * @param {string} serverUrl
+ * @returns {Promise<'single'|'multi'>}
+ */
+export async function discoverAuthMode(serverUrl) {
+  return (await probeAuthMode(serverUrl)) ?? 'single'
 }
 
 /**

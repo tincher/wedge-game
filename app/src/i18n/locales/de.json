@@ -276,7 +276,7 @@
       "statusNoSync": "Letzter Sync: noch keiner",
       "account": {
         "title": "Konto",
-        "signInHint": "Dieser Server nutzt Konten. Melde dich per E-Mail-Link oder Passkey an.",
+        "signInHint": "Dieser Server nutzt Konten. Melde dich per E-Mail-Link oder Passkey an – ein gemeinsames Geheimnis (Shared Secret) brauchst du nicht.",
         "emailLabel": "E-Mail-Adresse",
         "emailPlaceholder": "du@example.com",
         "sendLink": "Anmelde-Link senden",

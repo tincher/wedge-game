@@ -9,6 +9,7 @@ import {
 } from './configView.js'
 import { captureConfigDraft, restoreConfigDraft } from './configDraft.js'
 import { buildAuthViewModel } from './configSyncAccountView.js'
+import { normalizeServerUrl } from '../sync/httpClient.js'
 import {
   persistDraftOnInput,
   readDraft,
@@ -228,8 +229,11 @@ export function createConfigScreen({
   async function handleUpdateSettings(updates) {
     await run(
       (async () => {
-        state.settings = await updateSettings(updates)
-        clearDraftFieldsForSettings(updates)
+        // A save of the URL whose mode was just discovered persists that mode
+        // with it; other fields keep the stored mode.
+        const effective = withDiscoveredAuthMode(updates)
+        state.settings = await updateSettings(effective)
+        clearDraftFieldsForSettings(effective)
         // Confirm in place instead of re-rendering: the freshly rendered live
         // region would be replaced and the focus would fall to <body> again.
         const view = container.querySelector?.('.config-view')
@@ -238,6 +242,21 @@ export function createConfigScreen({
         }
       })()
     )
+  }
+
+  /**
+   * Adds the mode discovered for the URL being saved (`state.discoveredAuthMode`)
+   * so the credential block is right on the next visit without another probe.
+   * A mode found for a different, unsaved URL is never written.
+   */
+  function withDiscoveredAuthMode(updates) {
+    if (!updates || updates.serverUrl === undefined) return updates
+    const url = normalizeServerUrl(updates.serverUrl)
+    const discovered = state.discoveredAuthMode
+    if (url && discovered && discovered.serverUrl === url) {
+      return { ...updates, authMode: discovered.mode }
+    }
+    return updates
   }
 
   // Autosave (unit/threshold/voice) updates the stored settings without a
@@ -417,12 +436,37 @@ export function createConfigScreen({
    */
   function buildAuthState() {
     return buildAuthViewModel({
-      authMode: state.settings?.authMode,
+      authMode: activeAuthMode(),
       account: state.account,
       pendingCount: state.pendingCount,
       authUi: state.authUi,
       secret: state.settings?.syncSecret,
     })
+  }
+
+  /**
+   * The mode the credential block renders. A mode discovered for the URL that
+   * currently stands in the form wins (a server the user is typing before
+   * saving); otherwise the stored mode decides. The discovery never writes the
+   * stored mode for an unsaved URL, so a discarded draft cannot poison it.
+   */
+  function activeAuthMode() {
+    const liveUrl = liveServerUrl()
+    const discovered = state.discoveredAuthMode
+    if (liveUrl && discovered?.serverUrl === liveUrl) return discovered.mode
+    return state.settings?.authMode
+  }
+
+  /**
+   * The server URL the sync form shows. A full render clears the container
+   * before the view is rebuilt, so the captured draft is the fallback for the
+   * URL the user typed – otherwise a background render would fall back to the
+   * stored mode and show the secret field again until the next input.
+   */
+  function liveServerUrl() {
+    const field = container.querySelector?.('#settings-server')
+    if (field) return normalizeServerUrl(field.value)
+    return normalizeServerUrl(state.configDraft?.fields?.['settings-server']?.value)
   }
 
   /** Props of the settings view for the current route. */
@@ -467,6 +511,7 @@ export function createConfigScreen({
       onDownloadVoiceModel: handleDownloadVoiceModel,
       onDeleteVoiceModel: handleDeleteVoiceModel,
       onTestSyncConnection: sync.handleTestSyncConnection,
+      onDiscoverAuthMode: sync.discoverServerAuthMode,
       onSyncNow: () => sync.maybeAutoSync({ force: true, pull: true }),
       onExportAll: exportAllSessionsCsv,
       onExportServer: () =>

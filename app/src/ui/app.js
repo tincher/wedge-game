@@ -66,6 +66,11 @@ function createInitialState() {
     // in its own IndexedDB store, never in `settings` (see accountRepo).
     account: null,
     authUi: defaultAuthUi(),
+    // The auth mode discovered for the server URL that currently stands in the
+    // sync form, if that URL is not saved yet (`{ serverUrl, mode }`). Lets the
+    // sign-in gate appear while typing without rewriting the stored mode of a
+    // different server; the stored mode wins for every other URL.
+    discoveredAuthMode: null,
     // Pre-shot card state. It lives here, not in the DOM, so a re-render (an
     // online-status change, a sync error) keeps the selection.
     setup: null,
@@ -603,6 +608,12 @@ export async function initApp(container) {
   } else if (bootAuth?.error) {
     setError(bootAuth.error)
   }
+  // The auth mode is public, so it is discovered without a secret and without a
+  // connection test as soon as sync is configured: a `multi` server must show
+  // its sign-in gate on the first visit to the sync screen, never the shared
+  // secret field. Fire-and-forget and online-only – a plain start without a
+  // configured server (or offline) stays fully local and never waits on it.
+  void sync.discoverStoredServerAuthMode()
   // The URL decides the first screen (reload/deep link), not a hard-coded
   // setup render. applyRoute loads whatever data that screen needs.
   await router.start()
