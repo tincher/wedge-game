@@ -17,3 +17,9 @@
 
 - [x] 4.1 Extend `app/e2e/account.spec.js`: typed `multi` URL switches to sign-in without a secret or test, boot discovery flips the stored mode, `single` keeps the secret field, and an offline boot stays local and silent (mocked `**/api/auth/mode`, no real server); the shared `mockAuthMode` helper answers the new public probe in the specs that type a URL (`settings.spec.js`, `settings-reload-drafts.spec.js`, `navigation.spec.js`, `server-csv-export.spec.js`); verify `cd app && npm run test:e2e` green including `account.spec.js`
 - [x] 4.2 Run `cd app && npm test` and `cd app && npm run test:e2e` green, and confirm the touched specs (`sync.spec.js`, `restore.spec.js`, `settings-index.spec.js`, `settings-reload-drafts.spec.js`) were not weakened
+
+## 5. Save trigger (first enablement)
+
+- [x] 5.1 Probe the public mode after the explicit sync save when sync is enabled and a usable URL exists (`app/src/ui/appConfigScreen.js` → `discoverServerAuthMode({ announceSignIn: true })`): `multi` persists the mode, patches the credential block in place and shows „Anmeldung erforderlich“ on the connection line; `single`, offline and no usable answer stay silent and change nothing; verify `app/src/ui/appSync.test.js` and `app/src/ui/app.test.js`
+- [x] 5.2 Make `runSyncTrigger` wait for an in-flight mode probe before it picks a bearer, so the first push after connecting never takes the shared-secret path; verify the unit test with a deferred probe
+- [x] 5.3 Cover the first-enablement flow in `app/e2e/account.spec.js` (stored multi URL + sync off → toggle + `#save-sync` → sign-in gate without a restart, next `#sync-now` takes the account gate, no `/api/sync`, no error banner) and rerun both suites green

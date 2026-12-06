@@ -2,7 +2,7 @@
 
 ### Requirement: Account sign-in and sign-out in the sync area
 
-When the configured server runs in `multi` mode, the sync area SHALL show an account sign-in flow (email address entry followed by passkey/magic-link sign-in) instead of the shared-secret field. The mode SHALL be discovered as soon as a server URL is available – at boot when sync is enabled and a URL is stored (online only), and in the sync screen debounced while a URL is typed – without a shared secret, without saving the settings and without a successful connection test. A `multi` answer SHALL switch the credential block to the sign-in flow immediately; the shared-secret field MUST NOT be rendered anywhere in `multi` mode. A mode discovered for a URL that is not saved yet SHALL stay a live override of the credential block and SHALL be persisted only with the explicit save (or before an account action that saves the URL); the stored mode SHALL be rewritten for a boot-time discovery of the stored URL. A probe without a usable answer (unreachable, older server without the endpoint, unexpected body) MUST leave the stored mode unchanged and MUST stay silent. Once signed in, the area SHALL show the account's email and a sign-out action. Signing out SHALL revoke the session on the device and clear the device's local training data (clubs, sessions, shots) because the device holds at most one account at a time; the data remains on the server. If unsynced `pending` records exist at sign-out, the app SHALL warn first that these are not on the server yet and will be lost, and clear only after the user confirms (warn, then discard). In `single` mode the shared-secret field SHALL remain exactly as before and no account UI SHALL be shown. The account flow MUST not persist the session token into the settings draft mirror (`sessionStorage`), and neither the secret nor the token SHALL ever be written to the mirror.
+When the configured server runs in `multi` mode, the sync area SHALL show an account sign-in flow (email address entry followed by passkey/magic-link sign-in) instead of the shared-secret field. The mode SHALL be discovered as soon as a server URL is available – at boot when sync is enabled and a URL is stored (online only), in the sync screen debounced while a URL is typed, and on the explicit save of the sync settings with sync enabled – without a shared secret, without saving the settings before the probe and without a successful connection test. A `multi` answer to the save probe SHALL show „Anmeldung erforderlich“ on the connection line, so the first enablement with an untouched prefilled URL gates without a restart; a sync starting while a mode probe runs SHALL wait for its answer. A `multi` answer SHALL switch the credential block to the sign-in flow immediately; the shared-secret field MUST NOT be rendered anywhere in `multi` mode. A mode discovered for a URL that is not saved yet SHALL stay a live override of the credential block and SHALL be persisted only with the explicit save (or before an account action that saves the URL); the stored mode SHALL be rewritten for a boot-time discovery of the stored URL and for the save probe of the saved URL. A probe without a usable answer (unreachable, older server without the endpoint, unexpected body) MUST leave the stored mode unchanged and MUST stay silent. Once signed in, the area SHALL show the account's email and a sign-out action. Signing out SHALL revoke the session on the device and clear the device's local training data (clubs, sessions, shots) because the device holds at most one account at a time; the data remains on the server. If unsynced `pending` records exist at sign-out, the app SHALL warn first that these are not on the server yet and will be lost, and clear only after the user confirms (warn, then discard). In `single` mode the shared-secret field SHALL remain exactly as before and no account UI SHALL be shown. The account flow MUST not persist the session token into the settings draft mirror (`sessionStorage`), and neither the secret nor the token SHALL ever be written to the mirror.
 
 #### Scenario: Multi mode shows sign-in, not a secret field
 
@@ -18,6 +18,21 @@ When the configured server runs in `multi` mode, the sync area SHALL show an acc
 
 - **WHEN** the app starts online with sync enabled and a stored URL whose server reports `multi` mode while the stored mode is still `single`
 - **THEN** the stored mode becomes `multi` and opening the sync area shows the sign-in flow without a shared-secret field
+
+#### Scenario: Saving an untouched prefilled multi URL gates immediately
+
+- **WHEN** sync is off, the server URL is already prefilled, the user switches sync on and presses „Speichern“ without typing a URL or restarting the app
+- **THEN** the save triggers the public mode probe, the stored mode becomes `multi`, the credential block switches to the sign-in flow in place, the connection line reads „Anmeldung erforderlich“, and no shared-secret field is shown
+
+#### Scenario: A save probe on single stays silent
+
+- **WHEN** the user saves the sync settings and the server reports `single`
+- **THEN** the stored mode stays `single`, the shared-secret field stays visible, and no status line or banner is added
+
+#### Scenario: A sync waits for a running mode probe
+
+- **WHEN** a sync is triggered while the save or boot mode probe is still running
+- **THEN** the sync waits for the answer before it picks a bearer, so a just-saved `multi` server is never pushed with the shared secret
 
 #### Scenario: Single mode keeps the secret field
 

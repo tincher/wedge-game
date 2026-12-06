@@ -2,7 +2,7 @@
 
 ### Requirement: Sync configuration, off by default
 
-Sync SHALL be configurable in the settings and **off** by default. To enable it, the user SHALL enter a server URL (default: prefilled with the public Cloudflare URL of their own deployment; self-hosters enter their own URL; development: `tincher.de`); the app offers a connection test (health endpoint). The app SHALL discover the server's auth mode from the server as soon as a server URL is available – at boot when sync is enabled and a URL is stored (online only), and in the sync screen while a URL is typed (debounced) – and adapt the credential step **before** any secret entry, save or successful connection test: in `single` mode the user enters the shared secret, in `multi` mode the user signs in to an account (email + passkey, plus the `#verify=` magic-link deep link handled at boot) and no secret field is shown. The shared secret is never the `multi` credential; discovery needs none. The discovery MUST NOT run when sync is off, when no URL is configured or when the device is offline, and a failed probe stays silent without changing the stored mode. If sync is not configured or off, no sync takes place and the app behaves fully locally. An empty URL counts as "not configured" – the URL must always be set explicitly (no same-origin fallback to `/api`). Cross-origin servers (CORS) are out of scope: the app and API are same-origin.
+Sync SHALL be configurable in the settings and **off** by default. To enable it, the user SHALL enter a server URL (default: prefilled with the public Cloudflare URL of their own deployment; self-hosters enter their own URL; development: `tincher.de`); the app offers a connection test (health endpoint). The app SHALL discover the server's auth mode from the server as soon as a server URL is available – at boot when sync is enabled and a URL is stored (online only), in the sync screen while a URL is typed (debounced), and on the explicit save of the sync settings with sync enabled – and adapt the credential step **before** any secret entry, save or successful connection test: in `single` mode the user enters the shared secret, in `multi` mode the user signs in to an account (email + passkey, plus the `#verify=` magic-link deep link handled at boot) and no secret field is shown. The shared secret is never the `multi` credential; discovery needs none. The discovery MUST NOT run when sync is off, when no URL is configured or when the device is offline, and a failed probe stays silent without changing the stored mode. If sync is not configured or off, no sync takes place and the app behaves fully locally. An empty URL counts as "not configured" – the URL must always be set explicitly (no same-origin fallback to `/api`). Cross-origin servers (CORS) are out of scope: the app and API are same-origin.
 
 #### Scenario: Fresh installation is offline-first
 
@@ -28,6 +28,11 @@ Sync SHALL be configurable in the settings and **off** by default. To enable it,
 
 - **WHEN** the device is offline, sync is off or no URL is configured
 - **THEN** no auth-mode request is made and local play works unchanged; a failed probe changes no stored state and shows no message
+
+#### Scenario: First enablement gates on the explicit save
+
+- **WHEN** sync is off with a usable URL stored, the user switches sync on and saves without typing a URL
+- **THEN** the save probes `GET /api/auth/mode`; a `multi` answer persists the mode and the next sync takes the account gate instead of sending the shared secret, while a `single` or unusable answer changes nothing
 
 #### Scenario: Server rejects the shared secret in multi mode
 

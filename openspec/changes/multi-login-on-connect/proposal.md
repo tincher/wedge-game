@@ -8,7 +8,9 @@ On a `multi` server the shared secret is not a credential at all: the server rej
 
 - **Mode discovery on connect, without a secret or a connection test.** The server's auth mode is public (`GET /api/auth/mode`), so the app discovers it as soon as a server URL is available:
   - at boot, when sync is enabled and a server URL is stored (online only), fire-and-forget;
-  - in the sync screen, debounced while the user types a URL.
+  - in the sync screen, debounced while the user types a URL;
+  - on the explicit save of the sync settings with sync enabled – the first-enablement path: toggling sync on with the prefilled URL and pressing „Speichern“ probes immediately, so no restart is needed.
+- **No credential is sent before the mode is known.** A sync that starts while a mode probe is still running (boot, typed URL, save) waits for its answer, so a just-connected `multi` server cannot be pushed with the shared secret and its misleading 401.
 - **`multi` shows the account flow immediately.** As soon as the server answers `multi`, the credential block switches to sign-in (email + magic link / passkey); the shared-secret field is never rendered in `multi` mode. No save and no successful connection test are needed for the switch.
 - **Discovery is scoped to the server it probed.** A mode found for a URL that is not saved yet is kept as a live, in-memory override for the sync screen; it is persisted together with the explicit save. The stored mode is only rewritten when the probed URL is the stored one (boot) or on save – a discarded draft can never leave a wrong mode behind for a different server.
 - **No answer means no change.** An unreachable server, an older server without the endpoint (404) or an unexpected body leaves the stored mode untouched instead of silently downgrading a `multi` server to `single`.

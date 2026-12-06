@@ -19,6 +19,11 @@ The Playwright spec `app/e2e/account.spec.js` SHALL prove in the built bundle th
 - **WHEN** a device with sync enabled, a stored `single` mode and the URL of the mocked `multi` server is reloaded online and the sync screen is opened
 - **THEN** the stored mode becomes `multi`, the sign-in flow is visible without any secret field and without a connection test
 
+#### Scenario: Saving an untouched prefilled URL gates without a restart
+
+- **WHEN** the test starts sync with a stored `multi` server URL while sync is off, switches sync on and clicks `#save-sync` without typing a URL or reloading
+- **THEN** the mode probe runs, `#sync-credentials` switches to `multi`, `#auth-send-link` is visible, `#settings-sync-secret` has a count of 0, `#sync-test-result` contains „Anmeldung erforderlich“, and a following `#sync-now` shows the sign-in gate with no `/api/sync` request and no error banner
+
 #### Scenario: Single mode stays byte-for-byte the old flow
 
 - **WHEN** the test types the URL of the mocked `single` server
