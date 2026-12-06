@@ -13,6 +13,8 @@ is never returned in a response body – only the email carries it.
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
@@ -39,6 +41,8 @@ from server.db import Storage
 from server.messages import msg
 
 from .auth import AuthenticatedUser, require_user, unauthorized
+
+logger = logging.getLogger(__name__)
 
 
 class MagicLinkRequest(BaseModel):
@@ -117,7 +121,19 @@ def _register_magic_link_routes(router: APIRouter) -> None:
             )
             try:
                 request.app.state.email_sender(email, link)
-            except MailDeliveryError:
+            except MailDeliveryError as error:
+                # The client always gets the same English text, but an operator
+                # needs the cause: without this line a 503 is undiagnosable. The
+                # relay's answer (exception type and message) never carries the
+                # credentials, so it is safe to log; the link/code is not.
+                cause = error.__cause__ or error
+                logger.warning(
+                    "magic-link delivery via %s:%s failed: %s: %s",
+                    settings.smtp.host,
+                    settings.smtp.port,
+                    type(cause).__name__,
+                    cause,
+                )
                 raise _service_unavailable(msg("auth_magic_link_failed")) from None
 
         return {"status": "accepted"}

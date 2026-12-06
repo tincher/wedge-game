@@ -8,6 +8,7 @@ expired codes. The code is only ever delivered by email, never in a response.
 
 from __future__ import annotations
 
+import logging
 import smtplib
 import sqlite3
 from dataclasses import replace
@@ -496,6 +497,40 @@ def test_multi_mode_without_smtp_rejects_link_issuance(
     assert response.status_code == 503
     assert response.json() == {"detail": MESSAGES["auth_smtp_not_configured"]}
     assert mail.sent == []
+
+
+class RejectingLoginSmtp(FakeSmtp):
+    """A relay that refuses the login (wrong/expired app password)."""
+
+    def login(self, username: str, password: str) -> None:
+        raise smtplib.SMTPAuthenticationError(
+            535, b"5.7.8 Username and Password not accepted."
+        )
+
+
+def test_failed_delivery_is_logged_with_cause_and_without_credentials(
+    storage, caplog, monkeypatch
+) -> None:
+    """A 503 must leave the relay's answer in the log, but never the password."""
+
+    monkeypatch.setattr(smtplib, "SMTP", RejectingLoginSmtp)
+    settings = load_auth_settings(
+        multi_env(
+            WEDGE_SMTP_USERNAME="wedge@tincher.test",
+            WEDGE_SMTP_PASSWORD="app-password-not-for-logs",
+        )
+    )
+    client = TestClient(create_app(storage=storage, auth_settings=settings))
+
+    with caplog.at_level(logging.WARNING, logger="server.api.auth_routes"):
+        response = request_link(client, "a@example.com")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": MESSAGES["auth_magic_link_failed"]}
+    assert "SMTPAuthenticationError" in caplog.text
+    assert "5.7.8 Username and Password not accepted." in caplog.text
+    assert "smtp.tincher.test:587" in caplog.text
+    assert "app-password-not-for-logs" not in caplog.text
 
 
 # --- Mode guard -------------------------------------------------------------
