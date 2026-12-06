@@ -23,16 +23,6 @@ vi.mock('../repos/settingsRepo.js', () => ({
   updateSettings: vi.fn((updates) => Promise.resolve({ unit: 'yd', thresholdMode: 'absolute', threshold: 5, thresholdUnit: 'm', ttsLang: 'de-DE', voiceEnabled: true, ...updates })),
 }))
 
-// Downloaded distance models also live in IndexedDB. The app keeps the cached
-// payloads in memory after `loadData`, so this suite only needs repo stubs; the
-// download service itself is covered by models/modelService.test.js.
-vi.mock('../repos/modelsRepo.js', () => ({
-  getStoredModel: vi.fn(() => Promise.resolve(null)),
-  getAllStoredModels: vi.fn(() => Promise.resolve([])),
-  saveModel: vi.fn(),
-  deleteStoredModel: vi.fn(),
-}))
-
 // The account store lives in IndexedDB. This suite runs on fake timers (so
 // fake-indexeddb requests never complete) and mocks every repository; the
 // account is mocked like the others (the store itself is covered by
@@ -207,7 +197,6 @@ const { initApp } = await import('./app.js')
 const settingsRepo = await import('../repos/settingsRepo.js')
 const clubsRepo = await import('../repos/clubsRepo.js')
 const sessionsRepo = await import('../repos/sessionsRepo.js')
-const modelsRepo = await import('../repos/modelsRepo.js')
 const syncService = await import('../sync/syncService.js')
 const configView = await import('./configView.js')
 const setupView = await import('./setupView.js')
@@ -440,43 +429,9 @@ describe('app', () => {
     })
   }
 
-  it('announces a model-guided target when a model is cached for the club', async () => {
-    modelsRepo.getAllStoredModels.mockResolvedValueOnce([
-      {
-        clubId: 'club-1',
-        fetchedAt: '2026-12-01T08:00:00.000Z',
-        payload: {
-          club_id: 'club-1',
-          unit: 'm',
-          generated_at: '2026-11-30T12:00:00+00:00',
-          sample_count: 42,
-          weights: [{ distance: 80, weight: 1 }],
-        },
-      },
-    ])
-
-    await initApp(container)
-    // The setup reads the cached model synchronously (status + selector).
-    expect(capturedSetupViewProps.modelFor('club-1')).not.toBeNull()
-
-    await startSession()
-
-    // 80 m announced in the display unit (yd, rounded) instead of the mocked
-    // uniform draw of 80: the target came from the model.
-    expect(capturedSessionViewProps.machine.context.targetDistance).toBe(87)
-    expect(capturedSessionViewProps.machine.context.targetSource).toBe('model')
-  })
-
-  it('announces a uniformly random target without a cached model', async () => {
-    await initApp(container)
-    await startSession()
-
-    expect(capturedSessionViewProps.machine.context.targetDistance).toBe(80)
-    expect(capturedSessionViewProps.machine.context.targetSource).toBe('random')
-  })
-
   it('starts even when closing stale sessions fails', async () => {
     sessionsRepo.closeStaleSessions.mockRejectedValueOnce(new Error('db unavailable'))
+
     await initApp(container)
 
     // The setup still renders; the failure is a banner like a load error.

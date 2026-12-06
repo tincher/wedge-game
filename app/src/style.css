@@ -470,60 +470,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Downloaded model: one status line, one explicit action. The badge is Rope
-   Line like the origin marker – green stays with the start action. */
-.setup-model {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.setup-model-row {
-  display: flex;
-  align-items: center;
-  gap: 8px 12px;
-  /* At 200 % text the action moves under the status instead of squeezing it. */
-  flex-wrap: wrap;
-}
-
-.setup-model-status {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--placeholder);
-  overflow-wrap: anywhere;
-}
-
-.setup-model-badge {
-  margin-right: 6px;
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: var(--border);
-  color: var(--text-h);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.setup-model-meta {
-  color: var(--text-h);
-  font-variant-numeric: tabular-nums;
-}
-
-.setup-model-notice {
-  margin: 0;
-  min-height: 0;
-  font-size: 0.8125rem;
-  color: var(--placeholder);
-}
-
-.setup-model-notice.error {
-  color: var(--danger-text);
-}
-
 .setup-adjusts {
   display: flex;
   flex-direction: column;
@@ -1448,21 +1394,6 @@ body {
   color: #9ca3af;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-}
-
-/* Model-guided target: the badge sits next to the announced distance and uses
-   Rope Line like the setup's model badge – the primary action owns green. */
-.model-badge {
-  align-self: center;
-  padding: 2px 10px;
-  border-radius: 10px;
-  background: var(--border);
-  color: var(--text-h);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  white-space: nowrap;
 }
 
 /* The display number is capped against the viewport height: at 200 % text it

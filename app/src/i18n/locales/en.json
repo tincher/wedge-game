@@ -92,16 +92,7 @@
     "facts": "{{mode}} · Tolerance {{tolerance}}",
     "factsNoTolerance": "{{mode}} · Tolerance –",
     "start": "Start session",
-    "starting": "Starting …",
-    "modelLoad": "Load model",
-    "modelLoading": "Loading …",
-    "modelNone": "No model loaded",
-    "modelActive": "Model active",
-    "modelGenerated": "Generated {{date}}",
-    "modelSamples_one": "{{count}} shot",
-    "modelSamples_other": "{{count}} shots",
-    "modelNotAvailable": "No model available yet",
-    "modelRangeMismatch": "The model covers {{modelMin}}–{{modelMax}} {{unit}}, which deviates from the configured range."
+    "starting": "Starting …"
   },
   "session": {
     "clubAndMode": "{{club}} · {{mode}}",
@@ -127,8 +118,7 @@
     "announcing": "Announcement running …",
     "verdictWithinExact": "✓ Within · exact",
     "verdictWithin": "✓ Within · {{deviation}} {{unit}}",
-    "verdictOutside": "– {{deviation}} {{unit}} off",
-    "modelBadge": "Model active"
+    "verdictOutside": "– {{deviation}} {{unit}} off"
   },
   "sessions": {
     "title": "Your sessions",

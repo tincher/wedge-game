@@ -92,16 +92,7 @@
     "facts": "{{mode}} · Toleranz {{tolerance}}",
     "factsNoTolerance": "{{mode}} · Toleranz –",
     "start": "Session starten",
-    "starting": "Startet …",
-    "modelLoad": "Modell laden",
-    "modelLoading": "Lädt …",
-    "modelNone": "Kein Modell geladen",
-    "modelActive": "Modell aktiv",
-    "modelGenerated": "Stand {{date}}",
-    "modelSamples_one": "{{count}} Schlag",
-    "modelSamples_other": "{{count}} Schläge",
-    "modelNotAvailable": "Noch kein Modell verfügbar",
-    "modelRangeMismatch": "Modellbereich {{modelMin}}–{{modelMax}} {{unit}} weicht von der eingestellten Spanne ab."
+    "starting": "Startet …"
   },
   "session": {
     "clubAndMode": "{{club}} · {{mode}}",
@@ -127,8 +118,7 @@
     "announcing": "Ansage läuft …",
     "verdictWithinExact": "✓ Innerhalb · genau",
     "verdictWithin": "✓ Innerhalb · {{deviation}} {{unit}}",
-    "verdictOutside": "– {{deviation}} {{unit}} daneben",
-    "modelBadge": "Modell aktiv"
+    "verdictOutside": "– {{deviation}} {{unit}} daneben"
   },
   "sessions": {
     "title": "Deine Sessions",

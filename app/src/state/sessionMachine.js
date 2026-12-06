@@ -3,9 +3,8 @@
  *
  * States: setup, announcing, awaiting-result, confirming, confirming-countdown,
  * session-ended. Context fields: `session` (active session object),
- * `targetDistance` (currently announced target), `targetSource` (`'model'` when
- * the target came from a downloaded model, `'random'` otherwise) and
- * `inputValue` (current user input).
+ * `targetDistance` (currently announced target) and `inputValue` (current user
+ * input).
  */
 
 /** All states of the session flow. */
@@ -17,6 +16,7 @@ export const states = {
   CONFIRMING_COUNTDOWN: 'confirming-countdown',
   SESSION_ENDED: 'session-ended',
 }
+
 /** Creates a machine in `initialState` with `initialContext`. */
 export function createMachine(initialState = states.SETUP, initialContext = {}) {
   return {
@@ -29,18 +29,12 @@ function ended(machine) {
   return { state: states.SESSION_ENDED, context: { ...machine.context } }
 }
 
-function announcing(machine, nextTargetDistance, nextTargetSource) {
-  const hasNewTarget = nextTargetDistance != null
+function announcing(machine, nextTargetDistance) {
   return {
     state: states.ANNOUNCING,
     context: {
       ...machine.context,
-      targetDistance: hasNewTarget ? nextTargetDistance : machine.context.targetDistance,
-      // `'model'` marks a model-guided draw (the session shows a badge next to
-      // the target); a restored target keeps the source it was drawn with.
-      targetSource: hasNewTarget
-        ? (nextTargetSource ?? 'random')
-        : machine.context.targetSource,
+      targetDistance: nextTargetDistance ?? machine.context.targetDistance,
       inputValue: null,
     },
   }
@@ -54,7 +48,6 @@ function handleSetup(machine, event) {
     context: {
       session: event.session,
       targetDistance: event.targetDistance ?? null,
-      targetSource: event.targetSource ?? null,
       inputValue: null,
     },
   }
@@ -112,7 +105,7 @@ function handleConfirmingCountdown(machine, event) {
         context: { ...context, inputValue: event.value },
       }
     case 'timeout':
-      return announcing(machine, event.nextTargetDistance, event.nextTargetSource)
+      return announcing(machine, event.nextTargetDistance)
     case 'correctShot':
       return {
         state: states.AWAITING_RESULT,
@@ -130,7 +123,7 @@ function handleConfirming(machine, event) {
 
   switch (event.type) {
     case 'confirmShot':
-      return announcing(machine, event.nextTargetDistance, event.nextTargetSource)
+      return announcing(machine, event.nextTargetDistance)
     case 'correctShot':
       return {
         state: states.AWAITING_RESULT,

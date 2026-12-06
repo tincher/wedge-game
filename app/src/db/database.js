@@ -12,9 +12,9 @@
  *  - shots:    { id, sessionId, clubId, clubName, targetDistance, actualDistance, unit, mode, createdAt, syncStatus }
  *  - account:  { id: "global", token, email, userId, expiresAt, signedIn }
  *              (the multi-user session token; never mirrored into a draft)
- *  - models:   { clubId, payload, fetchedAt } – the downloaded distance model
- *              of one club (`payload` unchanged server JSON); device-local,
- *              never synced
+ *  - models:   { clubId, payload, fetchedAt } – unused leftover of the withdrawn
+ *              model-inference feature; kept so devices that already opened
+ *              that build keep opening (see DB_VERSION)
  *
  * `toleranceMode` ('absolute' | 'percent') and `tolerance` (distance in
  * `toleranceUnit` or percent of the target) are copied from the settings at
@@ -27,7 +27,10 @@ import { openDB } from 'idb'
 const DB_NAME = 'wedge-game'
 // v2 adds the `account` store (multi-user session token), v3 the `models`
 // store (downloaded distance models). Both upgrades are purely additive, so an
-// existing database keeps every training record.
+// existing database keeps every training record. v3 stays even though the
+// app no longer reads the `models` store: devices that already opened the
+// model-building version must keep opening, and IndexedDB cannot be
+// downgraded without deleting their data.
 const DB_VERSION = 3
 
 let dbPromise = null
@@ -58,8 +61,8 @@ function upgrade(db) {
     db.createObjectStore('account', { keyPath: 'id' })
   }
 
-  // Downloaded distance models are device-local and never synced: the server
-  // trains them per user, the app only caches the last explicit download.
+  // Kept although nothing reads it any more: it is the v3 store, and dropping
+  // it would need a fourth version (or a delete of the user's database).
   if (!db.objectStoreNames.contains('models')) {
     db.createObjectStore('models', { keyPath: 'clubId' })
   }

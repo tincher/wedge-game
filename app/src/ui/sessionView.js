@@ -48,17 +48,6 @@ function renderTargetLine(targetDistance, unit) {
   return `<p class="target-line" aria-label="${t('session.targetLineAria', { distance: targetDistance, unit })}">${t('session.targetLine')} <span class="target-line-value">${escapeHtml(String(targetDistance))}</span> <span class="target-line-unit">${escapeHtml(unit)}</span></p>`
 }
 
-/**
- * Marks a model-guided target. It only accompanies a target that the
- * `TargetSelector` drew from the loaded model; a uniformly random target (no
- * model) never shows it.
- */
-function renderModelBadge(targetSource) {
-  return targetSource === 'model'
-    ? `<span class="model-badge">${t('session.modelBadge')}</span>`
-    : ''
-}
-
 function renderSessionHeader({ session, sessionShots }) {
   return `
     <header class="view-header session-header">
@@ -86,7 +75,6 @@ function renderAwaitingResultMarkup(view, input) {
     ${view.header}
     <div class="session-display">
       ${renderTargetLine(view.targetDistance, view.unit)}
-      ${renderModelBadge(view.targetSource)}
       <div class="display-label">${t('session.actual')}</div>
       <div class="input-display" aria-label="${t('session.actualAria', { distance: input.value || '0', unit: view.unit })}">${input.value || '0'} <span class="target-unit">${view.unit}</span></div>
       <p class="prefill-hint"${prefilled ? '' : ' hidden'}>${t('session.prefill')}</p>
@@ -171,7 +159,6 @@ function renderAnnouncingState(el, view) {
     <div class="target-display">
       <div class="target-label">${t('session.target')}</div>
       <div class="target-value">${view.targetDistance} <span class="target-unit">${view.unit}</span></div>
-      ${renderModelBadge(view.targetSource)}
       ${renderVoiceStatus(view.voiceEnabled, view.voiceState)}
     </div>
     <div class="session-actions">
@@ -326,9 +313,6 @@ export function renderSessionView({
     session,
     targetDistance,
     inputValue,
-    // Which path drew the announced target ('model' | 'random' | null): the
-    // badge only accompanies a model-guided target.
-    targetSource: machine.context.targetSource ?? null,
     sessionShots,
     voiceState,
     voiceEnabled,
