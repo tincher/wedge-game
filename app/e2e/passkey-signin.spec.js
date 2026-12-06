@@ -135,6 +135,13 @@ test('a non-discoverable passkey is still offered after sign-out', async ({
 
   // The account email stays in the field, so the sign-in narrows the request.
   await expect(page.locator('#settings-auth-email')).toHaveValue(ACCOUNT_EMAIL)
+
+  // ... and it survives a reload: the boot seeds the field from the settings.
+  await page.reload()
+  await openSettings(page)
+  await openSync(page)
+  await expect(page.locator('#settings-auth-email')).toHaveValue(ACCOUNT_EMAIL)
+
   await page.click('#auth-passkey-signin')
 
   await expect(page.locator('#auth-account-email')).toContainText(ACCOUNT_EMAIL)
