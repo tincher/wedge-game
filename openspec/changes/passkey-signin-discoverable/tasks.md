@@ -20,6 +20,11 @@
   signed-out screen prefills the field and „Mit Passkey anmelden“ posts it;
   verify `app/src/ui/appAccount.test.js` ("keeps the account email for the next
   passkey sign-in after sign-out")
+- [x] 2.2 Persist that email as `lastAccountEmail` in the settings on sign-out
+  (`app/src/repos/settingsRepo.js` default, written by `handleSignOutConfirm`)
+  and seed `state.authUi.email` from it at boot (`app/src/ui/app.js`), so the
+  field is prefilled after a reload too; verify the unit test asserts the stored
+  key and the E2E spec reloads before the passkey sign-in
 
 ## 3. Verification
 

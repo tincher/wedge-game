@@ -22,7 +22,7 @@ When the configured server runs in `multi` mode, the sync area SHALL show an acc
 #### Scenario: Sign-out keeps the account email in the field
 
 - **WHEN** the user confirms sign-out
-- **THEN** the signed-out sign-in flow shows the account's email in the email field, so pressing „Mit Passkey anmelden“ narrows the passkey request to that account
+- **THEN** the signed-out sign-in flow shows the account's email in the email field, also after an app reload, so pressing „Mit Passkey anmelden“ narrows the passkey request to that account
 
 #### Scenario: Sign-out with pending data warns first
 

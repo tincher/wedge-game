@@ -21,8 +21,8 @@ navigation from `app/e2e/helpers/settings.js` (`openSettings`, `openSync`,
 
 #### Scenario: A non-discoverable passkey is offered after sign-out
 
-- **WHEN** a passkey is registered with a virtual authenticator that cannot create resident credentials, the test signs out and presses „Mit Passkey anmelden“
-- **THEN** the email field still holds the account email, `POST /api/auth/passkey/assert/options` carries it, `allowCredentials` names the registered credential, `POST /api/auth/passkey/assert/verify` follows and the account is signed in again
+- **WHEN** a passkey is registered with a virtual authenticator that cannot create resident credentials, the test signs out, reloads the app and presses „Mit Passkey anmelden“
+- **THEN** the email field still holds the account email (also after the reload), `POST /api/auth/passkey/assert/options` carries it, `allowCredentials` names the registered credential, `POST /api/auth/passkey/assert/verify` follows and the account is signed in again
 
 #### Scenario: A discoverable passkey signs in without an email
 

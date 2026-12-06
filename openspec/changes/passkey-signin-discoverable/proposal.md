@@ -31,10 +31,10 @@ So the device held a working passkey that no path of the UI could name.
   passkeys are stored as discoverable credentials and appear in the signed-out
   picker even when no email is given.
 - **Sign-in keeps naming the account.** Signing out keeps the account email in
-  the sign-in field (device-local, dropped with the account data), so the
-  passkey request is narrowed to that account's credential id. This is what
-  rescues passkeys that were registered before the discoverable request existed
-  – including the user's current one.
+  the sign-in field and in the settings (`lastAccountEmail`, device-local), so
+  the passkey request is narrowed to that account's credential id – also after
+  an app reload. This is what rescues passkeys that were registered before the
+  discoverable request existed, including the user's current one.
 - **The discoverable request stays an explicit empty list.** WebKit asks for a
   security key instead of showing the picker when `allowCredentials` is missing,
   so the server keeps sending `allowCredentials: []` for an unknown or absent
@@ -59,8 +59,8 @@ None.
   account's credential ids, and the request without an email stays the explicit
   discoverable request.
 - `settings-screen`: The signed-in account's email stays in the sign-in field
-  after sign-out, so „Mit Passkey anmelden“ can narrow the request to that
-  account.
+  after sign-out and across a reload (`lastAccountEmail` in the settings), so
+  „Mit Passkey anmelden“ can narrow the request to that account.
 - `e2e-tests`: Playwright coverage in `app/e2e/passkey-signin.spec.js` with
   Chrome's CDP virtual authenticator for both the non-discoverable and the
   discoverable passkey.
@@ -71,7 +71,10 @@ None.
   `authenticator_selection` (`residentKey` required, user verification
   preferred); `start_assertion` documents the explicit empty list.
 - **`app/src/ui/appAccount.js`**: sign-out keeps the account email for the
-  sign-in field.
+  sign-in field and stores it as `lastAccountEmail` in the settings.
+- **`app/src/ui/app.js`**: the boot seeds the sign-in field from
+  `lastAccountEmail`, so the email survives a reload.
+- **`app/src/repos/settingsRepo.js`**: `lastAccountEmail` (default `''`).
 - **Tests**: `server/tests/test_passkeys.py`, `app/src/ui/appAccount.test.js`,
   `app/e2e/passkey-signin.spec.js` (new).
 - **Not affected**: the REST contract, storage schema, sync payload, the
