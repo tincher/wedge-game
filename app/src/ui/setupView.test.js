@@ -49,14 +49,15 @@ afterEach(() => {
 })
 
 describe('resolveSetupDefaults', () => {
-  it('uses the last completed session with its club, range, mode and tolerance', () => {
+  it('uses the last completed session club, mode and tolerance, but the current club range', () => {
     const setup = resolveSetupDefaults({
       clubs: [club, secondClub],
       settings,
       lastSession: {
         clubId: 'club-2',
-        rangeMin: 130,
-        rangeMax: 145,
+        // The session's snapshot is stale: the club now stores 130–145.
+        rangeMin: 120,
+        rangeMax: 135,
         unit: 'yd',
         mode: 'total',
         toleranceMode: 'absolute',

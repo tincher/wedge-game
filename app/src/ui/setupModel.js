@@ -40,13 +40,15 @@ function setupWithoutClubs(toleranceBase) {
 /**
  * Card model seeded from the last completed session (its club still exists).
  *
- * Session values live in the session's own unit; the card shows (and the next
- * session stores) the active display unit.
+ * Club, mode and tolerance are taken over from the session. The range is always
+ * the club's current configuration: the session's snapshot is history, and a
+ * saved club change must reach the next session instead of being shadowed by
+ * it. Session values live in the session's own unit; the card shows (and the
+ * next session stores) the active display unit.
  */
 function setupFromLastSession(lastSession, sessionClub, unit, toleranceBase) {
   const sessionUnit = lastSession.unit ?? unit
-  const rangeMin = displayValue(lastSession.rangeMin, sessionUnit, unit)
-  const rangeMax = displayValue(lastSession.rangeMax, sessionUnit, unit)
+  const range = clubRangeInUnit(sessionClub, unit)
   const toleranceMode = lastSession.toleranceMode ?? toleranceBase.mode
   const tolerance =
     lastSession.tolerance == null
@@ -57,15 +59,15 @@ function setupFromLastSession(lastSession, sessionClub, unit, toleranceBase) {
   return {
     empty: false,
     clubId: sessionClub.id,
-    rangeMin,
-    rangeMax,
+    rangeMin: range.min,
+    rangeMax: range.max,
     mode: lastSession.mode ?? 'carry',
     toleranceMode,
     tolerance,
     // Baseline of the marker: what the card was seeded with. "zurücksetzen"
     // restores the settings default (see renderSetupView).
     toleranceBase: { mode: toleranceMode, value: tolerance },
-    rangeBase: { min: rangeMin, max: rangeMax },
+    rangeBase: range,
     origin: 'last-session',
   }
 }
@@ -223,11 +225,11 @@ export function clubRangeInUnit(club, unit) {
 
 /**
  * Starting values of the pre-shot card, in this order:
- *   1. the last completed session (its club must still exist) – the card names
- *      that origin ("Wie letzte Session"),
+ *   1. the last completed session (its club must still exist) – club, mode and
+ *      tolerance, the card names that origin ("Wie letzte Session"),
  *   2. otherwise the club of the most recent session (ended or not),
  *   3. otherwise the first configured club,
- * each with the club's stored range and mode Carry.
+ * each with the club's current stored range and mode Carry.
  *
  * `lastSession` is the newest session with `endedAt`; `lastClubId` is the club
  * of the newest session of any state (used for "zuletzt benutzter Schläger").

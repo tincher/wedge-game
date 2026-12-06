@@ -959,10 +959,12 @@ describe('app', () => {
 
     await initApp(container)
 
+    // Club, mode and tolerance come from the session; the range comes from the
+    // club's current configuration (the session's 130–145 is history).
     expect(capturedSetupViewProps.setup).toMatchObject({
       clubId: 'club-1',
-      rangeMin: 130,
-      rangeMax: 145,
+      rangeMin: 60,
+      rangeMax: 110,
       mode: 'total',
       toleranceMode: 'absolute',
       tolerance: 8,
