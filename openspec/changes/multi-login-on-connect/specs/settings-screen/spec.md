@@ -2,12 +2,32 @@
 
 ### Requirement: Account sign-in and sign-out in the sync area
 
-When the configured server runs in `multi` mode, the sync area SHALL show an account sign-in flow (email address entry followed by passkey/magic-link sign-in) instead of the shared-secret field. The mode SHALL be discovered as soon as a server URL is available – at boot when sync is enabled and a URL is stored (online only), in the sync screen debounced while a URL is typed, and on the explicit save of the sync settings with sync enabled – without a shared secret, without saving the settings before the probe and without a successful connection test. A `multi` answer to the save probe SHALL show „Anmeldung erforderlich“ on the connection line, so the first enablement with an untouched prefilled URL gates without a restart; a sync starting while a mode probe runs SHALL wait for its answer. A `multi` answer SHALL switch the credential block to the sign-in flow immediately; the shared-secret field MUST NOT be rendered anywhere in `multi` mode. A mode discovered for a URL that is not saved yet SHALL stay a live override of the credential block and SHALL be persisted only with the explicit save (or before an account action that saves the URL); the stored mode SHALL be rewritten for a boot-time discovery of the stored URL and for the save probe of the saved URL. A probe without a usable answer (unreachable, older server without the endpoint, unexpected body) MUST leave the stored mode unchanged and MUST stay silent. Once signed in, the area SHALL show the account's email and a sign-out action. Signing out SHALL revoke the session on the device and clear the device's local training data (clubs, sessions, shots) because the device holds at most one account at a time; the data remains on the server. If unsynced `pending` records exist at sign-out, the app SHALL warn first that these are not on the server yet and will be lost, and clear only after the user confirms (warn, then discard). In `single` mode the shared-secret field SHALL remain exactly as before and no account UI SHALL be shown. The account flow MUST not persist the session token into the settings draft mirror (`sessionStorage`), and neither the secret nor the token SHALL ever be written to the mirror.
+When the configured server runs in `multi` mode, the sync area SHALL show an account sign-in flow (email address entry followed by passkey/magic-link sign-in) instead of the shared-secret field. The stored auth mode SHALL start as unknown (`null`, not `single`), so the credential block is neutral until the mode for the URL in play is known: neither the shared-secret field nor the account flow, only a localized status line (checking / server not reachable / offline) and one manual retry action. The mode SHALL be discovered as soon as a server URL is available – at boot when sync is enabled and a URL is stored (online only), in the sync screen debounced while a URL is typed, when the sync switch is turned on in the form (with the typed value, else the prefilled/stored URL; turning it off never probes) and on the explicit save of the sync settings with sync enabled – without a shared secret, without saving the settings before the probe and without a successful connection test. A `multi` answer to the save probe SHALL show „Anmeldung erforderlich“ on the connection line, so the first enablement with an untouched prefilled URL gates without a restart; a sync starting while a mode probe runs SHALL wait for its answer. A `multi` answer SHALL switch the credential block to the sign-in flow immediately; the shared-secret field MUST NOT be rendered anywhere in `multi` mode. A mode discovered for a URL that is not saved yet SHALL stay a live override of the credential block and SHALL be persisted only with the explicit save (or before an account action that saves the URL); the stored mode SHALL be rewritten for a boot-time discovery of the stored URL and for the save probe of the saved URL. A probe without a usable answer (unreachable, older server without the endpoint, unexpected body) MUST leave the stored mode unchanged, MUST keep the block neutral when the mode was unknown, and MUST NOT raise an error banner. Once signed in, the area SHALL show the account's email and a sign-out action. Signing out SHALL revoke the session on the device and clear the device's local training data (clubs, sessions, shots) because the device holds at most one account at a time; the data remains on the server. If unsynced `pending` records exist at sign-out, the app SHALL warn first that these are not on the server yet and will be lost, and clear only after the user confirms (warn, then discard). In `single` mode the shared-secret field SHALL remain exactly as before and no account UI SHALL be shown. The account flow MUST not persist the session token into the settings draft mirror (`sessionStorage`), and neither the secret nor the token SHALL ever be written to the mirror.
 
 #### Scenario: Multi mode shows sign-in, not a secret field
 
 - **WHEN** the user configures sync against a server reporting `multi` mode
 - **THEN** the sync area shows the sign-in flow (email + passkey) and no shared-secret field
+
+#### Scenario: A fresh sync screen is neutral
+
+- **WHEN** the user opens the sync area on a device that never stored an auth mode (fresh installation, sync off)
+- **THEN** the credential area shows neither the shared-secret field nor the account flow, only a localized status line and one manual retry action, and no mode request is made before the user acts
+
+#### Scenario: Switching sync on reveals the correct credential field
+
+- **WHEN** the user switches „Sync aktivieren“ on while the form shows a usable server URL (typed value, else the prefilled/stored one)
+- **THEN** the app probes the public mode endpoint once for that URL and shows the shared-secret field for `single` or the account flow for `multi` – without „Speichern“ and without a reload; switching sync off makes no request
+
+#### Scenario: An unknown mode is not guessed while offline
+
+- **WHEN** the device is offline and the auth mode is unknown
+- **THEN** the credential area stays neutral with the offline status, no request is made, and local play is unchanged
+
+#### Scenario: A failed probe stays neutral and silent
+
+- **WHEN** the mode probe for an unknown server URL fails (unreachable, older server without the endpoint)
+- **THEN** the credential area stays neutral, the status names the unreachable server with a manual retry, and no error banner appears
 
 #### Scenario: Typed URL switches to sign-in without a secret or a test
 

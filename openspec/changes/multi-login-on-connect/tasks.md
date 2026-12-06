@@ -23,3 +23,11 @@
 - [x] 5.1 Probe the public mode after the explicit sync save when sync is enabled and a usable URL exists (`app/src/ui/appConfigScreen.js` → `discoverServerAuthMode({ announceSignIn: true })`): `multi` persists the mode, patches the credential block in place and shows „Anmeldung erforderlich“ on the connection line; `single`, offline and no usable answer stay silent and change nothing; verify `app/src/ui/appSync.test.js` and `app/src/ui/app.test.js`
 - [x] 5.2 Make `runSyncTrigger` wait for an in-flight mode probe before it picks a bearer, so the first push after connecting never takes the shared-secret path; verify the unit test with a deferred probe
 - [x] 5.3 Cover the first-enablement flow in `app/e2e/account.spec.js` (stored multi URL + sync off → toggle + `#save-sync` → sign-in gate without a restart, next `#sync-now` takes the account gate, no `/api/sync`, no error banner) and rerun both suites green
+
+## 6. Neutral credential default
+
+- [x] 6.1 Make the stored auth mode start as unknown (`authMode: null` in `app/src/repos/settingsRepo.js`) and resolve it from the probe (boot / typed URL / toggle / save); the network path keeps treating unknown like `single`
+- [x] 6.2 Add the neutral credential block to `app/src/ui/configSyncAccountView.js` (three-state view model, no field, localized checking/unreachable/offline status, one manual retry) and feed the probe state from `app/src/ui/appSync.js` (`state.authProbe`) through `app/src/ui/appConfigScreen.js`
+- [x] 6.3 Probe once when the sync switch turns on in `app/src/ui/configSyncView.js` (typed value, else prefilled/stored URL), never when it turns off; offline stays neutral without a request
+- [x] 6.4 Verify the unit tests (`app/src/ui/appSync.test.js`, `app/src/ui/configSyncAccountView.test.js`): neutral/hidden before a probe, toggle-on probes once, toggle-off never probes, offline stays neutral, single persists the shared-secret flow
+- [x] 6.5 Extend `app/e2e/account.spec.js` (fresh state shows neither field, prefilled multi URL + toggle opens the account block without save/reload, unreachable server stays neutral without a banner) and run `cd app && npm test` plus the full `npm run test:e2e` green
