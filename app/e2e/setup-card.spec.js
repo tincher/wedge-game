@@ -1,6 +1,6 @@
 import { test, expect } from './helpers/lang.js'
 import { installVoiceMocks, enableVoice, startSession } from './helpers/voiceMocks.js'
-import { addClub, openSettings, readStore } from './helpers/settings.js'
+import { addClub, openBag, openSettings, readStore } from './helpers/settings.js'
 
 // The setup screen is a pre-shot card: it confirms the session that is about to
 // start (last session, club, range as display number, mode, tolerance) and has
@@ -75,6 +75,39 @@ test('one tap repeats the last session', async ({ page }) => {
   expect(session.mode).toBe('carry')
   expect(session.toleranceMode).toBe('absolute')
   expect(session.tolerance).toBe(5)
+})
+
+test('a saved club range replaces the last-session range on the card', async ({ page }) => {
+  await installVoiceMocks(page)
+  await openSettings(page)
+  await addClub(page, { name: 'Eisen 7', min: '130', max: '145' })
+  await startSession(page)
+  await finishSession(page)
+
+  // The completed session is the card's origin and carries the old range.
+  await page.click('#stats-back')
+  await expect(page.locator('#setup-origin')).toHaveText('Wie letzte Session')
+  await expect(page.locator('#setup-range-value')).toHaveText('130–145')
+
+  // The club range is widened in the settings and saved.
+  await openSettings(page)
+  await openBag(page)
+  await page.click('.club-row-main')
+  await page.fill('#club-max', '165')
+  await page.click('#save-club')
+  await expect(page.locator('.club-list li')).toContainText('165')
+
+  // The new-session card shows the saved club range, not the session snapshot.
+  await backToSetup(page)
+  await expect(page.locator('#setup-range-value')).toHaveText('130–165')
+  await expect(page.locator('#setup-range-value')).not.toContainText('145')
+
+  // The displayed range is the one the next session actually uses.
+  await page.click('#start-session')
+  await expect(page.locator('.numpad')).toBeVisible({ timeout: 5000 })
+  const session = await newestSession(page)
+  expect(session.rangeMin).toBe(130)
+  expect(session.rangeMax).toBe(165)
 })
 
 test('without history the card pre-fills the club and starts from it', async ({ page }) => {
