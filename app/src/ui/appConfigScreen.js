@@ -240,6 +240,17 @@ export function createConfigScreen({
         if (view?.markSyncSaved) {
           view.markSyncSaved(state.settings)
         }
+        // The explicit save is the connection. Enabling sync against a server
+        // the app has never talked to must not leave the credential block on the
+        // shared-secret path: probe the public mode right after the save. Only
+        // `multi` speaks up (sign-in required); `single`, an offline device and
+        // a probe without a usable answer stay silent and change nothing.
+        if (effective.serverUrl !== undefined && state.settings?.syncEnabled) {
+          void sync.discoverServerAuthMode({
+            serverUrl: state.settings.serverUrl,
+            announceSignIn: true,
+          })
+        }
       })()
     )
   }

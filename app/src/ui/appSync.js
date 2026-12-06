@@ -53,6 +53,10 @@ export function createSyncController({
   // supersedes a boot-time probe, and a slow answer for an older URL must never
   // flip the credential block back under the user.
   let authModeProbeSeq = 0
+  // The probe that is currently deciding the mode. A sync waits for it before it
+  // picks a bearer, so a just-saved or just-typed multi server can never be
+  // synced with the shared secret in the milliseconds before the answer lands.
+  let pendingAuthModeProbe = null
 
   /**
    * Applies a discovered mode to the credential block.
@@ -80,10 +84,26 @@ export function createSyncController({
    * credential. A probe without a usable answer changes nothing and stays
    * silent; an offline device makes no request at all.
    *
-   * @param {{serverUrl?: string}} [options]
+   * @param {{serverUrl?: string, announceSignIn?: boolean}} [options]
+   *   `announceSignIn` is the explicit-save case: a `multi` answer for a
+   *   signed-out account says so on the connection line, because the user just
+   *   asked to connect and the next step is the sign-in.
    * @returns {Promise<'single'|'multi'|null>} the applied mode, or `null`
    */
-  async function discoverServerAuthMode({ serverUrl } = {}) {
+  function discoverServerAuthMode(options = {}) {
+    const discovery = runAuthModeDiscovery(options)
+    // A sync waits for this whole flow (probe and persistence), not only the
+    // request: after the answer it must read the mode that was just applied.
+    pendingAuthModeProbe = discovery
+    const clear = () => {
+      if (pendingAuthModeProbe === discovery) pendingAuthModeProbe = null
+    }
+    discovery.then(clear, clear)
+    return discovery
+  }
+
+  /** The probe-and-apply flow behind `discoverServerAuthMode`. */
+  async function runAuthModeDiscovery({ serverUrl, announceSignIn = false } = {}) {
     const baseUrl = normalizeServerUrl(serverUrl)
     if (!baseUrl) return null
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return null
@@ -91,6 +111,12 @@ export function createSyncController({
     const mode = await probeAuthMode(baseUrl)
     if (!mode || sequence !== authModeProbeSeq) return null
     await applyDiscoveredAuthMode(baseUrl, mode)
+    if (announceSignIn && mode === 'multi' && !state.account?.token) {
+      // The user just connected and the next step is the sign-in: say it on the
+      // result line (patched in place, no form rebuild).
+      state.syncTestResult = { ok: true, message: t('sync.serverReachableSignIn') }
+      updateSyncTestResultInPlace?.()
+    }
     return mode
   }
 
@@ -168,6 +194,17 @@ export function createSyncController({
       state.syncResult = { status: 'offline', message: t('errors.sync.offline') }
       if (state.view === 'config') render()
       return
+    }
+    // A mode probe that is still running (boot, typed URL, explicit save)
+    // decides which bearer is valid. Waiting for the whole flow keeps the first
+    // contact with a just-saved multi server off the shared-secret path and its
+    // misleading 401.
+    if (pendingAuthModeProbe) {
+      try {
+        await pendingAuthModeProbe
+      } catch {
+        // A failed discovery keeps the stored mode; the sync rules decide.
+      }
     }
 
     state.syncing = true
