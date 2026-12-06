@@ -1,0 +1,30 @@
+## ADDED Requirements
+
+### Requirement: E2E suite covers the immediate multi sign-in on connect
+
+The Playwright spec `app/e2e/account.spec.js` SHALL prove in the built bundle that a `multi` server's sign-in flow appears without a secret and without a connection test, both while typing the URL and at boot with a stored configuration. It uses the mocked server from `app/e2e/helpers/accountMocks.js` (`page.route` for `**/api/auth/mode` and the auth endpoints), the navigation helpers from `app/e2e/helpers/settings.js` (`openSettings`, `openSync`, `readSettings`, `writeSettings`) and the language fixture from `app/e2e/helpers/lang.js` (German UI). The existing `single`-mode scenarios SHALL stay unchanged in behaviour: URL, secret field, connection test and save as before.
+
+#### Scenario: All E2E tests run green
+
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `app/e2e/account.spec.js`
+
+#### Scenario: Typed multi URL switches to sign-in without a secret step
+
+- **WHEN** the test opens sync, types the URL of the mocked `multi` server and pauses
+- **THEN** `GET /api/auth/mode` was requested, `#auth-send-link` is visible, `#settings-sync-secret` has a count of 0, the same `#settings-server` node still holds the typed URL, and IndexedDB still contains the previously stored URL (nothing was saved)
+
+#### Scenario: Boot discovery is the sign-in gate
+
+- **WHEN** a device with sync enabled, a stored `single` mode and the URL of the mocked `multi` server is reloaded online and the sync screen is opened
+- **THEN** the stored mode becomes `multi`, the sign-in flow is visible without any secret field and without a connection test
+
+#### Scenario: Single mode stays byte-for-byte the old flow
+
+- **WHEN** the test types the URL of the mocked `single` server
+- **THEN** the mode is discovered without a secret, `#settings-sync-secret` stays visible, no account UI appears, and the connection test still reports reachable
+
+#### Scenario: Offline boot stays local and silent
+
+- **WHEN** the app is reloaded offline with a stored `multi` configuration
+- **THEN** the setup is usable, no auth-mode request is made, and the sync screen still shows the sign-in flow from the stored mode without a secret field

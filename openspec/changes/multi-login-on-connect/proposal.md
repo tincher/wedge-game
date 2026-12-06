@@ -1,0 +1,41 @@
+# Proposal
+
+## Why
+
+On a `multi` server the shared secret is not a credential at all: the server rejects it, and the account session token is what authorizes sync. Today, however, the app only asks the server for its auth mode **after** a successful connection test, and the stored mode starts at `single`. A user who points the app at a `multi` server therefore first sees the shared-secret field, is nudged to obtain and paste a secret that is useless and must not be public, and only after a test – or a sync attempt – learns that an account is required. The sign-in gate is in the wrong place: it must come **on connect**, not after a secret step.
+
+## What Changes
+
+- **Mode discovery on connect, without a secret or a connection test.** The server's auth mode is public (`GET /api/auth/mode`), so the app discovers it as soon as a server URL is available:
+  - at boot, when sync is enabled and a server URL is stored (online only), fire-and-forget;
+  - in the sync screen, debounced while the user types a URL.
+- **`multi` shows the account flow immediately.** As soon as the server answers `multi`, the credential block switches to sign-in (email + magic link / passkey); the shared-secret field is never rendered in `multi` mode. No save and no successful connection test are needed for the switch.
+- **Discovery is scoped to the server it probed.** A mode found for a URL that is not saved yet is kept as a live, in-memory override for the sync screen; it is persisted together with the explicit save. The stored mode is only rewritten when the probed URL is the stored one (boot) or on save – a discarded draft can never leave a wrong mode behind for a different server.
+- **No answer means no change.** An unreachable server, an older server without the endpoint (404) or an unexpected body leaves the stored mode untouched instead of silently downgrading a `multi` server to `single`.
+- **`single` is unchanged.** The shared-secret field, connection test, explicit save and sync behave exactly as before; the only addition is one public mode request per typed URL.
+- **Offline-first stays intact.** No request is made when sync is off, when no URL is configured or when the device is offline; local play is never blocked by a mode probe. A failed probe is silent (no banner, no status line).
+
+Out of scope: the server (`/api/auth/mode` already exists and is public), an app-wide login wall in front of local play, and persisting the session token anywhere but the account store.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `settings-screen`: The account/sign-in block of the sync screen appears as soon as the server's `multi` mode is discovered – at boot or while typing the URL – without a secret, a save or a successful connection test; the shared-secret field never appears in `multi` mode.
+- `shot-sync`: The auth mode is discovered when a server URL becomes available, not only on the connection test; the shared secret is never the multi-mode credential.
+- `e2e-tests`: Playwright coverage in `app/e2e/account.spec.js` for the immediate sign-in on connect (typed URL), the boot-time discovery and the unchanged `single` flow.
+
+## Impact
+
+- **`app/src/auth/authService.js`**: `probeAuthMode` (answer or `null`) next to the fail-safe `discoverAuthMode`.
+- **`app/src/ui/appSync.js`**: `discoverServerAuthMode` / `discoverStoredServerAuthMode` (sequence-guarded, online-only, no persistence for unsaved URLs).
+- **`app/src/ui/app.js`**: boot discovery after the stored settings and account are loaded, fire-and-forget before the first route.
+- **`app/src/ui/configSyncView.js`**: debounced discovery on the typed URL and on switching sync on.
+- **`app/src/ui/appConfigScreen.js` / `app/src/ui/appAccount.js`**: the live override feeds the credential block and is persisted with the explicit save (and before an account action that saves the URL).
+- **`app/src/i18n/locales/{de,en}.json`**: the sign-in hint names that no shared secret is needed.
+- **Tests**: `app/src/ui/appSync.test.js`, `app/src/ui/configSyncAccountView.test.js`, `app/src/auth/authService.test.js`, `app/src/ui/app.test.js`, `app/e2e/account.spec.js`.
+- **Not affected**: `server/`, `docker-compose*.yml`, the storage/sync payload, the offline behaviour of a device without a configured server.

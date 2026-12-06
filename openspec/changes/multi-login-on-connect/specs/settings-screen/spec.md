@@ -1,0 +1,89 @@
+## MODIFIED Requirements
+
+### Requirement: Account sign-in and sign-out in the sync area
+
+When the configured server runs in `multi` mode, the sync area SHALL show an account sign-in flow (email address entry followed by passkey/magic-link sign-in) instead of the shared-secret field. The mode SHALL be discovered as soon as a server URL is available – at boot when sync is enabled and a URL is stored (online only), and in the sync screen debounced while a URL is typed – without a shared secret, without saving the settings and without a successful connection test. A `multi` answer SHALL switch the credential block to the sign-in flow immediately; the shared-secret field MUST NOT be rendered anywhere in `multi` mode. A mode discovered for a URL that is not saved yet SHALL stay a live override of the credential block and SHALL be persisted only with the explicit save (or before an account action that saves the URL); the stored mode SHALL be rewritten for a boot-time discovery of the stored URL. A probe without a usable answer (unreachable, older server without the endpoint, unexpected body) MUST leave the stored mode unchanged and MUST stay silent. Once signed in, the area SHALL show the account's email and a sign-out action. Signing out SHALL revoke the session on the device and clear the device's local training data (clubs, sessions, shots) because the device holds at most one account at a time; the data remains on the server. If unsynced `pending` records exist at sign-out, the app SHALL warn first that these are not on the server yet and will be lost, and clear only after the user confirms (warn, then discard). In `single` mode the shared-secret field SHALL remain exactly as before and no account UI SHALL be shown. The account flow MUST not persist the session token into the settings draft mirror (`sessionStorage`), and neither the secret nor the token SHALL ever be written to the mirror.
+
+#### Scenario: Multi mode shows sign-in, not a secret field
+
+- **WHEN** the user configures sync against a server reporting `multi` mode
+- **THEN** the sync area shows the sign-in flow (email + passkey) and no shared-secret field
+
+#### Scenario: Typed URL switches to sign-in without a secret or a test
+
+- **WHEN** the user types the URL of a `multi` server into the server field and pauses
+- **THEN** the credential block switches to the sign-in flow without a secret, without „Verbindung testen“ and without „Speichern“, and the typed URL, the field node and the focus are retained
+
+#### Scenario: Boot discovery shows the sign-in flow
+
+- **WHEN** the app starts online with sync enabled and a stored URL whose server reports `multi` mode while the stored mode is still `single`
+- **THEN** the stored mode becomes `multi` and opening the sync area shows the sign-in flow without a shared-secret field
+
+#### Scenario: Single mode keeps the secret field
+
+- **WHEN** the user configures sync against a server reporting `single` mode
+- **THEN** the sync area shows the shared-secret field and no sign-in flow
+
+#### Scenario: No answer keeps the stored mode
+
+- **WHEN** the auth-mode probe fails (server unreachable, older server without the endpoint) for a stored `multi` server
+- **THEN** the stored mode stays `multi`, the sign-in flow stays visible, and no error banner or status line appears
+
+#### Scenario: Unsaved URL does not rewrite the stored mode
+
+- **WHEN** the user types the URL of a `multi` server, sees the sign-in flow and leaves the settings without saving
+- **THEN** the stored auth mode is unchanged and the next visit shows the credential block of the stored server
+
+#### Scenario: Signed-in state shows email and sign-out
+
+- **WHEN** a user has signed in on the device
+- **THEN** the sync area shows their email and a sign-out action
+
+#### Scenario: Sign-out with pending data warns first
+
+- **WHEN** the signed-in user has unsynced `pending` records and taps sign-out
+- **THEN** a warning names the pending data as not yet on the server; the local data is cleared only after confirmation
+
+#### Scenario: Sign-out clears local data
+
+- **WHEN** the user confirms sign-out
+- **THEN** the local training data is cleared and the account is no longer signed in
+
+#### Scenario: Token is never mirrored
+
+- **WHEN** a sign-in is performed and the settings draft mirror is inspected
+- **THEN** the mirror contains neither the session token nor its field id (the token's field id SHALL be in the same exclusion list as `settings-sync-secret`)
+
+### Requirement: Sync saves only explicitly
+
+The app SHALL persist the sync settings (toggle, URL, secret, storage mode, period) only via the explicit „Speichern“ button; toggling the switch alone MUST save nothing. The server-derived auth mode is not a sync setting: it SHALL be persisted by a boot-time discovery of the stored URL and with the explicit save (including a mode discovered for the URL being saved), never by typing alone. The „Speichern“ button SHALL lie in a sticky bar at the bottom viewport edge, be at least 44 px high and be visible without scrolling. If the form state deviates from the stored values, a `role="status"` line with `aria-live="polite"` SHALL show „Ungespeicherte Änderungen“; after a successful save, the same line SHALL show „Gespeichert“ and retain focus. A failed connection test SHALL keep the typed URL and the focus and persist nothing; a successful connection test SHALL likewise persist nothing. The status lines `#sync-test-result` and `#sync-status` SHALL always be rendered and updated in place, without a full-render fallback; `#sync-test-result` SHALL carry `role="status"` with `aria-live="polite"`, so that a failure is announced.
+
+#### Scenario: Failed test keeps URL and focus
+
+- **WHEN** the user types a URL and the connection test fails
+- **THEN** the typed URL and the focus are retained, and nothing is saved
+
+#### Scenario: Successful test does not save
+
+- **WHEN** the connection test is successful
+- **THEN** nothing is persisted; only „Speichern“ writes the sync settings
+
+#### Scenario: Toggling without saving marks the draft
+
+- **WHEN** the user toggles „Sync aktivieren“
+- **THEN** the live line shows „Ungespeicherte Änderungen“, the save button is visible without scrolling, and IndexedDB still contains the old value
+
+#### Scenario: Saving confirms in a live region
+
+- **WHEN** the user saves the sync draft
+- **THEN** the live line shows „Gespeichert“, focus lies on this line, and IndexedDB contains the new value
+
+#### Scenario: Typing a URL persists no URL or secret
+
+- **WHEN** the user types the URL of a `multi` server and the sign-in flow appears
+- **THEN** IndexedDB still holds the previous server URL and secret, and no secret value was written anywhere
+
+#### Scenario: Saving a discovered URL keeps the mode
+
+- **WHEN** the user saves a server URL whose discovered mode is `multi`
+- **THEN** the stored record contains this URL and `authMode: 'multi'`, so a later visit shows the sign-in flow without another probe
