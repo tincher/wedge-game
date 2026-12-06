@@ -35,7 +35,9 @@ from webauthn.helpers.exceptions import (
     InvalidRegistrationResponse,
 )
 from webauthn.helpers.structs import (
+    AuthenticatorSelectionCriteria,
     PublicKeyCredentialDescriptor,
+    ResidentKeyRequirement,
     UserVerificationRequirement,
 )
 
@@ -117,7 +119,15 @@ def start_registration(
     email: str | None,
     ceremonies: CeremonyStore,
 ) -> dict[str, Any]:
-    """PublicKeyCredentialCreationOptions for the signed-in account."""
+    """PublicKeyCredentialCreationOptions for the signed-in account.
+
+    The credential is asked for as a *discoverable* one (``residentKey:
+    required``): only those are offered again when the sign-in starts without an
+    email (the signed-out screen), which is the passkey-first flow. Without this
+    request the browser may create a credential that only an explicit
+    ``allowCredentials`` list can find, and the picker stays empty after
+    sign-out.
+    """
 
     challenge = _new_challenge()
     exclude = [
@@ -131,6 +141,10 @@ def start_registration(
         user_name=email or user_id,
         challenge=challenge,
         exclude_credentials=exclude or None,
+        authenticator_selection=AuthenticatorSelectionCriteria(
+            resident_key=ResidentKeyRequirement.REQUIRED,
+            user_verification=UserVerificationRequirement.PREFERRED,
+        ),
     )
     ceremony_id = ceremonies.start(challenge, "register")
     return {"ceremonyId": ceremony_id, "publicKey": json.loads(options_to_json(options))}
@@ -187,7 +201,9 @@ def start_assertion(
 
     ``email`` narrows the allowed credentials to that account. An unknown
     address yields the same empty list as no address at all (discoverable
-    credentials), so the endpoint cannot be used to probe for accounts.
+    credentials), so the endpoint cannot be used to probe for accounts. The
+    empty list is sent explicitly: WebKit asks for a security key instead of
+    showing the passkey picker when ``allowCredentials`` is missing.
     """
 
     allowed: list[PublicKeyCredentialDescriptor] = []

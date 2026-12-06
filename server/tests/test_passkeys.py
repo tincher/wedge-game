@@ -88,6 +88,29 @@ def test_registration_options_are_bound_to_the_relying_party(
     assert options["excludeCredentials"] == []
 
 
+def test_registration_options_ask_for_a_discoverable_passkey(
+    multi_client, mail
+) -> None:
+    """Sign-in without an email only finds resident (discoverable) passkeys.
+
+    The browser creates a credential with ``residentKey: discouraged`` (its
+    default) unless the relying party asks for one, so a passkey registered that
+    way never appears in the signed-out picker.
+    """
+
+    _user, token = sign_in_with_magic_link(multi_client, mail)
+
+    response = multi_client.post(
+        "/api/auth/passkey/register/options", headers=bearer(token)
+    )
+
+    assert response.status_code == 200
+    selection = response.json()["publicKey"]["authenticatorSelection"]
+    assert selection["residentKey"] == "required"
+    assert selection["requireResidentKey"] is True
+    assert selection["userVerification"] == "preferred"
+
+
 def test_registering_a_passkey_stores_it_against_the_account(
     multi_client, mail, storage
 ) -> None:
@@ -296,6 +319,50 @@ def test_assert_options_hide_whether_an_email_exists(multi_client, mail) -> None
     # Only the known address narrows the allowed credentials.
     assert len(known.json()["publicKey"].get("allowCredentials", [])) == 1
     assert unknown.json()["publicKey"].get("allowCredentials", []) == []
+
+
+def test_assert_options_offer_the_account_credential_by_id(
+    multi_client, mail
+) -> None:
+    """The email hint must name the stored credential, resident or not.
+
+    A passkey registered before the discoverable request existed is only
+    reachable through ``allowCredentials``; that is what the app's prefilled
+    account email produces.
+    """
+
+    _user, token = sign_in_with_magic_link(multi_client, mail)
+    authenticator = device()
+    assert register(multi_client, token, authenticator).status_code == 201
+
+    response = multi_client.post(
+        "/api/auth/passkey/assert/options", json={"email": EMAIL}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["publicKey"]["allowCredentials"] == [
+        {"id": bytes_to_base64url(authenticator.credential_id), "type": "public-key"}
+    ]
+    assert sign_in_with_passkey(multi_client, authenticator).status_code == 200
+
+
+def test_assert_options_empty_list_for_an_unknown_or_missing_email(
+    multi_client, mail
+) -> None:
+    """The discoverable request stays an explicit empty list, never omitted.
+
+    WebKit asks for a security key when ``allowCredentials`` is missing, so the
+    empty list is the supported "show every passkey of this site" request.
+    """
+
+    _user, token = sign_in_with_magic_link(multi_client, mail)
+    assert register(multi_client, token, device()).status_code == 201
+
+    for body in ({}, {"email": ""}, {"email": "nobody@example.com"}):
+        response = multi_client.post("/api/auth/passkey/assert/options", json=body)
+
+        assert response.status_code == 200
+        assert response.json()["publicKey"]["allowCredentials"] == []
 
 
 # --- Mode and ceremony lifecycle -------------------------------------------
