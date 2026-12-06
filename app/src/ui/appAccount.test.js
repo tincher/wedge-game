@@ -153,6 +153,8 @@ describe('account controller', () => {
     expect(state.authUi.email).toBe('a@example.com')
     expect(state.authUi).toMatchObject({ status: null, error: null, busy: false })
     expect((await getAccount()).signedIn).toBe(false)
+    // It also survives a reload: the boot seeds the field from the settings.
+    expect((await getSettings()).lastAccountEmail).toBe('a@example.com')
   })
 
   it('clears the device even when the server cannot revoke the token', async () => {

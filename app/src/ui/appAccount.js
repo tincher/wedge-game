@@ -189,12 +189,16 @@ export function createAccountController({
     // The account email stays in the sign-in field after sign-out: passkey
     // sign-in narrows the offered credentials to it, and a credential that was
     // registered before the server asked for discoverable passkeys is only
-    // reachable that way. Kept device-local, dropped with the local data.
+    // reachable that way. Kept device-local (also across a reload), dropped with
+    // the account data.
     const accountEmail = state.account?.email ?? ''
 
     await clearLocalTrainingData()
     state.account = await clearAccount()
     await data.loadData()
+    if (accountEmail) {
+      state.settings = await updateSettings({ lastAccountEmail: accountEmail })
+    }
     state.pendingCount = 0
     state.setup = null
     state.sessions = []

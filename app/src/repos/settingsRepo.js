@@ -67,6 +67,11 @@ export function defaultSettings() {
     // (see src/i18n/index.js and initApp). Settings sync is push-only, so a
     // server can never overwrite this device choice.
     language: undefined,
+    // Email of the account this device last signed in to, kept after sign-out so
+    // the sign-in field can prefill it: passkey sign-in narrows the offered
+    // credentials to that account, which is the only way to reach a passkey that
+    // was registered without discoverability. Device-local, never uploaded.
+    lastAccountEmail: '',
   }
 }
 

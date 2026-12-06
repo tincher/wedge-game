@@ -601,6 +601,13 @@ export async function initApp(container) {
   await data.closeStaleSessionsSafely()
   state.pendingCount = await data.countPendingRecords()
   state.account = await getAccount()
+  // The email of the account this device last signed in to prefills the sign-in
+  // field: passkey sign-in narrows the offered credentials to that account (see
+  // appAccount.js and repos/settingsRepo.js `lastAccountEmail`).
+  state.authUi = {
+    ...defaultAuthUi(),
+    email: state.settings?.lastAccountEmail ?? '',
+  }
   // A magic-link `#verify=<code>` fragment is handled here, before the hash
   // router canonicalizes it away: the code is verified exactly once and
   // stripped from the URL (see auth/bootVerify.js). This is the only network
