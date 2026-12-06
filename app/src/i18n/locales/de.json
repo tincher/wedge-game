@@ -274,6 +274,13 @@
       "statusLastSync_one": "Letzter Sync: {{date}} ({{count}} Datensatz)",
       "statusLastSync_other": "Letzter Sync: {{date}} ({{count}} Datensätze)",
       "statusNoSync": "Letzter Sync: noch keiner",
+      "auth": {
+        "checking": "Server wird geprüft …",
+        "unknown": "Anmeldeart noch unbekannt – sie wird beim Verbinden geprüft.",
+        "unavailable": "Server nicht erreichbar – Anmeldeart wird beim nächsten Versuch geprüft.",
+        "offline": "Offline – Anmeldeart wird beim nächsten Verbindungsversuch geprüft.",
+        "retry": "Server prüfen"
+      },
       "account": {
         "title": "Konto",
         "signInHint": "Dieser Server nutzt Konten. Melde dich per E-Mail-Link oder Passkey an – ein gemeinsames Geheimnis (Shared Secret) brauchst du nicht.",

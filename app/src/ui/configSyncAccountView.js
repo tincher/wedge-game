@@ -3,10 +3,12 @@
  *
  * The server decides the auth mode: `single` keeps the shared-secret field
  * exactly as before, `multi` shows the account flow (email + magic link or
- * passkey) and, once signed in, the account email with sign-out. The section is
- * re-rendered on its own (`refreshCredentialSection`) so a mode discovery or a
- * sign-in never rebuilds the whole settings form – a full render would revert
- * the server URL the user is typing and drop the focus.
+ * passkey) and, once signed in, the account email with sign-out. Until a public
+ * probe answered for the URL in play the mode is `unknown`: the area then shows
+ * neither credential, only a subtle status line. The section is re-rendered on
+ * its own (`refreshCredentialSection`) so a mode discovery or a sign-in never
+ * rebuilds the whole settings form – a full render would revert the server URL
+ * the user is typing and drop the focus.
  */
 
 import { t } from '../i18n/index.js'
@@ -14,8 +16,16 @@ import { escapeHtml } from './escapeHtml.js'
 import { isPasskeySupported } from '../auth/authService.js'
 
 /** The view model the section renders; built from settings + account + UI state. */
-export function buildAuthViewModel({ authMode, account, pendingCount, authUi, secret } = {}) {
-  const mode = authMode === 'multi' ? 'multi' : 'single'
+export function buildAuthViewModel({
+  authMode,
+  account,
+  pendingCount,
+  authUi,
+  authProbe,
+  secret,
+} = {}) {
+  const known = authMode === 'multi' || authMode === 'single'
+  const mode = known ? authMode : 'unknown'
   const signedIn = Boolean(account?.token)
   return {
     mode,
@@ -29,6 +39,9 @@ export function buildAuthViewModel({ authMode, account, pendingCount, authUi, se
     error: authUi?.error ?? null,
     signOutConfirm: Boolean(authUi?.signOutConfirm),
     busy: Boolean(authUi?.busy),
+    // The probe of the URL in play, when the mode is still unknown: drives the
+    // "checking" / "not reachable" status and the manual retry.
+    probeStatus: mode === 'unknown' ? (authProbe?.status ?? 'unknown') : null,
     passkeySupported: isPasskeySupported(),
   }
 }
@@ -43,6 +56,31 @@ function secretFieldHtml(model) {
   return `
       <label for="settings-sync-secret">${t('config.sync.sharedSecret')}</label>
       <input id="settings-sync-secret" type="password" value="${escapeHtml(model.secret)}" autocomplete="off" placeholder="${t('config.sync.secretPlaceholder')}">`
+}
+
+const PROBE_STATUS_KEYS = {
+  pending: 'config.sync.auth.checking',
+  unavailable: 'config.sync.auth.unavailable',
+  offline: 'config.sync.auth.offline',
+}
+
+/**
+ * The neutral credential area: no secret field, no account flow, only the state
+ * of the public mode probe. A single retry action re-probes exactly once (no
+ * polling): reopening, editing the URL, switching sync on and saving are the
+ * other probe triggers.
+ */
+function unknownHtml(model) {
+  const key = PROBE_STATUS_KEYS[model.probeStatus] ?? 'config.sync.auth.unknown'
+  const retry =
+    model.probeStatus === 'pending'
+      ? ''
+      : `
+      <div class="sync-actions">
+        <button type="button" class="btn btn-secondary" id="auth-mode-retry">${t('config.sync.auth.retry')}</button>
+      </div>`
+  return `
+      <p class="hint" id="auth-mode-status" role="status" aria-live="polite">${t(key)}</p>${retry}`
 }
 
 function signedOutHtml(model) {
@@ -93,6 +131,7 @@ function signedInHtml(model) {
 }
 
 function credentialSectionInnerHtml(model) {
+  if (model.mode === 'unknown') return unknownHtml(model)
   if (model.mode !== 'multi') return secretFieldHtml(model)
   return model.signedIn ? signedInHtml(model) : signedOutHtml(model)
 }
@@ -133,6 +172,9 @@ export function bindCredentialSection(el, handlers = {}) {
   })
   el.querySelector('#auth-signout-cancel')?.addEventListener('click', () => {
     handlers.onCancelSignOut?.()
+  })
+  el.querySelector('#auth-mode-retry')?.addEventListener('click', () => {
+    handlers.onRetryAuthMode?.()
   })
   el.querySelector('#settings-auth-email')?.addEventListener('input', (event) => {
     handlers.onEmailChange?.(event.target.value)

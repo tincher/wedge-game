@@ -71,7 +71,9 @@ export function createSyncController({
   async function applyDiscoveredAuthMode(baseUrl, mode) {
     state.discoveredAuthMode = { serverUrl: baseUrl, mode }
     if (normalizeServerUrl(state.settings?.serverUrl) === baseUrl) {
-      const current = state.settings?.authMode === 'multi' ? 'multi' : 'single'
+      // An unknown mode (`null`, the neutral default) is resolved by the
+      // answer, so a fresh installation turns into a known `single`/`multi`.
+      const current = state.settings?.authMode ?? null
       if (mode !== current) state.settings = await updateSettings({ authMode: mode })
     }
     updateAuthSectionInPlace?.()
@@ -106,10 +108,27 @@ export function createSyncController({
   async function runAuthModeDiscovery({ serverUrl, announceSignIn = false } = {}) {
     const baseUrl = normalizeServerUrl(serverUrl)
     if (!baseUrl) return null
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      // Offline: no request, but the neutral area says why it stays neutral.
+      state.authProbe = { serverUrl: baseUrl, status: 'offline' }
+      updateAuthSectionInPlace?.()
+      return null
+    }
     const sequence = ++authModeProbeSeq
+    // The neutral credential area shows "checking" while the answer is on its
+    // way; it only matters while the mode is still unknown.
+    state.authProbe = { serverUrl: baseUrl, status: 'pending' }
+    updateAuthSectionInPlace?.()
     const mode = await probeAuthMode(baseUrl)
-    if (!mode || sequence !== authModeProbeSeq) return null
+    if (sequence !== authModeProbeSeq) return null
+    if (!mode) {
+      // No usable answer (unreachable, older server, unexpected body): the mode
+      // stays unknown (or as stored) and the area says it is not reachable.
+      state.authProbe = { serverUrl: baseUrl, status: 'unavailable' }
+      updateAuthSectionInPlace?.()
+      return null
+    }
+    state.authProbe = null
     await applyDiscoveredAuthMode(baseUrl, mode)
     if (announceSignIn && mode === 'multi' && !state.account?.token) {
       // The user just connected and the next step is the sign-in: say it on the

@@ -274,6 +274,13 @@
       "statusLastSync_one": "Last sync: {{date}} ({{count}} record)",
       "statusLastSync_other": "Last sync: {{date}} ({{count}} records)",
       "statusNoSync": "Last sync: none yet",
+      "auth": {
+        "checking": "Checking the server …",
+        "unknown": "Sign-in method not known yet – it is checked on connect.",
+        "unavailable": "Server not reachable – the sign-in method is checked on the next attempt.",
+        "offline": "Offline – the sign-in method is checked on the next connection attempt.",
+        "retry": "Check server"
+      },
       "account": {
         "title": "Account",
         "signInHint": "This server uses accounts. Sign in with an email link or a passkey – no shared secret is needed.",

@@ -229,6 +229,18 @@ function bindSyncControls(ctx) {
     }, AUTH_MODE_DISCOVERY_DELAY_MS)
   })
 
+  // Enabling sync is the explicit "I want to connect" gesture: it asks the
+  // public mode endpoint once for the URL in play (typed value, else the
+  // prefilled/stored one) and reveals the correct credential field without a
+  // save or a reload. Switching off never probes – a local-only device stays
+  // without any server contact.
+  refs.syncToggle?.addEventListener('change', () => {
+    if (!refs.syncToggle.checked) return
+    const serverUrl = refs.serverInput.value.trim() || ctx.storedSync.serverUrl
+    if (!serverUrl) return
+    ctx.onDiscoverAuthMode?.({ serverUrl })
+  })
+
   el.markSyncSaved = (nextSettings) => markSyncSaved(ctx, nextSettings)
   // app.js re-runs this after restoring a draft (a restored toggle/URL must
   // mark the form dirty even though the initial render happened before it).
@@ -257,6 +269,7 @@ export function renderSyncSettingsView({
   authMode,
   account = null,
   authUi = null,
+  authProbe = null,
   authHandlers = {},
   buildAuthState,
   onUpdateSettings,
@@ -278,6 +291,7 @@ export function renderSyncSettingsView({
       account,
       pendingCount,
       authUi,
+      authProbe,
       secret: values.syncSecret,
     })
   el.innerHTML = syncFormHtml({
@@ -300,6 +314,15 @@ export function renderSyncSettingsView({
     onDiscoverAuthMode,
     onSyncNow,
   })
+  // The neutral retry re-probes the URL in play (typed first, else the
+  // prefilled/stored one) exactly once through the same discovery path.
+  ctx.authHandlers = {
+    ...ctx.authHandlers,
+    onRetryAuthMode: () => {
+      const serverUrl = ctx.refs.serverInput?.value.trim() || ctx.storedSync.serverUrl
+      if (serverUrl) ctx.onDiscoverAuthMode?.({ serverUrl })
+    },
+  }
   bindSyncControls(ctx)
   bindCredentialSection(el, ctx.authHandlers)
   // In-place credential update (mode discovery, sign-in state). Never a full

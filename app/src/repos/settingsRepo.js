@@ -44,10 +44,13 @@ export function defaultSettings() {
     syncEnabled: false,
     syncSecret: '',
     // The server's auth mode, discovered as soon as a server URL is available
-    // (boot with sync enabled, typed URL in the sync screen). `single` is the
-    // fail-safe default: an older server (or no contact yet) keeps the
-    // unchanged shared-secret flow. `multi` shows the account sign-in instead.
-    authMode: 'single',
+    // (boot with sync enabled, typed URL, toggle and explicit save in the sync
+    // screen). `null` is the explicit "not known yet" default: the sync screen
+    // then shows neither credential and reveals the correct one once the public
+    // probe answered. `single` keeps the shared-secret flow, `multi` the account
+    // sign-in. The network path treats "not known" like `single` (see
+    // auth/credentials.js), so an old installation keeps syncing as before.
+    authMode: null,
     // 'local-first' keeps everything on the device forever; 'minimal-local'
     // removes synced sessions older than `retentionDays` after a successful
     // server contact.

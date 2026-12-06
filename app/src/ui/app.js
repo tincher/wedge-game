@@ -71,6 +71,10 @@ function createInitialState() {
     // sign-in gate appear while typing without rewriting the stored mode of a
     // different server; the stored mode wins for every other URL.
     discoveredAuthMode: null,
+    // The public auth-mode probe of the URL in play while the mode is still
+    // unknown (`{ serverUrl, status: 'pending'|'unavailable'|'offline' }`).
+    // Drives the neutral credential area ("checking" / "not reachable").
+    authProbe: null,
     // Pre-shot card state. It lives here, not in the DOM, so a re-render (an
     // online-status change, a sync error) keeps the selection.
     setup: null,

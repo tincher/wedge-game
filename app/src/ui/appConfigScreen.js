@@ -451,6 +451,7 @@ export function createConfigScreen({
       account: state.account,
       pendingCount: state.pendingCount,
       authUi: state.authUi,
+      authProbe: currentAuthProbe(),
       secret: state.settings?.syncSecret,
     })
   }
@@ -458,7 +459,8 @@ export function createConfigScreen({
   /**
    * The mode the credential block renders. A mode discovered for the URL that
    * currently stands in the form wins (a server the user is typing before
-   * saving); otherwise the stored mode decides. The discovery never writes the
+   * saving); otherwise the stored mode decides. `null`/unknown means "neither
+   * credential yet", until a probe answers. The discovery never writes the
    * stored mode for an unsaved URL, so a discarded draft cannot poison it.
    */
   function activeAuthMode() {
@@ -466,6 +468,19 @@ export function createConfigScreen({
     const discovered = state.discoveredAuthMode
     if (liveUrl && discovered?.serverUrl === liveUrl) return discovered.mode
     return state.settings?.authMode
+  }
+
+  /**
+   * The probe that belongs to the URL in the form (typed or restored from the
+   * draft). A probe for another URL never describes this one, so the neutral
+   * area does not claim "checking" for a server the user is not on.
+   */
+  function currentAuthProbe() {
+    const liveUrl = liveServerUrl()
+    const probe = state.authProbe
+    if (!probe) return null
+    if (!liveUrl || probe.serverUrl !== liveUrl) return null
+    return probe
   }
 
   /**
