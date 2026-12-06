@@ -1,6 +1,13 @@
 import { test, expect } from './helpers/lang.js'
 import { installVoiceMocks, startSession } from './helpers/voiceMocks.js'
 import { openSettings, openUnit, openSync, addClub } from './helpers/settings.js'
+import { mockAuthMode } from './helpers/accountMocks.js'
+
+// Typing a server URL probes the public auth mode (single here); answer it so
+// no request leaves the browser.
+test.beforeEach(async ({ page }) => {
+  await mockAuthMode(page)
+})
 
 // The settings screens are the phone entry point: assert the URL and history
 // behaviour at iPhone width, like the other settings specs.

@@ -1,5 +1,12 @@
 import { test, expect } from './helpers/lang.js'
 import { openSettings, openUnit, openSync, readSettings } from './helpers/settings.js'
+import { mockAuthMode } from './helpers/accountMocks.js'
+
+// Typing a server URL probes the public auth mode (single here); answer it so
+// no request leaves the browser.
+test.beforeEach(async ({ page }) => {
+  await mockAuthMode(page)
+})
 
 // sessionStorage entry of the mirrored settings draft
 // (src/ui/settingsDraftStorage.js, DRAFT_KEY_PREFIX = 'wedge.draft.').

@@ -64,6 +64,21 @@ function json(route, body, status = 200, headers = {}) {
 }
 
 /**
+ * Answers the public auth-mode endpoint with a fixed mode.
+ *
+ * The app probes `GET /api/auth/mode` as soon as a server URL is typed (and at
+ * boot when sync is configured) – without a secret. Specs that only exercise
+ * the settings draft or another server endpoint still have to answer this
+ * request, otherwise it would leave the browser towards a made-up host.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {'single'|'multi'} [authMode]
+ */
+export async function mockAuthMode(page, authMode = 'single') {
+  await page.route('**/api/auth/mode', (route) => json(route, { authMode }))
+}
+
+/**
  * Installs the mocked auth server and returns the recorded requests.
  *
  * @param {import('@playwright/test').Page} page

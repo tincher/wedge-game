@@ -43,7 +43,9 @@ async function writeAccountSettings(page, overrides = {}) {
   })
 }
 
-test('multi mode shows the sign-in flow instead of the secret field', async ({ page }) => {
+test('a typed multi server switches to sign-in immediately, without a secret or a test', async ({
+  page,
+}) => {
   const requests = await mockAuthServer(page, { authMode: 'multi' })
 
   await openSettings(page)
@@ -54,13 +56,14 @@ test('multi mode shows the sign-in flow instead of the secret field', async ({ p
     window.__serverNode = document.querySelector('#settings-server')
   })
 
-  await page.click('#test-connection')
-
-  await expect(page.locator('#sync-test-result')).toContainText('Anmeldung erforderlich')
+  // No connection test, no secret, no save: the public mode endpoint is enough
+  // to know that a shared secret is not the credential and that an account is
+  // required. The sign-in gate appears right here, on connect.
   await expect(page.locator('#sync-credentials')).toHaveAttribute('data-auth-mode', 'multi')
   await expect(page.locator('#auth-send-link')).toBeVisible()
   await expect(page.locator('#settings-auth-email')).toBeVisible()
   await expect(page.locator('#settings-sync-secret')).toHaveCount(0)
+  await expect.poll(() => requests.mode.length).toBeGreaterThanOrEqual(1)
 
   // No full render: the same URL node still holds the typed value.
   const after = await page.evaluate(() => ({
@@ -70,9 +73,10 @@ test('multi mode shows the sign-in flow instead of the secret field', async ({ p
   expect(after.value).toBe(SERVER_URL)
   expect(after.sameNode).toBe(true)
 
-  // The discovered mode is persisted for the next visit.
-  await expect.poll(async () => (await readSettings(page)).authMode).toBe('multi')
-  expect(requests.mode.length).toBeGreaterThanOrEqual(1)
+  // Typing is not saving: the stored server and its mode stay as they were.
+  const stored = await readSettings(page)
+  expect(stored.serverUrl).toBe('https://tincher.de')
+  expect(stored.authMode).toBe('single')
 
   // The magic-link request from the sign-in flow goes to the typed server.
   await page.fill('#settings-auth-email', ACCOUNT_EMAIL)
@@ -80,22 +84,78 @@ test('multi mode shows the sign-in flow instead of the secret field', async ({ p
   await expect(page.locator('#auth-status')).toContainText('unterwegs')
   expect(requests.magicLink).toHaveLength(1)
   expect(requests.magicLink[0].body).toEqual({ email: ACCOUNT_EMAIL })
+  // The account action saves the URL together with its discovered mode, so a
+  // later visit (also offline) shows the sign-in flow again.
+  await expect.poll(async () => (await readSettings(page)).authMode).toBe('multi')
+})
+
+test('the boot discovery gates a stored multi server behind sign-in, without a secret', async ({
+  page,
+}) => {
+  const requests = await mockAuthServer(page, { authMode: 'multi' })
+
+  // An existing installation that still believes its server is single.
+  await page.goto('/')
+  await expect(page.locator('.setup-view')).toBeVisible()
+  await writeSettings(page, {
+    serverUrl: SERVER_URL,
+    syncEnabled: true,
+    authMode: 'single',
+  })
+
+  await page.reload()
+  await expect(page.locator('.setup-view')).toBeVisible()
+  // Boot discovery runs without a secret and without a connection test.
+  await expect.poll(async () => (await readSettings(page)).authMode).toBe('multi')
+  expect(requests.mode.length).toBeGreaterThanOrEqual(1)
+
+  await page.getByRole('button', { name: 'Einstellungen' }).click()
+  await openSync(page)
+  await expect(page.locator('#sync-credentials')).toHaveAttribute('data-auth-mode', 'multi')
+  await expect(page.locator('#auth-send-link')).toBeVisible()
+  await expect(page.locator('#settings-sync-secret')).toHaveCount(0)
+})
+
+test('an offline start stays local and probes no auth mode', async ({ page }) => {
+  const requests = await mockAuthServer(page, { authMode: 'multi' })
+  await page.goto('/')
+  await expect(page.locator('.setup-view')).toBeVisible()
+  await writeSettings(page, { serverUrl: SERVER_URL, syncEnabled: true, authMode: 'multi' })
+  await page.evaluate(() => navigator.serviceWorker.ready)
+
+  await page.context().setOffline(true)
+  await page.reload()
+  await expect(page.locator('.setup-view')).toBeVisible()
+
+  // Offline is a silent no-op: no probe, local play unchanged.
+  await page.waitForTimeout(500)
+  expect(requests.mode).toHaveLength(0)
+
+  // The stored mode still opens the sign-in gate; the secret never appears.
+  await page.getByRole('button', { name: 'Einstellungen' }).click()
+  await openSync(page)
+  await expect(page.locator('#auth-send-link')).toBeVisible()
+  await expect(page.locator('#settings-sync-secret')).toHaveCount(0)
+  await page.context().setOffline(false)
 })
 
 test('single mode keeps the shared-secret field and no account UI', async ({ page }) => {
-  await mockAuthServer(page, { authMode: 'single' })
+  const requests = await mockAuthServer(page, { authMode: 'single' })
 
   await openSettings(page)
   await openSync(page)
   await page.fill('#settings-server', SERVER_URL)
-  await page.click('#test-connection')
 
+  // The mode is discovered on connect (no secret) and `single` keeps the
+  // shared-secret flow exactly as before.
+  await expect.poll(() => requests.mode.length).toBeGreaterThanOrEqual(1)
+  await expect(page.locator('#settings-sync-secret')).toBeVisible()
+
+  await page.click('#test-connection')
   await expect(page.locator('#sync-test-result')).toContainText('erreichbar')
   await expect(page.locator('#sync-credentials')).toHaveAttribute('data-auth-mode', 'single')
-  await expect(page.locator('#settings-sync-secret')).toBeVisible()
   await expect(page.locator('#auth-send-link')).toHaveCount(0)
   await expect(page.locator('#auth-sign-out')).toHaveCount(0)
-  await expect.poll(async () => (await readSettings(page)).authMode).toBe('single')
 })
 
 test('a magic-link deep link signs in at boot, once, and strips the code', async ({ page }) => {

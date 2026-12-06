@@ -1,5 +1,12 @@
 import { test, expect } from './helpers/lang.js'
 import { openSettings, openSync, openData } from './helpers/voiceMocks.js'
+import { mockAuthMode } from './helpers/accountMocks.js'
+
+// Typing a server URL probes the public auth mode (single here); answer it so
+// no request leaves the browser.
+test.beforeEach(async ({ page }) => {
+  await mockAuthMode(page)
+})
 
 const SERVER_URL = 'https://sync.example.test'
 const SECRET = 's3cret'
