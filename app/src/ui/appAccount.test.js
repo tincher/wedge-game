@@ -141,6 +141,20 @@ describe('account controller', () => {
     expect(await getAccount()).toMatchObject({ token: null, signedIn: false })
   })
 
+  it('keeps the account email for the next passkey sign-in after sign-out', async () => {
+    const { controller, state } = await createController()
+    await controller.handleSignOut()
+
+    await controller.handleSignOutConfirm()
+
+    // The signed-out screen prefills the email field: passkey sign-in narrows
+    // the offered credentials to that account, which is the only way to reach a
+    // passkey that was registered without discoverability.
+    expect(state.authUi.email).toBe('a@example.com')
+    expect(state.authUi).toMatchObject({ status: null, error: null, busy: false })
+    expect((await getAccount()).signedIn).toBe(false)
+  })
+
   it('clears the device even when the server cannot revoke the token', async () => {
     await seedTrainingData()
     fetch.mockRejectedValue(new TypeError('offline'))

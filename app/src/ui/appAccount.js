@@ -186,6 +186,12 @@ export function createAccountController({
       revokeError = error
     }
 
+    // The account email stays in the sign-in field after sign-out: passkey
+    // sign-in narrows the offered credentials to it, and a credential that was
+    // registered before the server asked for discoverable passkeys is only
+    // reachable that way. Kept device-local, dropped with the local data.
+    const accountEmail = state.account?.email ?? ''
+
     await clearLocalTrainingData()
     state.account = await clearAccount()
     await data.loadData()
@@ -198,6 +204,7 @@ export function createAccountController({
     state.syncTestResult = null
     state.authUi = {
       ...defaultAuthUi(),
+      email: accountEmail,
       error: revokeError ? errorText(revokeError) : null,
     }
     if (revokeError) console.warn(revokeError)
