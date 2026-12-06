@@ -39,13 +39,6 @@ class Env(TypedDict):
     reachability comes through the tunnel container. The server container stays
     internal, TLS terminates externally (Cloudflare Tunnel).
     """
-    WEDGE_CLEARML: bool
-    """Optional ClearML experiment logging of the training run (`uv run train`).
-    1 (default) = log parameters, miss rates and the exported model artifact when
-    the `clearml` package is installed and configured; 0 = never import ClearML.
-    Without the package (or without credentials) training always continues and
-    only prints a warning.
-    """
     WEDGE_TUNNEL_TOKEN: NotRequired[str]
     """Token of the remotely managed Cloudflare tunnel (Compose profile `tunnel`).
     No default: without a value the tunnel container does not start, the stack itself
@@ -169,16 +162,6 @@ class EnvAttrs:
         internal, TLS terminates externally (Cloudflare Tunnel).
         """
         return self._values["WEDGE_HTTP_PORT"]
-
-    @property
-    def WEDGE_CLEARML(self) -> bool:
-        """Optional ClearML experiment logging of the training run (`uv run train`).
-        1 (default) = log parameters, miss rates and the exported model artifact when
-        the `clearml` package is installed and configured; 0 = never import ClearML.
-        Without the package (or without credentials) training always continues and
-        only prints a warning.
-        """
-        return self._values["WEDGE_CLEARML"]
 
     @property
     def WEDGE_TUNNEL_TOKEN(self) -> str | None:

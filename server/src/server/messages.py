@@ -17,8 +17,6 @@ MESSAGES: dict[str, str] = {
     "sync_missing_secret": "Sync not authorized: Bearer secret is missing.",
     "sync_wrong_secret": "Sync not authorized: the secret is wrong.",
     "session_not_found": "Session {session} not found.",
-    # --- training-pipeline: model download ----------------------------------
-    "model_not_found": "No model is registered for club {club}.",
     # --- multi-user-identity: data endpoints and sessions -------------------
     "auth_token_missing": "Not authorized: a session token is required.",
     "auth_token_invalid": "Not authorized: the session token is invalid or expired.",
