@@ -23,6 +23,20 @@ vi.mock('../repos/settingsRepo.js', () => ({
   updateSettings: vi.fn((updates) => Promise.resolve({ unit: 'yd', thresholdMode: 'absolute', threshold: 5, thresholdUnit: 'm', ttsLang: 'de-DE', voiceEnabled: true, ...updates })),
 }))
 
+// The auth mode is discovered at boot (public endpoint, no secret). The real
+// client is covered by authService.test.js and appSync.test.js; here it must
+// simply not reach the network.
+vi.mock('../auth/authService.js', () => ({
+  probeAuthMode: vi.fn(() => Promise.resolve(null)),
+  discoverAuthMode: vi.fn(() => Promise.resolve('single')),
+  isPasskeySupported: vi.fn(() => false),
+  requestMagicLink: vi.fn(() => Promise.resolve(true)),
+  verifyMagicLink: vi.fn(() => Promise.reject(new Error('no boot code in this suite'))),
+  revokeSession: vi.fn(() => Promise.resolve(true)),
+  registerPasskey: vi.fn(() => Promise.resolve(true)),
+  signInWithPasskey: vi.fn(),
+}))
+
 // The account store lives in IndexedDB. This suite runs on fake timers (so
 // fake-indexeddb requests never complete) and mocks every repository; the
 // account is mocked like the others (the store itself is covered by
@@ -198,6 +212,7 @@ const settingsRepo = await import('../repos/settingsRepo.js')
 const clubsRepo = await import('../repos/clubsRepo.js')
 const sessionsRepo = await import('../repos/sessionsRepo.js')
 const syncService = await import('../sync/syncService.js')
+const authService = await import('../auth/authService.js')
 const configView = await import('./configView.js')
 const setupView = await import('./setupView.js')
 const sessionsView = await import('./sessionsView.js')
@@ -368,6 +383,8 @@ describe('app', () => {
     syncService.syncNow.mockResolvedValue({ status: 'success', count: 0 })
     syncService.testConnection.mockClear()
     syncService.testConnection.mockResolvedValue(true)
+    authService.probeAuthMode.mockReset()
+    authService.probeAuthMode.mockResolvedValue(null)
     configView.renderConfigView.mockClear()
     csvExportService.exportSessionCsv.mockClear()
     csvExportService.exportAllSessionsCsv.mockClear()
@@ -440,6 +457,37 @@ describe('app', () => {
       .map(([node]) => node)
       .find((node) => node.className === 'error-banner')
     expect(banner?.textContent).toBe('db unavailable')
+  })
+
+  it('discovers the stored server auth mode at boot without a secret or a test', async () => {
+    authService.probeAuthMode.mockResolvedValueOnce('multi')
+    settingsRepo.getSettings.mockResolvedValue({
+      unit: 'yd',
+      thresholdMode: 'absolute',
+      threshold: 5,
+      thresholdUnit: 'm',
+      voiceEnabled: false,
+      syncEnabled: true,
+      serverUrl: 'https://sync.example.test',
+      authMode: 'single',
+    })
+
+    await initApp(container)
+
+    await vi.waitFor(() =>
+      expect(settingsRepo.updateSettings).toHaveBeenCalledWith({ authMode: 'multi' })
+    )
+    expect(authService.probeAuthMode).toHaveBeenCalledWith('https://sync.example.test')
+    expect(syncService.testConnection).not.toHaveBeenCalled()
+    // The probe is fire-and-forget: local play starts anyway.
+    expect(capturedSetupViewProps).not.toBeNull()
+  })
+
+  it('probes no auth mode when sync is off', async () => {
+    await initApp(container)
+
+    expect(authService.probeAuthMode).not.toHaveBeenCalled()
+    expect(capturedSetupViewProps).not.toBeNull()
   })
 
   /** Every render appends the same status node again – collect the appends. */

@@ -11,6 +11,7 @@ vi.mock('../sync/syncService.js', () => ({
 }))
 vi.mock('../auth/authService.js', () => ({
   discoverAuthMode: vi.fn(),
+  probeAuthMode: vi.fn(),
 }))
 
 const syncService = await import('../sync/syncService.js')
@@ -33,6 +34,7 @@ function setup({ state: stateOverrides = {}, pending = 0 } = {}) {
   }
   const setSyncError = vi.fn()
   const reloadData = vi.fn(() => Promise.resolve())
+  const updateAuthSectionInPlace = vi.fn()
   const controller = createSyncController({
     state,
     render: vi.fn(),
@@ -41,9 +43,9 @@ function setup({ state: stateOverrides = {}, pending = 0 } = {}) {
     reloadData,
     updateSyncTestResultInPlace: vi.fn(),
     updateSyncStatusInPlace: vi.fn(),
-    updateAuthSectionInPlace: vi.fn(),
+    updateAuthSectionInPlace,
   })
-  return { state, controller, order, setSyncError, reloadData }
+  return { state, controller, order, setSyncError, reloadData, updateAuthSectionInPlace }
 }
 
 beforeEach(() => {
@@ -53,6 +55,7 @@ beforeEach(() => {
   syncService.syncNow.mockResolvedValue({ status: 'success', count: 0 })
   syncService.testConnection.mockResolvedValue(true)
   authService.discoverAuthMode.mockResolvedValue('multi')
+  authService.probeAuthMode.mockResolvedValue('multi')
 })
 
 describe('restore triggers', () => {
@@ -167,5 +170,118 @@ describe('restore triggers', () => {
     await controller.maybeAutoSync()
 
     expect(syncService.syncNow).toHaveBeenCalledWith({ pull: false })
+  })
+})
+
+describe('auth-mode discovery on connect', () => {
+  it('discovers the stored server mode at boot without a secret or a test', async () => {
+    const { controller, state, updateAuthSectionInPlace } = setup({
+      state: {
+        settings: { syncEnabled: true, serverUrl: SERVER, authMode: 'single' },
+        account: null,
+      },
+    })
+
+    expect(await controller.discoverStoredServerAuthMode()).toBe('multi')
+
+    // One public request with the URL only – no secret argument at all.
+    expect(authService.probeAuthMode).toHaveBeenCalledWith(SERVER)
+    expect(authService.probeAuthMode.mock.calls[0][1]).toBeUndefined()
+    expect(syncService.testConnection).not.toHaveBeenCalled()
+    // The stored URL's mode is the one that may be persisted.
+    expect(state.settings.authMode).toBe('multi')
+    expect(updateAuthSectionInPlace).toHaveBeenCalled()
+  })
+
+  it('does nothing at boot when sync is not configured', async () => {
+    const { controller } = setup({
+      state: { settings: { syncEnabled: false, serverUrl: SERVER, authMode: 'single' } },
+    })
+
+    expect(await controller.discoverStoredServerAuthMode()).toBeNull()
+    expect(authService.probeAuthMode).not.toHaveBeenCalled()
+  })
+
+  it('keeps the mode of a typed URL as a live override and persists nothing', async () => {
+    const { controller, state } = setup({
+      state: {
+        settings: { syncEnabled: true, serverUrl: 'https://stored.example.test', authMode: 'single' },
+        account: null,
+      },
+    })
+
+    expect(await controller.discoverServerAuthMode({ serverUrl: 'https://typed.example.test/' })).toBe(
+      'multi'
+    )
+
+    expect(authService.probeAuthMode).toHaveBeenCalledWith('https://typed.example.test')
+    expect(state.discoveredAuthMode).toEqual({
+      serverUrl: 'https://typed.example.test',
+      mode: 'multi',
+    })
+    // The stored mode belongs to the stored server and is not rewritten by a
+    // draft the user may still discard.
+    expect(state.settings.authMode).toBe('single')
+  })
+
+  it('keeps the stored mode and stays silent when the server has no answer', async () => {
+    authService.probeAuthMode.mockResolvedValue(null)
+    const { controller, state, updateAuthSectionInPlace } = setup({
+      state: {
+        settings: { syncEnabled: true, serverUrl: SERVER, authMode: 'multi' },
+        account: null,
+      },
+    })
+
+    expect(await controller.discoverServerAuthMode({ serverUrl: SERVER })).toBeNull()
+    expect(state.settings.authMode).toBe('multi')
+    expect(updateAuthSectionInPlace).not.toHaveBeenCalled()
+    expect(state.syncTestResult).toBeNull()
+    expect(syncService.testConnection).not.toHaveBeenCalled()
+  })
+
+  it('makes no request while offline', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    const { controller } = setup({
+      state: { settings: { syncEnabled: true, serverUrl: SERVER, authMode: 'single' } },
+    })
+
+    expect(await controller.discoverServerAuthMode({ serverUrl: SERVER })).toBeNull()
+    expect(authService.probeAuthMode).not.toHaveBeenCalled()
+  })
+
+  it('ignores a URL that is not usable', async () => {
+    const { controller } = setup()
+
+    expect(await controller.discoverServerAuthMode({ serverUrl: 'not a url' })).toBeNull()
+    expect(authService.probeAuthMode).not.toHaveBeenCalled()
+  })
+
+  it('applies only the answer of the newest typed URL', async () => {
+    let resolveOld
+    authService.probeAuthMode
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveOld = resolve
+          })
+      )
+      .mockResolvedValueOnce('single')
+    const { controller, state } = setup({
+      state: {
+        settings: { syncEnabled: true, serverUrl: SERVER, authMode: 'single' },
+        account: null,
+      },
+    })
+
+    const oldUrl = 'https://alt.example.test'
+    const newUrl = 'https://neu.example.test'
+    const first = controller.discoverServerAuthMode({ serverUrl: oldUrl })
+    const second = controller.discoverServerAuthMode({ serverUrl: newUrl })
+
+    expect(await second).toBe('single')
+    resolveOld('multi')
+    expect(await first).toBeNull()
+    expect(state.discoveredAuthMode).toEqual({ serverUrl: newUrl, mode: 'single' })
   })
 })

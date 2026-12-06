@@ -5,6 +5,7 @@ import {
   decodeRequestOptions,
   discoverAuthMode,
   isPasskeySupported,
+  probeAuthMode,
   registerPasskey,
   requestMagicLink,
   revokeSession,
@@ -73,6 +74,30 @@ describe('mode discovery', () => {
     expect(await discoverAuthMode(SERVER)).toBe('single')
     expect(await discoverAuthMode(SERVER)).toBe('single')
     expect(await discoverAuthMode('')).toBe('single')
+  })
+
+  it('probes without a secret and reports "no answer" as null', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ authMode: 'multi' }))
+      .mockResolvedValueOnce(jsonResponse({ authMode: 'single' }))
+      .mockResolvedValueOnce(jsonResponse({ detail: 'Not Found' }, 404))
+      .mockResolvedValueOnce(jsonResponse({ authMode: 'something' }))
+      .mockRejectedValueOnce(new TypeError('offline'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    expect(await probeAuthMode(SERVER)).toBe('multi')
+    expect(await probeAuthMode(SERVER)).toBe('single')
+    expect(await probeAuthMode(SERVER)).toBeNull()
+    expect(await probeAuthMode(SERVER)).toBeNull()
+    expect(await probeAuthMode(SERVER)).toBeNull()
+    expect(await probeAuthMode('')).toBeNull()
+
+    // Mode discovery needs no credential: the endpoint is public and is read
+    // with a plain GET, never with an Authorization header.
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toBe(`${SERVER}/api/auth/mode`)
+    expect(options?.headers?.Authorization).toBeUndefined()
   })
 })
 

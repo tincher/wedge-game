@@ -191,4 +191,69 @@ describe('sync credential block', () => {
       expect.objectContaining({ syncSecret: 'shared-secret' })
     )
   })
+
+  it('explains that no shared secret is needed in multi mode', () => {
+    const el = render({ settings: { ...BASE_SETTINGS, authMode: 'multi' } })
+
+    expect(el.querySelector('#sync-credentials .hint').textContent).toContain('Shared Secret')
+    expect(el.querySelector('#sync-credentials .hint').textContent).toContain('brauchst du nicht')
+  })
+})
+
+describe('auth-mode discovery from the form', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('discovers a typed server URL (debounced) without a test or a secret', () => {
+    vi.useFakeTimers()
+    const onDiscoverAuthMode = vi.fn()
+    const onTestSyncConnection = vi.fn()
+    const el = render({ onDiscoverAuthMode, onTestSyncConnection })
+    const input = el.querySelector('#settings-server')
+
+    input.value = ' https://typed.example.test '
+    input.dispatchEvent(new Event('input'))
+
+    // One request per paused URL, never per keystroke – and never a test or a
+    // credential: the mode endpoint is public.
+    expect(onDiscoverAuthMode).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(499)
+    expect(onDiscoverAuthMode).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(onDiscoverAuthMode).toHaveBeenCalledWith({ serverUrl: 'https://typed.example.test' })
+    expect(onTestSyncConnection).not.toHaveBeenCalled()
+  })
+
+  it('coalesces fast typing into one discovery of the last value', () => {
+    vi.useFakeTimers()
+    const onDiscoverAuthMode = vi.fn()
+    const el = render({ onDiscoverAuthMode })
+    const input = el.querySelector('#settings-server')
+
+    for (const value of ['https://ty', 'https://typed', 'https://typed.example.test']) {
+      input.value = value
+      input.dispatchEvent(new Event('input'))
+      vi.advanceTimersByTime(100)
+    }
+    vi.advanceTimersByTime(500)
+
+    expect(onDiscoverAuthMode).toHaveBeenCalledTimes(1)
+    expect(onDiscoverAuthMode).toHaveBeenCalledWith({
+      serverUrl: 'https://typed.example.test',
+    })
+  })
+
+  it('makes no discovery for an empty URL', () => {
+    vi.useFakeTimers()
+    const onDiscoverAuthMode = vi.fn()
+    const el = render({ onDiscoverAuthMode })
+    const input = el.querySelector('#settings-server')
+
+    input.value = '   '
+    input.dispatchEvent(new Event('input'))
+    vi.advanceTimersByTime(1000)
+
+    expect(onDiscoverAuthMode).not.toHaveBeenCalled()
+  })
 })
