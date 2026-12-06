@@ -1,7 +1,8 @@
 """Shared fixtures for the server tests.
 
 The auth tests use a complete ``multi`` configuration, a capturing email sender
-and one client per mode.
+and one client per mode. Everything else runs in ``single`` mode regardless of
+the developer's local configuration (see ``pinned_auth_mode``).
 """
 
 from __future__ import annotations
@@ -11,8 +12,24 @@ from fastapi.testclient import TestClient
 
 from auth_support import CapturedMail, multi_env
 from server.api import create_app
+from server.auth import config as auth_config
 from server.auth.config import AuthSettings, load_auth_settings
 from server.db import Storage
+
+
+@pytest.fixture(autouse=True)
+def pinned_auth_mode(monkeypatch) -> None:
+    """Keep the suite independent of the developer's ``.env.local``.
+
+    An app created without explicit ``auth_settings`` resolves the mode from the
+    generated env module, so a local ``WEDGE_AUTH_MODE=multi`` would silently turn
+    every single-mode test multi (and fail it on the missing shared secret). The
+    suite therefore pins ``single`` as the resolved default; the auth tests opt
+    into ``multi`` explicitly through ``multi_settings``/``multi_env()``, so real
+    multi-mode coverage is unchanged.
+    """
+
+    monkeypatch.setattr(auth_config, "ENV", {"WEDGE_AUTH_MODE": "single"})
 
 
 @pytest.fixture
