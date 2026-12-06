@@ -76,7 +76,8 @@ test('a typed multi server switches to sign-in immediately, without a secret or 
   // Typing is not saving: the stored server and its mode stay as they were.
   const stored = await readSettings(page)
   expect(stored.serverUrl).toBe('https://tincher.de')
-  expect(stored.authMode).toBe('single')
+  // The neutral default: this installation never stored a mode.
+  expect(stored.authMode).toBeNull()
 
   // The magic-link request from the sign-in flow goes to the typed server.
   await page.fill('#settings-auth-email', ACCOUNT_EMAIL)
@@ -175,6 +176,74 @@ test('an offline start stays local and probes no auth mode', async ({ page }) =>
   await expect(page.locator('#auth-send-link')).toBeVisible()
   await expect(page.locator('#settings-sync-secret')).toHaveCount(0)
   await page.context().setOffline(false)
+})
+
+test('a fresh sync screen shows neither credential until the mode is known', async ({ page }) => {
+  const requests = await mockAuthServer(page, { authMode: 'multi' })
+
+  await openSettings(page)
+  await openSync(page)
+
+  // The neutral default: no shared secret and no account flow are guessed, and
+  // nothing is asked before the user acts (typing, toggling, saving).
+  await expect(page.locator('#sync-credentials')).toHaveAttribute('data-auth-mode', 'unknown')
+  await expect(page.locator('#settings-sync-secret')).toHaveCount(0)
+  await expect(page.locator('#auth-send-link')).toHaveCount(0)
+  await expect(page.locator('#auth-mode-status')).toContainText('Anmeldeart noch unbekannt')
+  expect(requests.mode).toHaveLength(0)
+})
+
+test('switching sync on reveals the account flow of a prefilled multi URL, without a save', async ({
+  page,
+}) => {
+  const requests = await mockAuthServer(page, { authMode: 'multi' })
+
+  // A device with the server URL stored, sync still off and no mode known yet.
+  await page.goto('/')
+  await expect(page.locator('.setup-view')).toBeVisible()
+  await writeSettings(page, { serverUrl: SERVER_URL, syncEnabled: false, authMode: null })
+  await page.reload()
+  await expect(page.locator('.setup-view')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Einstellungen' }).click()
+  await openSync(page)
+  await expect(page.locator('#sync-credentials')).toHaveAttribute('data-auth-mode', 'unknown')
+  await expect(page.locator('#settings-sync-secret')).toHaveCount(0)
+
+  // "Sync aktivieren" is the explicit connect gesture: it probes the URL the
+  // form already shows and opens the matching credential field – no save, no
+  // reload, no restart.
+  await page.check('#settings-sync-enabled')
+
+  await expect(page.locator('#sync-credentials')).toHaveAttribute('data-auth-mode', 'multi')
+  await expect(page.locator('#auth-send-link')).toBeVisible()
+  await expect(page.locator('#settings-sync-secret')).toHaveCount(0)
+  expect(requests.mode.length).toBeGreaterThanOrEqual(1)
+  // The toggle itself still saves nothing (the discovered mode is server data).
+  expect((await readSettings(page)).syncEnabled).toBe(false)
+  await expect.poll(async () => (await readSettings(page)).authMode).toBe('multi')
+})
+
+test('an unreachable server leaves the credential area neutral and silent', async ({ page }) => {
+  await page.route('**/api/auth/mode', (route) => route.abort('failed'))
+
+  await page.goto('/')
+  await expect(page.locator('.setup-view')).toBeVisible()
+  await writeSettings(page, { serverUrl: SERVER_URL, syncEnabled: false, authMode: null })
+  await page.reload()
+  await expect(page.locator('.setup-view')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Einstellungen' }).click()
+  await openSync(page)
+  await page.check('#settings-sync-enabled')
+
+  // No answer means no guess: neither credential appears, but the neutral line
+  // says the server is unreachable and offers one retry – never an error banner.
+  await expect(page.locator('#auth-mode-status')).toContainText('nicht erreichbar')
+  await expect(page.locator('#auth-mode-retry')).toBeVisible()
+  await expect(page.locator('#settings-sync-secret')).toHaveCount(0)
+  await expect(page.locator('#auth-send-link')).toHaveCount(0)
+  await expect(page.locator('.error-banner')).toHaveCount(0)
 })
 
 test('single mode keeps the shared-secret field and no account UI', async ({ page }) => {

@@ -47,8 +47,11 @@ test('a settings draft survives a full reload and never stores the secret', asyn
   await expect(page.locator('#settings-threshold')).toHaveValue('7')
   await openSync(page)
   await expect(page.locator('#settings-server')).toHaveValue(TYPO_URL)
-  // The one field the mirror never carries falls back to the stored value.
-  await expect(page.locator(`#${SECRET_INPUT_ID}`)).toHaveValue('')
+  // The one field the mirror never carries is not restored at all: the probe
+  // for the restored URL runs only when the user types or connects, so the
+  // credential area stays neutral instead of guessing the shared-secret field.
+  await expect(page.locator('#sync-credentials')).toHaveAttribute('data-auth-mode', 'unknown')
+  await expect(page.locator(`#${SECRET_INPUT_ID}`)).toHaveCount(0)
 })
 
 test('the draft mirror is cleared on save and when the settings view is left', async ({ page }) => {
