@@ -1,6 +1,13 @@
 import { test, expect } from './helpers/lang.js'
 import { installVoiceMocks, startSession } from './helpers/voiceMocks.js'
 import { openSettings, openUnit, openSync, openVoice, addClub, readSettings, writeSettings } from './helpers/settings.js'
+import { mockAuthMode } from './helpers/accountMocks.js'
+
+// Saving sync with the switch on probes the public auth mode (single here);
+// answer it so no request leaves the browser.
+test.beforeEach(async ({ page }) => {
+  await mockAuthMode(page)
+})
 
 // The settings index is the phone entry point: assert it at iPhone width.
 test.use({ viewport: { width: 390, height: 844 } })

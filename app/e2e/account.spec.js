@@ -116,6 +116,44 @@ test('the boot discovery gates a stored multi server behind sign-in, without a s
   await expect(page.locator('#settings-sync-secret')).toHaveCount(0)
 })
 
+test('saving an untouched prefilled multi URL gates immediately, without a restart', async ({
+  page,
+}) => {
+  const requests = await mockAuthServer(page, { authMode: 'multi' })
+
+  // A device that has the server URL stored and sync still off – the first
+  // enablement. The URL is prefilled and stays untouched.
+  await page.goto('/')
+  await expect(page.locator('.setup-view')).toBeVisible()
+  await writeSettings(page, {
+    serverUrl: SERVER_URL,
+    syncEnabled: false,
+    authMode: 'single',
+  })
+
+  await openSettings(page)
+  await openSync(page)
+  await expect(page.locator('#settings-server')).toHaveValue(SERVER_URL)
+  await page.check('#settings-sync-enabled')
+  await page.click('#save-sync')
+
+  // "Speichern" is the connection: the public mode probe runs, the sign-in gate
+  // replaces the secret field and the connection line says so – no restart.
+  await expect(page.locator('#sync-credentials')).toHaveAttribute('data-auth-mode', 'multi')
+  await expect(page.locator('#auth-send-link')).toBeVisible()
+  await expect(page.locator('#settings-sync-secret')).toHaveCount(0)
+  await expect(page.locator('#sync-test-result')).toContainText('Anmeldung erforderlich')
+  await expect.poll(async () => (await readSettings(page)).authMode).toBe('multi')
+  expect(requests.mode.length).toBeGreaterThanOrEqual(1)
+
+  // The very next push takes the account gate: no shared-secret request, no
+  // misleading "check URL and secret" banner.
+  await page.click('#sync-now')
+  await expect(page.locator('#sync-status')).toContainText('Sign-in required')
+  expect(requests.sync).toHaveLength(0)
+  await expect(page.locator('.error-banner')).toHaveCount(0)
+})
+
 test('an offline start stays local and probes no auth mode', async ({ page }) => {
   const requests = await mockAuthServer(page, { authMode: 'multi' })
   await page.goto('/')
