@@ -12,6 +12,8 @@ const storedSettings = {
   syncSecret: '',
   storageMode: 'local-first',
   retentionDays: 30,
+  // Draft/mirror tests exercise the shared-secret flow, so the mode is known.
+  authMode: 'single',
   voiceEnabled: false,
 }
 

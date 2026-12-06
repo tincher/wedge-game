@@ -244,9 +244,54 @@ describe('auth-mode discovery on connect', () => {
 
     expect(await controller.discoverServerAuthMode({ serverUrl: SERVER })).toBeNull()
     expect(state.settings.authMode).toBe('multi')
-    expect(updateAuthSectionInPlace).not.toHaveBeenCalled()
+    // The area is patched to "not reachable" – no banner, no status line and
+    // no stored-mode change (the stored `multi` stays visible).
+    expect(state.authProbe).toEqual({ serverUrl: SERVER, status: 'unavailable' })
+    expect(updateAuthSectionInPlace).toHaveBeenCalled()
     expect(state.syncTestResult).toBeNull()
     expect(syncService.testConnection).not.toHaveBeenCalled()
+  })
+
+  it('marks the probe as checking while the answer is on its way', async () => {
+    let resolveProbe
+    authService.probeAuthMode.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveProbe = resolve
+        })
+    )
+    const { controller, state, updateAuthSectionInPlace } = setup({
+      state: {
+        settings: { syncEnabled: true, serverUrl: SERVER, authMode: null },
+        account: null,
+      },
+    })
+
+    const discovery = controller.discoverServerAuthMode({ serverUrl: SERVER })
+    expect(state.authProbe).toEqual({ serverUrl: SERVER, status: 'pending' })
+    expect(updateAuthSectionInPlace).toHaveBeenCalled()
+
+    resolveProbe('single')
+    expect(await discovery).toBe('single')
+    expect(state.authProbe).toBeNull()
+    // The neutral default was resolved by the answer and is now known.
+    expect(state.settings.authMode).toBe('single')
+  })
+
+  it('keeps an unknown mode neutral, without a sync or a test, offline', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    const { controller, state, updateAuthSectionInPlace } = setup({
+      state: {
+        settings: { syncEnabled: true, serverUrl: SERVER, authMode: null },
+        account: null,
+      },
+    })
+
+    expect(await controller.discoverServerAuthMode({ serverUrl: SERVER })).toBeNull()
+    expect(authService.probeAuthMode).not.toHaveBeenCalled()
+    expect(state.settings.authMode).toBeNull()
+    expect(state.authProbe).toEqual({ serverUrl: SERVER, status: 'offline' })
+    expect(updateAuthSectionInPlace).toHaveBeenCalled()
   })
 
   it('makes no request while offline', async () => {

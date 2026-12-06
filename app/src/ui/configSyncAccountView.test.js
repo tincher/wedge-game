@@ -256,4 +256,129 @@ describe('auth-mode discovery from the form', () => {
 
     expect(onDiscoverAuthMode).not.toHaveBeenCalled()
   })
+
+  it('probes once when sync is switched on, for the prefilled URL', () => {
+    const onDiscoverAuthMode = vi.fn()
+    const el = render({
+      settings: { ...BASE_SETTINGS, authMode: null, syncEnabled: false },
+      onDiscoverAuthMode,
+    })
+    const toggle = el.querySelector('#settings-sync-enabled')
+
+    toggle.checked = true
+    toggle.dispatchEvent(new Event('change'))
+
+    // The explicit "I want to connect" gesture asks the public endpoint once
+    // for the URL the form already shows – no save, no reload.
+    expect(onDiscoverAuthMode).toHaveBeenCalledTimes(1)
+    expect(onDiscoverAuthMode).toHaveBeenCalledWith({ serverUrl: BASE_SETTINGS.serverUrl })
+  })
+
+  it('probes the typed URL, not the stored one, when sync is switched on', () => {
+    const onDiscoverAuthMode = vi.fn()
+    const el = render({
+      settings: { ...BASE_SETTINGS, authMode: null, syncEnabled: false },
+      onDiscoverAuthMode,
+    })
+    el.querySelector('#settings-server').value = 'https://typed.example.test'
+    const toggle = el.querySelector('#settings-sync-enabled')
+
+    toggle.checked = true
+    toggle.dispatchEvent(new Event('change'))
+
+    expect(onDiscoverAuthMode).toHaveBeenCalledWith({ serverUrl: 'https://typed.example.test' })
+  })
+
+  it('falls back to the stored URL when the field is empty and sync is switched on', () => {
+    const onDiscoverAuthMode = vi.fn()
+    const el = render({
+      settings: { ...BASE_SETTINGS, authMode: null, syncEnabled: false },
+      onDiscoverAuthMode,
+    })
+    el.querySelector('#settings-server').value = ''
+    const toggle = el.querySelector('#settings-sync-enabled')
+
+    toggle.checked = true
+    toggle.dispatchEvent(new Event('change'))
+
+    expect(onDiscoverAuthMode).toHaveBeenCalledWith({ serverUrl: BASE_SETTINGS.serverUrl })
+  })
+
+  it('never probes when sync is switched off', () => {
+    const onDiscoverAuthMode = vi.fn()
+    const el = render({ onDiscoverAuthMode })
+    const toggle = el.querySelector('#settings-sync-enabled')
+    expect(toggle.checked).toBe(true)
+
+    toggle.checked = false
+    toggle.dispatchEvent(new Event('change'))
+
+    expect(onDiscoverAuthMode).not.toHaveBeenCalled()
+  })
+})
+
+describe('neutral credential area', () => {
+  const NEUTRAL = { ...BASE_SETTINGS, authMode: null, syncEnabled: false }
+
+  it('shows neither the secret nor the account flow while the mode is unknown', () => {
+    const el = render({ settings: NEUTRAL })
+
+    expect(el.querySelector('#sync-credentials').dataset.authMode).toBe('unknown')
+    expect(el.querySelector('#settings-sync-secret')).toBeNull()
+    expect(el.querySelector('#auth-send-link')).toBeNull()
+    expect(el.querySelector('#auth-passkey-signin')).toBeNull()
+    expect(el.querySelector('#auth-account-email')).toBeNull()
+    const status = el.querySelector('#auth-mode-status')
+    expect(status).not.toBeNull()
+    expect(status.textContent).toContain('Anmeldeart noch unbekannt')
+    // The neutral area is not an error surface.
+    expect(el.querySelector('#sync-credentials .error')).toBeNull()
+  })
+
+  it('says the server is being checked while the probe runs', () => {
+    const el = render({
+      settings: NEUTRAL,
+      authProbe: { serverUrl: BASE_SETTINGS.serverUrl, status: 'pending' },
+    })
+
+    expect(el.querySelector('#auth-mode-status').textContent).toContain('Server wird geprüft')
+    expect(el.querySelector('#auth-mode-retry')).toBeNull()
+  })
+
+  it('names an unreachable server and offers one manual retry', () => {
+    const onDiscoverAuthMode = vi.fn()
+    const el = render({
+      settings: NEUTRAL,
+      authProbe: { serverUrl: BASE_SETTINGS.serverUrl, status: 'unavailable' },
+      onDiscoverAuthMode,
+    })
+
+    expect(el.querySelector('#auth-mode-status').textContent).toContain('nicht erreichbar')
+    expect(el.querySelector('#settings-sync-secret')).toBeNull()
+    el.querySelector('#auth-mode-retry').click()
+    // Exactly one re-probe of the URL in play; no polling loop.
+    expect(onDiscoverAuthMode).toHaveBeenCalledTimes(1)
+    expect(onDiscoverAuthMode).toHaveBeenCalledWith({ serverUrl: BASE_SETTINGS.serverUrl })
+  })
+
+  it('says offline instead of pretending to check', () => {
+    const el = render({
+      settings: NEUTRAL,
+      authProbe: { serverUrl: BASE_SETTINGS.serverUrl, status: 'offline' },
+    })
+
+    expect(el.querySelector('#auth-mode-status').textContent).toContain('Offline')
+  })
+
+  it('keeps the stored secret out of the form while the area is neutral', () => {
+    const onUpdateSettings = vi.fn()
+    const el = render({ settings: NEUTRAL, onUpdateSettings })
+
+    el.querySelector('#settings-form').dispatchEvent(new Event('submit', { cancelable: true }))
+
+    // The field does not exist, so the save keeps the stored secret untouched.
+    expect(onUpdateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ syncSecret: 'shared-secret' })
+    )
+  })
 })

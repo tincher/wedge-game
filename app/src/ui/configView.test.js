@@ -17,6 +17,9 @@ const baseSettings = {
   threshold: 5,
   thresholdUnit: 'yd',
   serverUrl: 'http://wedge.internal',
+  // These children tests exercise the known shared-secret flow; the neutral
+  // unknown default is covered by appSync.test.js and configSyncAccountView.
+  authMode: 'single',
   voiceEnabled: false,
 }
 

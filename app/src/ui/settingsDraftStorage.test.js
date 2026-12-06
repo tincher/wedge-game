@@ -20,6 +20,8 @@ const storedSettings = {
   syncSecret: '',
   storageMode: 'local-first',
   retentionDays: 30,
+  // The mirror tests exercise the shared-secret field, so the mode is known.
+  authMode: 'single',
   voiceEnabled: false,
 }
 
