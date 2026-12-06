@@ -35,17 +35,26 @@ function setup({ state: stateOverrides = {}, pending = 0 } = {}) {
   const setSyncError = vi.fn()
   const reloadData = vi.fn(() => Promise.resolve())
   const updateAuthSectionInPlace = vi.fn()
+  const updateSyncTestResultInPlace = vi.fn()
   const controller = createSyncController({
     state,
     render: vi.fn(),
     setSyncError,
     countPendingRecords: vi.fn(() => Promise.resolve(pending)),
     reloadData,
-    updateSyncTestResultInPlace: vi.fn(),
+    updateSyncTestResultInPlace,
     updateSyncStatusInPlace: vi.fn(),
     updateAuthSectionInPlace,
   })
-  return { state, controller, order, setSyncError, reloadData, updateAuthSectionInPlace }
+  return {
+    state,
+    controller,
+    order,
+    setSyncError,
+    reloadData,
+    updateAuthSectionInPlace,
+    updateSyncTestResultInPlace,
+  }
 }
 
 beforeEach(() => {
@@ -283,5 +292,85 @@ describe('auth-mode discovery on connect', () => {
     resolveOld('multi')
     expect(await first).toBeNull()
     expect(state.discoveredAuthMode).toEqual({ serverUrl: newUrl, mode: 'single' })
+  })
+
+  it('announces the sign-in on the explicit save of a multi server', async () => {
+    authService.probeAuthMode.mockResolvedValue('multi')
+    const { controller, state, updateSyncTestResultInPlace } = setup({
+      state: {
+        settings: { syncEnabled: true, serverUrl: SERVER, authMode: 'single' },
+        account: null,
+      },
+    })
+
+    expect(
+      await controller.discoverServerAuthMode({ serverUrl: SERVER, announceSignIn: true })
+    ).toBe('multi')
+
+    // The stored URL's mode is persisted, so the next push takes the account
+    // gate instead of the shared-secret path.
+    expect(state.settings.authMode).toBe('multi')
+    expect(state.syncTestResult).toEqual({
+      ok: true,
+      message: 'Server erreichbar – Anmeldung erforderlich.',
+    })
+    expect(updateSyncTestResultInPlace).toHaveBeenCalled()
+  })
+
+  it('stays silent on the explicit save of a single server', async () => {
+    authService.probeAuthMode.mockResolvedValue('single')
+    const { controller, state, updateSyncTestResultInPlace } = setup({
+      state: {
+        settings: { syncEnabled: true, serverUrl: SERVER, authMode: 'single' },
+        account: null,
+      },
+    })
+
+    await controller.discoverServerAuthMode({ serverUrl: SERVER, announceSignIn: true })
+
+    expect(state.syncTestResult).toBeNull()
+    expect(updateSyncTestResultInPlace).not.toHaveBeenCalled()
+  })
+
+  it('stays silent on the explicit save when the probe has no answer', async () => {
+    authService.probeAuthMode.mockResolvedValue(null)
+    const { controller, state, updateSyncTestResultInPlace } = setup({
+      state: {
+        settings: { syncEnabled: true, serverUrl: SERVER, authMode: 'single' },
+        account: null,
+      },
+    })
+
+    expect(
+      await controller.discoverServerAuthMode({ serverUrl: SERVER, announceSignIn: true })
+    ).toBeNull()
+
+    expect(state.settings.authMode).toBe('single')
+    expect(state.syncTestResult).toBeNull()
+    expect(updateSyncTestResultInPlace).not.toHaveBeenCalled()
+  })
+
+  it('waits for a running mode probe before a sync picks a credential', async () => {
+    let resolveProbe
+    authService.probeAuthMode.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveProbe = resolve
+        })
+    )
+    const { controller } = setup({ pending: 1 })
+
+    const probing = controller.discoverServerAuthMode({ serverUrl: SERVER })
+    const syncing = controller.maybeAutoSync()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    // Nothing was sent while the mode was still unknown.
+    expect(syncService.syncNow).not.toHaveBeenCalled()
+
+    resolveProbe('multi')
+    await probing
+    await syncing
+
+    expect(syncService.syncNow).toHaveBeenCalledWith({ pull: false })
   })
 })

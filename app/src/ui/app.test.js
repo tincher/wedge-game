@@ -1972,6 +1972,33 @@ describe('app', () => {
     expect(configView.renderConfigView.mock.calls.length).toBe(rendersBefore)
   })
 
+  it('probes the server mode on the explicit sync save, so a multi server gates on connect', async () => {
+    await initApp(container)
+    capturedSetupViewProps.onOpenConfig()
+    await vi.waitFor(() => {
+      if (capturedConfigViewProps === null) throw new Error('config view not rendered yet')
+    })
+    authService.probeAuthMode.mockResolvedValueOnce('multi')
+
+    await capturedConfigViewProps.onUpdateSettings({
+      serverUrl: 'https://sync.example.test',
+      syncEnabled: true,
+      syncSecret: '',
+      storageMode: 'local-first',
+      retentionDays: 30,
+    })
+
+    // The first server contact after "Speichern" is the public mode probe: the
+    // stored mode flips before any sync could take the secret path.
+    await vi.waitFor(() =>
+      expect(authService.probeAuthMode).toHaveBeenCalledWith('https://sync.example.test')
+    )
+    await vi.waitFor(() =>
+      expect(settingsRepo.updateSettings).toHaveBeenCalledWith({ authMode: 'multi' })
+    )
+    expect(syncService.syncNow).not.toHaveBeenCalled()
+  })
+
   it('exports all sessions from the settings view', async () => {
     await initApp(container)
 
