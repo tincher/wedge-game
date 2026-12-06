@@ -627,7 +627,7 @@ The Playwright suite SHALL run its own security regression in `app/e2e/security.
 
 ### Requirement: E2E suite covers the pre-shot card
 
-The Playwright suite SHALL check the setup pre-shot card as its own browser regression in `app/e2e/setup-card.spec.js`. It SHALL use the shared helpers `app/e2e/helpers/settings.js` (create club, settings) and – for the start with voice input – `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `enableVoice`, `startSession`), so that no real microphone, no TTS and no ASR model are needed. The spec SHALL prove: one-tap start with the values of the last session, prefill without history, range disclosure with „angepasst · zurücksetzen“, tolerance disclosure with the exact display value, inline validation without `window.alert`, first-start path without clubs, hit areas ≥44 px, thumb-anchored start action as well as reflow at 320 px and 200 % text size. Existing specs that use setup selectors or header actions SHALL be adapted to the new footer actions and disclosure selectors, without losing their previous guarantees.
+The Playwright suite SHALL check the setup pre-shot card as its own browser regression in `app/e2e/setup-card.spec.js`. It SHALL use the shared helpers `app/e2e/helpers/settings.js` (create club, settings) and – for the start with voice input – `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `enableVoice`, `startSession`), so that no real microphone, no TTS and no ASR model are needed. The spec SHALL prove: one-tap start with the club of the last session, a saved club range replacing the last session's range, prefill without history, range disclosure with „angepasst · zurücksetzen“, tolerance disclosure with the exact display value, inline validation without `window.alert`, first-start path without clubs, hit areas ≥44 px, thumb-anchored start action as well as reflow at 320 px and 200 % text size. Existing specs that use setup selectors or header actions SHALL be adapted to the new footer actions and disclosure selectors, without losing their previous guarantees.
 
 #### Scenario: All E2E tests run green
 
@@ -637,7 +637,12 @@ The Playwright suite SHALL check the setup pre-shot card as its own browser regr
 #### Scenario: One-tap start repeats the last session
 
 - **WHEN** `app/e2e/setup-card.spec.js` ends a session via the card and opens the setup again
-- **THEN** the card shows club, range, mode and tolerance of the last session and „Wie letzte Session“, and a tap on the primary action starts the session with exactly these values
+- **THEN** the card shows the last session's club, mode and tolerance with the club's saved range and „Wie letzte Session“, and a tap on the primary action starts the session with exactly these values
+
+#### Scenario: A saved club range reaches the new-session card
+
+- **WHEN** the test ends a session for a club, saves a wider range for that club in the settings and returns to the setup
+- **THEN** the card shows the saved range instead of the last session's range, and the next session stores the saved range
 
 #### Scenario: Validation error appears inline and blocks the start
 

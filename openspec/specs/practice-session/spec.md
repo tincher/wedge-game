@@ -10,7 +10,7 @@ Guides the user through a practice unit: choose club, range and mode, receive th
 
 On opening the app, the user SHALL see a pre-shot card that summarizes the starting session at a glance: club, active range in the display unit as a display number, mode carry or total and the tolerance. The card SHALL carry exactly one primary action at the bottom end of the column that starts the session; it MUST be reachable without scrolling as long as the card is fully visible, and SHALL respect `env(safe-area-inset-bottom)`.
 
-The card SHALL be prefilled with the values of the last completed session (club, range, mode, tolerance) and visibly state this origin (e.g. „Wie letzte Session“). If no completed session exists, the last used club SHALL be prefilled, alternatively the first configured club, each with its stored range and the mode carry. A tap on the primary action SHALL start the displayed session, without a further confirmation step.
+The card SHALL be prefilled with club, mode and tolerance of the last completed session and visibly state this origin (e.g. „Wie letzte Session“). The range SHALL always be the selected club's current stored range, so a club change saved in the settings is never shadowed by the last session's snapshot. If no completed session exists, the last used club SHALL be prefilled, alternatively the first configured club, each with its stored range and the mode carry. A tap on the primary action SHALL start the displayed session, without a further confirmation step.
 
 Club, range, mode and tolerance SHALL be reachable via named change paths („Schläger ändern“, „Range anpassen“, segment selection, „Toleranz ändern“). The range fields SHALL be visible only after opening „Range anpassen“ and be prefilled with the range of the selected club; a changed range SHALL be marked as „angepasst“, be returnable to the stored club range with „zurücksetzen“ and be explicitly labeled as valid only for this session. The tolerance SHALL appear as a read-only row with value and unit; its fields (mode and value) are shown only via „ändern“.
 
@@ -23,10 +23,15 @@ On start, the primary action SHALL switch into a visible start state (disabled, 
 - **WHEN** the user opens the setup and taps the primary action without changes
 - **THEN** the session starts with the prefilled range, the mode carry and the tolerance configured in the settings
 
-#### Scenario: One-tap start with the values of the last session
+#### Scenario: One-tap start with the club of the last session
 
-- **WHEN** a completed session with club „Eisen 7“, range 130–145 yd, mode carry and tolerance 5 yd exists and the user opens the setup
+- **WHEN** a completed session with club „Eisen 7“, range 130–145 yd, mode carry and tolerance 5 yd exists, the club still stores 130–145 yd, and the user opens the setup
 - **THEN** the card shows „Eisen 7“, „130–145 yd“, „Carry“, „Toleranz ±5 yd“ and „Wie letzte Session“, and a tap on „Session starten“ starts exactly this session
+
+#### Scenario: A saved club range wins over the last session
+
+- **WHEN** a completed session used club „Eisen 7“ with range 130–145 yd, and the user changes the club to 130–165 yd in the settings and saves
+- **THEN** the card shows „130–165 yd“ and the next session stores 130–165 yd
 
 #### Scenario: First start without history
 
