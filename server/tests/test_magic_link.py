@@ -319,11 +319,13 @@ class FakeSmtp:
 
     sent: list[tuple[str, int, object]] = []
     starttls_called = False
+    events: list[str] = []
 
     def __init__(self, host: str, port: int, timeout: float | None = None) -> None:
         self.host = host
         self.port = port
         self.timeout = timeout
+        FakeSmtp.events.append("connect")
 
     def __enter__(self) -> "FakeSmtp":
         return self
@@ -331,22 +333,67 @@ class FakeSmtp:
     def __exit__(self, *exc) -> None:
         return None
 
+    def ehlo(self) -> tuple[int, bytes]:
+        FakeSmtp.events.append("ehlo")
+        return (250, b"ok")
+
     def has_extn(self, name: str) -> bool:
+        FakeSmtp.events.append(f"has_extn:{name}")
         return name == "starttls"
 
     def starttls(self) -> None:
+        FakeSmtp.events.append("starttls")
         FakeSmtp.starttls_called = True
 
     def login(self, username: str, password: str) -> None:
+        FakeSmtp.events.append("login")
         self.credentials = (username, password)
 
     def send_message(self, message) -> None:
+        FakeSmtp.events.append("send")
         FakeSmtp.sent.append((self.host, self.port, message))
+
+
+class EhloAwareSmtp(FakeSmtp):
+    """A relay like Gmail: STARTTLS and AUTH appear only after EHLO.
+
+    Before the fix the connection checked ``has_extn("starttls")`` without
+    greeting the relay first, saw no extensions, skipped the upgrade and the
+    login failed with ``SMTPNotSupportedError``.
+    """
+
+    greeted = False
+    upgraded = False
+
+    def __init__(self, host: str, port: int, timeout: float | None = None) -> None:
+        super().__init__(host, port, timeout)
+        EhloAwareSmtp.greeted = False
+        EhloAwareSmtp.upgraded = False
+
+    def ehlo(self) -> tuple[int, bytes]:
+        EhloAwareSmtp.greeted = True
+        return super().ehlo()
+
+    def has_extn(self, name: str) -> bool:
+        FakeSmtp.events.append(f"has_extn:{name}")
+        return EhloAwareSmtp.greeted and name == "starttls"
+
+    def starttls(self) -> None:
+        super().starttls()
+        EhloAwareSmtp.upgraded = True
+
+    def login(self, username: str, password: str) -> None:
+        if not EhloAwareSmtp.upgraded:
+            raise smtplib.SMTPNotSupportedError(
+                "SMTP AUTH extension not supported by server."
+            )
+        super().login(username, password)
 
 
 def test_send_magic_link_puts_the_link_into_the_email(monkeypatch) -> None:
     FakeSmtp.sent = []
     FakeSmtp.starttls_called = False
+    FakeSmtp.events = []
     monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
 
     from auth_support import smtp_settings
@@ -364,6 +411,59 @@ def test_send_magic_link_puts_the_link_into_the_email(monkeypatch) -> None:
     assert message["To"] == "a@example.com"
     assert message["From"] == "wedge@tincher.test"
     assert "https://tincher.test/app#verify=abc" in message.get_content()
+
+
+def test_send_magic_link_greets_with_ehlo_before_starttls(monkeypatch) -> None:
+    """Regression: a relay that advertises STARTTLS/AUTH only after EHLO.
+
+    ``smtplib.SMTP`` reads just the greeting in its constructor, so the
+    extension check is only meaningful after an explicit EHLO.
+    """
+
+    FakeSmtp.sent = []
+    FakeSmtp.events = []
+    monkeypatch.setattr(smtplib, "SMTP", EhloAwareSmtp)
+
+    from auth_support import smtp_settings
+
+    smtp = replace(
+        smtp_settings(), username="wedge@tincher.test", password="app-password"
+    )
+
+    send_magic_link(
+        smtp,
+        recipient="a@example.com",
+        link="https://tincher.test/app#verify=abc",
+    )
+
+    assert EhloAwareSmtp.upgraded is True
+    assert FakeSmtp.events.index("ehlo") < FakeSmtp.events.index("has_extn:starttls")
+    assert FakeSmtp.events.index("starttls") < FakeSmtp.events.index("login")
+    assert len(FakeSmtp.sent) == 1
+
+
+class PlainSmtp(FakeSmtp):
+    """A relay without STARTTLS support."""
+
+    def has_extn(self, name: str) -> bool:
+        return False
+
+
+def test_send_magic_link_without_starttls_still_delivers(monkeypatch) -> None:
+    FakeSmtp.sent = []
+    FakeSmtp.starttls_called = False
+    monkeypatch.setattr(smtplib, "SMTP", PlainSmtp)
+
+    from auth_support import smtp_settings
+
+    send_magic_link(
+        smtp_settings(),
+        recipient="a@example.com",
+        link="https://tincher.test/app#verify=abc",
+    )
+
+    assert FakeSmtp.starttls_called is False
+    assert len(FakeSmtp.sent) == 1
 
 
 def test_magic_link_message_mentions_the_lifetime() -> None:

@@ -71,6 +71,12 @@ def _connection(smtp: SmtpSettings) -> smtplib.SMTP:
     if smtp.port == SMTP_IMPLICIT_TLS_PORT:
         return smtplib.SMTP_SSL(smtp.host, smtp.port, timeout=SMTP_TIMEOUT_SECONDS)
     connection = smtplib.SMTP(smtp.host, smtp.port, timeout=SMTP_TIMEOUT_SECONDS)
+    # The ``smtplib.SMTP`` constructor only reads the greeting; the relay's
+    # extensions (STARTTLS, AUTH) arrive in the reply to EHLO. Without that
+    # exchange ``has_extn()`` sees an empty feature set, STARTTLS is skipped and
+    # a relay that only offers AUTH after the upgrade rejects the login (Gmail:
+    # "SMTP AUTH extension not supported by server"). Negotiate ESMTP first.
+    connection.ehlo()
     if connection.has_extn("starttls"):
         connection.starttls()
     return connection
