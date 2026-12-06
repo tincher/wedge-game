@@ -88,7 +88,7 @@ def test_plain_env_rejects_a_non_boolean_registration_toggle() -> None:
 def test_plain_env_coerces_values_and_includes_secret() -> None:
     config = plain_env(
         {
-            "WEDGE_HOST": "127.0.0.1",
+            "WEDGE_HOST": "0.0.0.0",
             "WEDGE_PORT": "9000",
             "WEDGE_DB_PATH": "/data/other.db",
             "WEDGE_ENV": "development",
@@ -142,3 +142,37 @@ def test_build_command_uses_plain_host_and_port() -> None:
         "--port",
         "8000",
     ]
+
+
+def test_build_command_defaults_to_the_reachable_container_host() -> None:
+    command = build_command({})
+
+    assert command[command.index("--host") + 1] == "0.0.0.0"
+    assert command[command.index("--port") + 1] == "8000"
+
+
+@pytest.mark.parametrize(
+    "host", ["127.0.0.1", "127.1.2.3", "localhost", "::1", "[::1]"]
+)
+def test_build_command_rejects_a_loopback_bind_in_the_container(host: str) -> None:
+    """Regression guard: host-oriented defaults must never reach the bind.
+
+    The production incident bound 127.0.0.1 because compose interpolated the
+    host's ``WEDGE_HOST``; Caddy then got ``connection refused`` while the
+    in-container healthcheck stayed green.
+    """
+
+    with pytest.raises(ConfigError, match="must not be a loopback address"):
+        build_command({"WEDGE_HOST": host})
+
+
+def test_plain_env_rejects_a_loopback_host() -> None:
+    with pytest.raises(ConfigError, match="must not be a loopback address"):
+        plain_env({"WEDGE_HOST": "127.0.0.1"})
+
+
+def test_plain_env_rejects_a_relative_db_path() -> None:
+    """Regression guard: a relative path writes the DB into the image layer."""
+
+    with pytest.raises(ConfigError, match="must be an absolute path"):
+        plain_env({"WEDGE_DB_PATH": "server/data/wedge.db"})

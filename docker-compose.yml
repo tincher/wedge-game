@@ -11,13 +11,14 @@
 # Optionaler varlock-Modus (Schema-Validierung + Log-Redaktion):
 #   docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d
 # Mit öffentlichem Tunnel (Token in .env.local): Compose wertet .env.local
-# nicht von selbst aus. Entweder die Datei explizit mitgeben:
+# nicht von selbst aus, deshalb die Datei explizit mitgeben:
 #   docker compose --env-file .env.local -f docker-compose.yml \
 #     -f docker-compose.varlock.yml --profile tunnel up -d
-# oder Compose selbst unter varlock starten:
-#   varlock run -- docker compose -f docker-compose.yml -f docker-compose.varlock.yml \
-#     --profile tunnel up -d
-# Ohne beides erhält cloudflared ein leeres TUNNEL_TOKEN und beendet sich sofort.
+# NICHT `varlock run -- docker compose …` für den Tunnel nehmen: der Wrapper
+# exportiert die Schema-Werte (inkl. Secrets wie WEDGE_TUNNEL_TOKEN) in die
+# Compose-Interpolation und vermischt Host- und Container-Werte. Die
+# Container-Werte stehen deshalb fest in diesem File (siehe server.environment).
+# Ohne Token erhält cloudflared ein leeres TUNNEL_TOKEN und beendet sich sofort.
 
 name: wedge-game
 
@@ -49,12 +50,23 @@ services:
       dockerfile: server/Dockerfile
     image: wedge-game-server:local
     environment:
-      # Defaults für den Container; Werte der Shell bzw. .env gewinnen.
-      WEDGE_HOST: "${WEDGE_HOST:-0.0.0.0}"
+      # Container-interne Werte sind hier fest verdrahtet und werden bewusst
+      # NICHT interpoliert. `${WEDGE_HOST:-…}` & Co. ziehen die Host-Werte aus
+      # der aufrufenden Shell – `varlock run -- docker compose …` exportiert
+      # davor die Schema-Defaults des Hosts (127.0.0.1, server/data/wedge.db,
+      # development), und genau die landeten im Container: uvicorn lauschte nur
+      # auf Loopback (Caddy → 172.18.0.2:8000 → 502, Healthcheck grün) und die
+      # Datenbank entstand in der Container-Schicht (/app/server/data) statt im
+      # Volume. Host- und Container-Werte dürfen sich nie gegenseitig
+      # überschreiben; wer im Container etwas anderes braucht, nutzt ein
+      # Override-File. WEDGE_PORT bleibt übersteuerbar (Compose-Netz und Caddy
+      # sprechen aber weiterhin 8000, siehe app/Caddyfile).
+      WEDGE_HOST: "0.0.0.0"
       WEDGE_PORT: "${WEDGE_PORT:-8000}"
-      # SQLite liegt im Volume; der Storage-Zugriff bleibt austauschbar.
-      WEDGE_DB_PATH: "${WEDGE_DB_PATH:-/data/wedge.db}"
-      WEDGE_ENV: "${WEDGE_ENV:-production}"
+      # SQLite liegt im benannten Volume `wedge-data` (Pfad absolut, damit die
+      # Datei nicht in der Container-Schicht landet).
+      WEDGE_DB_PATH: "/data/wedge.db"
+      WEDGE_ENV: "production"
     # Secrets stehen nie in dieser Datei. Eine gitignorierte .env neben dem
     # Compose-File (optional) liefert z. B. WEDGE_SYNC_SECRET; fehlt sie,
     # startet der Stack trotzdem. Im varlock-Modus kommt der Wert stattdessen

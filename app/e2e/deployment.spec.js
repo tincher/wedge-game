@@ -23,11 +23,14 @@ test.skip(
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(180_000)
 
-async function compose(args) {
+async function compose(args, options = {}) {
   const docker = process.env.DOCKER ?? 'docker'
   const { stdout } = await execFileAsync(docker, ['compose', ...args], {
     cwd: repoRoot,
     maxBuffer: 10 * 1024 * 1024,
+    // Zusätzliche Variablen simulieren einen Aufruf mit exportierten
+    // Host-Werten (z. B. durch `varlock run -- docker compose …`).
+    env: { ...process.env, ...(options.env ?? {}) },
   })
   return stdout
 }
@@ -172,6 +175,29 @@ test('SQLite-Daten überleben eine Container-Neuerstellung', async ({ request })
   const stdout = await runInServer(readProbeScript)
 
   expect(stdout.trim()).toBe(marker)
+})
+
+// Regression: `varlock run -- docker compose …` exportiert die Schema-Werte des
+// Hosts (127.0.0.1, server/data/wedge.db, development) in die Compose-
+// Interpolation. Wurden sie dort übernommen, band uvicorn nur Loopback (Caddy
+// → 502 bei grünem Healthcheck) und die Datenbank entstand in der Container-
+// Schicht statt im /data-Volume. Der Test simuliert genau diese Umgebung und
+// belegt, dass der Server-Container seine festen Werte behält.
+test('hält die container-internen Server-Werte gegen Host-Interpolation fest', async () => {
+  const stdout = await compose(['config', '--format', 'json'], {
+    env: {
+      WEDGE_HOST: '127.0.0.1',
+      WEDGE_DB_PATH: 'server/data/wedge.db',
+      WEDGE_ENV: 'development',
+    },
+  })
+  const environment = JSON.parse(stdout).services.server.environment
+
+  expect(environment.WEDGE_HOST).toBe('0.0.0.0')
+  expect(environment.WEDGE_DB_PATH).toBe('/data/wedge.db')
+  expect(environment.WEDGE_ENV).toBe('production')
+  // Der Port bleibt bewusst übersteuerbar.
+  expect(String(environment.WEDGE_PORT)).toMatch(/^\d+$/)
 })
 
 test('bindet den Web-Port ausschließlich an Loopback', async () => {

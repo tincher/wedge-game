@@ -33,6 +33,7 @@ DEFAULT_SMTP_PORT = 587
 
 VALID_ENVS = ("development", "production")
 VALID_AUTH_MODES = ("single", "multi")
+LOOPBACK_HOSTS = ("localhost", "::1", "[::1]")
 
 _PORT_ERROR = "WEDGE_PORT must be an integer between 1 and 65535"
 
@@ -50,10 +51,8 @@ def plain_env(environ: Mapping[str, str]) -> dict[str, Any]:
     """
 
     values: dict[str, Any] = {
-        "WEDGE_DB_PATH": _string(
-            "WEDGE_DB_PATH", environ.get("WEDGE_DB_PATH"), DEFAULT_DB_PATH
-        ),
-        "WEDGE_HOST": _string("WEDGE_HOST", environ.get("WEDGE_HOST"), DEFAULT_HOST),
+        "WEDGE_DB_PATH": _container_db_path(environ.get("WEDGE_DB_PATH")),
+        "WEDGE_HOST": _container_host(environ.get("WEDGE_HOST")),
         "WEDGE_PORT": _port(environ.get("WEDGE_PORT")),
         "WEDGE_ENV": _runtime_env(environ.get("WEDGE_ENV")),
         "WEDGE_AUTH_MODE": _auth_mode(environ.get("WEDGE_AUTH_MODE")),
@@ -105,7 +104,7 @@ def plain_env(environ: Mapping[str, str]) -> dict[str, Any]:
 def build_command(environ: Mapping[str, str]) -> list[str]:
     """Build the uvicorn command line from the host and port variables."""
 
-    host = _string("WEDGE_HOST", environ.get("WEDGE_HOST"), DEFAULT_HOST)
+    host = _container_host(environ.get("WEDGE_HOST"))
     port = _port(environ.get("WEDGE_PORT"))
     return [
         "uvicorn",
@@ -145,6 +144,49 @@ def _string(name: str, raw: str | None, default: str) -> str:
     value = default if raw is None or raw == "" else raw
     if not value:
         raise ConfigError(f"{name} must not be empty")
+    return value
+
+
+def _container_host(raw: str | None) -> str:
+    """Return the bind host, refusing loopback binds inside the container.
+
+    The container is reached from the compose network (Caddy proxies
+    ``/api/*`` to ``server:8000``). A loopback bind is therefore never
+    correct here, yet it once happened: host-oriented ``WEDGE_HOST`` values
+    leaked through compose interpolation, uvicorn listened on ``127.0.0.1``
+    and Caddy answered 502 while the in-container healthcheck stayed green.
+    Failing loudly beats that silent failure mode.
+    """
+
+    value = _string("WEDGE_HOST", raw, DEFAULT_HOST)
+    if value.startswith("127.") or value in LOOPBACK_HOSTS:
+        raise ConfigError(
+            "WEDGE_HOST must not be a loopback address inside the container "
+            f"(got {value!r}): Caddy reaches the API over the compose network "
+            f"(server:8000), so a loopback bind makes it answer 502. The "
+            f"container value is {DEFAULT_HOST!r}; a host-workflow default "
+            "(e.g. 127.0.0.1 from .env.schema) must not be interpolated into "
+            "the container."
+        )
+    return value
+
+
+def _container_db_path(raw: str | None) -> str:
+    """Return the database path, refusing relative paths inside the container.
+
+    A relative path resolves against the image workdir (``/app``) and puts the
+    SQLite file into the container layer, so a ``--force-recreate`` or a new
+    image loses the data. The volume mount lives at ``/data``.
+    """
+
+    value = _string("WEDGE_DB_PATH", raw, DEFAULT_DB_PATH)
+    if not value.startswith("/"):
+        raise ConfigError(
+            f"WEDGE_DB_PATH must be an absolute path inside the container "
+            f"(got {value!r}): a relative path resolves against /app and lands "
+            f"in the container layer instead of the volume. The container "
+            f"value is {DEFAULT_DB_PATH!r} (the /data volume)."
+        )
     return value
 
 

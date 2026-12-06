@@ -19,14 +19,20 @@
 # Log-Redaktion, keine Verschlüsselung at rest. Details im README.
 #
 # Tunnel: .env.local ist KEINE Compose-Interpolationsquelle. Das Token aus
-# .env.local kommt nur an cloudflared, wenn Compose die Datei selbst liest
-# oder selbst unter varlock läuft:
+# .env.local kommt nur an cloudflared, wenn Compose die Datei selbst liest:
 #   docker compose --env-file .env.local -f docker-compose.yml \
 #     -f docker-compose.varlock.yml --profile tunnel up -d
-#   varlock run -- docker compose -f docker-compose.yml \
-#     -f docker-compose.varlock.yml --profile tunnel up -d
-# Ein einfaches `docker compose …` ohne beides liefert cloudflared ein leeres
-# TUNNEL_TOKEN; der Container beendet sich sofort.
+# Ein einfaches `docker compose …` ohne die Datei liefert cloudflared ein
+# leeres TUNNEL_TOKEN; der Container beendet sich sofort.
+#
+# `varlock run -- docker compose …` ist für diesen Stack der falsche Weg: der
+# Wrapper exportiert die aufgelösten Schema-Werte in die Compose-Interpolation.
+# Genau so sind einmal die Host-Defaults (WEDGE_HOST=127.0.0.1,
+# WEDGE_DB_PATH=server/data/wedge.db, WEDGE_ENV=development) in den Container
+# gelangt: 502 über Caddy, Datenbank in der Container-Schicht. Die
+# container-internen Werte stehen deshalb fest in docker-compose.yml und
+# werden nicht mehr interpoliert; der Wrapper ist damit zwar unschädlich, aber
+# für den Tunnel-Token weiterhin unnötig und als Startweg nicht dokumentiert.
 
 services:
   server:
