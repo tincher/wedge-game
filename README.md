@@ -310,6 +310,48 @@ The override only swaps the server entrypoint (`varlock run -- /usr/local/bin/we
 - **Rollback:** `docker compose --profile tunnel down` stops the tunnel; `web` and `server` keep running, `curl http://localhost:8080/api/health` stays green, the public hostname no longer answers.
 - **Limit:** DNS, public hostname, edge settings (WAF, Access) and the ingress rules stay in the dashboard; a later switch to a local `config.yml` would be its own change. The token is readable by anyone with Docker/root access on the VM – unavoidable for a runtime secret.
 
+### Pulling published images
+
+The two images are also published to public Docker Hub as `bigmcjoe/wedge-game-web` and `bigmcjoe/wedge-game-server`, so a host can deploy without a full checkout, Node or the Python toolchain – the compose file is all the host needs, secrets stay in a gitignored `.env` next to it. The pull stack is a separate file, not an addition to the build stack: `docker-compose.pull.yml` replaces `docker-compose.yml` on the target host, and it keeps the project name, the `wedge-data` volume, the pinned container values, the loopback web port and the `cloudflared` profile – a host switching from building to pulling keeps its containers and its database.
+
+```bash
+# on the deployment host – update and start (the complete rollout)
+docker compose -f docker-compose.pull.yml pull
+docker compose -f docker-compose.pull.yml --profile tunnel up -d   # without the profile: web + server only
+docker compose -f docker-compose.pull.yml ps                       # web, server and cloudflared
+curl http://localhost:8080/api/health                              # {"status":"ok"}
+```
+
+- **Tags:** each publish run pushes two tags per image – the 7-character short commit SHA (e.g. `1a2b3c4`) and `latest` – with both SHA tags pushed **before** the first `latest` tag. A run that dies in between therefore never leaves `latest` on a digest whose commit tag is missing, and `web`/`server` never become a mixed pair. `latest` moves with every merge to `master`; tag, footer stamp in the settings and `git rev-parse --short=7 HEAD` name the same commit.
+- **Pinning and rollback:** set the two `image:` lines to a commit tag and pull again – a visible, reviewable diff instead of a hidden variable:
+
+  ```yaml
+  services:
+    web:
+      image: bigmcjoe/wedge-game-web:1a2b3c4
+    server:
+      image: bigmcjoe/wedge-game-server:1a2b3c4
+  ```
+
+  ```bash
+  docker compose -f docker-compose.pull.yml pull
+  docker compose -f docker-compose.pull.yml --profile tunnel up -d
+  ```
+
+  `docker compose -f docker-compose.pull.yml down` (without `-v`) keeps the volume, so the SQLite data survives an update and a rollback.
+- **Publishing:** `.github/workflows/docker-publish.yml` runs on every push to `master` and on `workflow_dispatch` (manual run = republish the current `master`), builds `linux/amd64` only and is push-only: there is no deploy step, a running host changes only when someone pulls. The YAML only orchestrates the repo scripts – `sh scripts/docker-build.sh` (stamped build) and `sh scripts/docker-push.sh` (retag, push); locally the same two commands publish, after `docker login`.
+- **Secrets and variables** (created once per owner, never in a repo file):
+  - `DOCKERHUB_TOKEN` – **secret**. Docker Hub → *Account Settings → Personal access tokens* → new token with scope **"Repo Read & Write"**; never the account password.
+    - Gitea: **Org Settings → Actions → Secrets**, or **User Settings → Actions → Secrets**. Secrets at org/user level are visible to **all repositories of that owner**.
+    - GitHub: **Settings → Secrets and variables → Actions → Secrets** (repository or organization level).
+  - `DOCKERHUB_NAMESPACE` – **variable**, value `bigmcjoe`, **required**. Gitea: **Org Settings → Actions → Variables** (or **User Settings → Actions → Variables**); GitHub: **Settings → Secrets and variables → Actions → Variables**. There is no literal fallback: without it the login step receives an empty user name and fails, and `scripts/docker-push.sh` aborts with a message naming `DOCKERHUB_NAMESPACE` – nothing is tagged or pushed. Set it at every level the publishing host reads (Gitea org/user, GitHub org/repo).
+- **One workflow file:** the publish workflow exists only as `.github/workflows/docker-publish.yml`. GitHub Actions reads that path natively; Gitea Actions discovers the same file because its `WORKFLOW_DIRS` default is `.gitea/workflows,.github/workflows` and it reads the **first existing** directory – with no `.gitea/workflows/` in the repository, the `.github` copy runs on both hosts. Never add `.gitea/workflows/` without mirroring the file byte-identically: as soon as the directory exists, Gitea stops reading `.github/workflows/` and executes the copy (silent shadowing). `server/tests/test_workflow_layout.py` fails on a stray or drifted copy; a customised `WORKFLOW_DIRS` without `.github/workflows` in `[actions]` of `app.ini` must be corrected, otherwise the workflow never shows up in the repository's Actions UI.
+- **Docker Hub pull limits:** anonymous pulls are limited to 100 per 6 hours per IP, authenticated pulls to 200. One deployment host pulling a few layers per update stays far below that; for a shared egress IP the remedy is a one-time login on the host:
+
+  ```bash
+  docker login   # the limits then apply to the account instead of the IP
+  ```
+
 ### Troubleshooting: The browser still shows the old build
 
 `docker compose restart` rebuilds nothing; after code changes always use `sh scripts/docker-build.sh && docker compose up -d` (see above). Whether the browser or the installed PWA really runs the new state is shown by the build stamp at the bottom of the settings. Without looking into the app, this one-liner checks the served index asset:
