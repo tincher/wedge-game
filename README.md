@@ -161,9 +161,17 @@ Tests:
 ```bash
 cd app
 npm test            # unit tests for logic, repos and state machine
-npm run test:e2e    # Playwright E2E tests for critical UI flows
+npm run test:e2e    # Playwright E2E tests for critical UI flows (builds first)
 npm run test:e2e:voice-model  # opt-in: real Vosk model with a spoken "dreiundsiebzig" fixture
 ```
+
+`test:e2e` runs `npm run build` before Playwright, so a fresh clone or a stale
+`app/dist` can never make the suite grade old code against current specs (the
+trap that produced a false-red run on the test machine). Playwright starts
+`vite preview` on `E2E_PORT` (default 4173) and reuses a server already
+listening there outside CI – on a machine with several checkouts, run with a
+private port (`E2E_PORT=4477 npm run test:e2e`) so you never silently test
+another checkout's build; details in `docs/host-setup.md` (Troubleshooting).
 
 `test:e2e:voice-model` builds the app, then runs `app/e2e/voice-model.spec.js`
 against `vite preview`. It mocks only the device side (microphone, recorder,
@@ -311,6 +319,8 @@ The override only swaps the server entrypoint (`varlock run -- /usr/local/bin/we
 - **Limit:** DNS, public hostname, edge settings (WAF, Access) and the ingress rules stay in the dashboard; a later switch to a local `config.yml` would be its own change. The token is readable by anyone with Docker/root access on the VM – unavoidable for a runtime secret.
 
 ### Pulling published images
+
+The complete operator runbook for a fresh host – prerequisites, `.env`, pull, start, verification, updates, pinning/rollback, data safety, migration and troubleshooting – lives in [`docs/host-setup.md`](docs/host-setup.md); everything below is command-identical to it.
 
 The two images are also published to public Docker Hub as `bigmcjoe/wedge-game-web` and `bigmcjoe/wedge-game-server`, so a host can deploy without a full checkout, Node or the Python toolchain – the compose file is all the host needs, secrets stay in a gitignored `.env` next to it. The pull stack is a separate file, not an addition to the build stack: `docker-compose.pull.yml` replaces `docker-compose.yml` on the target host, and it keeps the project name, the `wedge-data` volume, the pinned container values, the loopback web port and the `cloudflared` profile – a host switching from building to pulling keeps its containers and its database.
 
