@@ -8,6 +8,9 @@ import { test, expect } from './helpers/lang.js'
 const execFileAsync = promisify(execFile)
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const externalBaseUrl = process.env.E2E_BASE_URL
+// Pull-Variante des Stacks (fertige Images aus der Registry statt `build`).
+// Wird nur explizit per `-f` geladen und ist deshalb kein Default-File.
+const pullComposeFile = 'docker-compose.pull.yml'
 
 // Läuft nur gegen einen bereits gestarteten Compose-Stack, z. B.:
 //   docker compose up -d
@@ -25,7 +28,10 @@ test.setTimeout(180_000)
 
 async function compose(args, options = {}) {
   const docker = process.env.DOCKER ?? 'docker'
-  const { stdout } = await execFileAsync(docker, ['compose', ...args], {
+  // Zusätzliche `-f`-Files stehen vor dem Subkommando; ohne Option bleibt das
+  // Default-File-Set (docker-compose.yml) unverändert.
+  const files = (options.files ?? []).flatMap((file) => ['-f', file])
+  const { stdout } = await execFileAsync(docker, ['compose', ...files, ...args], {
     cwd: repoRoot,
     maxBuffer: 10 * 1024 * 1024,
     // Zusätzliche Variablen simulieren einen Aufruf mit exportierten
@@ -44,6 +50,17 @@ function runInServer(script, extraArgs = []) {
 // Soll-Zustand der Ingress-Regel aus dem Repo statt einer Live-Verbindung.
 async function tunnelComposeConfig() {
   const stdout = await compose(['--profile', 'tunnel', 'config', '--format', 'json'])
+  return JSON.parse(stdout)
+}
+
+// Das aufgelöste Compose-Modell der Pull-Variante. Belegt auf dem File – nicht
+// an der Registry –, dass der Zielhost die veröffentlichten Images
+// referenziert; ohne Docker-Hub-Pull und ohne Registry-Login.
+async function pullComposeConfig({ profile } = {}) {
+  const stdout = await compose(
+    [...(profile ? ['--profile', profile] : []), 'config', '--format', 'json'],
+    { files: [pullComposeFile] },
+  )
   return JSON.parse(stdout)
 }
 
@@ -262,4 +279,89 @@ test('hält den Tunnel-Container ohne veröffentlichte Ports am Laufen', async (
   expect(tunnel).toBeDefined()
   expect(tunnel.State).toBe('running')
   expect(tunnel.Publishers ?? []).toHaveLength(0)
+})
+
+// Pull-Variante: derselbe Stack, aber fertige Images aus Docker Hub statt
+// eines lokalen Builds. Geprüft wird ausschließlich das aufgelöste Modell von
+// `docker compose -f docker-compose.pull.yml config` – kein Pull, kein
+// Registry-Login und kein laufender Stack nötig.
+test('referenziert im Pull-File die veröffentlichten Images statt eines Builds', async () => {
+  const config = await pullComposeConfig()
+
+  expect(config.services.web.image).toMatch(/^bigmcjoe\/wedge-game-web:[^:]+$/)
+  expect(config.services.server.image).toMatch(/^bigmcjoe\/wedge-game-server:[^:]+$/)
+  // Kein build:-Block: der Zielhost zieht die Images, er baut sie nicht.
+  expect(config.services.web).not.toHaveProperty('build')
+  expect(config.services.server).not.toHaveProperty('build')
+})
+
+// Derselbe Interpolations-Regressionstest wie oben, jetzt für das Pull-File:
+// exportierte Host-Werte dürfen auch dort nicht in den Container gelangen.
+test('behält im Pull-File die festen Server-Werte und den Loopback-Port', async () => {
+  const stdout = await compose(['config', '--format', 'json'], {
+    files: [pullComposeFile],
+    env: {
+      WEDGE_HOST: '127.0.0.1',
+      WEDGE_DB_PATH: 'server/data/wedge.db',
+      WEDGE_ENV: 'development',
+    },
+  })
+  const config = JSON.parse(stdout)
+  const environment = config.services.server.environment
+
+  expect(environment.WEDGE_HOST).toBe('0.0.0.0')
+  expect(environment.WEDGE_DB_PATH).toBe('/data/wedge.db')
+  expect(environment.WEDGE_ENV).toBe('production')
+  // Der Port bleibt bewusst übersteuerbar.
+  expect(String(environment.WEDGE_PORT)).toMatch(/^\d+$/)
+
+  const ports = config.services.web.ports ?? []
+  expect(ports).toHaveLength(1)
+  expect(ports[0]).toMatchObject({ host_ip: '127.0.0.1', target: 80 })
+  expect(ports[0].published).toMatch(/^\d+$/)
+})
+
+// Tunnel, Volume und Healthcheck müssen im Pull-File identisch zum Build-File
+// bleiben – sonst liefe der umgestellte Host mit anderen Garantien.
+test('behält im Pull-File Tunnel-Service, Volume und Healthcheck', async () => {
+  const config = await pullComposeConfig({ profile: 'tunnel' })
+  const tunnel = config.services.cloudflared
+
+  expect(tunnel).toBeDefined()
+  expect(tunnel.profiles).toContain('tunnel')
+  expect(tunnel.restart).toBe('unless-stopped')
+  expect(tunnel.ports ?? []).toHaveLength(0)
+
+  // Gepinnter Tag statt `latest`: das Image wird bewusst per Bump aktualisiert.
+  expect(tunnel.image).toMatch(/^cloudflare\/cloudflared:[^:]+$/)
+  expect(tunnel.image).not.toMatch(/:latest$/)
+  expect(tunnel.labels?.['wedge.tunnel.ingress']).toBe('http://web:80')
+
+  // Die Datenbank liegt im benannten Volume, nicht in der Container-Schicht.
+  const dataMount = (config.services.server.volumes ?? []).find(
+    (volume) => volume.target === '/data',
+  )
+  expect(dataMount).toBeDefined()
+  expect(dataMount.type).toBe('volume')
+  // Das aufgelöste Modell stellt dem Volume-Namen ggf. den Projektnamen voran.
+  expect(dataMount.source).toMatch(/(^|_)wedge-data$/)
+
+  const healthcheck = config.services.server.healthcheck
+  expect(healthcheck).toBeDefined()
+  expect([healthcheck.test].flat().join(' ')).toContain('/api/health')
+})
+
+// Ohne `-f` bleibt das Build-File die Default-Quelle: das Pull-File darf den
+// lokalen Stack (und damit die E2E-Suite) nicht unbemerkt umstellen.
+test('bleibt im Default-Stack als Pull-File unsichtbar', async () => {
+  const defaultServices = (await compose(['config', '--services']))
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  expect(defaultServices).toEqual(expect.arrayContaining(['web', 'server']))
+  expect(defaultServices).not.toContain('cloudflared')
+
+  const config = JSON.parse(await compose(['config', '--format', 'json']))
+  expect(config.services.web.image).toBe('wedge-game-web:local')
+  expect(config.services.server.image).toBe('wedge-game-server:local')
 })
