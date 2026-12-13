@@ -1,0 +1,65 @@
+# Publish the two Wedge Game images to Docker Hub.
+#
+# Single source: this file lives ONLY in .github/workflows/. GitHub Actions
+# reads it natively. Gitea Actions discovers the same path because its
+# WORKFLOW_DIRS default is ".gitea/workflows,.github/workflows" and the first
+# entry does not exist in this repository. Never add a .gitea/workflows/
+# directory without mirroring this file byte-identically: as soon as that
+# directory exists, Gitea stops reading .github/workflows/ (silent shadowing).
+# server/tests/test_workflow_layout.py guards the placement.
+#
+# Push-only: there is no deployment step. Deployment is a deliberate pull on
+# the target host (docker-compose.pull.yml).
+#
+# Build logic stays in the repo scripts so local and CI builds cannot diverge:
+# scripts/docker-build.sh stamps the web image (a published image is never
+# unstamped – WEDGE_ALLOW_UNSTAMPED is deliberately not set here),
+# scripts/docker-push.sh retags and pushes the SHA and latest tags.
+name: docker-publish
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # DOCKERHUB_NAMESPACE is REQUIRED and has no fallback: an unset variable
+  # yields an empty namespace, so the login step fails with a named error and
+  # scripts/docker-push.sh aborts before tagging anything. Create it as an
+  # Actions variable (Gitea: Org/User Settings -> Actions -> Variables,
+  # GitHub: Settings -> Secrets and variables -> Actions -> Variables).
+  DOCKERHUB_NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE }}
+  IMAGE_WEB: ${{ vars.DOCKERHUB_NAMESPACE }}/wedge-game-web
+  IMAGE_SERVER: ${{ vars.DOCKERHUB_NAMESPACE }}/wedge-game-server
+  # The deployment target is one amd64 VM; a single-platform build keeps the
+  # job deterministic and short.
+  DOCKER_DEFAULT_PLATFORM: linux/amd64
+
+# Rapid merges must not race two publishes, and a running publish must never be
+# cancelled between the SHA phase and the latest phase. Queue instead.
+concurrency:
+  group: docker-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_NAMESPACE }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build (stamped)
+        run: sh scripts/docker-build.sh
+
+      - name: Push SHA and latest tags
+        run: sh scripts/docker-push.sh
