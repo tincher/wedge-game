@@ -31,7 +31,7 @@ Since this change only adds publishing and a second compose file (no new browser
 
 ### Requirement: CI smoke proves the publishing layout and the fail-closed push script
 
-Because the publishing workflow itself cannot run inside the Playwright suite, its assurances SHALL be covered as Docker-free structure/smoke steps, next to the existing repo-root structure tests (`server/tests/test_compose_container_values.py` precedent). The structure test `server/tests/test_workflow_layout.py` SHALL prove the single-source workflow placement and the Gitea shadowing rule; a shell smoke SHALL prove that `scripts/docker-push.sh` fails closed without git and that the workflow never opts into an unstamped build; the compose-value guard SHALL include `docker-compose.pull.yml`. No step may require Docker, a registry login or network access.
+Because the publishing workflow itself cannot run inside the Playwright suite, its assurances SHALL be covered as Docker-free structure/smoke steps, next to the existing repo-root structure tests (`server/tests/test_compose_container_values.py` precedent). The structure test `server/tests/test_workflow_layout.py` SHALL prove the single-source workflow placement and the Gitea shadowing rule; a shell smoke SHALL prove that `scripts/docker-push.sh` fails closed without the required `DOCKERHUB_NAMESPACE` and without git, and that the workflow never opts into an unstamped build; the compose-value guard SHALL include `docker-compose.pull.yml`. No step may require Docker, a registry login or network access.
 
 #### Scenario: All E2E tests run green
 
@@ -41,11 +41,16 @@ Because the publishing workflow itself cannot run inside the Playwright suite, i
 #### Scenario: Workflow placement guard holds
 
 - **WHEN** `server/tests/test_workflow_layout.py` runs
-- **THEN** `.github/workflows/docker-publish.yml` exists, calls `sh scripts/docker-build.sh` and `sh scripts/docker-push.sh`, contains no `WEDGE_ALLOW_UNSTAMPED` and no `docker compose` command, and `.gitea/workflows/` is either absent or holds a byte-identical mirror of that file with no additional workflow files
+- **THEN** `.github/workflows/docker-publish.yml` exists, calls `sh scripts/docker-build.sh` and `sh scripts/docker-push.sh`, contains no `WEDGE_ALLOW_UNSTAMPED`, no `docker compose` command and no literal namespace fallback, and `.gitea/workflows/` is either absent or holds a byte-identical mirror of that file with no additional workflow files
+
+#### Scenario: Push script aborts without the required namespace
+
+- **WHEN** `env -u DOCKERHUB_NAMESPACE /bin/sh scripts/docker-push.sh` runs
+- **THEN** it exits non-zero with an English `docker-push:` message naming `DOCKERHUB_NAMESPACE` and where to set it, and nothing is tagged or pushed – no Docker, git or registry login needed
 
 #### Scenario: Push script fails closed without git
 
-- **WHEN** `scripts/docker-push.sh` is executed as `env PATH=/nonexistent /bin/sh scripts/docker-push.sh`, so that its `command -v git` cannot resolve
+- **WHEN** `scripts/docker-push.sh` is executed as `DOCKERHUB_NAMESPACE=bigmcjoe env PATH=/nonexistent /bin/sh scripts/docker-push.sh`, so that its `command -v git` cannot resolve
 - **THEN** it exits non-zero with an English `docker-push:` message naming the missing checkout, and nothing is tagged or pushed
 
 #### Scenario: Compose value guard covers the pull file

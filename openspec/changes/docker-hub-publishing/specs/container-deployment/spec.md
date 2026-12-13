@@ -2,7 +2,7 @@
 
 ### Requirement: Published images carry the commit tag and `latest`
 
-The two images built by `scripts/docker-build.sh` SHALL be published to public Docker Hub by `scripts/docker-push.sh` as `<namespace>/wedge-game-web` and `<namespace>/wedge-game-server`, where the namespace comes from `DOCKERHUB_NAMESPACE` with the literal default `bigmcjoe`. Each run MUST publish two tags per image: the 7-character short commit SHA (`git rev-parse --short=7 HEAD`) and `latest`. The script MUST NOT build: it retags the images produced by `scripts/docker-build.sh` and requires an already logged-in `docker login` from its caller, so the stamped image that was built is the image that lands in the registry.
+The two images built by `scripts/docker-build.sh` SHALL be published to public Docker Hub by `scripts/docker-push.sh` as `<namespace>/wedge-game-web` and `<namespace>/wedge-game-server`, where the namespace comes from the **required** `DOCKERHUB_NAMESPACE` variable and MUST have no literal default. Each run MUST publish two tags per image: the 7-character short commit SHA (`git rev-parse --short=7 HEAD`) and `latest`. The script MUST NOT build: it retags the images produced by `scripts/docker-build.sh` and requires an already logged-in `docker login` from its caller, so the stamped image that was built is the image that lands in the registry.
 
 #### Scenario: Publish run with a stamped build
 
@@ -21,11 +21,16 @@ The two images built by `scripts/docker-build.sh` SHALL be published to public D
 
 ### Requirement: The push script fails closed
 
-`scripts/docker-push.sh` MUST abort with a clear English `docker-push:` message and MUST NOT tag or push anything when git is unavailable, when the short SHA cannot be resolved, or when `wedge-game-web:local` / `wedge-game-server:local` is missing (the message names `sh scripts/docker-build.sh` as prerequisite). Publishing MUST NOT offer an unstamped escape hatch comparable to `WEDGE_ALLOW_UNSTAMPED`.
+`scripts/docker-push.sh` MUST abort with a clear English `docker-push:` message and MUST NOT tag or push anything when `DOCKERHUB_NAMESPACE` is unset or empty, when git is unavailable, when the short SHA cannot be resolved, or when `wedge-game-web:local` / `wedge-game-server:local` is missing (the message names `sh scripts/docker-build.sh` as prerequisite). The namespace check MUST come first, so it is verifiable without git or Docker. Publishing MUST NOT offer an unstamped escape hatch comparable to `WEDGE_ALLOW_UNSTAMPED`.
+
+#### Scenario: Missing or empty namespace aborts before anything else
+
+- **WHEN** `scripts/docker-push.sh` runs with `DOCKERHUB_NAMESPACE` unset or empty (e.g. `env -u DOCKERHUB_NAMESPACE /bin/sh scripts/docker-push.sh`)
+- **THEN** the script exits non-zero with an English `docker-push:` message naming `DOCKERHUB_NAMESPACE` and where to set it (Gitea Org/User Settings → Actions → Variables, GitHub Settings → Secrets and variables → Actions → Variables), and nothing is tagged or pushed
 
 #### Scenario: Missing git aborts the push
 
-- **WHEN** `scripts/docker-push.sh` runs in an environment without git (or without a resolvable `HEAD`)
+- **WHEN** `scripts/docker-push.sh` runs with `DOCKERHUB_NAMESPACE` set but in an environment without git (or without a resolvable `HEAD`)
 - **THEN** the script exits non-zero with an English message that names the missing checkout and states that publishing has no unstamped opt-out, and nothing is pushed
 
 #### Scenario: Missing local image names the prerequisite
@@ -49,7 +54,7 @@ The publishing workflow SHALL exist as exactly one file, `.github/workflows/dock
 
 ### Requirement: Publishing runs on `master` pushes and never deploys
 
-The workflow MUST be triggered by `push` to `master` and by `workflow_dispatch`. It MUST build through `sh scripts/docker-build.sh` and push through `sh scripts/docker-push.sh` (no inline docker build in the YAML), MUST NOT set `WEDGE_ALLOW_UNSTAMPED`, MUST build `linux/amd64` only and MUST NOT contain a deployment step. It MUST read the token exclusively from `secrets.DOCKERHUB_TOKEN` and the namespace from `vars.DOCKERHUB_NAMESPACE` with the literal fallback `bigmcjoe`; the namespace MUST NOT be declared in `.env.schema`.
+The workflow MUST be triggered by `push` to `master` and by `workflow_dispatch`. It MUST build through `sh scripts/docker-build.sh` and push through `sh scripts/docker-push.sh` (no inline docker build in the YAML), MUST NOT set `WEDGE_ALLOW_UNSTAMPED`, MUST build `linux/amd64` only and MUST NOT contain a deployment step. It MUST read the token exclusively from `secrets.DOCKERHUB_TOKEN` and the namespace from `vars.DOCKERHUB_NAMESPACE` **without any fallback** (no `|| 'bigmcjoe'`, no literal default); the namespace MUST NOT be declared in `.env.schema`.
 
 #### Scenario: Merge to master publishes
 
@@ -61,10 +66,10 @@ The workflow MUST be triggered by `push` to `master` and by `workflow_dispatch`.
 - **WHEN** the workflow is started via `workflow_dispatch`
 - **THEN** the same build and push steps run, and the commit tag equals the head that was dispatched
 
-#### Scenario: Namespace defaults without CI configuration
+#### Scenario: Missing namespace fails closed
 
 - **WHEN** the variable `DOCKERHUB_NAMESPACE` is not set and the workflow or `scripts/docker-push.sh` runs
-- **THEN** the images are published as `bigmcjoe/wedge-game-web` and `bigmcjoe/wedge-game-server`, and `.env.schema` contains no entry for the namespace
+- **THEN** the script exits non-zero with an English `docker-push:` message naming `DOCKERHUB_NAMESPACE` (or the login step fails on an empty user name), nothing is tagged or pushed, and `.env.schema` contains no entry for the namespace
 
 #### Scenario: No secret in the repository
 
@@ -73,7 +78,7 @@ The workflow MUST be triggered by `push` to `master` and by `workflow_dispatch`.
 
 ### Requirement: Pull-based deployment references the published images
 
-The repository SHALL provide a standalone `docker-compose.pull.yml` that deploys the published images instead of building them. It MUST NOT be named `docker-compose.override.yml` and MUST NOT be auto-loaded by the default file set; it MUST reference `<namespace>/wedge-game-web:latest` and `<namespace>/wedge-game-server:latest` (namespace default `bigmcjoe`) and MUST contain no `build:` section.
+The repository SHALL provide a standalone `docker-compose.pull.yml` that deploys the published images instead of building them. It MUST NOT be named `docker-compose.override.yml` and MUST NOT be auto-loaded by the default file set; it MUST reference the concrete published artifacts `bigmcjoe/wedge-game-web:latest` and `bigmcjoe/wedge-game-server:latest` (literal names, not an interpolated variable – they are the deployment truth on the consuming host, see design decision 7/9) and MUST contain no `build:` section.
 
 #### Scenario: Deployment without a checkout pulls and starts
 

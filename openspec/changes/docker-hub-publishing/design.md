@@ -65,7 +65,7 @@ The workflow is committed **only** as `.github/workflows/docker-publish.yml`. Gi
 
 ### 5. A structure test guards the placement instead of a diff of copies
 
-`server/tests/test_workflow_layout.py` asserts: the workflow exists at `.github/workflows/docker-publish.yml`; it calls `scripts/docker-build.sh` and `scripts/docker-push.sh`; it never sets `WEDGE_ALLOW_UNSTAMPED`; it contains no deployment command. And the shadowing rule: `.gitea/workflows/` **either does not exist**, or – if it ever does – contains a byte-identical copy of the workflow file and nothing that would shadow it. The test needs neither Docker nor a network and runs in the existing server pytest suite, next to `server/tests/test_compose_container_values.py`, which already reads repo-root files with `pathlib` (same precedent as the boot-copy drift test in `app/src/i18n/index.test.js`).
+`server/tests/test_workflow_layout.py` asserts: the workflow exists at `.github/workflows/docker-publish.yml`; it calls `scripts/docker-build.sh` and `scripts/docker-push.sh`; it reads `vars.DOCKERHUB_NAMESPACE` and contains no literal `bigmcjoe` (no fallback); it never sets `WEDGE_ALLOW_UNSTAMPED`; it contains no deployment command. And the shadowing rule: `.gitea/workflows/` **either does not exist**, or – if it ever does – contains a byte-identical copy of the workflow file and nothing that would shadow it. The test needs neither Docker nor a network and runs in the existing server pytest suite, next to `server/tests/test_compose_container_values.py`, which already reads repo-root files with `pathlib` (same precedent as the boot-copy drift test in `app/src/i18n/index.test.js`).
 
 *Alternative:* the check as a CI `run:` step only – would not run locally and would not fail a commit before the runner sees it.
 
@@ -79,13 +79,15 @@ The workflow is committed **only** as `.github/workflows/docker-publish.yml`. Gi
 
 *Trade-off:* no registry-backed layer cache, so a cold runner rebuilds the `npm ci` layer each run. Acceptable: GitHub-hosted runners are free for public repos and the build takes minutes.
 
-### 7. Namespace: literal default in the script, CI variable if set – deliberately NOT in `.env.schema`
+### 7. Namespace: REQUIRED CI variable, fail-closed, deliberately NOT in `.env.schema`
 
-`scripts/docker-push.sh` uses `${DOCKERHUB_NAMESPACE:-bigmcjoe}`; the workflow exports `DOCKERHUB_NAMESPACE`/`IMAGE_WEB`/`IMAGE_SERVER` from `${{ vars.DOCKERHUB_NAMESPACE || 'bigmcjoe' }}`, so an unset variable resolves to the same literal. The namespace is **not** declared in `.env.schema`: it is a build/CI-time value that no server or app process reads, and declaring it would regenerate `server/src/server/env.py` (the schema is the single source of that module). Precedent: `WEDGE_BUILD_STAMP` and `WEDGE_ALLOW_UNSTAMPED` are also deliberately absent from the schema.
+`DOCKERHUB_NAMESPACE` is mandatory. `scripts/docker-push.sh` reads `${DOCKERHUB_NAMESPACE:-}` and aborts immediately – before the git and docker checks, so it is deterministic in a sandbox – when the value is empty; the workflow exports `DOCKERHUB_NAMESPACE`, `IMAGE_WEB`, `IMAGE_SERVER` and the login user name from `${{ vars.DOCKERHUB_NAMESPACE }}` with no fallback, so an unset variable yields an empty user name, the login step fails with a named error and the push script fails closed independently. There is no literal `bigmcjoe` default in script or workflow. The namespace is **not** declared in `.env.schema`: it is a build/CI-time value that no server or app process reads, and declaring it would regenerate `server/src/server/env.py` (the schema is the single source of that module). Precedent: `WEDGE_BUILD_STAMP` and `WEDGE_ALLOW_UNSTAMPED` are also deliberately absent from the schema.
 
-*Alternative:* declare it in `.env.schema` for one config surface everywhere – would add a build variable to the runtime env module and to every `varlock run --` process. *Alternative:* hardcode `bigmcjoe` in the script and YAML – forks could not publish under their own account.
+*Alternative:* a literal `bigmcjoe` fallback (`${DOCKERHUB_NAMESPACE:-bigmcjoe}` in the script, `${{ vars.DOCKERHUB_NAMESPACE || 'bigmcjoe' }}` in the YAML) – rejected: it hides a misconfigured CI variable until images land in an unforeseen account or silently under a default name. Fail-closed matches the repo's posture elsewhere – `scripts/docker-build.sh` refuses an unstamped build instead of publishing an untraceable image. *Alternative:* declare it in `.env.schema` for one config surface everywhere – would add a build variable to the runtime env module and to every `varlock run --` process. *Alternative:* hardcode `bigmcjoe` in the script and YAML – forks could not publish under their own account.
 
-*Trade-off:* the namespace lives in two places (script default, CI variable). Both resolve to `bigmcjoe`, and the script default keeps a fresh clone working without any CI setup.
+*Trade-off:* publishing cannot run at all until the variable exists at org/user or repository level – that is intended: no silent default, one visible, named failure in the first run (migration step 2, acceptance 5.3).
+
+**Not a fallback: the pull compose file.** `docker-compose.pull.yml` keeps the literal `bigmcjoe/wedge-game-web:latest` / `bigmcjoe/wedge-game-server:latest` image references. Those are the concrete names of the published artifact on the consuming host, not a default for a missing variable, and interpolating the namespace there was rejected in decision 9 (it would hide the running version and add an undeclared deployment variable).
 
 ### 8. `docker-compose.pull.yml`: standalone file, not an override
 
@@ -99,7 +101,7 @@ A complete compose file (services, volume, tunnel service) named `docker-compose
 
 The committed file uses `bigmcjoe/wedge-game-web:latest` / `…-server:latest`, no `pull_policy`. The documented rollout is `docker compose -f docker-compose.pull.yml pull` and then `… up -d`, so "update" is an explicit command. Reproducibility and rollback set the two `image:` lines to `<7-char-sha>` tags – a small, reviewable diff in the deployment checkout rather than an invisible environment variable. No `pull_policy: always`, because it would make every restart – including a restart during a Docker Hub outage – depend on the registry being reachable.
 
-*Alternative:* `${WEDGE_IMAGE_TAG:-latest}` interpolation – pins without an edit, but introduces a deployment variable that is not in `.env.schema` (decision 7 problem) and hides the running version from the file. *Alternative:* `pull_policy: always` – convenient, but couples restarts to the registry.
+*Alternative:* `${WEDGE_IMAGE_TAG:-latest}` interpolation – pins without an edit, but introduces a deployment variable that is not in `.env.schema` (decision 7 problem) and hides the running version from the file. *Alternative:* interpolating the namespace into the image names (`${DOCKERHUB_NAMESPACE:-…}/wedge-game-web`) – same objection, plus it would turn the deployment artifact into a second consumer of a CI variable; the literal names are the published truth (decision 7). *Alternative:* `pull_policy: always` – convenient, but couples restarts to the registry.
 
 *Trade-off:* `latest` moves, so an unpinned host gets whatever CI published last. That is the intended self-hoster behaviour; the SHA tag and the footer stamp make the actual version identifiable.
 
@@ -133,7 +135,7 @@ Two merges in quick succession must not race: with cancel-in-progress enabled, a
 
 *Alternative:* a deploy key or Docker Hub robot account per repo – more credentials for no benefit at this size. *Alternative:* the namespace as a secret – hides nothing and makes the YAML less readable.
 
-*Trade-off:* a missing secret surfaces only when the login step fails on CI (documented in README, migration step 2).
+*Trade-off:* a missing secret or a missing namespace variable surfaces only at the login step (or in the push script, decision 7) on CI; both fail with a named error instead of publishing anywhere silently (documented in README, migration step 2).
 
 ## Drafts (ready to copy)
 
@@ -145,23 +147,32 @@ The four files below are the implementation. Comment language follows the file i
 #!/bin/sh
 # Push the two images built by scripts/docker-build.sh to Docker Hub.
 #
-# Contract: the caller has run `sh scripts/docker-build.sh` and is logged in to
-# Docker Hub (`docker login`; the CI workflow does both). This script never
-# builds – the stamped image that was built is exactly what lands in the
-# registry, so the settings footer and the image tag name the same commit.
+# Contract: the caller has exported DOCKERHUB_NAMESPACE (the Docker Hub account
+# or org the images are published to), has run `sh scripts/docker-build.sh`
+# and is logged in to Docker Hub (`docker login`; the CI workflow does all
+# three). This script never builds – the stamped image that was built is
+# exactly what lands in the registry, so the settings footer and the image tag
+# name the same commit.
 #
 # Tags per run: the 7-character short commit SHA and `latest`, pushed in two
 # phases – first both SHA tags, then both `latest` tags. A partial failure
 # therefore never leaves `latest` on a digest whose SHA tag is missing, and
 # web/server never become a mixed pair on the same tag.
 #
-# Namespace: DOCKERHUB_NAMESPACE (default bigmcjoe). IMAGE_WEB/IMAGE_SERVER
-# override the full names; the workflow passes the same values. The namespace
-# is build/CI-only and deliberately not declared in .env.schema (see
+# Namespace: DOCKERHUB_NAMESPACE is REQUIRED and has no literal default – a
+# misconfigured CI variable must fail here instead of publishing into an
+# unforeseen account. IMAGE_WEB/IMAGE_SERVER override the full names. The
+# namespace is build/CI-only and deliberately not declared in .env.schema (see
 # openspec/changes/docker-hub-publishing/design.md, decision 7).
 set -eu
 
-namespace=${DOCKERHUB_NAMESPACE:-bigmcjoe}
+namespace=${DOCKERHUB_NAMESPACE:-}
+if [ -z "$namespace" ]; then
+  echo "docker-push: ERROR: DOCKERHUB_NAMESPACE is not set – refusing to publish into an unforeseen Docker Hub account." >&2
+  echo "docker-push: set the variable where CI reads it: Gitea Org/User Settings -> Actions -> Variables, or GitHub Settings -> Secrets and variables -> Actions -> Variables." >&2
+  exit 1
+fi
+
 image_web=${IMAGE_WEB:-"$namespace/wedge-game-web"}
 image_server=${IMAGE_SERVER:-"$namespace/wedge-game-server"}
 
@@ -234,11 +245,14 @@ permissions:
   contents: read
 
 env:
-  # ${{ vars.DOCKERHUB_NAMESPACE }} is optional; the fallback equals the
-  # default in scripts/docker-push.sh, so only the secret is required.
-  DOCKERHUB_NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || 'bigmcjoe' }}
-  IMAGE_WEB: ${{ vars.DOCKERHUB_NAMESPACE || 'bigmcjoe' }}/wedge-game-web
-  IMAGE_SERVER: ${{ vars.DOCKERHUB_NAMESPACE || 'bigmcjoe' }}/wedge-game-server
+  # DOCKERHUB_NAMESPACE is REQUIRED and has no fallback: an unset variable
+  # yields an empty namespace, so the login step fails with a named error and
+  # scripts/docker-push.sh aborts before tagging anything. Create it as an
+  # Actions variable (Gitea: Org/User Settings -> Actions -> Variables,
+  # GitHub: Settings -> Secrets and variables -> Actions -> Variables).
+  DOCKERHUB_NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE }}
+  IMAGE_WEB: ${{ vars.DOCKERHUB_NAMESPACE }}/wedge-game-web
+  IMAGE_SERVER: ${{ vars.DOCKERHUB_NAMESPACE }}/wedge-game-server
   # The deployment target is one amd64 VM; a single-platform build keeps the
   # job deterministic and short.
   DOCKER_DEFAULT_PLATFORM: linux/amd64
@@ -260,7 +274,7 @@ jobs:
       - name: Log in to Docker Hub
         uses: docker/login-action@v4
         with:
-          username: ${{ vars.DOCKERHUB_NAMESPACE || 'bigmcjoe' }}
+          username: ${{ vars.DOCKERHUB_NAMESPACE }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build (stamped)
@@ -415,6 +429,20 @@ def test_workflow_calls_the_project_scripts() -> None:
     assert "docker compose" not in code
 
 
+def test_workflow_has_no_namespace_fallback() -> None:
+    """DOCKERHUB_NAMESPACE is required; a literal default would hide a
+    misconfigured CI setup and publish into an unforeseen account."""
+
+    code = "\n".join(
+        line
+        for line in WORKFLOW.read_text(encoding="utf-8").splitlines()
+        if not line.lstrip().startswith("#")
+    )
+
+    assert "vars.DOCKERHUB_NAMESPACE" in code
+    assert "bigmcjoe" not in code
+
+
 def test_no_gitea_workflow_directory_shadows_the_github_copy() -> None:
     if not GITEA_DIR.exists():
         return
@@ -447,6 +475,7 @@ def test_no_gitea_workflow_directory_shadows_the_github_copy() -> None:
 - [Old `act_runner` 0.2.x lacks node24] `actions/checkout@v5` and `docker/login-action@v4` are node24 actions → a Gitea runner older than `gitea/runner` v6 (needs Gitea ≥ 1.26.2) would fail. Mitigation: use the official runner image (`docker.io/gitea/runner:6-dind`), fall back to `actions/checkout@v4` + `docker/login-action@v3` if the instance cannot be upgraded; recorded in README.
 - [`.gitea/workflows/` created later shadows the file] → structure test (decision 5) and README/AGENTS.md warning; the failure is loud and immediate.
 - [Customised `WORKFLOW_DIRS`] An instance whose `[actions] WORKFLOW_DIRS` omits `.github/workflows` would never see the workflow → acceptance step 5.2 checks app.ini; documented in README.
+- [Missing `vars.*` support or a missing namespace variable] Without the removed literal fallback (decision 7) publishing fails closed instead of landing in a default account: an instance/runner without the `vars.*` context, or an owner without the `DOCKERHUB_NAMESPACE` variable, gets an empty user name at login and an aborting push script → upgrade Gitea/runner and create the variable at org/user/repo level; the error is immediate and names the step.
 - [Repo mirrored to a second host that also runs Actions] Both sides would publish the same tags → double push of identical digests (harmless but noisy) or a race on `latest`. Mitigation: only one host runs Actions, or add a `github.server_url` guard to the job; recorded as an open question.
 - [`latest` moves] → SHA tag + footer stamp identify the running commit; pinning procedure documented (decision 9).
 - [Token leak] Only `${{ secrets.DOCKERHUB_TOKEN }}` is in the repo, never a value → pre-commit `varlock scan --staged` plus the Docker Hub PAT scope ("Repo Read & Write", no account password, revocable) bound the damage.
@@ -457,13 +486,13 @@ def test_no_gitea_workflow_directory_shadows_the_github_copy() -> None:
 - **Actions must be enabled per repository** (repository settings); an instance-wide default does not replace the per-repo switch.
 - **Runner:** modern is `gitea/runner` v6.x (needs Gitea ≥ 1.26.2, node24). Easiest free setup: a `docker.io/gitea/runner:6-dind` container with `--privileged` on any always-on Docker host, registered with the label `ubuntu-latest:docker://docker.gitea.com/runner-images:ubuntu-latest` – the official runner images ship Docker, Buildx, Compose and Node 24, so `docker compose build` works without setup.
 - **Actions are fetched from github.com** (`actions/checkout`, `docker/login-action`); an offline instance needs `DEFAULT_ACTIONS_URL` plus mirrors for both actions and the base images.
-- **Compatibility of the workflow syntax:** `${{ github.* }}` is a valid alias, `$GITHUB_OUTPUT` works on both, `workflow_dispatch` is supported from Gitea 1.23 (the file must exist on the default branch) and `on: push: branches: [master]` is supported. `permissions:` is accepted but has no effect. `vars.*` context support depends on the version – the `|| 'bigmcjoe'` fallback keeps the run working if the variable context is empty.
+- **Compatibility of the workflow syntax:** `${{ github.* }}` is a valid alias, `$GITHUB_OUTPUT` works on both, `workflow_dispatch` is supported from Gitea 1.23 (the file must exist on the default branch) and `on: push: branches: [master]` is supported. `permissions:` is accepted but has no effect. `vars.*` context support depends on the Gitea version – and without a literal fallback (decision 7) an instance or runner that does not provide `vars.*` cannot publish at all: the login step receives an empty user name and `scripts/docker-push.sh` aborts. Mitigation: upgrade Gitea/runner to a version that supports `vars.*`, and create the variable at org/user/repo level so it resolves; the failure is immediate and named, never a silent push into a default account.
 - **No `.gitea/workflows/` in this repo** (decision 4, guard in decision 5); this is what makes the single file work on both hosts.
 
 ## Migration Plan
 
 1. Create the two public Docker Hub repositories `bigmcjoe/wedge-game-web` and `bigmcjoe/wedge-game-server` (empty, no autobuild).
-2. Create the Docker Hub PAT with scope "Repo Read & Write"; store it as secret `DOCKERHUB_TOKEN` (Gitea org/user level and/or GitHub org/repo level) and, optionally, the variable `DOCKERHUB_NAMESPACE=bigmcjoe` (see proposal, "Secrets & variables to create").
+2. Create the Docker Hub PAT with scope "Repo Read & Write"; store it as secret `DOCKERHUB_TOKEN` (Gitea org/user level and GitHub org/repo level). Create the variable `DOCKERHUB_NAMESPACE=bigmcjoe` at Gitea org/user level **and** at GitHub org/repo level – it is mandatory, the login step gets an empty user name and `scripts/docker-push.sh` aborts without it (see proposal, "Secrets & variables to create").
 3. On Gitea: enable Actions for the repository and confirm app.ini `[actions]` uses the default `WORKFLOW_DIRS` (`.gitea/workflows,.github/workflows`); register the runner with the `ubuntu-latest` label.
 4. Implement `scripts/docker-push.sh`, `.github/workflows/docker-publish.yml`, `docker-compose.pull.yml`, the two test extensions and the docs (tasks 1–4); run `sh scripts/docker-build.sh` locally once so the push script has local images.
 5. First publish: merge to `master` (or `workflow_dispatch`). Verify in the run log and on Docker Hub that `:<sha>` exists **before** `latest`, for both repositories.
@@ -477,3 +506,4 @@ def test_no_gitea_workflow_directory_shadows_the_github_copy() -> None:
 - Should the job carry a `github.server_url` guard if the repository is ever mirrored to a second host that also runs Actions? Today only one host is expected to run Actions, so the guard stays out of the YAML (it would hardcode instance URLs); noted in README/AGENTS.md instead.
 - Do we want registry-backed build cache (`buildx --cache-to type=registry`) once builds get slow? It needs a separate cache repo or `mode=max` on the image tags; deliberately left out of the first version.
 - Should a later change add a `pull`-based E2E job (deploy the published images in CI before the smoke spec)? It would couple CI to the registry; today the smoke reads the resolved compose model instead.
+- Which minimum Gitea version provides the `vars.*` context reliably? Publishing now depends on it (decision 7, no fallback). The documented expectation is Gitea ≥ 1.26.2 together with `gitea/runner` v6; whether to support an older instance via a repository-level workaround (e.g. an `env:` block edited into the YAML, which would hardcode the namespace in the repo) is open – the current answer is "upgrade, do not work around".
