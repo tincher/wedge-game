@@ -21,7 +21,7 @@ None.
 
 ### Modified Capabilities
 
-- `user-auth`: the emailed magic link becomes a typeable sign-in code (short, unambiguous alphabet, 15 min, single-use, hashed, burned after 5 failed attempts); `multi` requires **code delivery** and the magic-link URL becomes optional; anti-enumeration and rate limiting keep their exact guarantees.
+- `user-auth`: the emailed magic link becomes a typeable sign-in code (short, unambiguous alphabet, 15 min, single-use, hashed; a new request invalidates the address's outstanding codes and the per-IP verify limit stays the guessing defence — no per-code attempt counter, see design D2); `multi` requires **code delivery** and the magic-link URL becomes optional; anti-enumeration and rate limiting keep their exact guarantees.
 - `settings-screen`: the signed-out credential block is passkey-primary with email + code entry; a code sign-in triggers the passkey offer; the `#verify=` boot deep link is kept but secondary.
 - `shot-sync`: the credential-step wording of the `multi` flow describes email + typed code (plus passkey) instead of the magic-link deep link as the sign-in path.
 - `env-config`: `WEDGE_AUTH_MAGIC_LINK_URL` changes from required-in-`multi` to optional (its absence simply omits the link from the email).
