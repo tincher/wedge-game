@@ -4,8 +4,8 @@ import { expect } from '@playwright/test'
  * Mocked multi-user server for the account spec.
  *
  * Everything the app talks to in `multi` mode is routed here: mode discovery,
- * magic link, verify, logout, the WebAuthn option/verify endpoints and the data
- * endpoints. The spec therefore needs no real server and no SMTP.
+ * sign-in code request, verify, logout, the WebAuthn option/verify endpoints
+ * and the data endpoints. The spec therefore needs no real server and no SMTP.
  *
  * The WebAuthn ceremony itself is covered by `installWebAuthnMock` (a
  * `navigator.credentials` double), not by `page.route`: the app must hand the
@@ -63,6 +63,14 @@ function json(route, body, status = 200, headers = {}) {
   })
 }
 
+/** The server's case- and separator-insensitive code normalization. */
+export function normalizeSignInCode(value) {
+  return String(value ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/[-\s]+/g, '')
+}
+
 /**
  * Answers the public auth-mode endpoint with a fixed mode.
  *
@@ -84,17 +92,23 @@ export async function mockAuthMode(page, authMode = 'single') {
  * @param {import('@playwright/test').Page} page
  * @param {{
  *   authMode?: 'single'|'multi',
+ *   verifyCode?: string,
  *   verifyStatus?: number,
  *   verifyDetail?: string,
  *   snapshot?: {clubs: object[], sessions: object[], shots: object[]},
- * }} [options] `snapshot` is what `GET /api/data` answers (the restore pull).
+ * }} [options] `verifyCode` is the sign-in code the mocked verify endpoint
+ *   accepts (case- and separator-insensitive); any other code is rejected with
+ *   `verifyDetail`. Without it every verify request succeeds unless
+ *   `verifyStatus` says otherwise. `snapshot` is what `GET /api/data` answers
+ *   (the restore pull).
  */
 export async function mockAuthServer(
   page,
   {
     authMode = 'multi',
+    verifyCode = null,
     verifyStatus = 200,
-    verifyDetail = 'This sign-in link is invalid or has expired.',
+    verifyDetail = 'This sign-in code is invalid or has expired.',
     snapshot = emptySnapshot(),
   } = {}
 ) {
@@ -126,9 +140,14 @@ export async function mockAuthServer(
   })
 
   await page.route('**/api/auth/verify', async (route) => {
-    requests.verify.push({ body: route.request().postDataJSON() })
-    if (verifyStatus !== 200) {
-      await json(route, { detail: verifyDetail }, verifyStatus, {
+    const body = route.request().postDataJSON()
+    requests.verify.push({ body })
+    const codeMatches =
+      verifyCode === null ||
+      normalizeSignInCode(body?.code) === normalizeSignInCode(verifyCode)
+    if (verifyStatus !== 200 || !codeMatches) {
+      const status = verifyStatus !== 200 ? verifyStatus : 401
+      await json(route, { detail: verifyDetail }, status, {
         'WWW-Authenticate': 'Bearer',
       })
       return

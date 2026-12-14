@@ -13,8 +13,8 @@ import {
 
 /**
  * App half of the multi-user identity change: mode discovery, the sign-in /
- * account UI, the magic-link deep link at boot, the session-token sync header
- * and sign-out with the pending-data warning.
+ * account UI, the sign-in-code deep link at boot, the session-token sync
+ * header and sign-out with the pending-data warning.
  *
  * Everything runs against a mocked server (see helpers/accountMocks.js); the
  * WebAuthn ceremony uses a `navigator.credentials` double, so no real
@@ -60,7 +60,10 @@ test('a typed multi server switches to sign-in immediately, without a secret or 
   // to know that a shared secret is not the credential and that an account is
   // required. The sign-in gate appears right here, on connect.
   await expect(page.locator('#sync-credentials')).toHaveAttribute('data-auth-mode', 'multi')
+  await expect(page.locator('#auth-passkey-signin')).toBeVisible()
+  await expect(page.locator('#auth-passkey-signin')).toHaveText('Mit Passkey anmelden')
   await expect(page.locator('#auth-send-link')).toBeVisible()
+  await expect(page.locator('#auth-send-link')).toHaveText('Code senden')
   await expect(page.locator('#settings-auth-email')).toBeVisible()
   await expect(page.locator('#settings-sync-secret')).toHaveCount(0)
   await expect.poll(() => requests.mode.length).toBeGreaterThanOrEqual(1)
@@ -79,10 +82,14 @@ test('a typed multi server switches to sign-in immediately, without a secret or 
   // The neutral default: this installation never stored a mode.
   expect(stored.authMode).toBeNull()
 
-  // The magic-link request from the sign-in flow goes to the typed server.
+  // The code request from the sign-in flow goes to the typed server and opens
+  // the code entry below the email field.
   await page.fill('#settings-auth-email', ACCOUNT_EMAIL)
   await page.click('#auth-send-link')
-  await expect(page.locator('#auth-status')).toContainText('unterwegs')
+  await expect(page.locator('#auth-status')).toContainText('Anmeldecode unterwegs')
+  await expect(page.locator('#settings-auth-code')).toBeVisible()
+  await expect(page.locator('#auth-verify-code')).toHaveText('Anmelden')
+  await expect(page.locator('#auth-send-link')).toHaveText('Neuen Code senden')
   expect(requests.magicLink).toHaveLength(1)
   expect(requests.magicLink[0].body).toEqual({ email: ACCOUNT_EMAIL })
   // The account action saves the URL together with its discovered mode, so a
@@ -265,7 +272,9 @@ test('single mode keeps the shared-secret field and no account UI', async ({ pag
   await expect(page.locator('#auth-sign-out')).toHaveCount(0)
 })
 
-test('a magic-link deep link signs in at boot, once, and strips the code', async ({ page }) => {
+test('a sign-in-code deep link signs in at boot, once, and strips the code', async ({
+  page,
+}) => {
   const requests = await mockAuthServer(page, { authMode: 'multi' })
   await writeAccountSettings(page)
 
@@ -284,6 +293,13 @@ test('a magic-link deep link signs in at boot, once, and strips the code', async
   expect(account[0].token).toBe(SESSION_TOKEN)
   const settings = await readSettings(page)
   expect(JSON.stringify(settings)).not.toContain(SESSION_TOKEN)
+
+  // The stripped fragment is not replayed on a reload; the stored session stays.
+  await page.reload()
+  await expect.poll(async () => (await readStore(page, 'account'))[0]?.token).toBe(
+    SESSION_TOKEN
+  )
+  expect(requests.verify).toHaveLength(1)
 })
 
 test('an invalid verify code shows the English error and leaves the user signed out', async ({
@@ -295,7 +311,7 @@ test('an invalid verify code shows the English error and leaves the user signed 
   await openWithVerifyCode(page, 'used-code')
 
   await expect(page.locator('.error-banner')).toContainText(
-    'This sign-in link is invalid or has expired.'
+    'This sign-in code is invalid or has expired.'
   )
   expect(requests.verify).toHaveLength(1)
   expect(page.url()).not.toContain('verify=')
@@ -304,6 +320,7 @@ test('an invalid verify code shows the English error and leaves the user signed 
   // The sync area still offers the sign-in flow (still signed out).
   await page.getByRole('button', { name: 'Einstellungen' }).click()
   await openSync(page)
+  await expect(page.locator('#auth-passkey-signin')).toBeVisible()
   await expect(page.locator('#auth-send-link')).toBeVisible()
   await expect(page.locator('#auth-account-email')).toHaveCount(0)
 })
