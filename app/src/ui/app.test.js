@@ -5,6 +5,7 @@ let capturedSessionViewProps = null
 let capturedStatsViewProps = null
 let capturedSetupViewProps = null
 let capturedConfigViewProps = null
+let capturedPrivacyViewProps = null
 
 const mockShots = []
 let mockShotId = 0
@@ -148,6 +149,15 @@ vi.mock('./statsView.js', () => ({
     capturedStatsViewProps = props
     const el = document.createElement('div')
     el.id = 'stats-view'
+    return el
+  }),
+}))
+
+vi.mock('./privacyView.js', () => ({
+  renderPrivacyView: vi.fn((props) => {
+    capturedPrivacyViewProps = props
+    const el = document.createElement('div')
+    el.id = 'privacy-view'
     return el
   }),
 }))
@@ -353,6 +363,7 @@ describe('app', () => {
     capturedSetupViewProps = null
     capturedSessionsViewProps = null
     capturedConfigViewProps = null
+    capturedPrivacyViewProps = null
     continuousCaptureOptions.length = 0
     continuousCaptureActive = false
     voiceRuntimePromise = null
@@ -2060,6 +2071,39 @@ describe('app', () => {
 
     // Index back returns to the origin (setup), not to another settings screen.
     expect(setupView.renderSetupView.mock.calls.length).toBe(setupRendersBefore + 1)
+  })
+
+  it('opens the privacy notice from the settings footer and returns to the index on back', async () => {
+    await openConfigFromSetup()
+
+    await capturedConfigViewProps.onOpenPrivacy()
+    await vi.waitFor(() => {
+      if (navigation.location.hash !== '#/datenschutz') throw new Error('privacy not opened')
+      if (capturedPrivacyViewProps === null) throw new Error('privacy view not rendered')
+    })
+    expect(navigation.history.length).toBe(3)
+
+    await capturedPrivacyViewProps.onBack()
+    await vi.waitFor(() => {
+      if (navigation.location.hash !== '#/einstellungen') {
+        throw new Error('back did not return to the settings index')
+      }
+    })
+    expect(capturedConfigViewProps.screen).toBe('index')
+  })
+
+  it('restores the privacy notice from a deep link and back falls back to setup', async () => {
+    navigation.location.hash = '#/datenschutz'
+
+    await initApp(container)
+    expect(capturedPrivacyViewProps).not.toBeNull()
+    expect(navigation.history.length).toBe(1)
+
+    await capturedPrivacyViewProps.onBack()
+    await vi.waitFor(() => {
+      if (navigation.location.hash !== '') throw new Error('back did not fall back to setup')
+      if (capturedSetupViewProps === null) throw new Error('setup view not rendered')
+    })
   })
 
   it('navigates from the index into a sub-screen and back to the index', async () => {

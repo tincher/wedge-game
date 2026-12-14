@@ -334,5 +334,210 @@
       "yd": "yards",
       "m": "meters"
     }
+  },
+  "privacy": {
+    "title": "Privacy Notice",
+    "updated": "Last updated: December 2026",
+    "intro": "This privacy notice informs you pursuant to Art. 13 GDPR about the processing of personal data when using the Wedge Game app (a Progressive Web App, hereinafter the “app”) and the optional sync server at https://tincher.de (hereinafter the “sync server”). Both are operated by the same controller.",
+    "sections": [
+      {
+        "title": "1. Controller",
+        "blocks": [
+          {
+            "p": "The controller within the meaning of Art. 4(7) GDPR for the app and the sync server is:"
+          },
+          {
+            "ul": [
+              "[PLACEHOLDER: First and last name]",
+              "[PLACEHOLDER: Street and house number]",
+              "[PLACEHOLDER: Postal code and city]",
+              "[PLACEHOLDER: Country]",
+              "Email: [PLACEHOLDER: Contact email address]"
+            ]
+          },
+          {
+            "p": "No data protection officer has been appointed because the requirements of Art. 37 GDPR are not met."
+          }
+        ]
+      },
+      {
+        "title": "2. Overview and principles",
+        "blocks": [
+          {
+            "p": "The app is offline-first: it works entirely on your device. Data is synced to the sync server only if you explicitly enable sync in the settings; sync is off by default."
+          },
+          {
+            "ul": [
+              "No cookies, no tracking, no analytics or advertising services.",
+              "No sharing of data for advertising or marketing purposes.",
+              "Fonts, scripts and speech models are loaded exclusively from the operator's own server (https://tincher.de); no third-party CDN content is embedded.",
+              "Use is voluntary. Without enabled sync, your training data does not leave your device."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "3. Local storage on your device",
+        "blocks": [
+          {
+            "p": "The app stores the following data locally on your device:"
+          },
+          {
+            "ul": [
+              "Training data: clubs (name, distance range, unit), sessions and shots (target and actual distance, timestamps, mode) in IndexedDB.",
+              "Settings (unit, tolerance, display language, voice model selection, sync configuration) in IndexedDB; with sync enabled also the server URL and, in single mode, the sync secret.",
+              "Account data when signed in: email address, account ID and session token in IndexedDB; the last used email address remains stored after signing out.",
+              "Form drafts in sessionStorage (transient, cleared when leaving the settings) and a one-time hint flag in localStorage.",
+              "App shell, speech models (Vosk), WebAssembly files and runtime caches in the browser's Cache Storage."
+            ]
+          },
+          {
+            "p": "The legal basis for storing data on your terminal device is § 25(2) No. 2 TDDDG (storage strictly necessary to provide the service you requested) and Art. 6(1)(b) GDPR. The storage is required for the app to function; no consent is needed."
+          },
+          {
+            "p": "You can delete local data yourself at any time: signing out removes local training data (clubs, sessions, shots) while settings remain; deleting the app's website data in the browser or uninstalling the PWA removes everything. Note: iOS/WebKit may also evict local storage when space is low."
+          },
+          {
+            "p": "Without enabled sync, the operator has no access to this local data."
+          }
+        ]
+      },
+      {
+        "title": "4. No cookies, no tracking",
+        "blocks": [
+          {
+            "p": "The app sets no cookies. No analytics, tracking or advertising services and no social media plugins are used. There are no user profiles for advertising purposes and no sharing with third parties for commercial purposes."
+          }
+        ]
+      },
+      {
+        "title": "5. Voice input and output",
+        "blocks": [
+          {
+            "p": "Voice control is optional and is activated only during a running session. The microphone is used only after you grant permission in the operating system or browser; you can revoke that permission at any time in the system or browser settings."
+          },
+          {
+            "p": "Audio data is processed exclusively on your device (Vosk speech model as WebAssembly). It is not stored and not transmitted to the server or to third parties. Speech analysis runs only while you use it in a session; recognized text remains transient in memory."
+          },
+          {
+            "p": "Target distances are announced via the device's or browser's speech synthesis; that processing is performed by the operating system and is not part of this app. The legal basis for processing on the device is Art. 6(1)(b) GDPR (providing the function you requested)."
+          }
+        ]
+      },
+      {
+        "title": "6. Optional sync and user account",
+        "blocks": [
+          {
+            "p": "If you enable sync, the app transmits your data over an encrypted connection (HTTPS/TLS) to the sync server at https://tincher.de. Sync is off by default."
+          },
+          {
+            "p": "The following data is transmitted and stored on the server:"
+          },
+          {
+            "ul": [
+              "Training data: clubs, sessions and shots with the fields listed above, plus the time the server received them.",
+              "The selected display language is transmitted with the sync request.",
+              "In account mode (multi): your email address, the account ID, timestamps, and a one-time code for email-link sign-in (stored only as a hash, valid for 15 minutes) and hashes of session tokens.",
+              "When using passkeys: credential ID, public key, signature counter, transport hints and timestamps. Biometric data never leaves your device and is not transmitted to the server.",
+              "The session token is stored in plaintext only on your device (IndexedDB) and is valid for 30 days by default; only its hash is stored on the server."
+            ]
+          },
+          {
+            "p": "The purpose is to provide the sync and sign-in features you enabled (legal basis Art. 6(1)(b) GDPR) as well as the security and stability of the service (Art. 6(1)(f) GDPR)."
+          },
+          {
+            "p": "In single mode (shared secret) there is no user account; all data is assigned to a single implicit user. In account mode, data is separated per account."
+          }
+        ]
+      },
+      {
+        "title": "7. Recipients and processors",
+        "blocks": [
+          {
+            "p": "The sync server is operated by the controller on their own hardware in Germany. The following service providers are used for reachability and technical delivery:"
+          },
+          {
+            "ul": [
+              "Cloudflare (Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, USA, and Cloudflare Germany GmbH, via the Cloudflare Tunnel): routing the connection, TLS termination at the Cloudflare edge and delivery of the app files. Cloudflare processes technically necessary connection data such as IP address, time, requested resource and status code.",
+              "Google (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland, and Google LLC, USA) as the SMTP relay (Gmail) for sending the sign-in email with the magic link. Your email address and the content of the sign-in email are transmitted.",
+              "Beyond that, no data is shared with third parties unless we are legally obliged to do so."
+            ]
+          },
+          {
+            "p": "Transfers to the USA (Cloudflare, Google) are based on appropriate safeguards under Art. 46 GDPR, in particular the European Commission's standard contractual clauses and, where the provider is certified, the EU-US Data Privacy Framework."
+          },
+          {
+            "p": "Cloudflare and Google act as processors on the basis of their respective data processing agreements (Art. 28 GDPR)."
+          }
+        ]
+      },
+      {
+        "title": "8. Server logs and retention",
+        "blocks": [
+          {
+            "p": "When the server is accessed, technical log data is generated: IP address (or the address seen by the upstream proxy), time, requested resource and status code in the web server access log (uvicorn), plus error messages during email delivery. The logs are not used to analyse usage behaviour but solely to ensure secure and stable operation (Art. 6(1)(f) GDPR). The Docker log files of the server container are limited to 10 MB per file and 3 files; older entries are automatically overwritten thereafter."
+          },
+          {
+            "p": "To prevent abuse, the IP address is kept in memory for 15 minutes during sign-in attempts (rate limiting) and discarded afterwards (Art. 6(1)(f) GDPR)."
+          },
+          {
+            "p": "Account-related data (email address, session records, magic-link records, passkeys) and synced training data are stored until you request their erasure. Expired or signed-out session records are invalid but are only removed upon erasure."
+          },
+          {
+            "p": "Session tokens are valid for 30 days by default; magic-link codes for 15 minutes. Local data on the device remains stored until you delete it (see section 3)."
+          },
+          {
+            "p": "To erase your server data, simply send an email to [PLACEHOLDER: Contact email address]; we will delete the associated data promptly."
+          }
+        ]
+      },
+      {
+        "title": "9. Your rights",
+        "blocks": [
+          {
+            "p": "Under the GDPR you have the following rights towards the controller:"
+          },
+          {
+            "ul": [
+              "Access to the processed data (Art. 15 GDPR),",
+              "Rectification of inaccurate data (Art. 16 GDPR),",
+              "Erasure (Art. 17 GDPR),",
+              "Restriction of processing (Art. 18 GDPR),",
+              "Data portability (Art. 20 GDPR) – the CSV export in the app helps you with this,",
+              "Objection to processing based on Art. 6(1)(f) GDPR (Art. 21 GDPR)."
+            ]
+          },
+          {
+            "p": "Where processing is based on your consent, you may withdraw it at any time with effect for the future."
+          },
+          {
+            "p": "You can delete local data yourself directly (see section 3). For server data, contact [PLACEHOLDER: Contact email address]."
+          },
+          {
+            "p": "You also have the right to lodge a complaint with a data protection supervisory authority (Art. 77 GDPR), in particular with the authority for your habitual residence, place of work or the place of the alleged infringement."
+          }
+        ]
+      },
+      {
+        "title": "10. No automated decision-making",
+        "blocks": [
+          {
+            "p": "There is no automated decision-making, including profiling, within the meaning of Art. 22 GDPR."
+          }
+        ]
+      },
+      {
+        "title": "11. Voluntariness and changes",
+        "blocks": [
+          {
+            "p": "Providing your data is voluntary. Without enabling sync, no personal data is transmitted to the server; some features (e.g. sync) are then unavailable."
+          },
+          {
+            "p": "The controller may update this privacy notice if the app or the legal situation changes. The version available in the app applies."
+          }
+        ]
+      }
+    ],
+    "link": "Privacy"
   }
 }

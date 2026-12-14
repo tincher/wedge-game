@@ -89,6 +89,18 @@ describe('settings index', () => {
     expect(onNavigate).toHaveBeenCalledWith('clubs')
   })
 
+  it('offers the privacy link in the footer next to the build stamp', () => {
+    const onOpenPrivacy = vi.fn()
+    const el = render({ onOpenPrivacy })
+    const link = el.querySelector('#settings-footer #open-privacy')
+    expect(link).not.toBeNull()
+    expect(link.textContent).toBe('Datenschutz')
+    link.click()
+    expect(onOpenPrivacy).toHaveBeenCalledTimes(1)
+    // The five group rows stay unchanged.
+    expect(el.querySelectorAll('.settings-row')).toHaveLength(5)
+  })
+
   it('shows an empty bag summary and percent threshold', () => {
     const el = render({ settings: { ...baseSettings, thresholdMode: 'percent', threshold: 7.5 } })
     expect(el.querySelector('#settings-row-clubs').textContent).toContain('Noch keine')

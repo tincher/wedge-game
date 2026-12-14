@@ -1029,6 +1029,68 @@ body {
   opacity: 0.8;
 }
 
+.privacy-link {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 8px 4px;
+  min-height: 44px;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--placeholder);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.privacy-link:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+/* Privacy notice: a readable legal document inside the phone-width shell. */
+.privacy-view {
+  gap: 16px;
+}
+
+.privacy-document {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+
+.privacy-updated {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--placeholder);
+}
+
+.privacy-intro,
+.privacy-section p,
+.privacy-section li {
+  margin: 0 0 8px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.privacy-section h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--text-h);
+}
+
+.privacy-section ul {
+  margin: 0 0 8px;
+  padding-left: 1.25rem;
+}
+
+.privacy-section p:last-child,
+.privacy-section ul:last-child {
+  margin-bottom: 0;
+}
+
 .saved-feedback {
   margin: 0;
   min-height: 1.2em;

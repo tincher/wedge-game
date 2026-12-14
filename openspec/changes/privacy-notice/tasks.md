@@ -1,0 +1,18 @@
+## 1. Privacy notice content and view
+
+- [x] 1.1 Add the bilingual `privacy` tree to `app/src/i18n/locales/de.json` and `en.json` (title, date, sections array covering controller placeholders, overview, local storage, no cookies/tracking, voice, sync/account, recipients/processors incl. Cloudflare and Gmail, retention incl. email erasure and log rotation, rights, complaint, no automated decisions, changes); verify `cd app && npm test` (i18n parity passes) and the `[PLATZHALTER:`/`[PLACEHOLDER:` markers are present in both catalogs
+- [x] 1.2 Implement `app/src/ui/privacyView.js` rendering the header (`#privacy-back`), sections, paragraphs and lists from the catalog with `escapeHtml`, plus a unit test `privacyView.test.js`; verify `cd app && npm test` green
+
+## 2. Routing and footer link
+
+- [x] 2.1 Add the `privacy` view route `#/datenschutz` to `app/src/ui/router.js` (`parseHash`/`formatRoute`) with router tests, and wire it in `app/src/ui/app.js` (`loadView`, `mountView`, `state.view` docs); verify deep link and back fallback with unit tests
+- [x] 2.2 Add the privacy link `#open-privacy` to the settings index footer in `app/src/ui/configIndexView.js` (prop `onOpenPrivacy` passed from `app/src/ui/appConfigScreen.js`) with styling in `app/src/style.css`, keeping the five group rows unchanged; verify `cd app && npm test` green
+
+## 3. Server log rotation
+
+- [ ] 3.1 Add a `json-file` logging block (`max-size: "10m"`, `max-file: "3"`) to `services.server` in `docker-compose.yml` without touching the pinned environment; verify `varlock run -- uv run --project server pytest` green and `docker compose config --format json` shows the logging options (block added; `uv`/`varlock`/Compose CLI were unavailable in this sandbox, so server pytest and compose config could not be executed here)
+
+## 4. E2E and verification
+
+- [ ] 4.1 Add `app/e2e/privacy.spec.js` covering the footer link, German and English notice content incl. placeholders, back to the settings index, deep link and back fallback; verify `cd app && npm test` and `cd app && npm run test:e2e` green including the new spec (spec added and unit tests are green; Playwright could not launch Chromium in this sandbox because system libraries `libnspr4.so`/`libnss3.so` are missing — run `cd app && npm run test:e2e` on the host)
+- [x] 4.2 Run the build (`cd app && npm run build`) and confirm the privacy notice text is part of the precached bundle; summarise the placeholders the operator must fill before publication

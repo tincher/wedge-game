@@ -552,6 +552,7 @@ export function createConfigScreen({
         }),
       onBack: back,
       onNavigate: navigate,
+      onOpenPrivacy: () => router.navigate({ view: 'privacy' }),
       onBagUiChange: handleBagUiChange,
       onClubDraftChange: handleClubDraftChange,
     }

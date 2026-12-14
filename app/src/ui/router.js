@@ -18,6 +18,7 @@
  *   #/einstellungen/sprache       voice input
  *   #/einstellungen/daten         data / export
  *   #/einstellungen/sync          sync
+ *   #/datenschutz                 privacy notice
  *
  * Setup is the empty fragment so the start URL is exactly the precached `/`.
  */
@@ -188,6 +189,8 @@ export function parseHash(hash) {
 
   if (parts[0] === 'sessions' && parts.length === 1) return { view: 'sessions' }
 
+  if (parts[0] === 'datenschutz' && parts.length === 1) return { view: 'privacy' }
+
   if (parts[0] === 'session' && parts.length === 2) {
     return { view: 'session', sessionId: decode(parts[1]) }
   }
@@ -223,6 +226,8 @@ export function formatRoute(route) {
     }
     case 'sessions':
       return '#/sessions'
+    case 'privacy':
+      return '#/datenschutz'
     case 'session':
       return route.sessionId ? `#/session/${encodeURIComponent(route.sessionId)}` : '#/session'
     case 'stats':

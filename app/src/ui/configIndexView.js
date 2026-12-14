@@ -75,7 +75,7 @@ function indexRowsHtml(rows) {
 }
 
 /** Renders the settings index with its group summaries and navigation rows. */
-export function renderIndexView({ clubs, settings, unsavedDrafts = {}, onNavigate, onBack }) {
+export function renderIndexView({ clubs, settings, unsavedDrafts = {}, onNavigate, onBack, onOpenPrivacy }) {
   const el = document.createElement('section')
   el.className = 'view config-view settings-index-view'
 
@@ -84,12 +84,13 @@ export function renderIndexView({ clubs, settings, unsavedDrafts = {}, onNavigat
     <nav class="settings-index" aria-label="${t('config.index.navAria')}">
       ${indexRowsHtml(indexRows({ clubs, settings, unsavedDrafts }))}
     </nav>
-    <p id="settings-footer" class="settings-footer"><span class="build-stamp" id="build-stamp">Build: ${escapeHtml(getBuildStamp())}</span></p>
+    <p id="settings-footer" class="settings-footer"><span class="build-stamp" id="build-stamp">Build: ${escapeHtml(getBuildStamp())}</span><span class="footer-sep" aria-hidden="true"> · </span><button type="button" class="privacy-link" id="open-privacy">${escapeHtml(t('privacy.link'))}</button></p>
   `
 
   el.querySelectorAll('.settings-row').forEach((btn) => {
     btn.addEventListener('click', () => onNavigate?.(btn.dataset.screen))
   })
+  el.querySelector('#open-privacy')?.addEventListener('click', () => onOpenPrivacy?.())
   wireBack(el, onBack)
   return el
 }

@@ -21,6 +21,7 @@ import { renderSessionView } from './sessionView.js'
 import { focusViewHeading } from './configView.js'
 import { renderStatsView } from './statsView.js'
 import { renderSessionsView } from './sessionsView.js'
+import { renderPrivacyView } from './privacyView.js'
 import { createRouter } from './router.js'
 import { exportSessionCsv } from '../export/csvExportService.js'
 import { VOICE_STATES } from '../voice/voiceStates.js'
@@ -43,7 +44,7 @@ let detachLanguageListener = null
 /** The mutable state of one app instance (nothing here is module-global). */
 function createInitialState() {
   return {
-    view: 'setup', // 'setup' | 'config' | 'session' | 'stats' | 'sessions'
+    view: 'setup', // 'setup' | 'config' | 'session' | 'stats' | 'sessions' | 'privacy'
     configScreen: 'index', // 'index' | 'clubs' | 'unit' | 'voice' | 'data' | 'sync'
     configBackTarget: 'setup', // 'setup' | 'stats' | 'sessions' – the settings origin
     bagUi: { form: 'closed', editingId: null, confirmDeleteId: null },
@@ -366,6 +367,10 @@ export async function initApp(container) {
       state.view = 'stats'
       return true
     }
+    if (nextView === 'privacy') {
+      state.view = 'privacy'
+      return true
+    }
     if (nextView === 'session') {
       if (!(await ensureLiveSession(route.sessionId))) return false
       state.view = 'session'
@@ -457,6 +462,16 @@ export async function initApp(container) {
     )
   }
 
+  function mountPrivacy() {
+    container.appendChild(
+      renderPrivacyView({
+        onBack: () => {
+          void router.back({ view: 'setup' })
+        },
+      })
+    )
+  }
+
   function mountSessions() {
     container.appendChild(
       renderSessionsView({
@@ -535,6 +550,10 @@ export async function initApp(container) {
     }
     if (state.view === 'sessions') {
       mountSessions()
+      return
+    }
+    if (state.view === 'privacy') {
+      mountPrivacy()
       return
     }
     if (state.view === 'setup' || state.machine.state === states.SETUP) {

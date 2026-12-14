@@ -95,6 +95,7 @@ describe('parseHash / formatRoute', () => {
     ['#/einstellungen/sprache', { view: 'config', configScreen: 'voice' }],
     ['#/einstellungen/daten', { view: 'config', configScreen: 'data' }],
     ['#/einstellungen/sync', { view: 'config', configScreen: 'sync' }],
+    ['#/datenschutz', { view: 'privacy' }],
   ]
 
   it.each(cases)('parses %s', (hash, expected) => {
