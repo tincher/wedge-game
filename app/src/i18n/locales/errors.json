@@ -39,7 +39,7 @@
   },
   "auth": {
     "unreachable": "The server is unreachable. The app stays signed out.",
-    "requestFailed": "The sign-in link could not be requested (HTTP {{status}}).",
+    "requestFailed": "The sign-in code could not be requested (HTTP {{status}}).",
     "verifyFailed": "Sign-in failed. The app stays signed out.",
     "logoutFailed": "Signing out on the server failed. The session was removed from this device.",
     "passkeyUnsupported": "Passkeys are not available in this browser.",

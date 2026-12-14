@@ -145,6 +145,33 @@ describe('settingsDraftStorage', () => {
     expect(readDraft(SCOPE)).not.toHaveProperty('settings-auth-token')
   })
 
+  it('never persists the sign-in code – value, field id and focus', () => {
+    const root = document.createElement('div')
+    root.innerHTML =
+      '<input id="settings-auth-email" value="a@example.com">' +
+      '<input id="settings-auth-code" value="K7MQ-2XPD">'
+    document.body.appendChild(root)
+    root.querySelector('#settings-auth-code').focus()
+
+    saveDraft(SCOPE, root)
+
+    const rawValues = sessionStorage.getItem(VALUES_KEY)
+    const rawFocus = sessionStorage.getItem(`${VALUES_KEY}.focus`)
+    expect(rawValues).toContain('a@example.com')
+    expect(rawValues).not.toContain('K7MQ-2XPD')
+    expect(rawValues).not.toContain('settings-auth-code')
+    expect(rawFocus ?? '').not.toContain('settings-auth-code')
+    expect(readDraft(SCOPE)).not.toHaveProperty('settings-auth-code')
+
+    const freshRoot = document.createElement('div')
+    freshRoot.innerHTML =
+      '<input id="settings-auth-email">' + '<input id="settings-auth-code">'
+    document.body.appendChild(freshRoot)
+    restoreDraft(SCOPE, freshRoot)
+    expect(freshRoot.querySelector('#settings-auth-email').value).toBe('a@example.com')
+    expect(freshRoot.querySelector('#settings-auth-code').value).toBe('')
+  })
+
   it('clears values and focus', () => {
     const root = createRoot('sync')
     root.querySelector('#settings-server').value = 'https://typo.example.test'

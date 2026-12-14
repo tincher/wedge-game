@@ -1,6 +1,6 @@
 /**
- * Account actions of the sync settings: magic-link request, passkey sign-in,
- * passkey registration and sign-out.
+ * Account actions of the sync settings: sign-in-code request/verify, passkey
+ * sign-in, passkey registration/offer and sign-out.
  *
  * Sign-out follows the warn-then-discard rule: the account controller counts the
  * unsynced records first and only clears clubs/sessions/shots after the user
@@ -18,15 +18,37 @@ import {
   requestMagicLink,
   revokeSession,
   signInWithPasskey,
+  verifyMagicLink,
 } from '../auth/authService.js'
 import { clearLocalTrainingData } from '../auth/localData.js'
 
 function defaultAuthUi() {
-  return { status: null, error: null, email: '', signOutConfirm: false, busy: false }
+  return {
+    status: null,
+    error: null,
+    email: '',
+    code: '',
+    // Session-only offer after a typed-code sign-in; never persisted.
+    offeredPasskey: false,
+    signOutConfirm: false,
+    busy: false,
+  }
 }
 
 function errorText(error) {
   return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * Case- and separator-insensitive code entry (design D2): the server applies
+ * the same normalization, but sending the normalized value keeps the request
+ * and its test assertions unambiguous.
+ */
+export function normalizeSignInCode(value) {
+  return String(value ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/[-\s]+/g, '')
 }
 
 /**
@@ -80,23 +102,60 @@ export function createAccountController({
     authUi().email = email
   }
 
+  async function handleCodeChange(code) {
+    authUi().code = code
+  }
+
   async function handleRequestMagicLink(email, serverUrl) {
     const ui = authUi()
     ui.email = email
     ui.error = null
-    ui.status = null
     ui.busy = true
     patch()
     try {
       await ensureServerUrl(serverUrl)
       await requestMagicLink({ serverUrl: serverUrl || state.settings?.serverUrl, email })
       ui.status = 'linkSent'
+      ui.code = ''
     } catch (error) {
       ui.error = errorText(error)
     } finally {
       ui.busy = false
       patch()
     }
+  }
+
+  async function handleVerifyCode(code, serverUrl) {
+    const ui = authUi()
+    const normalized = normalizeSignInCode(code)
+    ui.code = code
+    ui.error = null
+    ui.busy = true
+    patch()
+    try {
+      await ensureServerUrl(serverUrl)
+      const session = await verifyMagicLink({
+        serverUrl: serverUrl || state.settings?.serverUrl,
+        code: normalized,
+      })
+      state.account = await saveSession(session)
+      // The session came from a typed code: offer passkey registration until
+      // dismissed or saved (resetAuthUi drops it on every other sign-in path).
+      state.authUi = { ...defaultAuthUi(), offeredPasskey: true }
+      patch()
+      // Signing in is the explicit restore trigger: pull the account's
+      // snapshot (and push local pending records afterwards). Fire-and-forget,
+      // so the settings screen stays responsive; failures show as the sync
+      // banner / status line.
+      void onSignedIn?.()
+      return
+    } catch (error) {
+      // Keep status 'linkSent' and the typed value so the code field stays
+      // usable and the server's English error is shown in place.
+      ui.error = errorText(error)
+      ui.busy = false
+    }
+    patch()
   }
 
   async function handlePasskeySignIn(email, serverUrl) {
@@ -140,12 +199,21 @@ export function createAccountController({
         token: state.account?.token,
       })
       ui.status = 'passkeyAdded'
+      ui.offeredPasskey = false
     } catch (error) {
       ui.error = errorText(error)
     } finally {
       ui.busy = false
       patch()
     }
+  }
+
+  /** Dismisses the post-code-sign-in passkey offer; the session stays intact. */
+  function handleDismissPasskeyOffer() {
+    const ui = authUi()
+    ui.offeredPasskey = false
+    ui.error = null
+    patch()
   }
 
   /** First step of sign-out: warn about unsynced records (warn, then discard). */
@@ -217,9 +285,12 @@ export function createAccountController({
 
   return {
     handleEmailChange,
+    handleCodeChange,
     handleRequestMagicLink,
+    handleVerifyCode,
     handlePasskeySignIn,
     handleAddPasskey,
+    handleDismissPasskeyOffer,
     handleSignOut,
     handleCancelSignOut,
     handleSignOutConfirm,

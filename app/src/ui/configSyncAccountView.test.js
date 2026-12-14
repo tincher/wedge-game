@@ -70,8 +70,88 @@ describe('sync credential block', () => {
     expect(el.querySelector('#auth-send-link')).not.toBeNull()
     expect(el.querySelector('#auth-passkey-signin')).not.toBeNull()
     expect(el.querySelector('#auth-sign-out')).toBeNull()
+    expect(el.querySelector('#settings-auth-code')).toBeNull()
     // No token ever reaches the DOM.
     expect(el.innerHTML).not.toContain('session-token')
+  })
+
+  it('makes the passkey button the primary sign-in action above the email fallback', () => {
+    stubPasskeySupport()
+    const el = render({ settings: { ...BASE_SETTINGS, authMode: 'multi' } })
+    const passkey = el.querySelector('#auth-passkey-signin')
+    const html = el.querySelector('#sync-credentials').innerHTML
+
+    expect(passkey.classList.contains('btn-primary')).toBe(true)
+    expect(html.indexOf('auth-passkey-signin')).toBeLessThan(
+      html.indexOf('settings-auth-email')
+    )
+    expect(html.indexOf('settings-auth-email')).toBeLessThan(
+      html.indexOf('auth-send-link')
+    )
+    expect(el.querySelector('#settings-sync-secret')).toBeNull()
+  })
+
+  it('renders the code entry, verify action and resend after a code request', () => {
+    const el = render({
+      settings: { ...BASE_SETTINGS, authMode: 'multi' },
+      authUi: { status: 'linkSent', email: 'b@example.com', code: 'K7MQ-2XPD' },
+    })
+
+    const code = el.querySelector('#settings-auth-code')
+    expect(code).not.toBeNull()
+    expect(code.getAttribute('inputmode')).toBe('text')
+    expect(code.getAttribute('autocomplete')).toBe('one-time-code')
+    expect(code.getAttribute('autocapitalize')).toBe('characters')
+    expect(code.value).toBe('K7MQ-2XPD')
+    expect(el.querySelector('#settings-auth-email').value).toBe('b@example.com')
+    expect(el.querySelector('#auth-verify-code')).not.toBeNull()
+    const resend = el.querySelector('#auth-send-link')
+    expect(resend.textContent).toContain('Neuen Code senden')
+    expect(el.querySelector('#auth-status').textContent).toContain('Gib den Code in der App ein')
+    expect(el.querySelector('#settings-sync-secret')).toBeNull()
+    // The typed code is rendered into its field only, never a shared secret.
+    expect(el.innerHTML).not.toContain('shared-secret')
+  })
+
+  it('keeps the code field and server error after a rejected code', () => {
+    const el = render({
+      settings: { ...BASE_SETTINGS, authMode: 'multi' },
+      authUi: {
+        status: 'linkSent',
+        email: 'b@example.com',
+        code: 'k7mq-bad',
+        error: 'This sign-in code is invalid or has expired.',
+      },
+    })
+
+    expect(el.querySelector('#settings-auth-code').value).toBe('k7mq-bad')
+    expect(el.querySelector('#auth-verify-code')).not.toBeNull()
+    expect(el.querySelector('#auth-error').textContent).toBe(
+      'This sign-in code is invalid or has expired.'
+    )
+  })
+
+  it('passes the code, email and form URL to the code actions', () => {
+    stubPasskeySupport()
+    const onVerifyCode = vi.fn()
+    const onCodeChange = vi.fn()
+    const onRequestMagicLink = vi.fn()
+    const el = render({
+      settings: { ...BASE_SETTINGS, authMode: 'multi', serverUrl: 'https://stored.example' },
+      authUi: { status: 'linkSent', email: 'b@example.com' },
+      authHandlers: { onVerifyCode, onCodeChange, onRequestMagicLink },
+    })
+    el.querySelector('#settings-server').value = 'https://typed.example'
+
+    const code = el.querySelector('#settings-auth-code')
+    code.value = 'k7mq-2xpd'
+    code.dispatchEvent(new Event('input'))
+    el.querySelector('#auth-verify-code').click()
+    el.querySelector('#auth-send-link').click()
+
+    expect(onCodeChange).toHaveBeenCalledWith('k7mq-2xpd')
+    expect(onVerifyCode).toHaveBeenCalledWith('k7mq-2xpd', 'https://typed.example')
+    expect(onRequestMagicLink).toHaveBeenCalledWith('b@example.com', 'https://typed.example')
   })
 
   it('shows the signed-in email and sign-out in multi mode', () => {
@@ -86,6 +166,37 @@ describe('sync credential block', () => {
     expect(el.querySelector('#auth-sign-out')).not.toBeNull()
     expect(el.querySelector('#settings-auth-email')).toBeNull()
     expect(el.querySelector('#settings-sync-secret')).toBeNull()
+    expect(el.querySelector('#auth-passkey-offer')).toBeNull()
+  })
+
+  it('offers passkey registration after a code sign-in and reuses the passkey action', () => {
+    stubPasskeySupport()
+    const onAddPasskey = vi.fn()
+    const onDismissPasskeyOffer = vi.fn()
+    const el = render({
+      settings: { ...BASE_SETTINGS, authMode: 'multi' },
+      account: ACCOUNT,
+      authUi: { offeredPasskey: true },
+      authHandlers: { onAddPasskey, onDismissPasskeyOffer },
+    })
+
+    const offer = el.querySelector('#auth-passkey-offer')
+    expect(offer).not.toBeNull()
+    expect(offer.textContent).toContain('Passkey speichern')
+    el.querySelector('#auth-passkey-offer-save').click()
+    el.querySelector('#auth-passkey-offer-dismiss').click()
+    expect(onAddPasskey).toHaveBeenCalledTimes(1)
+    expect(onDismissPasskeyOffer).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides the passkey offer when WebAuthn is unavailable', () => {
+    const el = render({
+      settings: { ...BASE_SETTINGS, authMode: 'multi' },
+      account: ACCOUNT,
+      authUi: { offeredPasskey: true },
+    })
+
+    expect(el.querySelector('#auth-passkey-offer')).toBeNull()
   })
 
   it('warns about unsynced records before signing out', () => {

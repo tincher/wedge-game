@@ -3,7 +3,7 @@ import { createClub, getAllClubs } from '../repos/clubsRepo.js'
 import { createSession, getAllSessions } from '../repos/sessionsRepo.js'
 import { createShot, getAllShots } from '../repos/shotsRepo.js'
 import { getSettings, updateSettings } from '../repos/settingsRepo.js'
-import { getAccount, saveSession } from '../repos/accountRepo.js'
+import { clearAccount, getAccount, saveSession } from '../repos/accountRepo.js'
 import { createAccountController, defaultAuthUi } from './appAccount.js'
 
 const SERVER = 'https://sync.example.test'
@@ -64,14 +64,16 @@ async function createController() {
     }),
   }
   const setError = vi.fn()
+  const onSignedIn = vi.fn()
   const updateAuthSectionInPlace = vi.fn()
   const controller = createAccountController({
     state,
     data,
     setError,
+    onSignedIn,
     updateAuthSectionInPlace,
   })
-  return { controller, state, data, setError, updateAuthSectionInPlace }
+  return { controller, state, data, setError, onSignedIn, updateAuthSectionInPlace }
 }
 
 describe('account controller', () => {
@@ -202,5 +204,85 @@ describe('account controller', () => {
 
     expect(state.authUi.error).toBe('Enter a valid email address.')
     expect(state.authUi.status).toBeNull()
+  })
+
+  it('verifies a typed code normalized, stores the session and offers a passkey', async () => {
+    const { controller, state, onSignedIn } = await createController()
+    fetch.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          token: 'code-session-token',
+          user: { id: 'user-2', email: 'c@example.com' },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    )
+
+    await controller.handleCodeChange('k7mq-2xpd')
+    await controller.handleVerifyCode(' k7mq-2xpd ', SERVER)
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch.mock.calls[0][0]).toBe(`${SERVER}/api/auth/verify`)
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ code: 'K7MQ2XPD' })
+    expect(state.account).toMatchObject({
+      token: 'code-session-token',
+      email: 'c@example.com',
+      signedIn: true,
+    })
+    expect((await getAccount()).token).toBe('code-session-token')
+    expect(state.authUi).toMatchObject({
+      status: null,
+      error: null,
+      busy: false,
+      offeredPasskey: true,
+    })
+    expect(onSignedIn).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the code field and server error after a rejected code', async () => {
+    const { controller, state } = await createController()
+    state.account = await clearAccount()
+    state.authUi = { ...defaultAuthUi(), email: 'c@example.com', status: 'linkSent' }
+    fetch.mockResolvedValue(
+      new Response(
+        JSON.stringify({ detail: 'This sign-in code is invalid or has expired.' }),
+        { status: 400, headers: { 'content-type': 'application/json' } }
+      )
+    )
+
+    await controller.handleCodeChange('k7mq-bad')
+    await controller.handleVerifyCode('k7mq-bad', SERVER)
+
+    expect(state.authUi.error).toBe('This sign-in code is invalid or has expired.')
+    expect(state.authUi).toMatchObject({
+      status: 'linkSent',
+      code: 'k7mq-bad',
+      busy: false,
+      offeredPasskey: false,
+    })
+    expect((await getAccount()).token).toBeNull()
+    expect((await getAccount()).signedIn).toBe(false)
+  })
+
+  it('dismisses the passkey offer and keeps the typed-code session', async () => {
+    const { controller, state, updateAuthSectionInPlace } = await createController()
+    fetch.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          token: 'code-session-token',
+          user: { id: 'user-2', email: 'c@example.com' },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    )
+    await controller.handleVerifyCode('K7MQ2XPD', SERVER)
+    updateAuthSectionInPlace.mockClear()
+
+    controller.handleDismissPasskeyOffer()
+
+    expect(state.authUi.offeredPasskey).toBe(false)
+    expect(state.account.token).toBe('code-session-token')
+    expect((await getAccount()).token).toBe('code-session-token')
+    expect(updateAuthSectionInPlace).toHaveBeenCalledTimes(1)
   })
 })

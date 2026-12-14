@@ -2,9 +2,10 @@
  * Credential step of the sync screen.
  *
  * The server decides the auth mode: `single` keeps the shared-secret field
- * exactly as before, `multi` shows the account flow (email + magic link or
- * passkey) and, once signed in, the account email with sign-out. Until a public
- * probe answered for the URL in play the mode is `unknown`: the area then shows
+ * exactly as before, `multi` shows the account flow (passkey-first, email +
+ * typed sign-in code as fallback) and, once signed in, the account email with
+ * sign-out plus a passkey offer after a code sign-in. Until a public probe
+ * answered for the URL in play the mode is `unknown`: the area then shows
  * neither credential, only a subtle status line. The section is re-rendered on
  * its own (`refreshCredentialSection`) so a mode discovery or a sign-in never
  * rebuilds the whole settings form – a full render would revert the server URL
@@ -34,9 +35,11 @@ export function buildAuthViewModel({
     signedIn,
     email: authUi?.email ?? account?.email ?? '',
     accountEmail: account?.email ?? '',
+    code: authUi?.code ?? '',
     pendingCount: Number(pendingCount ?? 0),
     status: authUi?.status ?? null,
     error: authUi?.error ?? null,
+    offeredPasskey: Boolean(authUi?.offeredPasskey),
     signOutConfirm: Boolean(authUi?.signOutConfirm),
     busy: Boolean(authUi?.busy),
     // The probe of the URL in play, when the mode is still unknown: drives the
@@ -86,17 +89,36 @@ function unknownHtml(model) {
 function signedOutHtml(model) {
   const disabled = model.busy ? 'disabled' : ''
   const passkeyDisabled = model.busy || !model.passkeySupported ? 'disabled' : ''
-  return `
-      <p class="sync-account-title">${t('config.sync.account.title')}</p>
-      <p class="hint">${t('config.sync.account.signInHint')}</p>
+  const emailFields = `
       <label for="settings-auth-email">${t('config.sync.account.emailLabel')}</label>
-      <input id="settings-auth-email" type="email" inputmode="email" autocomplete="email" value="${escapeHtml(model.email)}" placeholder="${t('config.sync.account.emailPlaceholder')}">
-      <div class="sync-actions">
-        <button type="button" class="btn btn-secondary" id="auth-send-link" ${disabled}>${t('config.sync.account.sendLink')}</button>
-        <button type="button" class="btn btn-secondary" id="auth-passkey-signin" ${passkeyDisabled}>${t('config.sync.account.passkeySignIn')}</button>
-      </div>
+      <input id="settings-auth-email" type="email" inputmode="email" autocomplete="email" value="${escapeHtml(model.email)}" placeholder="${t('config.sync.account.emailPlaceholder')}">`
+  const statusLines = `
       <p class="hint" id="auth-status" role="status" aria-live="polite">${statusText(model)}</p>
       <p class="error" id="auth-error" role="alert">${escapeHtml(model.error ?? '')}</p>`
+  const header = `
+      <p class="sync-account-title">${t('config.sync.account.title')}</p>
+      <p class="hint">${t('config.sync.account.signInHint')}</p>
+      <div class="sync-actions">
+        <button type="button" class="btn btn-primary" id="auth-passkey-signin" ${passkeyDisabled}>${t('config.sync.account.passkeySignIn')}</button>
+      </div>`
+
+  // After a code request the block shows the code entry with a verify action
+  // and a resend; the email field stays editable so the address can be changed.
+  if (model.status === 'linkSent') {
+    return `${header}
+${emailFields}
+      <label for="settings-auth-code">${t('config.sync.account.codeLabel')}</label>
+      <input id="settings-auth-code" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" value="${escapeHtml(model.code)}" placeholder="${t('config.sync.account.codePlaceholder')}">
+      <div class="sync-actions">
+        <button type="button" class="btn btn-primary" id="auth-verify-code" ${disabled}>${t('config.sync.account.verifyCode')}</button>
+        <button type="button" class="btn btn-secondary" id="auth-send-link" ${disabled}>${t('config.sync.account.resendCode')}</button>
+      </div>${statusLines}`
+  }
+  return `${header}
+${emailFields}
+      <div class="sync-actions">
+        <button type="button" class="btn btn-secondary" id="auth-send-link" ${disabled}>${t('config.sync.account.sendCode')}</button>
+      </div>${statusLines}`
 }
 
 function signOutWarningHtml(model) {
@@ -117,10 +139,23 @@ function signOutWarningHtml(model) {
       </div>`
 }
 
+function passkeyOfferHtml(model) {
+  if (!model.offeredPasskey || !model.passkeySupported) return ''
+  return `
+      <div class="sync-passkey-offer" id="auth-passkey-offer" role="region" aria-label="${t('config.sync.account.passkeyOfferTitle')}">
+        <p class="sync-signout-title">${t('config.sync.account.passkeyOfferTitle')}</p>
+        <p>${t('config.sync.account.passkeyOfferText')}</p>
+        <div class="sync-actions">
+          <button type="button" class="btn btn-primary" id="auth-passkey-offer-save" ${model.busy ? 'disabled' : ''}>${t('config.sync.account.passkeyOfferSave')}</button>
+          <button type="button" class="btn btn-secondary" id="auth-passkey-offer-dismiss" ${model.busy ? 'disabled' : ''}>${t('config.sync.account.passkeyOfferDismiss')}</button>
+        </div>
+      </div>`
+}
+
 function signedInHtml(model) {
   return `
       <p class="sync-account-title">${t('config.sync.account.title')}</p>
-      <p class="sync-account-email" id="auth-account-email">${t('config.sync.account.signedInAs', { email: escapeHtml(model.accountEmail) })}</p>
+      <p class="sync-account-email" id="auth-account-email">${t('config.sync.account.signedInAs', { email: escapeHtml(model.accountEmail) })}</p>${passkeyOfferHtml(model)}
       <div class="sync-actions">
         <button type="button" class="btn btn-secondary" id="auth-add-passkey" ${model.busy || !model.passkeySupported ? 'disabled' : ''}>${t('config.sync.account.addPasskey')}</button>
         <button type="button" class="btn btn-secondary" id="auth-sign-out" ${model.busy ? 'disabled' : ''}>${t('config.sync.account.signOut')}</button>
@@ -148,6 +183,10 @@ function readEmail(el) {
   return el.querySelector('#settings-auth-email')?.value.trim() ?? ''
 }
 
+function readCode(el) {
+  return el.querySelector('#settings-auth-code')?.value.trim() ?? ''
+}
+
 /** The server URL as typed in the form (it may not be saved yet). */
 function readServerUrl(el) {
   return el.querySelector('#settings-server')?.value.trim() ?? ''
@@ -158,11 +197,20 @@ export function bindCredentialSection(el, handlers = {}) {
   el.querySelector('#auth-send-link')?.addEventListener('click', () => {
     handlers.onRequestMagicLink?.(readEmail(el), readServerUrl(el))
   })
+  el.querySelector('#auth-verify-code')?.addEventListener('click', () => {
+    handlers.onVerifyCode?.(readCode(el), readServerUrl(el))
+  })
   el.querySelector('#auth-passkey-signin')?.addEventListener('click', () => {
     handlers.onPasskeySignIn?.(readEmail(el), readServerUrl(el))
   })
   el.querySelector('#auth-add-passkey')?.addEventListener('click', () => {
     handlers.onAddPasskey?.()
+  })
+  el.querySelector('#auth-passkey-offer-save')?.addEventListener('click', () => {
+    handlers.onAddPasskey?.()
+  })
+  el.querySelector('#auth-passkey-offer-dismiss')?.addEventListener('click', () => {
+    handlers.onDismissPasskeyOffer?.()
   })
   el.querySelector('#auth-sign-out')?.addEventListener('click', () => {
     handlers.onSignOut?.()
@@ -178,6 +226,9 @@ export function bindCredentialSection(el, handlers = {}) {
   })
   el.querySelector('#settings-auth-email')?.addEventListener('input', (event) => {
     handlers.onEmailChange?.(event.target.value)
+  })
+  el.querySelector('#settings-auth-code')?.addEventListener('input', (event) => {
+    handlers.onCodeChange?.(event.target.value)
   })
 }
 

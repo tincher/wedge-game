@@ -515,9 +515,12 @@ export function createConfigScreen({
       buildAuthState,
       authHandlers: {
         onEmailChange: account.handleEmailChange,
+        onCodeChange: account.handleCodeChange,
         onRequestMagicLink: account.handleRequestMagicLink,
+        onVerifyCode: account.handleVerifyCode,
         onPasskeySignIn: account.handlePasskeySignIn,
         onAddPasskey: account.handleAddPasskey,
+        onDismissPasskeyOffer: account.handleDismissPasskeyOffer,
         onSignOut: account.handleSignOut,
         onCancelSignOut: account.handleCancelSignOut,
         onSignOutConfirm: account.handleSignOutConfirm,
