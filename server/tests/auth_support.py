@@ -36,28 +36,27 @@ def multi_env(**overrides: object) -> dict[str, object]:
 
 
 class CapturedMail:
-    """Test double for the magic-link email sender."""
+    """Test double for the sign-in code email sender."""
 
     def __init__(self) -> None:
-        self.sent: list[tuple[str, str]] = []
+        self.sent: list[tuple[str, str, str | None]] = []
 
-    def __call__(self, recipient: str, link: str) -> None:
-        self.sent.append((recipient, link))
-
-    @property
-    def last_link(self) -> str:
-        assert self.sent, "no magic-link email was sent"
-        return self.sent[-1][1]
+    def __call__(self, recipient: str, code: str, link: str | None = None) -> None:
+        self.sent.append((recipient, code, link))
 
     @property
     def last_code(self) -> str:
-        link = self.last_link
-        assert "#verify=" in link, link
-        return link.split("#verify=", 1)[1]
+        assert self.sent, "no sign-in code email was sent"
+        return self.sent[-1][1]
+
+    @property
+    def last_link(self) -> str | None:
+        assert self.sent, "no sign-in code email was sent"
+        return self.sent[-1][2]
 
     @property
     def recipients(self) -> list[str]:
-        return [address for address, _link in self.sent]
+        return [address for address, _code, _link in self.sent]
 
 
 def smtp_settings() -> SmtpSettings:

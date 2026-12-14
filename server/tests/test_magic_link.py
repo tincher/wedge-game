@@ -1,9 +1,10 @@
-"""Magic link: request, verify, single use, expiry, rate limit, SMTP delivery.
+"""Sign-in code: request, verify, single use, expiry, rate limit, SMTP delivery.
 
 The endpoint must never reveal whether an email exists: the request answers
 identically for a new, an already-registered and a registration-disabled
-address, and verify failures are indistinguishable between unknown, used and
-expired codes. The code is only ever delivered by email, never in a response.
+address, and verify failures are indistinguishable between unknown, used,
+invalidated and expired codes. The code is only ever delivered by email, never
+in a response.
 """
 
 from __future__ import annotations
@@ -22,7 +23,15 @@ from server.api import create_app
 from server.auth.config import load_auth_settings
 from server.auth.mail import MailDeliveryError, magic_link_message, send_magic_link
 from server.auth.rate_limit import VerifyRateLimiter
-from server.auth.tokens import hash_token, issue_session, isoformat, now
+from server.auth.tokens import (
+    CODE_ALPHABET,
+    CODE_LENGTH,
+    generate_sign_in_code,
+    hash_token,
+    isoformat,
+    normalize_sign_in_code,
+    now,
+)
 from server.db import Storage
 from server.messages import MESSAGES
 
@@ -44,18 +53,50 @@ def verify(client: TestClient, code: str):
 # --- Request ----------------------------------------------------------------
 
 
-def test_request_sends_a_link_and_returns_no_code(multi_client, mail) -> None:
+def test_request_sends_a_code_and_returns_no_code(multi_client, mail) -> None:
     response = request_link(multi_client)
 
     assert response.status_code == 202
     assert response.json() == {"status": "accepted"}
     assert mail.recipients == ["a@example.com"]
-    assert mail.last_link.startswith(MAGIC_LINK_URL)
-    assert "#verify=" in mail.last_link
+    assert mail.last_link == f"{MAGIC_LINK_URL}#verify={mail.last_code}"
 
     code = mail.last_code
     assert code not in response.text
-    assert len(code) >= 43  # 256-bit code, URL-safe encoded
+    assert len(code) == CODE_LENGTH == 8
+    assert set(code) <= set(CODE_ALPHABET)
+    assert not set(code) & set("ILOU")
+
+
+def test_generated_codes_use_the_unambiguous_alphabet() -> None:
+    assert len(CODE_ALPHABET) == 32
+    assert CODE_ALPHABET == CODE_ALPHABET.upper()
+    assert not set(CODE_ALPHABET) & set("ILOU")
+    for _ in range(200):
+        code = generate_sign_in_code()
+        assert len(code) == 8
+        assert set(code) <= set(CODE_ALPHABET)
+
+
+def test_normalization_hashes_typed_variants_identically() -> None:
+    assert normalize_sign_in_code(" k7mq-2xpd ") == "K7MQ2XPD"
+    assert normalize_sign_in_code("K7MQ 2XPD") == "K7MQ2XPD"
+    assert hash_token(normalize_sign_in_code("k7mq-2xpd")) == hash_token("K7MQ2XPD")
+
+
+def test_linkless_request_sends_only_the_code(storage, mail) -> None:
+    settings = load_auth_settings(multi_env(WEDGE_AUTH_MAGIC_LINK_URL=""))
+    client = TestClient(
+        create_app(storage=storage, auth_settings=settings, email_sender=mail)
+    )
+
+    response = request_link(client)
+
+    assert response.status_code == 202
+    assert mail.last_link is None
+    assert len(mail.last_code) == 8
+    assert mail.last_code not in response.text
+    assert verify(client, mail.last_code).status_code == 200
 
 
 def test_request_stores_only_the_hashed_code(multi_client, mail, storage) -> None:
@@ -122,13 +163,134 @@ def test_reused_and_unknown_codes_are_identical(
         "/api/auth/verify", json={"code": code}, headers=language_headers
     )
     unknown = multi_client.post(
-        "/api/auth/verify", json={"code": "b" * 43}, headers=language_headers
+        "/api/auth/verify", json={"code": "BBBBBBBB"}, headers=language_headers
     )
 
     assert reused.status_code == unknown.status_code == 401
     assert reused.json() == unknown.json() == {"detail": MESSAGES["auth_link_invalid"]}
     assert reused.headers["www-authenticate"] == "Bearer"
     assert unknown.headers["www-authenticate"] == "Bearer"
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        pytest.param(lambda code: code.lower(), id="lowercase"),
+        pytest.param(
+            lambda code: f"{code[:4].lower()}-{code[4:].lower()}",
+            id="grouped-lowercase",
+        ),
+        pytest.param(lambda code: f"{code[:4]}-{code[4:]}", id="grouped-uppercase"),
+        pytest.param(lambda code: f"{code[:4]} {code[4:]}", id="space-separated"),
+        pytest.param(lambda code: f" {code[:4]}-{code[4:]} ", id="padded"),
+    ],
+)
+def test_typed_code_variants_verify(multi_client, mail, typed) -> None:
+    request_link(multi_client)
+    code = mail.last_code
+
+    response = verify(multi_client, typed(code))
+
+    assert response.status_code == 200
+    assert response.json()["user"]["email"] == "a@example.com"
+
+
+def test_legacy_64_char_hex_code_still_verifies(multi_client, storage) -> None:
+    email = "a@example.com"
+    legacy_code = "0123456789abcdef" * 4
+    created = now()
+    storage.create_magic_link(
+        code_hash=hash_token(legacy_code),
+        email=email,
+        created_at=isoformat(created),
+        expires_at=isoformat(created + timedelta(minutes=15)),
+    )
+
+    response = verify(multi_client, legacy_code)
+
+    assert response.status_code == 200
+    assert response.json()["user"]["email"] == email
+
+
+def test_unknown_used_invalidated_and_expired_codes_are_indistinguishable(
+    multi_client, mail, storage
+) -> None:
+    unknown = verify(multi_client, "BBBBBBBB")
+
+    request_link(multi_client, "used@example.com")
+    used_code = mail.last_code
+    assert verify(multi_client, used_code).status_code == 200
+    used = verify(multi_client, used_code)
+
+    request_link(multi_client, "invalidated@example.com")
+    old_code = mail.last_code
+    request_link(multi_client, "invalidated@example.com")
+    invalidated = verify(multi_client, old_code)
+
+    expired_at = now() - timedelta(minutes=16)
+    expired_code = "EXPZZZZZ"
+    storage.create_magic_link(
+        code_hash=hash_token(expired_code),
+        email="expired@example.com",
+        created_at=isoformat(expired_at),
+        expires_at=isoformat(expired_at),
+    )
+    expired = verify(multi_client, expired_code)
+
+    responses = [unknown, used, invalidated, expired]
+    assert {response.status_code for response in responses} == {401}
+    assert {response.text for response in responses} == {
+        '{"detail":"' + MESSAGES["auth_link_invalid"] + '"}'
+    }
+    assert {
+        response.headers.get("www-authenticate") for response in responses
+    } == {"Bearer"}
+
+
+def test_newer_code_invalidates_the_older_one(multi_client, mail) -> None:
+    request_link(multi_client, "a@example.com")
+    first = mail.last_code
+    request_link(multi_client, "a@example.com")
+    second = mail.last_code
+
+    assert first != second
+    assert verify(multi_client, first).status_code == 401
+    assert verify(multi_client, second).status_code == 200
+
+
+def test_new_request_keeps_consumed_rows_and_their_used_at(
+    multi_client, mail, storage
+) -> None:
+    request_link(multi_client, "a@example.com")
+    used_code = mail.last_code
+    assert verify(multi_client, used_code).status_code == 200
+    with sqlite3.connect(storage.db_path) as connection:
+        used_at_before = connection.execute(
+            "SELECT used_at FROM magic_link_codes WHERE code_hash = ?",
+            (hash_token(used_code),),
+        ).fetchone()[0]
+    assert used_at_before is not None
+
+    request_link(multi_client, "a@example.com")
+    invalidated_code = mail.last_code
+    request_link(multi_client, "a@example.com")
+    newest_code = mail.last_code
+
+    with sqlite3.connect(storage.db_path) as connection:
+        used_row = connection.execute(
+            "SELECT used_at FROM magic_link_codes WHERE code_hash = ?",
+            (hash_token(used_code),),
+        ).fetchone()
+        invalidated_row = connection.execute(
+            "SELECT used_at FROM magic_link_codes WHERE code_hash = ?",
+            (hash_token(invalidated_code),),
+        ).fetchone()
+
+    assert used_row is not None
+    assert used_row[0] == used_at_before
+    assert invalidated_row is None
+    assert verify(multi_client, invalidated_code).status_code == 401
+    assert verify(multi_client, newest_code).status_code == 200
 
 
 def test_expired_code_is_rejected(multi_client, storage) -> None:
@@ -402,7 +564,8 @@ def test_send_magic_link_puts_the_link_into_the_email(monkeypatch) -> None:
     send_magic_link(
         smtp_settings(),
         recipient="a@example.com",
-        link="https://tincher.test/app#verify=abc",
+        code="K7MQ2XPD",
+        link="https://tincher.test/app#verify=K7MQ2XPD",
     )
 
     assert len(FakeSmtp.sent) == 1
@@ -411,7 +574,10 @@ def test_send_magic_link_puts_the_link_into_the_email(monkeypatch) -> None:
     assert FakeSmtp.starttls_called is True
     assert message["To"] == "a@example.com"
     assert message["From"] == "wedge@tincher.test"
-    assert "https://tincher.test/app#verify=abc" in message.get_content()
+    assert message["Subject"] == "Your Wedge Game sign-in code"
+    content = message.get_content()
+    assert "K7MQ-2XPD" in content
+    assert "https://tincher.test/app#verify=K7MQ2XPD" in content
 
 
 def test_send_magic_link_greets_with_ehlo_before_starttls(monkeypatch) -> None:
@@ -434,7 +600,8 @@ def test_send_magic_link_greets_with_ehlo_before_starttls(monkeypatch) -> None:
     send_magic_link(
         smtp,
         recipient="a@example.com",
-        link="https://tincher.test/app#verify=abc",
+        code="K7MQ2XPD",
+        link="https://tincher.test/app#verify=K7MQ2XPD",
     )
 
     assert EhloAwareSmtp.upgraded is True
@@ -460,27 +627,51 @@ def test_send_magic_link_without_starttls_still_delivers(monkeypatch) -> None:
     send_magic_link(
         smtp_settings(),
         recipient="a@example.com",
-        link="https://tincher.test/app#verify=abc",
+        code="K7MQ2XPD",
+        link="https://tincher.test/app#verify=K7MQ2XPD",
     )
 
     assert FakeSmtp.starttls_called is False
     assert len(FakeSmtp.sent) == 1
 
 
-def test_magic_link_message_mentions_the_lifetime() -> None:
+def test_magic_link_message_puts_the_code_first_without_a_link() -> None:
     message = magic_link_message(
         sender="wedge@tincher.test",
         recipient="a@example.com",
-        link="https://tincher.test/app#verify=abc",
+        code="K7MQ2XPD",
     )
 
-    assert "15 minutes" in message.get_content()
-    assert "https://tincher.test/app#verify=abc" in message.get_content()
+    content = message.get_content()
+    assert message["Subject"] == "Your Wedge Game sign-in code"
+    assert "15 minutes" in content
+    assert "K7MQ-2XPD" in content
+    assert "#verify=" not in content
+    assert "https://" not in content
+
+
+def test_magic_link_message_appends_the_optional_link() -> None:
+    message = magic_link_message(
+        sender="wedge@tincher.test",
+        recipient="a@example.com",
+        code="K7MQ2XPD",
+        link="https://tincher.test/app#verify=K7MQ2XPD",
+    )
+
+    content = message.get_content()
+    assert "K7MQ-2XPD" in content
+    assert "https://tincher.test/app#verify=K7MQ2XPD" in content
+    assert content.index("K7MQ-2XPD") < content.index("https://tincher.test")
 
 
 def test_send_magic_link_without_configuration_fails() -> None:
     with pytest.raises(MailDeliveryError):
-        send_magic_link(None, recipient="a@example.com", link="https://x/#verify=y")
+        send_magic_link(
+            None,
+            recipient="a@example.com",
+            code="K7MQ2XPD",
+            link="https://x/#verify=K7MQ2XPD",
+        )
 
 
 def test_multi_mode_without_smtp_rejects_link_issuance(

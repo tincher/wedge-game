@@ -421,6 +421,20 @@ class Storage:
             )
         return cursor.rowcount > 0
 
+    def delete_open_magic_links(self, email: str) -> int:
+        """Drop ``email``'s outstanding unused codes; returns the row count.
+
+        Rows that were already consumed keep their ``used_at`` timestamp (only
+        open codes are invalidated by a new request).
+        """
+
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM magic_link_codes WHERE email = ? AND used_at IS NULL",
+                (email,),
+            )
+        return cursor.rowcount
+
     def create_magic_link(
         self, *, code_hash: str, email: str, created_at: str, expires_at: str
     ) -> None:

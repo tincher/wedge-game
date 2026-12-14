@@ -73,11 +73,13 @@ class Env(TypedDict):
     if any), e.g. `https://tincher.de`. Required in `multi` mode.
     """
     WEDGE_AUTH_MAGIC_LINK_URL: NotRequired[str]
-    """Base URL the emailed magic link points back to (the app URL); the server
-    appends `#verify=<code>`, e.g. `https://tincher.de`. Required in `multi` mode.
+    """Optional base URL an emailed sign-in link points back to (the app URL); the
+    server appends `#verify=<code>`, e.g. `https://tincher.de`. The email always
+    carries the typeable code first; without this value it carries no link. Not
+    required in `multi` mode.
     """
     WEDGE_AUTH_VERIFY_RATE_LIMIT: int
-    """Attempts against the magic-link verify endpoint per client IP within
+    """Attempts against the sign-in verify endpoint per client IP within
     15 minutes; beyond it the server answers HTTP 429.
     """
     WEDGE_AUTH_TOKEN_TTL: int
@@ -92,7 +94,7 @@ class Env(TypedDict):
     rows stay with the implicit user and are visible to no account.
     """
     WEDGE_SMTP_HOST: NotRequired[str]
-    """SMTP relay for magic-link delivery (stdlib smtplib, STARTTLS on port 587).
+    """SMTP relay for sign-in code delivery (stdlib smtplib, STARTTLS on port 587).
     `multi` mode requires a host and a from address; username/password are
     optional (no-auth relay) but must be set together.
     """
@@ -109,7 +111,7 @@ class Env(TypedDict):
     🔐 Sensitive
     """
     WEDGE_SMTP_FROM: NotRequired[str]
-    """Envelope/From address of the magic-link email (e.g. `wedge@example.com`).
+    """Envelope/From address of the sign-in code email (e.g. `wedge@example.com`).
     Required in `multi` mode.
     """
 
@@ -213,14 +215,16 @@ class EnvAttrs:
 
     @property
     def WEDGE_AUTH_MAGIC_LINK_URL(self) -> str | None:
-        """Base URL the emailed magic link points back to (the app URL); the server
-        appends `#verify=<code>`, e.g. `https://tincher.de`. Required in `multi` mode.
+        """Optional base URL an emailed sign-in link points back to (the app URL); the
+        server appends `#verify=<code>`, e.g. `https://tincher.de`. The email always
+        carries the typeable code first; without this value it carries no link. Not
+        required in `multi` mode.
         """
         return self._values.get("WEDGE_AUTH_MAGIC_LINK_URL")
 
     @property
     def WEDGE_AUTH_VERIFY_RATE_LIMIT(self) -> int:
-        """Attempts against the magic-link verify endpoint per client IP within
+        """Attempts against the sign-in verify endpoint per client IP within
         15 minutes; beyond it the server answers HTTP 429.
         """
         return self._values["WEDGE_AUTH_VERIFY_RATE_LIMIT"]
@@ -247,7 +251,7 @@ class EnvAttrs:
 
     @property
     def WEDGE_SMTP_HOST(self) -> str | None:
-        """SMTP relay for magic-link delivery (stdlib smtplib, STARTTLS on port 587).
+        """SMTP relay for sign-in code delivery (stdlib smtplib, STARTTLS on port 587).
         `multi` mode requires a host and a from address; username/password are
         optional (no-auth relay) but must be set together.
         """
@@ -276,7 +280,7 @@ class EnvAttrs:
 
     @property
     def WEDGE_SMTP_FROM(self) -> str | None:
-        """Envelope/From address of the magic-link email (e.g. `wedge@example.com`).
+        """Envelope/From address of the sign-in code email (e.g. `wedge@example.com`).
         Required in `multi` mode.
         """
         return self._values.get("WEDGE_SMTP_FROM")

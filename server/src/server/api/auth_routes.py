@@ -120,11 +120,11 @@ def _register_magic_link_routes(router: APIRouter) -> None:
 
         known = store.find_user_by_email(email) is not None
         if known or settings.allow_registration:
-            link = initiate_magic_link(
-                store, email=email, base_url=_magic_link_base(settings)
+            code, link = initiate_magic_link(
+                store, email=email, base_url=settings.magic_link_url
             )
             try:
-                request.app.state.email_sender(email, link)
+                request.app.state.email_sender(email, code, link)
             except MailDeliveryError as error:
                 # The client always gets the same English text, but an operator
                 # needs the cause: without this line a 503 is undiagnosable. The
@@ -160,7 +160,7 @@ def _register_magic_link_routes(router: APIRouter) -> None:
             )
 
         store: Storage = request.app.state.storage
-        row = consume_magic_link_code(store, payload.code.strip())
+        row = consume_magic_link_code(store, payload.code)
         if row is None:
             raise unauthorized(msg("auth_link_invalid"))
 
@@ -307,10 +307,6 @@ def _require_email(raw: str) -> str:
             detail=msg("auth_email_invalid"),
         )
     return email
-
-
-def _magic_link_base(settings: AuthSettings) -> str:
-    return settings.magic_link_url or ""
 
 
 def _client_ip(request: Request) -> str:

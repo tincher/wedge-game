@@ -37,7 +37,7 @@ def create_app(
     storage: Storage | None = None,
     *,
     auth_settings: AuthSettings | None = None,
-    email_sender: Callable[[str, str], None] | None = None,
+    email_sender: Callable[[str, str, str | None], None] | None = None,
     verify_limiter: VerifyRateLimiter | None = None,
     ceremonies: CeremonyStore | None = None,
 ) -> FastAPI:

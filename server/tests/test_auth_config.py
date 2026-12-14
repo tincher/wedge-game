@@ -63,7 +63,6 @@ def test_multi_mode_reads_every_value() -> None:
     [
         "WEDGE_AUTH_RP_ID",
         "WEDGE_AUTH_ORIGIN",
-        "WEDGE_AUTH_MAGIC_LINK_URL",
         "WEDGE_SMTP_HOST",
         "WEDGE_SMTP_FROM",
     ],
@@ -87,11 +86,21 @@ def test_multi_mode_lists_all_missing_variables_at_once() -> None:
     for name in (
         "WEDGE_AUTH_RP_ID",
         "WEDGE_AUTH_ORIGIN",
-        "WEDGE_AUTH_MAGIC_LINK_URL",
         "WEDGE_SMTP_HOST",
         "WEDGE_SMTP_FROM",
     ):
         assert name in message
+    assert "WEDGE_AUTH_MAGIC_LINK_URL" not in message
+
+
+def test_multi_mode_starts_without_a_magic_link_url(storage, mail) -> None:
+    settings = load_auth_settings(multi_env(WEDGE_AUTH_MAGIC_LINK_URL=""))
+
+    validate_auth_settings(settings)
+    app = create_app(storage=storage, auth_settings=settings, email_sender=mail)
+
+    assert settings.magic_link_url is None
+    assert app.state.auth_settings.mode == "multi"
 
 
 def test_smtp_credentials_must_come_as_a_pair() -> None:

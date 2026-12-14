@@ -1,8 +1,10 @@
-"""Magic-link delivery over SMTP (stdlib ``smtplib``, no extra dependency).
+"""Sign-in code delivery over SMTP (stdlib ``smtplib``, no extra dependency).
 
-``multi`` mode requires a working relay: email is mandatory and the magic link is
-the only recovery path for a lost passkey device. The message carries the link
-and never leaves the server through a response body. Delivery is behind a
+``multi`` mode requires a working relay: email is mandatory and the sign-in
+code is the recovery path for a lost passkey device. The email always carries
+the typeable code (grouped ``XXXX-XXXX``); when ``WEDGE_AUTH_MAGIC_LINK_URL`` is
+configured it additionally carries the ``#verify=<code>`` convenience link.
+The code never leaves the server through a response body. Delivery is behind a
 callable so tests can capture the outbound mail without a network.
 """
 
@@ -13,7 +15,7 @@ from collections.abc import Callable
 from email.message import EmailMessage
 
 from server.auth.config import AuthSettings, SmtpSettings
-from server.auth.tokens import MAGIC_LINK_TTL
+from server.auth.tokens import MAGIC_LINK_TTL, format_sign_in_code
 
 SMTP_TIMEOUT_SECONDS = 15
 # Port 465 speaks TLS from the first byte; every other port upgrades via
@@ -22,42 +24,56 @@ SMTP_IMPLICIT_TLS_PORT = 465
 
 
 class MailDeliveryError(RuntimeError):
-    """The magic-link email could not be handed to the relay."""
+    """The sign-in code email could not be handed to the relay."""
 
 
-def smtp_sender(settings: AuthSettings) -> Callable[[str, str], None]:
+def smtp_sender(settings: AuthSettings) -> Callable[[str, str, str | None], None]:
     """Build the delivery callable bound to the resolved SMTP configuration."""
 
-    return lambda recipient, link: send_magic_link(
-        settings.smtp, recipient=recipient, link=link
+    return lambda recipient, code, link=None: send_magic_link(
+        settings.smtp, recipient=recipient, code=code, link=link
     )
 
 
-def magic_link_message(*, sender: str, recipient: str, link: str) -> EmailMessage:
+def magic_link_message(
+    *, sender: str, recipient: str, code: str, link: str | None = None
+) -> EmailMessage:
     """The exact email that is sent; split out so tests can inspect it."""
 
     minutes = int(MAGIC_LINK_TTL.total_seconds() // 60)
+    grouped_code = format_sign_in_code(code)
     message = EmailMessage()
-    message["Subject"] = "Your Wedge Game sign-in link"
+    message["Subject"] = "Your Wedge Game sign-in code"
     message["From"] = sender
     message["To"] = recipient
-    message.set_content(
-        "Use this link to sign in to Wedge Game "
-        f"(valid for {minutes} minutes):\n\n{link}\n\n"
-        "If you did not request this email, you can ignore it.\n"
+
+    body = (
+        "Use this code to sign in to Wedge Game "
+        f"(valid for {minutes} minutes):\n\n{grouped_code}\n\n"
+        "Enter the code in the Wedge Game app.\n"
     )
+    if link:
+        body += f"\nOr open this link on this device:\n{link}\n"
+    body += "\nIf you did not request this email, you can ignore it.\n"
+    message.set_content(body)
     return message
 
 
 def send_magic_link(
-    smtp: SmtpSettings | None, *, recipient: str, link: str
+    smtp: SmtpSettings | None,
+    *,
+    recipient: str,
+    code: str,
+    link: str | None = None,
 ) -> None:
-    """Deliver one magic-link email; raises :class:`MailDeliveryError`."""
+    """Deliver one sign-in code email; raises :class:`MailDeliveryError`."""
 
     if smtp is None:
         raise MailDeliveryError("SMTP is not configured")
 
-    message = magic_link_message(sender=smtp.sender, recipient=recipient, link=link)
+    message = magic_link_message(
+        sender=smtp.sender, recipient=recipient, code=code, link=link
+    )
     try:
         with _connection(smtp) as connection:
             if smtp.username and smtp.password:

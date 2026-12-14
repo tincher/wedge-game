@@ -25,10 +25,10 @@ MESSAGES: dict[str, str] = {
     # --- multi-user-identity: magic link ------------------------------------
     "auth_mode_not_multi": "Accounts are not available: this server runs in single-user mode.",
     "auth_email_invalid": "A valid email address is required.",
-    "auth_link_invalid": "This sign-in link is invalid or has expired.",
+    "auth_link_invalid": "This sign-in code is invalid or has expired.",
     "auth_rate_limited": "Too many sign-in attempts. Try again later.",
-    "auth_smtp_not_configured": "Sign-in links cannot be sent: email delivery is not configured.",
-    "auth_magic_link_failed": "The sign-in link could not be sent. Try again later.",
+    "auth_smtp_not_configured": "Sign-in codes cannot be sent: email delivery is not configured.",
+    "auth_magic_link_failed": "The sign-in code could not be sent. Try again later.",
     # --- multi-user-identity: passkeys --------------------------------------
     "auth_passkey_registration_failed": "Passkey registration failed.",
     "auth_passkey_invalid": "Passkey sign-in failed.",

@@ -6,9 +6,10 @@ checks that ``multi`` has everything it needs. ``single`` is the fallback for a
 missing or empty mode, so a server configured as before keeps running unchanged.
 
 In ``multi`` mode a missing value is fatal: without a relying party, a
-magic-link origin or a usable SMTP relay nobody could sign in or recover a lost
+WebAuthn origin or a usable SMTP relay nobody could sign in or recover a lost
 passkey device, so :func:`validate_auth_settings` aborts startup and names every
-missing variable.
+missing variable. ``WEDGE_AUTH_MAGIC_LINK_URL`` is optional: without it the
+sign-in email carries only the typeable code.
 """
 
 from __future__ import annotations
@@ -108,8 +109,6 @@ def validate_auth_settings(settings: AuthSettings) -> None:
         missing.append("WEDGE_AUTH_RP_ID")
     if not settings.origin:
         missing.append("WEDGE_AUTH_ORIGIN")
-    if not settings.magic_link_url:
-        missing.append("WEDGE_AUTH_MAGIC_LINK_URL")
     if settings.smtp is None:
         missing.extend(("WEDGE_SMTP_HOST", "WEDGE_SMTP_FROM"))
     else:
