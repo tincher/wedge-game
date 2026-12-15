@@ -32,6 +32,19 @@ function readGitHead() {
 
 const buildStamp = readEnvStamp() ?? `${readGitHead()} ${new Date().toISOString()}`
 
+// Privacy notice identity: build-time only, never committed (public repo) and
+// never read by the server. scripts/check-legal-config.sh guards container
+// builds; development builds fall back to localized placeholders.
+const legalConfig = {
+  name: process.env.WEDGE_LEGAL_NAME ?? '',
+  street: process.env.WEDGE_LEGAL_STREET ?? '',
+  postalCode: process.env.WEDGE_LEGAL_POSTAL_CODE ?? '',
+  city: process.env.WEDGE_LEGAL_CITY ?? '',
+  country: process.env.WEDGE_LEGAL_COUNTRY ?? '',
+  email: process.env.WEDGE_LEGAL_EMAIL ?? '',
+  updated: process.env.WEDGE_LEGAL_UPDATED ?? '',
+}
+
 const useHttps = process.env.HTTPS === 'true'
 function loadCert(file) {
   try {
@@ -54,6 +67,7 @@ process.env.BROWSERSLIST = process.env.BROWSERSLIST || '>= 0.5%, last 2 versions
 export default defineConfig({
   define: {
     __WEDGE_BUILD__: JSON.stringify(buildStamp),
+    __WEDGE_LEGAL__: JSON.stringify(legalConfig),
   },
   server: useHttps
     ? {

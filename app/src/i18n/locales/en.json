@@ -337,8 +337,18 @@
   },
   "privacy": {
     "title": "Privacy Notice",
-    "updated": "Last updated: December 2026",
-    "intro": "This privacy notice informs you pursuant to Art. 13 GDPR about the processing of personal data when using the Wedge Game app (a Progressive Web App, hereinafter the “app”) and the optional sync server at https://tincher.de (hereinafter the “sync server”). Both are operated by the same controller.",
+    "link": "Privacy",
+    "updated": "Last updated: {{date}}",
+    "intro": "This privacy notice informs you pursuant to Art. 13 GDPR about the processing of personal data when using the Wedge Game app (a Progressive Web App, hereinafter the “app”) and the optional sync server at {{origin}} (hereinafter the “sync server”). Both are operated by the same controller.",
+    "placeholders": {
+      "name": "[PLACEHOLDER: First and last name]",
+      "street": "[PLACEHOLDER: Street and house number]",
+      "postalCode": "[PLACEHOLDER: Postal code]",
+      "city": "[PLACEHOLDER: City]",
+      "country": "[PLACEHOLDER: Country]",
+      "email": "[PLACEHOLDER: Contact email address]",
+      "origin": "[PLACEHOLDER: Instance URL]"
+    },
     "sections": [
       {
         "title": "1. Controller",
@@ -348,11 +358,11 @@
           },
           {
             "ul": [
-              "[PLACEHOLDER: First and last name]",
-              "[PLACEHOLDER: Street and house number]",
-              "[PLACEHOLDER: Postal code and city]",
-              "[PLACEHOLDER: Country]",
-              "Email: [PLACEHOLDER: Contact email address]"
+              "{{name}}",
+              "{{street}}",
+              "{{postalCode}} {{city}}",
+              "{{country}}",
+              "Email: {{email}}"
             ]
           },
           {
@@ -370,7 +380,7 @@
             "ul": [
               "No cookies, no tracking, no analytics or advertising services.",
               "No sharing of data for advertising or marketing purposes.",
-              "Fonts, scripts and speech models are loaded exclusively from the operator's own server (https://tincher.de); no third-party CDN content is embedded.",
+              "Fonts, scripts and speech models are loaded exclusively from the operator's own server ({{origin}}); no third-party CDN content is embedded.",
               "Use is voluntary. Without enabled sync, your training data does not leave your device."
             ]
           }
@@ -428,7 +438,7 @@
         "title": "6. Optional sync and user account",
         "blocks": [
           {
-            "p": "If you enable sync, the app transmits your data over an encrypted connection (HTTPS/TLS) to the sync server at https://tincher.de. Sync is off by default."
+            "p": "If you enable sync, the app transmits your data over an encrypted connection (HTTPS/TLS) to the sync server at {{origin}}. Sync is off by default."
           },
           {
             "p": "The following data is transmitted and stored on the server:"
@@ -487,7 +497,7 @@
             "p": "Session tokens are valid for 30 days by default; magic-link codes for 15 minutes. Local data on the device remains stored until you delete it (see section 3)."
           },
           {
-            "p": "To erase your server data, simply send an email to [PLACEHOLDER: Contact email address]; we will delete the associated data promptly."
+            "p": "To erase your server data, simply send an email to {{email}}; we will delete the associated data promptly."
           }
         ]
       },
@@ -511,7 +521,7 @@
             "p": "Where processing is based on your consent, you may withdraw it at any time with effect for the future."
           },
           {
-            "p": "You can delete local data yourself directly (see section 3). For server data, contact [PLACEHOLDER: Contact email address]."
+            "p": "You can delete local data yourself directly (see section 3). For server data, contact {{email}}."
           },
           {
             "p": "You also have the right to lodge a complaint with a data protection supervisory authority (Art. 77 GDPR), in particular with the authority for your habitual residence, place of work or the place of the alleged infringement."
@@ -537,7 +547,6 @@
           }
         ]
       }
-    ],
-    "link": "Privacy"
+    ]
   }
 }

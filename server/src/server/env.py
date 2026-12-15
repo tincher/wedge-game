@@ -114,6 +114,28 @@ class Env(TypedDict):
     """Envelope/From address of the sign-in code email (e.g. `wedge@example.com`).
     Required in `multi` mode.
     """
+    WEDGE_LEGAL_NAME: NotRequired[str]
+    """
+    Controller identity published in the in-app privacy notice (#/datenschutz).
+    The repository is public and self-hosters run their own instances, so these
+    values are never committed: pass them at build time (Docker build args from
+    the gitignored .env, or plain environment variables for `npm run build`).
+    The server never reads them at runtime. Empty values make development/test
+    builds show localized placeholders; a container build aborts via
+    scripts/check-legal-config.sh unless WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1.
+    Self-hosters must also review sections 7-8 (processors/hosting) in the
+    catalogs: those describe the tincher.de example deployment.
+
+    """
+    WEDGE_LEGAL_STREET: NotRequired[str]
+    WEDGE_LEGAL_POSTAL_CODE: NotRequired[str]
+    WEDGE_LEGAL_CITY: NotRequired[str]
+    WEDGE_LEGAL_COUNTRY: NotRequired[str]
+    """ISO 3166-1 alpha-2 code (e.g. DE); localized in the notice."""
+    WEDGE_LEGAL_EMAIL: NotRequired[str]
+    """Contact email for privacy / data-subject requests."""
+    WEDGE_LEGAL_UPDATED: NotRequired[str]
+    """Notice revision date as YYYY-MM; rendered as month + year in the UI language."""
 
 
 class EnvAttrs:
@@ -284,6 +306,49 @@ class EnvAttrs:
         Required in `multi` mode.
         """
         return self._values.get("WEDGE_SMTP_FROM")
+
+    @property
+    def WEDGE_LEGAL_NAME(self) -> str | None:
+        """
+        Controller identity published in the in-app privacy notice (#/datenschutz).
+        The repository is public and self-hosters run their own instances, so these
+        values are never committed: pass them at build time (Docker build args from
+        the gitignored .env, or plain environment variables for `npm run build`).
+        The server never reads them at runtime. Empty values make development/test
+        builds show localized placeholders; a container build aborts via
+        scripts/check-legal-config.sh unless WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1.
+        Self-hosters must also review sections 7-8 (processors/hosting) in the
+        catalogs: those describe the tincher.de example deployment.
+
+        """
+        return self._values.get("WEDGE_LEGAL_NAME")
+
+    @property
+    def WEDGE_LEGAL_STREET(self) -> str | None:
+        return self._values.get("WEDGE_LEGAL_STREET")
+
+    @property
+    def WEDGE_LEGAL_POSTAL_CODE(self) -> str | None:
+        return self._values.get("WEDGE_LEGAL_POSTAL_CODE")
+
+    @property
+    def WEDGE_LEGAL_CITY(self) -> str | None:
+        return self._values.get("WEDGE_LEGAL_CITY")
+
+    @property
+    def WEDGE_LEGAL_COUNTRY(self) -> str | None:
+        """ISO 3166-1 alpha-2 code (e.g. DE); localized in the notice."""
+        return self._values.get("WEDGE_LEGAL_COUNTRY")
+
+    @property
+    def WEDGE_LEGAL_EMAIL(self) -> str | None:
+        """Contact email for privacy / data-subject requests."""
+        return self._values.get("WEDGE_LEGAL_EMAIL")
+
+    @property
+    def WEDGE_LEGAL_UPDATED(self) -> str | None:
+        """Notice revision date as YYYY-MM; rendered as month + year in the UI language."""
+        return self._values.get("WEDGE_LEGAL_UPDATED")
 
 
 # Keys whose values are sensitive — use this to build your own redaction / leak-scanning.

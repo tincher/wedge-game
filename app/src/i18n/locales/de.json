@@ -337,8 +337,18 @@
   },
   "privacy": {
     "title": "Datenschutzerklärung",
-    "updated": "Stand: Dezember 2026",
-    "intro": "Diese Datenschutzerklärung informiert dich nach Art. 13 DSGVO über die Verarbeitung personenbezogener Daten bei der Nutzung der Wedge-Game-App (Progressive Web App, nachfolgend „App“) und des optionalen Synchronisationsservers unter https://tincher.de (nachfolgend „Sync-Server“). Beide werden von derselben verantwortlichen Stelle betrieben.",
+    "link": "Datenschutz",
+    "updated": "Stand: {{date}}",
+    "intro": "Diese Datenschutzerklärung informiert dich nach Art. 13 DSGVO über die Verarbeitung personenbezogener Daten bei der Nutzung der Wedge-Game-App (Progressive Web App, nachfolgend „App“) und des optionalen Synchronisationsservers unter {{origin}} (nachfolgend „Sync-Server“). Beide werden von derselben verantwortlichen Stelle betrieben.",
+    "placeholders": {
+      "name": "[PLATZHALTER: Vor- und Nachname]",
+      "street": "[PLATZHALTER: Straße und Hausnummer]",
+      "postalCode": "[PLATZHALTER: Postleitzahl]",
+      "city": "[PLATZHALTER: Ort]",
+      "country": "[PLATZHALTER: Land]",
+      "email": "[PLATZHALTER: Kontakt-E-Mail-Adresse]",
+      "origin": "[PLATZHALTER: URL der Instanz]"
+    },
     "sections": [
       {
         "title": "1. Verantwortlicher",
@@ -348,11 +358,11 @@
           },
           {
             "ul": [
-              "[PLATZHALTER: Vor- und Nachname]",
-              "[PLATZHALTER: Straße und Hausnummer]",
-              "[PLATZHALTER: Postleitzahl und Ort]",
-              "[PLATZHALTER: Land]",
-              "E-Mail: [PLATZHALTER: Kontakt-E-Mail-Adresse]"
+              "{{name}}",
+              "{{street}}",
+              "{{postalCode}} {{city}}",
+              "{{country}}",
+              "E-Mail: {{email}}"
             ]
           },
           {
@@ -370,7 +380,7 @@
             "ul": [
               "Keine Cookies, kein Tracking, keine Analyse- oder Werbedienste.",
               "Keine Weitergabe von Daten zu Werbe- oder Marketingzwecken.",
-              "Schriften, Skripte und Sprachmodelle werden ausschließlich vom eigenen Server (https://tincher.de) geladen; es werden keine Inhalte von Drittanbieter-CDNs eingebunden.",
+              "Schriften, Skripte und Sprachmodelle werden ausschließlich vom eigenen Server ({{origin}}) geladen; es werden keine Inhalte von Drittanbieter-CDNs eingebunden.",
               "Die Nutzung ist freiwillig. Ohne aktivierten Sync verlassen deine Trainingsdaten dein Gerät nicht."
             ]
           }
@@ -428,7 +438,7 @@
         "title": "6. Optionale Synchronisation und Benutzerkonto",
         "blocks": [
           {
-            "p": "Wenn du die Synchronisation aktivierst, überträgt die App deine Daten über eine verschlüsselte Verbindung (HTTPS/TLS) an den Sync-Server unter https://tincher.de. Standardmäßig ist die Synchronisation ausgeschaltet."
+            "p": "Wenn du die Synchronisation aktivierst, überträgt die App deine Daten über eine verschlüsselte Verbindung (HTTPS/TLS) an den Sync-Server unter {{origin}}. Standardmäßig ist die Synchronisation ausgeschaltet."
           },
           {
             "p": "Übermittelt und auf dem Server gespeichert werden:"
@@ -487,7 +497,7 @@
             "p": "Sitzungstokens sind standardmäßig 30 Tage gültig; Magic-Link-Codes 15 Minuten. Lokale Daten auf dem Gerät bleiben bis zu deiner Löschung gespeichert (siehe Abschnitt 3)."
           },
           {
-            "p": "Zur Löschung deiner Server-Daten genügt eine E-Mail an [PLATZHALTER: Kontakt-E-Mail-Adresse]; wir löschen die zugehörigen Daten dann zeitnah."
+            "p": "Zur Löschung deiner Server-Daten genügt eine E-Mail an {{email}}; wir löschen die zugehörigen Daten dann zeitnah."
           }
         ]
       },
@@ -511,7 +521,7 @@
             "p": "Soweit eine Verarbeitung auf deiner Einwilligung beruht, kannst du sie jederzeit mit Wirkung für die Zukunft widerrufen."
           },
           {
-            "p": "Lokale Daten kannst du direkt selbst löschen (siehe Abschnitt 3). Für Server-Daten wende dich an [PLATZHALTER: Kontakt-E-Mail-Adresse]."
+            "p": "Lokale Daten kannst du direkt selbst löschen (siehe Abschnitt 3). Für Server-Daten wende dich an {{email}}."
           },
           {
             "p": "Du hast außerdem das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren (Art. 77 DSGVO), insbesondere bei der Aufsichtsbehörde deines gewöhnlichen Aufenthaltsorts, deines Arbeitsplatzes oder des Ortes des vermuteten Verstoßes."
@@ -537,7 +547,6 @@
           }
         ]
       }
-    ],
-    "link": "Datenschutz"
+    ]
   }
 }

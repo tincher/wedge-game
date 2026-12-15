@@ -16,3 +16,10 @@
 
 - [ ] 4.1 Add `app/e2e/privacy.spec.js` covering the footer link, German and English notice content incl. placeholders, back to the settings index, deep link and back fallback; verify `cd app && npm test` and `cd app && npm run test:e2e` green including the new spec (spec added and unit tests are green; Playwright could not launch Chromium in this sandbox because system libraries `libnspr4.so`/`libnss3.so` are missing — run `cd app && npm run test:e2e` on the host)
 - [x] 4.2 Run the build (`cd app && npm run build`) and confirm the privacy notice text is part of the precached bundle; summarise the placeholders the operator must fill before publication
+
+## 5. Build-time identity for a public, self-hostable repository
+
+- [x] 5.1 Add `WEDGE_LEGAL_*` build variables to `.env.schema` (empty defaults, no secrets), regenerate `server/src/server/env.py`, and pass them through `docker-compose.yml` web build args and `app/Dockerfile` ARG/ENV; verify `varlock load` validates and the generated module compiles
+- [x] 5.2 Add `scripts/check-legal-config.sh` (complete values valid; missing/invalid abort with the variable names; `WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1` warns and allows) and call it in `app/Dockerfile` before `npm run build`; verify with unit tests in `app/src/legalGuard.test.js`
+- [x] 5.3 Implement `app/src/legalConfig.js` and `app/vite.config.js` `__WEDGE_LEGAL__` injection; convert `privacy` catalogs to `{{…}}` slots with localized `privacy.placeholders`; derive the instance URL from `location.origin`; verify `privacyView.test.js` and `legalConfig.test.js` cover configured identity, localization, fallback placeholders and escaping, and `npm run build` with/without env bakes the right values
+- [x] 5.4 Document the build-time privacy identity, guard/opt-in and the template requirement for sections 7–8 (processors/hosting) in `README.md` and `AGENTS.md`; verify the README contains the variable list and warnings

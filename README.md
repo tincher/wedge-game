@@ -46,6 +46,26 @@ All project variables live in the committed [`.env.schema`](.env.schema) – wit
 
 - **Agent skill:** The varlock skill for OpenCode lives at [`.opencode/skills/varlock/SKILL.md`](.opencode/skills/varlock/SKILL.md) and includes a schema checklist, CLI usage and `--agent` flags.
 
+### Privacy notice (build-time identity)
+
+The app contains a bilingual privacy notice (`#/datenschutz`, settings footer link) whose text is a **template**. The repository is public and self-hosters run their own instances, so the controller identity is never committed; it is baked into the bundle at build time from `WEDGE_LEGAL_*`:
+
+```bash
+# gitignored .env next to docker-compose.yml (or exported for `npm run build`)
+WEDGE_LEGAL_NAME="Max Mustermann"
+WEDGE_LEGAL_STREET="Musterstraße 12"
+WEDGE_LEGAL_POSTAL_CODE="12345"
+WEDGE_LEGAL_CITY="Musterstadt"
+WEDGE_LEGAL_COUNTRY="DE"       # ISO 3166-1 alpha-2, localized in the notice
+WEDGE_LEGAL_EMAIL="privacy@example.com"
+WEDGE_LEGAL_UPDATED="2026-12"  # YYYY-MM
+```
+
+- **Docker:** `sh scripts/docker-build.sh` passes the values from `.env` as build args into `app/Dockerfile`; the build aborts via `scripts/check-legal-config.sh` if a value is missing or invalid, so no image with placeholders is published by accident. Deliberate exception: `WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1` (warning; the notice keeps `[PLATZHALTER: …]` / `[PLACEHOLDER: …]` markers).
+- **Local dev/test:** `npm run dev` / `npm run build` without the variables show the localized placeholders in the notice.
+- **Instance URL:** the notice names the running origin (`location.origin`) everywhere instead of `tincher.de`.
+- **Template sections:** sections 7–8 (processors: currently Cloudflare and Google/Gmail, own server in Germany, retention/log details) describe the `tincher.de` example deployment. Self-hosters **must review and adapt those sections** in `app/src/i18n/locales/de.json` and `en.json` to their own infrastructure before publishing. The privacy notice is not legal advice.
+
 ## Features
 
 - **Training:** Session with club, distance range, Carry/Total mode and miss threshold; random target distance via voice announcement, capture by voice or numpad, a 3-second correction window and a session summary with hit rate and Ø deviation (overall and per club). „Beenden“ is available in every state in the session header, separate from the primary action; shots can be edited or deleted afterwards in the summary.
@@ -71,6 +91,7 @@ Each screen has its own URL. Routing uses the fragment so that the app shell sta
 | Summary | `#/statistik/<id>` |
 | Settings | `#/einstellungen` |
 | Settings subpages | `#/einstellungen/<slug>` (`schlaeger`, `einheit`, `sprache`, `daten`, `sync`) |
+| Privacy notice | `#/datenschutz` |
 
 Browser back/forward restore the previous screen including its URL; back on `/` leaves the app. Reload and deep link open the target screen directly – also offline: settings from the draft, session and statistics from IndexedDB; an ended or automatically closed session redirects to its summary, a running one is resumed. In-app back (`#config-back`, `#back-to-setup`, `#stats-back`) goes back one existing history entry and does not stack a new one; on a deep link it replaces the entry with the sensible target. The settings index returns to its origin (setup, sessions list or summary).
 

@@ -44,9 +44,77 @@ describe('privacy view', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  it('escapes catalog text at the render boundary', () => {
-    const el = renderPrivacyView({ onBack: vi.fn() })
-    // No raw HTML from the notice may be interpreted as markup.
+  it('renders configured build identity instead of placeholders', () => {
+    const legalConfig = {
+      name: 'Erika Mustermann',
+      street: 'Musterweg 3',
+      postalCode: '12345',
+      city: 'Musterstadt',
+      country: 'AT',
+      email: 'privacy@example.test',
+      updated: '2027-01',
+    }
+    const el = renderPrivacyView({
+      onBack: vi.fn(),
+      legalConfig,
+      origin: 'https://wedge.example.test',
+    })
+
+    const text = el.textContent
+    expect(text).toContain('Erika Mustermann')
+    expect(text).toContain('Musterweg 3')
+    expect(text).toContain('12345 Musterstadt')
+    expect(text).toContain('Österreich')
+    expect(text).toContain('privacy@example.test')
+    expect(text).toContain('Januar 2027')
+    expect(text).toContain('https://wedge.example.test')
+    expect(text).not.toContain('PLATZHALTER')
+    expect(text).not.toContain('PLACEHOLDER')
+    expect(text).not.toContain('tincher.de')
+  })
+
+  it('localizes country and month in English without leaking German', async () => {
+    await changeLanguage('en')
+    const el = renderPrivacyView({
+      onBack: vi.fn(),
+      legalConfig: {
+        name: 'Erika Mustermann',
+        street: 'Musterweg 3',
+        postalCode: '12345',
+        city: 'Musterstadt',
+        country: 'DE',
+        email: 'privacy@example.test',
+        updated: '2027-01',
+      },
+      origin: 'https://wedge.example.test',
+    })
+
+    const text = el.textContent
+    expect(text).toContain('Germany')
+    expect(text).toContain('January 2027')
+    expect(text).not.toContain('Deutschland')
+    expect(text).not.toContain('Januar 2027')
+  })
+
+  it('escapes injected legal values at the render boundary', () => {
+    const el = renderPrivacyView({
+      onBack: vi.fn(),
+      legalConfig: {
+        name: '<script>alert(1)</script>',
+        street: 'A & B',
+        postalCode: '1',
+        city: 'X',
+        country: 'DE',
+        email: 'a@b.test',
+        updated: '2026-12',
+      },
+      origin: 'javascript:alert(1)',
+    })
+    // No raw HTML from the notice or from config values may become markup.
     expect(el.querySelectorAll('.privacy-document script')).toHaveLength(0)
+    expect(el.textContent).toContain('<script>alert(1)</script>')
+    expect(el.textContent).toContain('A & B')
+    // A non-http origin falls back to the localized placeholder.
+    expect(el.textContent).toContain('[PLATZHALTER: URL der Instanz]')
   })
 })

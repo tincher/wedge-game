@@ -29,7 +29,7 @@ A top-level route (`{ view: 'privacy' }`) rather than a settings subpage: the no
 
 ### 2. Structured content from the i18n catalogs
 
-The notice text lives entirely in `de.json`/`en.json` under a new `privacy` tree: `privacy.title`, `privacy.updated`, `privacy.back`-independent heading, and `privacy.sections` as an array of `{ title, paragraphs?, items?, listAfter? }` objects. `t('privacy.sections', { returnObjects: true })` returns the array; `privacyView.js` renders it with `escapeHtml` for every string. Arrays keep the parity test meaningful (both languages must have the same number of sections and paragraphs) and avoid dozens of hand-managed keys. The German text is the authoritative version; the English text is a faithful translation; both contain the same `[PLATZHALTER: …]` / `[PLACEHOLDER: …]` markers so the draft status is visible in either language.
+The notice text lives entirely in `de.json`/`en.json` under a new `privacy` tree: `privacy.title`, `privacy.updated` (with `{{date}}`), `privacy.placeholders` (localized fallback markers), and `privacy.sections` as an array of `{ title, blocks }` objects whose blocks are `{ p }` paragraphs or `{ ul }` lists. Identity slots are i18next placeholders (`{{name}}`, `{{street}}`, `{{postalCode}} {{city}}`, `{{country}}`, `{{email}}`, `{{origin}}`). `t('privacy.sections', { returnObjects: true, ...values })` returns the interpolated array; `privacyView.js` renders it with `escapeHtml` for every string. Arrays keep the parity test meaningful (both languages must have the same number of sections and paragraphs) and avoid dozens of hand-managed keys. The German text is the authoritative version; the English text is a faithful translation; both keep the same placeholders and fallback markers so the template is visible in either language until configured.
 
 ### 3. Factual scope of the notice
 
@@ -53,7 +53,15 @@ logging:
 
 This is the Docker default driver with explicit bounds; the notice states the criteria without claiming a fixed day count. `test_compose_container_values.py` scans only the `environment` block and stays unaffected.
 
-### 6. Testing
+### 6. Public template: controller identity is build-time config
 
-- Unit: `privacyView.test.js` (renders sections, escaping, back wiring), router tests for `#/datenschutz` parse/format/deep link, i18n parity test covers the new tree automatically, and a test asserts placeholder markers exist in both languages so the draft cannot silently lose them.
-- E2E: `app/e2e/privacy.spec.js` (German default via `helpers/lang.js`): open settings → click `#open-privacy` → URL `#/datenschutz`, heading „Datenschutzerklärung“, key content visible; back returns to the settings index; switch to English via the settings language selector (or `pinBrowserLanguage` + reload) and verify English notice; deep link `#/datenschutz` works and back falls back to setup. Offline availability follows from the precached bundle and is exercised by the existing offline spec; the privacy spec uses no network mocks beyond the standard setup where needed.
+The repository is public and reusable by other hosters, so controller name, street, postal code, city, country (ISO 3166-1 alpha-2, localized via `Intl.DisplayNames`), contact email and the notice month (`YYYY-MM`, localized via `Intl.DateTimeFormat`) are **not committed**. `vite.config.js` reads `WEDGE_LEGAL_*` from the build environment and injects `__WEDGE_LEGAL__`; `app/src/legalConfig.js` trims the values and resolves localized fallbacks from `privacy.placeholders`. The instance URL is derived from `location.origin` (the app is same-origin with its sync server) instead of hardcoding `tincher.de`.
+
+- **Guard:** `scripts/check-legal-config.sh` (POSIX sh, copied into `app/Dockerfile` like `check-build-stamp.sh`) refuses a container build when values are missing or malformed unless `WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1` is set deliberately (warning). `docker-compose.yml` passes the values from the gitignored `.env` as web build args; `npm run dev` and local `npm run build` fall back to visible localized placeholders (used by tests/E2E).
+- **Declared in `.env.schema`:** all `WEDGE_LEGAL_*` names get type/description with empty defaults (no secrets), and `server/src/server/env.py` is regenerated; the server never reads them at runtime.
+- **Template sections:** sections 7–8 describe the `tincher.de` example deployment (Cloudflare, Gmail, own server in Germany, retention/log details); README and AGENTS document that self-hosters must review and adapt them in both catalogs. No conditional legal-prose generation is attempted.
+
+### 7. Testing
+
+- Unit: `privacyView.test.js` (renders sections, escaping, back wiring, configured identity in de/en, placeholder fallback), `legalConfig.test.js` (trim/fallback/country/date/origin), `legalGuard.test.js` (guard accepts complete values, rejects missing/invalid, respects the opt-in), router tests for `#/datenschutz` parse/format/deep link, i18n parity test covers the new tree automatically.
+- E2E: `app/e2e/privacy.spec.js` (German default via `helpers/lang.js`): open settings → click `#open-privacy` → URL `#/datenschutz`, heading „Datenschutzerklärung“, key content visible with the localized placeholders of a local build (no `WEDGE_LEGAL_*` env); back returns to the settings index; switch to English via `pinBrowserLanguage` and verify English notice; deep link `#/datenschutz` works and back falls back to setup; offline availability from the precached shell.
