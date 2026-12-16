@@ -8,6 +8,10 @@
 # Öffentlicher Betrieb (Cloudflare-Tunnel als dritter Container):
 #   docker compose --profile tunnel up -d
 #
+# Dev-Tunnel (ephemere Quick-Tunnel-URL ohne Cloudflare-Konto/Token):
+#   docker compose --profile dev-tunnel up -d
+#   docker compose logs cloudflared-dev   # druckt https://<name>.trycloudflare.com
+#
 # Optionaler varlock-Modus (Schema-Validierung + Log-Redaktion):
 #   docker compose -f docker-compose.yml -f docker-compose.varlock.yml up -d
 # Mit öffentlichem Tunnel (Token in .env.local): Compose wertet .env.local
@@ -116,6 +120,28 @@ services:
     # Soll-Zustand der Dashboard-Ingress-Regel, für Menschen und den
     # Deployment-Smoke (app/e2e/deployment.spec.js) sichtbar. cloudflared
     # liest dieses Label nicht.
+    labels:
+      wedge.tunnel.ingress: "http://web:80"
+    depends_on:
+      web:
+        condition: service_started
+    # Kein Port: der Tunnel spricht den Static-Container über das
+    # Compose-Netz an, nicht über den Loopback-Port des Hosts.
+    restart: unless-stopped
+
+  cloudflared-dev:
+    # Token-loser Cloudflare-Quick-Tunnel für Tests auf dem Handy. Gleiches
+    # gepinntes Image wie der Produktions-Tunnel, aber unter eigenem Profil
+    # `dev-tunnel`: Default-Start und `--profile tunnel` bleiben unverändert.
+    # cloudflared gibt die zufällige https://<name>.trycloudflare.com-URL in
+    # den Logs aus (dort lesen; scripts/dev-tunnel.sh macht das).
+    profiles:
+      - dev-tunnel
+    image: cloudflare/cloudflared:2026.11.2
+    # Kein TUNNEL_TOKEN: Quick Tunnel braucht kein Konto. `--url` genügt.
+    command: tunnel --no-autoupdate --url http://web:80
+    # Soll-Zustand des Ingress, für Menschen und den Deployment-Smoke
+    # (app/e2e/deployment.spec.js) sichtbar. cloudflared liest das Label nicht.
     labels:
       wedge.tunnel.ingress: "http://web:80"
     depends_on:
