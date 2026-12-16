@@ -18,7 +18,11 @@ import logging
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
-from server.auth.config import AuthSettings, normalize_email
+from server.auth.config import (
+    AuthSettings,
+    effective_auth_settings,
+    normalize_email,
+)
 from server.auth.mail import MailDeliveryError
 from server.auth.passkeys import (
     CeremonyError,
@@ -292,7 +296,7 @@ def _multi_settings(request: Request) -> AuthSettings:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=msg("auth_mode_not_multi"),
         )
-    return settings
+    return effective_auth_settings(settings, request.headers.get("host"))
 
 
 def _require_email(raw: str) -> str:
