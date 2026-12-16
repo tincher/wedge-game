@@ -310,6 +310,27 @@ The override only swaps the server entrypoint (`varlock run -- /usr/local/bin/we
 - **Rollback:** `docker compose --profile tunnel down` stops the tunnel; `web` and `server` keep running, `curl http://localhost:8080/api/health` stays green, the public hostname no longer answers.
 - **Limit:** DNS, public hostname, edge settings (WAF, Access) and the ingress rules stay in the dashboard; a later switch to a local `config.yml` would be its own change. The token is readable by anyone with Docker/root access on the VM – unavoidable for a runtime secret.
 
+### Dev tunnel (ephemeral HTTPS for phone tests)
+
+The fourth compose service `cloudflared-dev` (profile `dev-tunnel`) is a token-less Cloudflare Quick Tunnel: no Cloudflare account, no `WEDGE_TUNNEL_TOKEN`, no DNS. It uses the same pinned `cloudflare/cloudflared` image as production, reaches `web` via the compose network (`--url http://web:80`, no published port) and logs a random `https://<name>.trycloudflare.com` URL. **Default and production starts stay unchanged:** `docker compose up -d` still runs only `web` and `server`, and `--profile tunnel` still contains only the token-based `cloudflared`.
+
+```bash
+sh scripts/dev-tunnel.sh up              # stamped build + --profile dev-tunnel up, prints the tunnel URL
+sh scripts/dev-tunnel.sh up --no-build   # start with the existing images
+sh scripts/dev-tunnel.sh url             # re-print the URL from the logs
+sh scripts/dev-tunnel.sh stop            # stop only cloudflared-dev; web/server keep running
+```
+
+Plain equivalents: `sh scripts/docker-build.sh`, `docker compose --profile dev-tunnel up -d`, then read the URL with `docker compose logs cloudflared-dev | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com[^ ]*' | head -n1`, rollback with `docker compose stop cloudflared-dev`. A tunnel restart can mint a new URL – read the logs again after every `up`.
+
+**Phone test:** open the URL in Safari and enter it **manually** as the server URL in the app's sync settings (the prefilled `https://tincher.de` is untouched; the app is not auto-configured). After each code change re-run `up` – the image must be rebuilt. **Only one stack per machine:** the fixed compose project name `wedge-game` shares container names, the `wedge-data` volume and the loopback port `127.0.0.1:8080` across all checkouts/worktrees – stop the other stack first (`docker compose down`, the volume is kept).
+
+**Magic links arrive in the real inbox:** testing `multi` auth needs the one-time SMTP relay in the gitignored root `.env` (`WEDGE_AUTH_MODE=multi` plus `WEDGE_SMTP_HOST`/`WEDGE_SMTP_PORT`/`WEDGE_SMTP_USERNAME`/`WEDGE_SMTP_PASSWORD`/`WEDGE_SMTP_FROM`; no `.env.schema` or server change). The email then lands in the tester's real mailbox with a link like `https://<name>.trycloudflare.com#verify=…` – a dedicated test address keeps relay volume low, and occasional spam placement is part of what the test shows. `dev-tunnel.sh up` warns (naming variables, never values) when `multi` is set but `WEDGE_SMTP_HOST`/`WEDGE_SMTP_FROM` are missing, before starting the build.
+
+**Auth derives from the tunnel Host (`multi` mode only):** requests whose `Host` header is a strict single-label `*.trycloudflare.com` hostname (lower-cased; no port, no nested labels, no suffix lookalikes such as `trycloudflare.com` itself or `a.b.trycloudflare.com`) use that hostname as WebAuthn relying-party id, origin `https://<host>` and magic-link base instead of the configured values (`effective_auth_settings` in `server/src/server/auth/config.py`, applied in `_multi_settings`). Every other host keeps the configured values, and multi-mode startup validation is unchanged – on a tunnel test instance the placeholders in `WEDGE_AUTH_RP_ID`/`WEDGE_AUTH_ORIGIN`/`WEDGE_AUTH_MAGIC_LINK_URL` suffice because tunnel requests override exactly those three fields; the `.env` SMTP relay must be real. **Passkey caveat:** passkeys registered on a tunnel hostname are bound to that relying-party id and die with it – after a tunnel restart or on `tincher.de` they no longer work; use the magic link to recover and register a fresh passkey per run. Caddy forwards the original `Host` to FastAPI unmodified; only if a live check disproves that would `header_up Host {http.request.host}` need to be added to the `/api/*` handler in `app/Caddyfile`.
+
+The deployment smoke (`app/e2e/deployment.spec.js`, run against the started stack via `E2E_BASE_URL=http://localhost:8080`) checks the `dev-tunnel` compose model: pinned image, profile separation, no published ports, target `http://web:80`, no token; the host derivation itself is covered by `server/tests/test_dev_tunnel_auth.py`.
+
 ### Troubleshooting: The browser still shows the old build
 
 `docker compose restart` rebuilds nothing; after code changes always use `sh scripts/docker-build.sh && docker compose up -d` (see above). Whether the browser or the installed PWA really runs the new state is shown by the build stamp at the bottom of the settings. Without looking into the app, this one-liner checks the served index asset:
