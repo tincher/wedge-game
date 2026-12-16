@@ -13,8 +13,9 @@ missing variable.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from server.env import ENV
@@ -27,6 +28,10 @@ DEFAULT_MODE: AuthMode = "single"
 DEFAULT_VERIFY_RATE_LIMIT = 10
 DEFAULT_TOKEN_TTL_DAYS = 30
 DEFAULT_SMTP_PORT = 587
+TRYCLOUDFLARE_SUFFIX = ".trycloudflare.com"
+# One DNS label: 1-63 characters, alphanumerics with inner hyphens only.
+_TUNNEL_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
 
 class AuthConfigError(RuntimeError):
     """The authentication configuration cannot serve the requested mode."""
@@ -121,6 +126,42 @@ def validate_auth_settings(settings: AuthSettings) -> None:
         raise AuthConfigError(
             msg("auth_config_incomplete", variables=", ".join(_unique(missing)))
         )
+
+
+def effective_auth_settings(settings: AuthSettings, host: str | None) -> AuthSettings:
+    """Derive per-request auth URLs/identity for a Cloudflare Quick Tunnel host.
+
+    Only in ``multi`` mode and only for a strict single-label
+    ``<label>.trycloudflare.com`` Host header does the hostname override the
+    configured relying-party id, origin and magic-link base. Every other host
+    (including ``trycloudflare.com`` itself, nested labels and suffix lookalikes)
+    returns ``settings`` unchanged, as do all other fields even for a match.
+    """
+
+    if not settings.is_multi:
+        return settings
+    hostname = _trycloudflare_host(host)
+    if hostname is None:
+        return settings
+    base = f"https://{hostname}"
+    return replace(
+        settings,
+        rp_id=hostname,
+        origin=base,
+        magic_link_url=base,
+    )
+
+
+def _trycloudflare_host(host: str | None) -> str | None:
+    if host is None:
+        return None
+    candidate = host.strip().lower()
+    if not candidate.endswith(TRYCLOUDFLARE_SUFFIX):
+        return None
+    label = candidate[: -len(TRYCLOUDFLARE_SUFFIX)]
+    if not _TUNNEL_LABEL.fullmatch(label):
+        return None
+    return candidate
 
 
 def normalize_email(address: str | None) -> str | None:
