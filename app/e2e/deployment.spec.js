@@ -265,7 +265,9 @@ test('startet cloudflared-dev nur im Profil dev-tunnel, gepinnt und ohne Ports',
   expect(devTunnel.depends_on).toHaveProperty('web')
 
   // Gepinnter Tag statt `latest`: dasselbe Image wie der Produktions-Tunnel.
-  const productionImage = config.services.cloudflared.image
+  // Der Produktions-Service steckt im Profil `tunnel`, nicht im `dev-tunnel`.
+  const tunnelConfig = await tunnelComposeConfig()
+  const productionImage = tunnelConfig.services.cloudflared.image
   expect(devTunnel.image).toBe(productionImage)
   expect(devTunnel.image).toMatch(/^cloudflare\/cloudflared:[^:]+$/)
   expect(devTunnel.image).not.toMatch(/:latest$/)
