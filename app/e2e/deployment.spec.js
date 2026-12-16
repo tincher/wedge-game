@@ -47,6 +47,13 @@ async function tunnelComposeConfig() {
   return JSON.parse(stdout)
 }
 
+// Das aufgelöste Compose-Modell mit Dev-Tunnel-Profil (Quick Tunnel, kein
+// Cloudflare-Konto/Token). Ebenfalls ohne Live-Verbindung deterministisch.
+async function devTunnelComposeConfig() {
+  const stdout = await compose(['--profile', 'dev-tunnel', 'config', '--format', 'json'])
+  return JSON.parse(stdout)
+}
+
 const writeProbeScript = `
 import os, sqlite3
 from pathlib import Path
@@ -241,6 +248,67 @@ test('lässt den Tunnel-Ingress auf den internen Service zeigen', async () => {
 
   expect(ingress).toBe('http://web:80')
   expect(ingress).not.toMatch(/localhost|127\.0\.0\.1|:\d{2,5}\/\d{0,3}$/)
+})
+
+// Dev-Tunnel: gleiches gepinntes Image, aber tokenlos, ohne Ports und nur im
+// Profil `dev-tunnel`. Der Produktions-Tunnel (`cloudflared`, Profil `tunnel`)
+// bleibt unverändert.
+test('startet cloudflared-dev nur im Profil dev-tunnel, gepinnt und ohne Ports', async () => {
+  const config = await devTunnelComposeConfig()
+  const devTunnel = config.services['cloudflared-dev']
+
+  expect(devTunnel).toBeDefined()
+  expect(devTunnel.profiles).toContain('dev-tunnel')
+  expect(devTunnel.profiles).not.toContain('tunnel')
+  expect(devTunnel.restart).toBe('unless-stopped')
+  expect(devTunnel.ports ?? []).toHaveLength(0)
+  expect(devTunnel.depends_on).toHaveProperty('web')
+
+  // Gepinnter Tag statt `latest`: dasselbe Image wie der Produktions-Tunnel.
+  const productionImage = config.services.cloudflared.image
+  expect(devTunnel.image).toBe(productionImage)
+  expect(devTunnel.image).toMatch(/^cloudflare\/cloudflared:[^:]+$/)
+  expect(devTunnel.image).not.toMatch(/:latest$/)
+
+  // Tokenloser Quick Tunnel: kein TUNNEL_TOKEN, Ziel ist der interne Service.
+  const environment = devTunnel.environment ?? {}
+  expect(environment).not.toHaveProperty('TUNNEL_TOKEN')
+  const command = Array.isArray(devTunnel.command)
+    ? devTunnel.command.join(' ')
+    : String(devTunnel.command ?? '')
+  expect(command).toContain('tunnel')
+  expect(command).toContain('--no-autoupdate')
+  expect(command).toContain('--url http://web:80')
+  expect(command).not.toContain('TUNNEL_TOKEN')
+  expect(command).not.toMatch(/localhost|127\.0\.0\.1/)
+  expect(devTunnel.labels?.['wedge.tunnel.ingress']).toBe('http://web:80')
+})
+
+test('hält cloudflared-dev aus Default- und Produktions-Start heraus', async () => {
+  // Ohne Profil bleiben nur web und server übrig.
+  const defaultServices = (await compose(['config', '--services']))
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  expect(defaultServices).toEqual(expect.arrayContaining(['web', 'server']))
+  expect(defaultServices).not.toContain('cloudflared')
+  expect(defaultServices).not.toContain('cloudflared-dev')
+
+  // Das Dev-Profil ergänzt nur cloudflared-dev, nicht den Produktions-Tunnel.
+  const devServices = (await compose(['--profile', 'dev-tunnel', 'config', '--services']))
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  expect(devServices).toEqual(
+    expect.arrayContaining(['web', 'server', 'cloudflared-dev']),
+  )
+  expect(devServices).not.toContain('cloudflared')
+
+  // Das Produktions-Profil enthält weiterhin nur cloudflared, nicht den Dev-Tunnel.
+  const tunnelConfig = await tunnelComposeConfig()
+  expect(tunnelConfig.services.cloudflared).toBeDefined()
+  expect(tunnelConfig.services.cloudflared.profiles).toContain('tunnel')
+  expect(tunnelConfig.services['cloudflared-dev']).toBeUndefined()
 })
 
 test('hält den Tunnel-Container ohne veröffentlichte Ports am Laufen', async () => {
