@@ -44,7 +44,7 @@ describe('privacy view', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  it('renders configured build identity instead of placeholders', () => {
+  it('renders the configured runtime identity instead of placeholders', () => {
     const legalConfig = {
       name: 'Erika Mustermann',
       street: 'Musterweg 3',

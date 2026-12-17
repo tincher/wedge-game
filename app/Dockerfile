@@ -33,34 +33,10 @@ ENV WEDGE_ALLOW_UNSTAMPED=${WEDGE_ALLOW_UNSTAMPED}
 COPY scripts/check-build-stamp.sh /usr/local/bin/check-build-stamp.sh
 RUN sh /usr/local/bin/check-build-stamp.sh
 
-# Verantwortlichen-Angaben der Datenschutzerklärung: Das Repo ist öffentlich
-# und wird von Selbsthostern betrieben, deshalb kommen Name, Anschrift,
-# Kontakt-E-Mail und Stand der Erklärung als Build-Args aus der gitignorierten
-# .env, nie aus dem committeten Katalog. Ohne vollständige Werte bricht der
-# Build ab, damit kein Image mit Platzhaltern veröffentlicht wird (außer
-# WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1 als bewusste Ausnahme).
-ARG WEDGE_LEGAL_NAME=""
-ARG WEDGE_LEGAL_STREET=""
-ARG WEDGE_LEGAL_POSTAL_CODE=""
-ARG WEDGE_LEGAL_CITY=""
-ARG WEDGE_LEGAL_COUNTRY=""
-ARG WEDGE_LEGAL_EMAIL=""
-ARG WEDGE_LEGAL_UPDATED=""
-ARG WEDGE_ALLOW_LEGAL_PLACEHOLDERS="0"
-ENV WEDGE_LEGAL_NAME=${WEDGE_LEGAL_NAME} \
-    WEDGE_LEGAL_STREET=${WEDGE_LEGAL_STREET} \
-    WEDGE_LEGAL_POSTAL_CODE=${WEDGE_LEGAL_POSTAL_CODE} \
-    WEDGE_LEGAL_CITY=${WEDGE_LEGAL_CITY} \
-    WEDGE_LEGAL_COUNTRY=${WEDGE_LEGAL_COUNTRY} \
-    WEDGE_LEGAL_EMAIL=${WEDGE_LEGAL_EMAIL} \
-    WEDGE_LEGAL_UPDATED=${WEDGE_LEGAL_UPDATED} \
-    WEDGE_ALLOW_LEGAL_PLACEHOLDERS=${WEDGE_ALLOW_LEGAL_PLACEHOLDERS}
-
-# Guard-Logik und Meldung liegen in scripts/check-legal-config.sh (eine Quelle,
-# direkt testbar); das Skript bricht den Build bei fehlenden/ungültigen Werten ab.
-COPY scripts/check-legal-config.sh /usr/local/bin/check-legal-config.sh
-RUN sh /usr/local/bin/check-legal-config.sh
-
+# The privacy notice identity is runtime configuration served by the server
+# (GET /api/legal-config), never baked into the web image: a published image
+# must stay identity-neutral so pull-only self-hosters only set WEDGE_LEGAL_*
+# in their .env.
 RUN npm run build
 
 # --- Runtime: nur Caddy + dist, kein Node -----------------------------------

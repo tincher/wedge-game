@@ -58,19 +58,9 @@ jobs:
           username: ${{ vars.DOCKERHUB_NAMESPACE }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # The in-app privacy notice bakes the controller identity at build time.
-      # The values are repository Actions variables (never committed to the
-      # public repo); scripts/check-legal-config.sh aborts the build when one
-      # is missing or malformed.
+      # The web image is identity-neutral: the privacy notice identity is
+      # runtime server configuration (GET /api/legal-config), never a build arg.
       - name: Build (stamped)
-        env:
-          WEDGE_LEGAL_NAME: ${{ vars.WEDGE_LEGAL_NAME }}
-          WEDGE_LEGAL_STREET: ${{ vars.WEDGE_LEGAL_STREET }}
-          WEDGE_LEGAL_POSTAL_CODE: ${{ vars.WEDGE_LEGAL_POSTAL_CODE }}
-          WEDGE_LEGAL_CITY: ${{ vars.WEDGE_LEGAL_CITY }}
-          WEDGE_LEGAL_COUNTRY: ${{ vars.WEDGE_LEGAL_COUNTRY }}
-          WEDGE_LEGAL_EMAIL: ${{ vars.WEDGE_LEGAL_EMAIL }}
-          WEDGE_LEGAL_UPDATED: ${{ vars.WEDGE_LEGAL_UPDATED }}
         run: sh scripts/docker-build.sh
 
       - name: Push SHA and latest tags

@@ -86,6 +86,15 @@ def plain_env(environ: Mapping[str, str]) -> dict[str, Any]:
         "WEDGE_SMTP_USERNAME",
         "WEDGE_SMTP_PASSWORD",
         "WEDGE_SMTP_FROM",
+        # Privacy notice identity: published at /api/legal-config; the
+        # server startup guard checks completeness before uvicorn starts.
+        "WEDGE_LEGAL_NAME",
+        "WEDGE_LEGAL_STREET",
+        "WEDGE_LEGAL_POSTAL_CODE",
+        "WEDGE_LEGAL_CITY",
+        "WEDGE_LEGAL_COUNTRY",
+        "WEDGE_LEGAL_EMAIL",
+        "WEDGE_LEGAL_UPDATED",
     ):
         value = environ.get(key)
         if value:

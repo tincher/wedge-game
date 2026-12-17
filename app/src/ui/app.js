@@ -24,6 +24,7 @@ import { renderSessionsView } from './sessionsView.js'
 import { renderPrivacyView } from './privacyView.js'
 import { createRouter } from './router.js'
 import { exportSessionCsv } from '../export/csvExportService.js'
+import { loadLegalConfig, readCachedLegalConfig } from '../legalConfig.js'
 import { VOICE_STATES } from '../voice/voiceStates.js'
 import { changeLanguage, i18n, resolveLanguage } from '../i18n/index.js'
 import { createStatusBar } from './appStatusBar.js'
@@ -63,6 +64,9 @@ function createInitialState() {
     machine: createMachine(),
     clubs: [],
     settings: null,
+    // Runtime privacy-notice identity (`GET /api/legal-config`, cached in
+    // localStorage for offline rendering); empty fields render placeholders.
+    legalConfig: {},
     // Multi-user account of this device (at most one): the session token lives
     // in its own IndexedDB store, never in `settings` (see accountRepo).
     account: null,
@@ -125,6 +129,7 @@ function createInitialState() {
  */
 export async function initApp(container) {
   const state = createInitialState()
+  state.legalConfig = readCachedLegalConfig()
 
   /** Reports a failure as a banner (errors keep the danger surface). */
   function setError(message, action = null) {
@@ -465,6 +470,7 @@ export async function initApp(container) {
   function mountPrivacy() {
     container.appendChild(
       renderPrivacyView({
+        legalConfig: state.legalConfig,
         onBack: () => {
           void router.back({ view: 'setup' })
         },
@@ -589,6 +595,18 @@ export async function initApp(container) {
 
     mountView()
   }
+
+  // The privacy-notice identity is runtime configuration: cached values are
+  // already in state for the first render (offline works), and a boot refresh
+  // updates the cache and re-renders the notice if it is currently open.
+  // Fire-and-forget so a missing/slow endpoint never blocks the local app.
+  void loadLegalConfig()
+    .then((legalConfig) => {
+      if (JSON.stringify(legalConfig) === JSON.stringify(state.legalConfig)) return
+      state.legalConfig = legalConfig
+      if (state.view === 'privacy') render()
+    })
+    .catch(() => {})
 
   // Connectivity, a new service worker and the registration itself decide the
   // offline status line (see appStatusBar.js).

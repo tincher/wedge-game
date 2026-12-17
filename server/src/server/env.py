@@ -118,13 +118,20 @@ class Env(TypedDict):
     """
     Controller identity published in the in-app privacy notice (#/datenschutz).
     The repository is public and self-hosters run their own instances, so these
-    values are never committed: pass them at build time (Docker build args from
-    the gitignored .env, or plain environment variables for `npm run build`).
-    The server never reads them at runtime. Empty values make development/test
-    builds show localized placeholders; a container build aborts via
-    scripts/check-legal-config.sh unless WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1.
+    values are never committed and never baked into an image: the server reads
+    them at runtime (from the gitignored .env / .env.local in Docker, or the
+    process environment in dev) and serves them unauthenticated at
+    GET /api/legal-config. The app fetches that endpoint at boot and caches the
+    values locally so the notice works offline. Pull-only hosts set these values
+    in .env and recreate the server - no rebuild or fork needed.
+
+    Missing or invalid values abort the server container startup via
+    scripts/check-legal-config.sh unless WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1
+    deliberately serves the placeholder template. Development/test runs without
+    the endpoint show localized placeholders.
     Self-hosters must also review sections 7-8 (processors/hosting) in the
-    catalogs: those describe the tincher.de example deployment.
+    catalogs: those describe the tincher.de example deployment (adapting them
+    for a different infrastructure requires a fork/build).
 
     """
     WEDGE_LEGAL_STREET: NotRequired[str]
@@ -312,13 +319,20 @@ class EnvAttrs:
         """
         Controller identity published in the in-app privacy notice (#/datenschutz).
         The repository is public and self-hosters run their own instances, so these
-        values are never committed: pass them at build time (Docker build args from
-        the gitignored .env, or plain environment variables for `npm run build`).
-        The server never reads them at runtime. Empty values make development/test
-        builds show localized placeholders; a container build aborts via
-        scripts/check-legal-config.sh unless WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1.
+        values are never committed and never baked into an image: the server reads
+        them at runtime (from the gitignored .env / .env.local in Docker, or the
+        process environment in dev) and serves them unauthenticated at
+        GET /api/legal-config. The app fetches that endpoint at boot and caches the
+        values locally so the notice works offline. Pull-only hosts set these values
+        in .env and recreate the server - no rebuild or fork needed.
+
+        Missing or invalid values abort the server container startup via
+        scripts/check-legal-config.sh unless WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1
+        deliberately serves the placeholder template. Development/test runs without
+        the endpoint show localized placeholders.
         Self-hosters must also review sections 7-8 (processors/hosting) in the
-        catalogs: those describe the tincher.de example deployment.
+        catalogs: those describe the tincher.de example deployment (adapting them
+        for a different infrastructure requires a fork/build).
 
         """
         return self._values.get("WEDGE_LEGAL_NAME")

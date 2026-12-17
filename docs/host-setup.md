@@ -67,6 +67,35 @@ printf 'WEDGE_SYNC_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
   default). Generate one per environment (dev ≠ prod) and enter the same value
   in the app's sync settings.
 
+- **Privacy notice controller identity (required).** The published images
+  contain no personal data; the server reads these values at runtime and serves
+  them unauthenticated at `/api/legal-config` (the app fetches them at boot and
+  caches them for offline use). Append your own controller identity to `.env`
+  and recreate the server – no rebuild or fork:
+
+  ```bash
+  cat >> .env <<'EOF'
+  WEDGE_LEGAL_NAME=Max Mustermann
+  WEDGE_LEGAL_STREET=Musterstraße 12
+  WEDGE_LEGAL_POSTAL_CODE=12345
+  WEDGE_LEGAL_CITY=Musterstadt
+  WEDGE_LEGAL_COUNTRY=DE
+  WEDGE_LEGAL_EMAIL=privacy@example.com
+  WEDGE_LEGAL_UPDATED=2026-12
+  EOF
+  ```
+
+  (`WEDGE_LEGAL_COUNTRY` is the ISO 3166-1 alpha-2 code, localized in the
+  notice; `WEDGE_LEGAL_UPDATED` is the notice month as `YYYY-MM`.)
+
+  If any value is missing or malformed, `scripts/check-legal-config.sh` stops
+  the server container at startup with a message naming the variable. Only
+  `WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1` deliberately serves the placeholder
+  template (with a warning). The processor/hosting sections 7–8 of the notice
+  describe the upstream `tincher.de` example deployment and are compiled into
+  the app catalogs; operators with different infrastructure must fork the repo,
+  adapt those sections and build their own images.
+
 - **Optional port overrides** (defaults shown, from the compose file):
 
   ```bash

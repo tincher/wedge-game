@@ -35,7 +35,11 @@ COPY --from=varlock /usr/local/bin/varlock /usr/local/bin/varlock
 COPY --chown=wedge:wedge --from=build /app/.venv /app/.venv
 COPY --chown=wedge:wedge server/src /app/server/src
 COPY server/entrypoint.sh /usr/local/bin/wedge-server
-RUN chmod +x /usr/local/bin/varlock /usr/local/bin/wedge-server
+# Startup guard for the runtime privacy-notice identity (see
+# scripts/check-legal-config.sh and server/entrypoint.sh).
+COPY scripts/check-legal-config.sh /usr/local/bin/check-legal-config.sh
+RUN chmod +x /usr/local/bin/varlock /usr/local/bin/wedge-server \
+    /usr/local/bin/check-legal-config.sh
 
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONPATH="/app/server/src" \

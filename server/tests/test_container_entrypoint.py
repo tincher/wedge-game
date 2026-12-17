@@ -23,6 +23,25 @@ def test_plain_env_uses_container_defaults() -> None:
     assert "WEDGE_SYNC_SECRET" not in config
     assert "WEDGE_AUTH_RP_ID" not in config
     assert "WEDGE_SMTP_HOST" not in config
+    assert "WEDGE_LEGAL_NAME" not in config
+
+
+def test_plain_env_passes_legal_identity_through() -> None:
+    config = plain_env(
+        {
+            "WEDGE_LEGAL_NAME": "Erika Mustermann",
+            "WEDGE_LEGAL_STREET": "Musterweg 3",
+            "WEDGE_LEGAL_POSTAL_CODE": "12345",
+            "WEDGE_LEGAL_CITY": "Musterstadt",
+            "WEDGE_LEGAL_COUNTRY": "DE",
+            "WEDGE_LEGAL_EMAIL": "privacy@example.test",
+            "WEDGE_LEGAL_UPDATED": "2026-12",
+        }
+    )["config"]
+
+    assert config["WEDGE_LEGAL_NAME"]["value"] == "Erika Mustermann"
+    assert config["WEDGE_LEGAL_COUNTRY"]["value"] == "DE"
+    assert config["WEDGE_LEGAL_UPDATED"]["value"] == "2026-12"
 
 
 def test_plain_env_passes_multi_mode_configuration_through() -> None:

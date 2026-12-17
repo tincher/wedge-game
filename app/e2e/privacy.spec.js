@@ -64,6 +64,60 @@ test('a deep link to the notice falls back to setup on back', async ({ page }) =
   await expect(page).not.toHaveURL(/#\/datenschutz/)
 })
 
+test('renders the configured identity from the runtime endpoint and keeps it offline', async ({
+  page,
+  context,
+}) => {
+  await page.route('**/api/legal-config', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        name: 'Erika Mustermann',
+        street: 'Musterweg 3',
+        postalCode: '12345',
+        city: 'Musterstadt',
+        country: 'AT',
+        email: 'privacy@example.test',
+        updated: '2027-01',
+      }),
+    })
+  )
+  await page.goto('/')
+  await page.waitForFunction(
+    async () => {
+      const reg = await navigator.serviceWorker.getRegistration()
+      return reg?.active?.state === 'activated'
+    },
+    { timeout: 60000 }
+  )
+  await page.waitForFunction(() => {
+    try {
+      return Boolean(JSON.parse(localStorage.getItem('wedge.legalConfig') || '{}').name)
+    } catch {
+      return false
+    }
+  })
+  await page.goto('/?relaunch=1')
+  await expect(page.locator('#start-session')).toBeVisible()
+  await page.waitForTimeout(1000)
+
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Einstellungen' })).toBeVisible()
+
+  await openSettings(page)
+  await page.click('#open-privacy')
+  const notice = page.locator('.privacy-document')
+  await expect(notice).toContainText('Erika Mustermann')
+  await expect(notice).toContainText('Musterweg 3')
+  await expect(notice).toContainText('12345 Musterstadt')
+  await expect(notice).toContainText('Österreich')
+  await expect(notice).toContainText('privacy@example.test')
+  await expect(notice).toContainText('Januar 2027')
+  await expect(notice).not.toContainText('PLATZHALTER')
+})
+
 test('the notice works offline from the precached shell', async ({ page, context }) => {
   await page.goto('/')
   await page.waitForFunction(

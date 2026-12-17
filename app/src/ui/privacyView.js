@@ -4,12 +4,12 @@
  * The content lives entirely in the bundled i18n catalogs (`privacy` tree), so
  * the notice ships with the precached shell and works offline. The German text
  * is authoritative; the English catalog is a faithful translation. Controller
- * details are build-time configuration (`WEDGE_LEGAL_*`, see legalConfig.js):
- * development builds show localized placeholders until the operator fills
- * them in, and container builds refuse to run without them.
+ * details are runtime configuration served by `/api/legal-config` and cached
+ * locally (see legalConfig.js); without them the notice shows localized
+ * placeholders.
  */
 import { i18n, t } from '../i18n/index.js'
-import { readBuildLegalConfig, resolvePrivacyValues } from '../legalConfig.js'
+import { emptyLegalConfig, resolvePrivacyValues } from '../legalConfig.js'
 import { escapeHtml } from './escapeHtml.js'
 import { renderViewHeader } from './viewHeader.js'
 
@@ -40,12 +40,12 @@ function renderSections(sections) {
 
 /**
  * Renders the privacy notice screen; back is wired to `onBack`. `legalConfig`
- * and `origin` are injectable for tests; production uses the build config and
- * the app origin.
+ * and `origin` are injectable for tests; production passes the app state's
+ * runtime config and uses the app origin.
  */
 export function renderPrivacyView({
   onBack,
-  legalConfig = readBuildLegalConfig(),
+  legalConfig = emptyLegalConfig(),
   origin = globalThis.location?.origin,
 } = {}) {
   const placeholders = t('privacy.placeholders', { returnObjects: true })

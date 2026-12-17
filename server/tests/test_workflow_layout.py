@@ -38,13 +38,13 @@ def test_workflow_calls_the_project_scripts() -> None:
     assert "docker compose" not in code
 
 
-def test_workflow_passes_legal_identity_from_actions_variables() -> None:
-    """The privacy notice identity is baked at build time and never committed.
+def test_publish_workflow_does_not_bake_the_privacy_identity() -> None:
+    """Published images must stay identity-neutral.
 
-    The publish workflow must forward every ``WEDGE_LEGAL_*`` name from the
-    repository Actions variables into the stamped build; the build guard in
-    app/Dockerfile then aborts when one is unset instead of publishing
-    placeholders under a configured repository.
+    The controller identity is runtime server configuration served at
+    ``/api/legal-config``; pull-only self-hosters set it in their host ``.env``
+    without rebuilding. A build arg or Actions variable in the publish workflow
+    would bake the maintainer's identity into the public images again.
     """
 
     code = "\n".join(
@@ -53,16 +53,7 @@ def test_workflow_passes_legal_identity_from_actions_variables() -> None:
         if not line.lstrip().startswith("#")
     )
 
-    for key in (
-        "WEDGE_LEGAL_NAME",
-        "WEDGE_LEGAL_STREET",
-        "WEDGE_LEGAL_POSTAL_CODE",
-        "WEDGE_LEGAL_CITY",
-        "WEDGE_LEGAL_COUNTRY",
-        "WEDGE_LEGAL_EMAIL",
-        "WEDGE_LEGAL_UPDATED",
-    ):
-        assert f"vars.{key}" in code
+    assert "WEDGE_LEGAL" not in code
 
 
 def test_workflow_has_no_namespace_fallback() -> None:

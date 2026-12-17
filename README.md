@@ -46,26 +46,28 @@ All project variables live in the committed [`.env.schema`](.env.schema) – wit
 
 - **Agent skill:** The varlock skill for OpenCode lives at [`.opencode/skills/varlock/SKILL.md`](.opencode/skills/varlock/SKILL.md) and includes a schema checklist, CLI usage and `--agent` flags.
 
-### Privacy notice (build-time identity)
+### Privacy notice (runtime controller identity)
 
-The app contains a bilingual privacy notice (`#/datenschutz`, settings footer link) whose text is a **template**. The repository is public and self-hosters run their own instances, so the controller identity is never committed; it is baked into the bundle at build time from `WEDGE_LEGAL_*`:
+The app contains a bilingual privacy notice (`#/datenschutz`, settings footer link) whose text is a **template**. The repository is public and self-hosters run their own instances, so the controller identity is never committed and never baked into the web image: the server reads `WEDGE_LEGAL_*` at runtime and serves it unauthenticated at `GET /api/legal-config`; the app fetches that endpoint at boot and caches the values in `localStorage` so the notice stays readable offline. Pull-only hosts set the values in the host `.env` and recreate the server — no rebuild or fork needed for the identity.
 
 ```bash
-# gitignored .env next to docker-compose.yml (or exported for `npm run build`)
+# gitignored .env next to docker-compose.yml (or process environment in dev)
 WEDGE_LEGAL_NAME="Max Mustermann"
 WEDGE_LEGAL_STREET="Musterstraße 12"
 WEDGE_LEGAL_POSTAL_CODE="12345"
 WEDGE_LEGAL_CITY="Musterstadt"
-WEDGE_LEGAL_COUNTRY="DE"       # ISO 3166-1 alpha-2, localized in the notice
+# ISO 3166-1 alpha-2, localized in the notice
+WEDGE_LEGAL_COUNTRY="DE"
 WEDGE_LEGAL_EMAIL="privacy@example.com"
-WEDGE_LEGAL_UPDATED="2026-12"  # YYYY-MM
+# Notice month as YYYY-MM
+WEDGE_LEGAL_UPDATED="2026-12"
 ```
 
-- **Docker:** `sh scripts/docker-build.sh` passes the values from `.env` as build args into `app/Dockerfile`; the build aborts via `scripts/check-legal-config.sh` if a value is missing or invalid, so no image with placeholders is published by accident. Deliberate exception: `WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1` (warning; the notice keeps `[PLATZHALTER: …]` / `[PLACEHOLDER: …]` markers). The dev tunnel (`sh scripts/dev-tunnel.sh up`) uses the same build guard, so without the variables either configure them in `.env` or pass `WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1` for a placeholder test build.
-- **Published images (CI):** `.github/workflows/docker-publish.yml` forwards the same `WEDGE_LEGAL_*` names from repository Actions variables into the stamped build; the values are never committed, and the guard aborts the publish job when one is unset. Hosts using `docker-compose.pull.yml` receive the identity baked into the pulled image. Self-hosters who publish their own images must configure those Actions variables in their repository.
-- **Local dev/test:** `npm run dev` / `npm run build` without the variables show the localized placeholders in the notice.
+- **Runtime delivery:** the server container receives the variables through its existing `env_file: .env` (plain mode) or the mounted `.env.local` (varlock override). Setting or changing them and recreating the server updates the notice; changing only the notice date or address needs no image rebuild. The app caches the fetched values locally and falls back to visible placeholders when the endpoint was never reachable.
+- **Startup guard:** `server/entrypoint.sh` runs `scripts/check-legal-config.sh` in both plain and varlock modes before uvicorn starts. Missing or malformed values abort the container startup and name the missing/invalid variables; deliberate exception: `WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1` (warning; the notice keeps `[PLATZHALTER: …]` / `[PLACEHOLDER: …]` markers). `npm run dev` / `npm run build` without a reachable endpoint show the localized placeholders.
+- **Published images (CI):** the web and server images stay identity-neutral; `.github/workflows/docker-publish.yml` needs no legal build variables (only `DOCKERHUB_NAMESPACE` and `DOCKERHUB_TOKEN`). Hosts using `docker-compose.pull.yml` just set `WEDGE_LEGAL_*` in their `.env`. The server container log rotation (`json-file`, 10 MB × 3) exists in both `docker-compose.yml` and `docker-compose.pull.yml`.
 - **Instance URL:** the notice names the running origin (`location.origin`) everywhere instead of `tincher.de`.
-- **Template sections:** sections 7–8 (processors: currently Cloudflare and Google/Gmail, own server in Germany, retention/log details) describe the `tincher.de` example deployment. Self-hosters **must review and adapt those sections** in `app/src/i18n/locales/de.json` and `en.json` to their own infrastructure before publishing. The privacy notice is not legal advice.
+- **Template sections:** sections 7–8 (processors: currently Cloudflare and Google/Gmail, own server in Germany, retention/log details) describe the `tincher.de` example deployment. Self-hosters **must review and adapt those sections** in `app/src/i18n/locales/de.json` and `en.json` to their own infrastructure before publishing — that requires a fork and own image build, since the prose is compiled into the app catalogs. The privacy notice is not legal advice.
 
 ## Features
 

@@ -24,6 +24,7 @@ from server.auth.passkeys import CeremonyStore
 from server.auth.rate_limit import VerifyRateLimiter
 from server.csv_export import build_csv, export_file_name
 from server.db import Storage
+from server.legal_config import load_legal_config
 from server.messages import msg
 from server.models import SyncAck, SyncBatch
 from server.snapshot import build_snapshot
@@ -40,13 +41,14 @@ def create_app(
     email_sender: Callable[[str, str, str | None], None] | None = None,
     verify_limiter: VerifyRateLimiter | None = None,
     ceremonies: CeremonyStore | None = None,
+    legal_config: dict[str, str] | None = None,
 ) -> FastAPI:
     """Create the API app, optionally reusing existing state.
 
-    ``auth_settings``, ``email_sender``, ``verify_limiter`` and ``ceremonies``
-    are the seams for tests: the defaults read the resolved configuration and use
-    the real SMTP relay, an in-process rate limiter and an in-process challenge
-    store.
+    ``auth_settings``, ``email_sender``, ``verify_limiter``, ``ceremonies`` and
+    ``legal_config`` are the seams for tests: the defaults read the resolved
+    configuration and use the real SMTP relay, an in-process rate limiter, an
+    in-process challenge store and the runtime privacy-notice identity.
     """
 
     # Resolve the configuration eagerly so a missing varlock environment or an
@@ -67,8 +69,12 @@ def create_app(
         settings.verify_rate_limit
     )
     app.state.ceremonies = ceremonies or CeremonyStore()
+    app.state.legal_config = (
+        dict(legal_config) if legal_config is not None else load_legal_config()
+    )
 
     _register_health_route(app)
+    _register_legal_config_route(app)
     _register_sync_route(app, store)
     _register_data_route(app, store)
     _register_export_route(app, store)
@@ -80,6 +86,21 @@ def _register_health_route(app: FastAPI) -> None:
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+
+def _register_legal_config_route(app: FastAPI) -> None:
+    @app.get("/api/legal-config")
+    def legal_config(response: Response) -> dict[str, str]:
+        """Public runtime identity for the in-app privacy notice.
+
+        The controller identity is published in the notice itself, so no
+        authentication is needed; the response is marked ``no-store`` so the
+        app's explicit boot fetch sees configuration changes without a rebuild.
+        The app caches the values locally for offline use.
+        """
+
+        response.headers["Cache-Control"] = "no-store"
+        return app.state.legal_config
 
 
 def _register_sync_route(app: FastAPI, store: Storage) -> None:
