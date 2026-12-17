@@ -18,7 +18,11 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-COMPOSE_FILES = ("docker-compose.yml", "docker-compose.varlock.yml")
+COMPOSE_FILES = (
+    "docker-compose.yml",
+    "docker-compose.varlock.yml",
+    "docker-compose.pull.yml",
+)
 
 # What the server container must always get, independent of the caller's env.
 PINNED = {
@@ -91,6 +95,20 @@ def test_port_stays_overridable() -> None:
         server_environment("docker-compose.yml").get("WEDGE_PORT")
         == "${WEDGE_PORT:-8000}"
     )
+
+
+@pytest.mark.parametrize("key", sorted(PINNED))
+def test_pull_file_pins_the_container_values(key: str) -> None:
+    """The pull variant deploys the same container values as the build file."""
+
+    assert server_environment("docker-compose.pull.yml").get(key) == PINNED[key]
+
+
+def test_pull_file_keeps_the_port_as_the_only_interpolated_value() -> None:
+    assert server_environment("docker-compose.pull.yml") == {
+        **PINNED,
+        "WEDGE_PORT": "${WEDGE_PORT:-8000}",
+    }
 
 
 def test_varlock_override_does_not_redefine_the_container_values() -> None:

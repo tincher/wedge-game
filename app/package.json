@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "preview:https": "HTTPS=true vite preview",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "npm run build && playwright test",
     "test:e2e:voice-model": "npm run build && playwright test -c playwright.voice-model.config.js"
   },
   "dependencies": {

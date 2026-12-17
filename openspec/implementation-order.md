@@ -27,6 +27,14 @@ Sequencing for the next sessions. Derived from the "Builds on" notes in each
 implemented (all tasks checked, tunnel documented in README/AGENTS.md) and
 touches neither app nor server code — archive it whenever convenient.
 
+**`docker-hub-publishing`** is independent as well: no ordering constraint and
+no app or server code dependency — it adds the distribution path
+(`scripts/docker-push.sh`, `.github/workflows/docker-publish.yml`) and the
+pull-based `docker-compose.pull.yml`. It builds only on work that is already
+done: `docker-build-stamp-guard` (archived) supplies the stamp that a published
+image must carry, and `cloudflared-compose-service` (implemented) supplies the
+tunnel service the pull file repeats — neither constrains the order.
+
 ## Dependency graph
 
 ```
@@ -35,6 +43,7 @@ multi-user-identity ──► pull-restore-sync
         └────────────► training-pipeline ──► model-inference-app
 
 cloudflared-compose-service   (independent, already done)
+docker-hub-publishing         (independent, builds on the stamp + tunnel service)
 ```
 
 ## Caveats

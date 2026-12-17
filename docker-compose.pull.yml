@@ -1,0 +1,97 @@
+# Wedge Game – Pull-basierte Deployment-Variante (öffentliche Images).
+#
+# Eigenständiges File, kein Override: es ersetzt docker-compose.yml auf dem
+# Zielhost vollständig, statt es zu ergänzen. Gestartet wird es explizit mit
+# `-f`. Der Dateiname ist bewusst NICHT docker-compose.override.yml: Compose
+# lädt den Override-Namen automatisch zusätzlich und würde damit den lokalen
+# Build-Stack und app/e2e/deployment.spec.js unbemerkt auf fertige Images
+# umstellen.
+#
+# Herkunft der Images: .github/workflows/docker-publish.yml baut auf jedem
+# Push nach master (und per workflow_dispatch) mit scripts/docker-build.sh
+# (Stempel) und pusht über scripts/docker-push.sh `latest` + den 7-stelligen
+# Commit nach Docker Hub. Gitea Actions liest dasselbe File, sobald kein
+# .gitea/workflows/ existiert (WORKFLOW_DIRS-Default).
+#
+# Rollout auf dem Deployment-Host:
+#   docker compose -f docker-compose.pull.yml pull
+#   docker compose -f docker-compose.pull.yml --profile tunnel up -d
+# (ohne Profil nur web + server)
+#
+# Rollback/Pinning: die beiden `image:`-Zeilen auf einen Commit-Tag setzen,
+# z. B. bigmcjoe/wedge-game-web:1a2b3c4 – ein bewusster, sichtbarer Diff statt
+# eines unsichtbaren Variablen-Werts.
+#
+# Projektname und Volume sind absichtlich identisch zu docker-compose.yml: ein
+# Host, der von „selbst bauen“ auf „fertige Images pullen“ umstellt, behält
+# Container-Namen und die Datenbank im Volume `wedge-data`.
+#
+# Die container-internen Server-Werte stehen hier genauso fest wie im Build-
+# File und werden NICHT interpoliert (Begründung dort und in AGENTS.md
+# „Container values are pinned“); server/tests/test_compose_container_values.py
+# prüft auch dieses File.
+
+name: wedge-game
+
+services:
+  web:
+    # Kein build:-Block: das Image kommt fertig aus der Registry.
+    image: bigmcjoe/wedge-game-web:latest
+    ports:
+      # Nur Loopback wie im Build-File: lokale Prüfungen und E2E erreichen den
+      # Port, das Gastnetz nicht; öffentlich erreichbar ist der Stack allein
+      # über cloudflared.
+      - "127.0.0.1:${WEDGE_HTTP_PORT:-8080}:80"
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  server:
+    image: bigmcjoe/wedge-game-server:latest
+    environment:
+      # Fest verdrahtet, bewusst nicht interpoliert – Host-Werte aus
+      # varlock/compose dürfen nie in den Container gelangen.
+      WEDGE_HOST: "0.0.0.0"
+      WEDGE_PORT: "${WEDGE_PORT:-8000}"
+      WEDGE_DB_PATH: "/data/wedge.db"
+      WEDGE_ENV: "production"
+    # Secrets stehen nie in dieser Datei; eine gitignorierte .env daneben
+    # liefert z. B. WEDGE_SYNC_SECRET, darf aber fehlen.
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - wedge-data:/data
+    expose:
+      - "8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
+  cloudflared:
+    # Wie im Build-File: gepullt (nie gepusht), nur im Profil `tunnel`, ohne
+    # Ports, Token zur Laufzeit aus der Umgebung.
+    profiles:
+      - tunnel
+    image: cloudflare/cloudflared:2026.11.2
+    environment:
+      TUNNEL_TOKEN: "${WEDGE_TUNNEL_TOKEN:-}"
+    command: tunnel --no-autoupdate run
+    labels:
+      wedge.tunnel.ingress: "http://web:80"
+    depends_on:
+      web:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  wedge-data:
