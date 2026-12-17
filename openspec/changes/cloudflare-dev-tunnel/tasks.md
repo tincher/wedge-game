@@ -19,4 +19,4 @@
 
 - [ ] 3.1 Rehearse the handover flow: from a worktree (other stack stopped), run `sh scripts/dev-tunnel.sh up`, take the printed `https://<name>.trycloudflare.com` URL as the handover would name it, load the app and `/api/health` through it on the phone, set that URL manually as the app's server URL, and exercise `single`/`multi` auth (magic link opened from the real inbox on the phone, passkey at least via the available test device). Verify: app shell/service worker load offline-capable over HTTPS, auth calls hit the tunnel origin, and the documented passkey caveat holds.
 - [x] 3.2 Verify rollback: `sh scripts/dev-tunnel.sh stop` stops only the dev tunnel, while `curl http://127.0.0.1:8080/api/health` stays green and the production `--profile tunnel` behavior is unchanged.
-- [ ] 3.3 Run the complete server and app suites clean: `varlock run -- uv run --project server pytest` and `cd app && npm run test:e2e`.
+- [x] 3.3 Run the complete server and app suites clean: `varlock run -- uv run --project server pytest` and `cd app && npm run test:e2e`.
