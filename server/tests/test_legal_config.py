@@ -97,7 +97,15 @@ def test_legal_config_endpoint_returns_empty_fields_when_unconfigured(storage) -
     response = TestClient(app).get("/api/legal-config")
 
     assert response.status_code == 200
-    assert response.json() == {}
+    assert response.json() == {
+        "name": "",
+        "street": "",
+        "postalCode": "",
+        "city": "",
+        "country": "",
+        "email": "",
+        "updated": "",
+    }
 
 
 def test_server_entrypoint_runs_the_startup_guard() -> None:

@@ -102,6 +102,9 @@ test('renders the configured identity from the runtime endpoint and keeps it off
   await expect(page.locator('#start-session')).toBeVisible()
   await page.waitForTimeout(1000)
 
+  // Drop the mock before going offline so the reload must render from the
+  // localStorage cache instead of a fulfilled route.
+  await page.unroute('**/api/legal-config')
   await context.setOffline(true)
   await page.reload()
   await expect(page.getByRole('button', { name: 'Einstellungen' })).toBeVisible()

@@ -397,7 +397,7 @@
               "Trainingsdaten: Schläger (Name, Distanzbereich, Einheit), Sessions und Schläge (Ziel- und tatsächliche Distanz, Zeitpunkte, Modus) in der IndexedDB.",
               "Einstellungen (Einheit, Toleranz, Anzeigesprache, Sprachmodell-Auswahl, Sync-Konfiguration) in der IndexedDB; bei aktiviertem Sync auch Server-URL und, im Einzelmodus, das Sync-Geheimnis.",
               "Kontodaten bei angemeldetem Konto: E-Mail-Adresse, Konto-ID und Sitzungstoken in der IndexedDB; die zuletzt verwendete E-Mail-Adresse bleibt auch nach der Abmeldung gespeichert.",
-              "Formularentwürfe in der sessionStorage (flüchtig, werden beim Verlassen der Einstellungen gelöscht) und ein einmaliger Hinweisstatus in der localStorage.",
+              "Formularentwürfe in der sessionStorage (flüchtig, werden beim Verlassen der Einstellungen gelöscht), ein einmaliger Hinweisstatus sowie die zwischengespeicherten Verantwortlichen-Angaben der Datenschutzerklärung in der localStorage.",
               "App-Shell, Sprachmodelle (Vosk), WebAssembly-Dateien und Laufzeit-Caches im Cache Storage des Browsers."
             ]
           },

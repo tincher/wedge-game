@@ -24,7 +24,7 @@ from server.auth.passkeys import CeremonyStore
 from server.auth.rate_limit import VerifyRateLimiter
 from server.csv_export import build_csv, export_file_name
 from server.db import Storage
-from server.legal_config import load_legal_config
+from server.legal_config import load_legal_config, normalize_legal_config
 from server.messages import msg
 from server.models import SyncAck, SyncBatch
 from server.snapshot import build_snapshot
@@ -70,7 +70,9 @@ def create_app(
     )
     app.state.ceremonies = ceremonies or CeremonyStore()
     app.state.legal_config = (
-        dict(legal_config) if legal_config is not None else load_legal_config()
+        normalize_legal_config(legal_config)
+        if legal_config is not None
+        else load_legal_config()
     )
 
     _register_health_route(app)

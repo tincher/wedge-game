@@ -647,7 +647,8 @@ export async function initApp(container) {
   }
   // A magic-link `#verify=<code>` fragment is handled here, before the hash
   // router canonicalizes it away: the code is verified exactly once and
-  // stripped from the URL (see auth/bootVerify.js). This is the only network
+  // stripped from the URL (see auth/bootVerify.js). Apart from the
+  // fire-and-forget privacy-config refresh above, this is the only network
   // call at boot, and only when the URL actually carries a code.
   const bootAuth = await handleBootVerify({ settings: state.settings })
   if (bootAuth?.account) {

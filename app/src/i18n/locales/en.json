@@ -397,7 +397,7 @@
               "Training data: clubs (name, distance range, unit), sessions and shots (target and actual distance, timestamps, mode) in IndexedDB.",
               "Settings (unit, tolerance, display language, voice model selection, sync configuration) in IndexedDB; with sync enabled also the server URL and, in single mode, the sync secret.",
               "Account data when signed in: email address, account ID and session token in IndexedDB; the last used email address remains stored after signing out.",
-              "Form drafts in sessionStorage (transient, cleared when leaving the settings) and a one-time hint flag in localStorage.",
+              "Form drafts in sessionStorage (transient, cleared when leaving the settings), a one-time hint flag and the cached controller details of the privacy notice in localStorage.",
               "App shell, speech models (Vosk), WebAssembly files and runtime caches in the browser's Cache Storage."
             ]
           },

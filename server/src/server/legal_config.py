@@ -50,6 +50,13 @@ def load_legal_config(
     }
 
 
+def normalize_legal_config(values: Mapping[str, Any] | None) -> dict[str, str]:
+    """Normalize an already-shaped identity mapping to all seven fields."""
+
+    source = values if isinstance(values, Mapping) else {}
+    return {field: _text(source.get(field)) for field, _ in LEGAL_FIELDS}
+
+
 def _get(source: Mapping[str, Any] | object, key: str) -> Any:
     if isinstance(source, Mapping):
         return source.get(key)
