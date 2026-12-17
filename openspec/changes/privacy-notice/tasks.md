@@ -10,7 +10,7 @@
 
 ## 3. Server log rotation
 
-- [ ] 3.1 Add a `json-file` logging block (`max-size: "10m"`, `max-file: "3"`) to `services.server` in `docker-compose.yml` without touching the pinned environment; verify `varlock run -- uv run --project server pytest` green and `docker compose config --format json` shows the logging options (block added; `uv`/`varlock`/Compose CLI were unavailable in this sandbox, so server pytest and compose config could not be executed here)
+- [ ] 3.1 Add a `json-file` logging block (`max-size: "10m"`, `max-file: "3"`) to `services.server` in `docker-compose.yml` and the published-image `docker-compose.pull.yml` without touching the pinned environment; verify `varlock run -- uv run --project server pytest` green and `docker compose config --format json` shows the logging options (blocks added; `docker compose --profile tunnel config` and `docker compose -f docker-compose.pull.yml --profile tunnel config` both show `json-file` 10m/3, `varlock load` passes; server pytest not run in this sandbox because `uv` is unavailable)
 
 ## 4. E2E and verification
 

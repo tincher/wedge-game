@@ -38,6 +38,33 @@ def test_workflow_calls_the_project_scripts() -> None:
     assert "docker compose" not in code
 
 
+def test_workflow_passes_legal_identity_from_actions_variables() -> None:
+    """The privacy notice identity is baked at build time and never committed.
+
+    The publish workflow must forward every ``WEDGE_LEGAL_*`` name from the
+    repository Actions variables into the stamped build; the build guard in
+    app/Dockerfile then aborts when one is unset instead of publishing
+    placeholders under a configured repository.
+    """
+
+    code = "\n".join(
+        line
+        for line in WORKFLOW.read_text(encoding="utf-8").splitlines()
+        if not line.lstrip().startswith("#")
+    )
+
+    for key in (
+        "WEDGE_LEGAL_NAME",
+        "WEDGE_LEGAL_STREET",
+        "WEDGE_LEGAL_POSTAL_CODE",
+        "WEDGE_LEGAL_CITY",
+        "WEDGE_LEGAL_COUNTRY",
+        "WEDGE_LEGAL_EMAIL",
+        "WEDGE_LEGAL_UPDATED",
+    ):
+        assert f"vars.{key}" in code
+
+
 def test_workflow_has_no_namespace_fallback() -> None:
     """DOCKERHUB_NAMESPACE is required; a literal default would hide a
     misconfigured CI setup and publish into an unforeseen account."""

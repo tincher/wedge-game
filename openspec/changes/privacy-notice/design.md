@@ -41,7 +41,7 @@ Sections: controller (placeholders, no DPO), overview (offline-first, optional s
 
 ### 5. Compose log rotation
 
-Add to `services.server` in `docker-compose.yml`:
+Add to `services.server` in both `docker-compose.yml` (build stack) and `docker-compose.pull.yml` (published-image stack):
 
 ```yaml
 logging:
@@ -51,13 +51,13 @@ logging:
     max-file: "3"
 ```
 
-This is the Docker default driver with explicit bounds; the notice states the criteria without claiming a fixed day count. `test_compose_container_values.py` scans only the `environment` block and stays unaffected.
+This is the Docker default driver with explicit bounds; the notice states the criteria without claiming a fixed day count. `test_compose_container_values.py` scans only the `environment` block and stays unaffected. The pull variant has no `build:` block, so it must repeat the same block or the pull-based deployment would contradict the notice.
 
 ### 6. Public template: controller identity is build-time config
 
 The repository is public and reusable by other hosters, so controller name, street, postal code, city, country (ISO 3166-1 alpha-2, localized via `Intl.DisplayNames`), contact email and the notice month (`YYYY-MM`, localized via `Intl.DateTimeFormat`) are **not committed**. `vite.config.js` reads `WEDGE_LEGAL_*` from the build environment and injects `__WEDGE_LEGAL__`; `app/src/legalConfig.js` trims the values and resolves localized fallbacks from `privacy.placeholders`. The instance URL is derived from `location.origin` (the app is same-origin with its sync server) instead of hardcoding `tincher.de`.
 
-- **Guard:** `scripts/check-legal-config.sh` (POSIX sh, copied into `app/Dockerfile` like `check-build-stamp.sh`) refuses a container build when values are missing or malformed unless `WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1` is set deliberately (warning). `docker-compose.yml` passes the values from the gitignored `.env` as web build args; `npm run dev` and local `npm run build` fall back to visible localized placeholders (used by tests/E2E).
+- **Guard:** `scripts/check-legal-config.sh` (POSIX sh, copied into `app/Dockerfile` like `check-build-stamp.sh`) refuses a container build when values are missing or malformed unless `WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1` is set deliberately (warning). `docker-compose.yml` passes the values from the gitignored `.env` as web build args; `npm run dev` and local `npm run build` fall back to visible localized placeholders (used by tests/E2E). `.github/workflows/docker-publish.yml` maps the same names from repository Actions variables (`vars.WEDGE_LEGAL_*`) into the Build step, so CI publishes images with the configured controller identity without committing it and aborts through the guard when a variable is unset.
 - **Declared in `.env.schema`:** all `WEDGE_LEGAL_*` names get type/description with empty defaults (no secrets), and `server/src/server/env.py` is regenerated; the server never reads them at runtime.
 - **Template sections:** sections 7–8 describe the `tincher.de` example deployment (Cloudflare, Gmail, own server in Germany, retention/log details); README and AGENTS document that self-hosters must review and adapt them in both catalogs. No conditional legal-prose generation is attempted.
 

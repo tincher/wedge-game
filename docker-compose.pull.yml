@@ -63,6 +63,14 @@ services:
         required: false
     volumes:
       - wedge-data:/data
+    # Begrenzte Container-Logs wie im Build-File: 3 Dateien à 10 MB, ältere
+    # Einträge werden überschrieben. Die Datenschutzerklärung nennt diese
+    # Grenzen als Speicherkriterium.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     expose:
       - "8000"
     healthcheck:

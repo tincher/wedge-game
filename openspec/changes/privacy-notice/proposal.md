@@ -28,7 +28,8 @@ Wedge Game processes personal data on the device (training records, settings, mi
 ## Impact
 
 - **`app/`**: new `src/ui/privacyView.js`, `src/legalConfig.js`, route in `src/ui/router.js`, view wiring in `src/ui/app.js`, footer link in `src/ui/configIndexView.js` and props in `src/ui/appConfigScreen.js`; new `privacy` tree in `src/i18n/locales/de.json` and `en.json`; `vite.config.js` injects `WEDGE_LEGAL_*` via `__WEDGE_LEGAL__`; unit tests for the view/router/legal config/guard and the Playwright spec `e2e/privacy.spec.js`.
-- **`docker-compose.yml` / `app/Dockerfile` / `scripts/`**: logging options on the `server` service; build args for `WEDGE_LEGAL_*` on the web image and new guard `scripts/check-legal-config.sh` called before `npm run build`.
+- **`docker-compose.yml` / `docker-compose.pull.yml` / `app/Dockerfile` / `scripts/`**: logging options on the `server` service in both the build and published-image stacks; build args for `WEDGE_LEGAL_*` on the web image and new guard `scripts/check-legal-config.sh` called before `npm run build`.
+- **`.github/workflows/docker-publish.yml`**: forwards `WEDGE_LEGAL_*` from repository Actions variables into the stamped Build step (no identity values committed; guard aborts when unset).
 - **`.env.schema` / `server/src/server/env.py`**: declares the build-only `WEDGE_LEGAL_*` variables (empty defaults, no secrets) and regenerates the committed env module.
 - **`README.md` / `AGENTS.md`**: document the build-time privacy identity, the placeholder opt-in and that self-hosters must adapt sections 7–8 (processors/hosting).
 - **Out of scope**: no server deletion endpoint (erasure requests are handled by the operator via the contact address named in the notice), no legal advice, no Impressum, no cookie banner (none needed — no cookies/tracking). The controller placeholders MUST be filled in before publication.
