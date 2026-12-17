@@ -1,3 +1,7 @@
+## Purpose
+
+Provides a bilingual, offline-readable privacy notice inside the app, linked from the settings footer, with controller identity served at runtime by the self-hosted server and bounded technical server logs.
+
 ## ADDED Requirements
 
 ### Requirement: In-app privacy notice available offline

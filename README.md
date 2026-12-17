@@ -69,6 +69,17 @@ WEDGE_LEGAL_UPDATED="2026-12"
 - **Instance URL:** the notice names the running origin (`location.origin`) everywhere instead of `tincher.de`.
 - **Template sections:** sections 7–8 (processors: currently Cloudflare and Google/Gmail, own server in Germany, retention/log details) describe the `tincher.de` example deployment. Self-hosters **must review and adapt those sections** in `app/src/i18n/locales/de.json` and `en.json` to their own infrastructure before publishing — that requires a fork and own image build, since the prose is compiled into the app catalogs. The privacy notice is not legal advice.
 
+### Self-hosting: what to fill in
+
+For your own instance create a gitignored `.env` next to the compose file and fill in:
+
+- **Privacy notice identity (required):** `WEDGE_LEGAL_NAME`, `WEDGE_LEGAL_STREET`, `WEDGE_LEGAL_POSTAL_CODE`, `WEDGE_LEGAL_CITY`, `WEDGE_LEGAL_COUNTRY` (ISO 3166-1 alpha-2), `WEDGE_LEGAL_EMAIL`, `WEDGE_LEGAL_UPDATED` (`YYYY-MM`). The server refuses to start while they are missing or malformed; `WEDGE_ALLOW_LEGAL_PLACEHOLDERS=1` only allows a deliberate placeholder test. Recreate the server after changing them — no rebuild.
+- **Sync (`single` mode, default):** `WEDGE_SYNC_SECRET` — a long random secret, entered in the app's sync settings.
+- **Accounts (`multi` mode):** `WEDGE_AUTH_MODE=multi`, `WEDGE_AUTH_RP_ID` (host without scheme), `WEDGE_AUTH_ORIGIN` (https URL), `WEDGE_SMTP_HOST`, `WEDGE_SMTP_FROM`; set `WEDGE_SMTP_USERNAME` and `WEDGE_SMTP_PASSWORD` either both or neither. Optional: `WEDGE_SMTP_PORT` (default 587), `WEDGE_AUTH_MAGIC_LINK_URL`, `WEDGE_AUTH_ALLOW_REGISTRATION=false`, `WEDGE_AUTH_TOKEN_TTL`, `WEDGE_AUTH_VERIFY_RATE_LIMIT`. On a quick tunnel the server derives the auth host automatically.
+- **Public tunnel (optional):** `WEDGE_TUNNEL_TOKEN` from Cloudflare Zero Trust; without the `tunnel` profile only `web` + `server` start. Ports are optional too (`WEDGE_HTTP_PORT` default 8080 on loopback, `WEDGE_PORT` default 8000).
+
+For a pulled-image host set these in `.env`, then `docker compose -f docker-compose.pull.yml up -d`; `docs/host-setup.md` walks through it step by step. If your processors or hosting differ from the example (sections 7–8 of the notice), fork the repo, adapt both catalogs and build your own images. `.env.schema` documents all variables.
+
 ## Features
 
 - **Training:** Session with club, distance range, Carry/Total mode and miss threshold; random target distance via voice announcement, capture by voice or numpad, a 3-second correction window and a session summary with hit rate and Ø deviation (overall and per club). „Beenden“ is available in every state in the session header, separate from the primary action; shots can be edited or deleted afterwards in the summary.

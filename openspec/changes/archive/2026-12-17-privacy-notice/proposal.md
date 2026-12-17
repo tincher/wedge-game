@@ -2,7 +2,7 @@
 
 ## Why
 
-Wedge Game processes personal data on the device (training records, settings, microphone audio) and optionally on the operator's own sync server (email address, passkey metadata, session tokens, synced training data, technical logs), and the PWA is publicly reachable under `https://tincher.de`. Neither the app nor the server contains a privacy notice, although Art. 13 GDPR (and § 25 TDDDG for terminal-equipment storage) require transparent, easily accessible information for a private operator in Germany. In addition, the server container's Docker logs currently accumulate without rotation, which conflicts with data minimisation.
+Wedge Game processes personal data on the device (training records, settings, microphone audio) and optionally on the operator's own sync server (email address, passkey metadata, session tokens, synced training data, technical logs), and the PWA is publicly reachable under `https://tincher.de`. Neither the app nor the server contains a privacy notice, although Art. 13 GDPR (and § 25 TDDDG for terminal-equipment storage) require transparent, easily accessible information for a private operator in Germany. In addition, the server container's Docker logs currently accumulate without rotation, which conflicts with data minimisation. Because the repository is public and the published images are pulled by self-hosters, the notice is a template and the controller identity must not live in git or inside an image: baking it in at build time would give every puller the maintainer's identity and force a fork/rebuild just to set their own.
 
 ## What Changes
 

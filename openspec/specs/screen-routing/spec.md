@@ -56,6 +56,7 @@ The app SHALL derive its visible screen from the URL fragment and update the fra
 | Voice input | `#/einstellungen/sprache` |
 | Data | `#/einstellungen/daten` |
 | Sync | `#/einstellungen/sync` |
+| Privacy notice | `#/datenschutz` |
 
 Routing happens via the fragment (hash), so that the app shell stays precached under `/` and deep links work offline without a server rewrite. Unknown fragments SHALL be canonically replaced by `/`, without creating an additional history entry.
 
@@ -73,6 +74,11 @@ Routing happens via the fragment (hash), so that the app shell stays precached u
 
 - **WHEN** the test opens the group „Schläger“, „Einheit und Schwelle“, „Spracheingabe“, „Daten“ or „Sync“ in the settings index
 - **THEN** the fragment reads `#/einstellungen/<slug>` with `schlaeger`, `einheit`, `sprache`, `daten` or `sync`
+
+#### Scenario: Privacy notice receives a URL
+
+- **WHEN** the test activates the privacy link in the settings index footer
+- **THEN** the fragment reads `#/datenschutz` and the privacy notice screen is visible
 
 #### Scenario: Sessions and statistics receive a URL
 
