@@ -7,7 +7,7 @@ Transfers the locally recorded practice data automatically or manually to the co
 
 ### Requirement: Sync configuration, off by default
 
-Sync SHALL be configurable in the settings and **off** by default. To enable it, the user SHALL enter a server URL (default: prefilled with the public Cloudflare URL of their own deployment; self-hosters enter their own URL; development: `tincher.de`); the app offers a connection test (health endpoint). The app SHALL discover the server's auth mode from the server as soon as a server URL is available – at boot when sync is enabled and a URL is stored (online only), in the sync screen while a URL is typed (debounced), and on the explicit save of the sync settings with sync enabled – and adapt the credential step **before** any secret entry, save or successful connection test: in `single` mode the user enters the shared secret, in `multi` mode the user signs in to an account (email + passkey, plus the `#verify=` magic-link deep link handled at boot) and no secret field is shown. The shared secret is never the `multi` credential; discovery needs none. The discovery MUST NOT run when sync is off, when no URL is configured or when the device is offline, and a failed probe stays silent without changing the stored mode. If sync is not configured or off, no sync takes place and the app behaves fully locally. An empty URL counts as "not configured" – the URL must always be set explicitly (no same-origin fallback to `/api`). Cross-origin servers (CORS) are out of scope: the app and API are same-origin.
+Sync SHALL be configurable in the settings and **off** by default. To enable it, the user SHALL enter a server URL (default: prefilled with the public Cloudflare URL of their own deployment; self-hosters enter their own URL; development: `tincher.de`); the app offers a connection test (health endpoint). The app SHALL discover the server's auth mode from the server as soon as a server URL is available – at boot when sync is enabled and a URL is stored (online only), in the sync screen while a URL is typed (debounced), and on the explicit save of the sync settings with sync enabled – and adapt the credential step **before** any secret entry, save or successful connection test: in `single` mode the user enters the shared secret, in `multi` mode the user signs in to an account (passkey sign-in as the primary path, with an emailed, typed sign-in code as the fallback; the optional `#verify=` deep link additionally signs the app in at boot) and no secret field is shown. The shared secret is never the `multi` credential; discovery needs none. The discovery MUST NOT run when sync is off, when no URL is configured or when the device is offline, and a failed probe stays silent without changing the stored mode. If sync is not configured or off, no sync takes place and the app behaves fully locally. An empty URL counts as "not configured" – the URL must always be set explicitly (no same-origin fallback to `/api`). Cross-origin servers (CORS) are out of scope: the app and API are same-origin.
 
 #### Scenario: Fresh installation is offline-first
 
@@ -22,7 +22,7 @@ Sync SHALL be configurable in the settings and **off** by default. To enable it,
 #### Scenario: Enable sync in multi mode
 
 - **WHEN** the user enables sync, enters a server URL and the server reports `multi` mode
-- **THEN** the app shows a sign-in flow (email + passkey) instead of a secret field as soon as the mode is discovered, without waiting for a secret or a connection test, and the connection test reflects the sign-in state; in `multi` mode the upload SHALL carry the account session token, never the shared secret
+- **THEN** the app shows a sign-in flow (passkey + email/code entry) instead of a secret field as soon as the mode is discovered, without waiting for a secret or a connection test, and the connection test reflects the sign-in state; in `multi` mode the upload SHALL carry the account session token, never the shared secret
 
 #### Scenario: Mode discovery needs no secret and no test
 
@@ -43,7 +43,6 @@ Sync SHALL be configurable in the settings and **off** by default. To enable it,
 
 - **WHEN** the stored mode is `multi` and no account session token exists
 - **THEN** a sync attempt refuses before contacting the server (status `signedOut`) and keeps all data local while the single-mode bearer is never sent
-
 ### Requirement: Automatic sync triggers
 
 With sync configured and enabled, the app SHALL sync automatically: (a) when the app is opened if the device is online, and (b) at the end of every session if the device is online. In addition, a manual upload button with a display of pending records SHALL exist. During an upload no second one is possible at the same time (inflight guard).

@@ -27,7 +27,7 @@
 ## 4. Integration checks
 
 - [x] 4.1 End-to-end against the real stack: `varlock run -- uv run --project server uvicorn …` with `WEDGE_AUTH_MODE=multi` and an empty `WEDGE_AUTH_MAGIC_LINK_URL`; request a code (captured from the SMTP-less test sender or a local sink), type it into the running app preview; verify sign-in, restore and a synced batch carry the session bearer — documents deployment behavior for the settings footer
-- [ ] 4.2 iPhone installed-PWA smoke: with the app added to the home screen, complete a code sign-in without leaving the app and confirm the passkey offer + a subsequent passkey sign-in (or, where WebAuthn is unavailable standalone, confirm the code path remains the documented steady fallback)
+- [x] 4.2 iPhone installed-PWA smoke: with the app added to the home screen, complete a code sign-in without leaving the app and confirm the passkey offer + a subsequent passkey sign-in (or, where WebAuthn is unavailable standalone, confirm the code path remains the documented steady fallback)
 - [x] 4.3 Full suite: `cd app && npm test`, `cd app && npm run test:e2e`, `varlock run -- uv run --project server pytest` all green
 
 ## Workflow follow-up

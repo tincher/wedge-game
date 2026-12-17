@@ -382,12 +382,12 @@ The settings page SHALL show a "Sprachmodelle" section with one row per availabl
 
 ### Requirement: Account sign-in and sign-out in the sync area
 
-When the configured server runs in `multi` mode, the sync area SHALL show an account sign-in flow (email address entry followed by passkey/magic-link sign-in) instead of the shared-secret field. The stored auth mode SHALL start as unknown (`null`, not `single`), so the credential block is neutral until the mode for the URL in play is known: neither the shared-secret field nor the account flow, only a localized status line (checking / server not reachable / offline) and one manual retry action. The mode SHALL be discovered as soon as a server URL is available – at boot when sync is enabled and a URL is stored (online only), in the sync screen debounced while a URL is typed, when the sync switch is turned on in the form (with the typed value, else the prefilled/stored URL; turning it off never probes) and on the explicit save of the sync settings with sync enabled – without a shared secret, without saving the settings before the probe and without a successful connection test. A `multi` answer to the save probe SHALL show „Anmeldung erforderlich“ on the connection line, so the first enablement with an untouched prefilled URL gates without a restart; a sync starting while a mode probe runs SHALL wait for its answer. A `multi` answer SHALL switch the credential block to the sign-in flow immediately; the shared-secret field MUST NOT be rendered anywhere in `multi` mode. A mode discovered for a URL that is not saved yet SHALL stay a live override of the credential block and SHALL be persisted only with the explicit save (or before an account action that saves the URL); the stored mode SHALL be rewritten for a boot-time discovery of the stored URL and for the save probe of the saved URL. A probe without a usable answer (unreachable, older server without the endpoint, unexpected body) MUST leave the stored mode unchanged, MUST keep the block neutral when the mode was unknown, and MUST NOT raise an error banner. Once signed in, the area SHALL show the account's email and a sign-out action. Signing out SHALL revoke the session on the device and clear the device's local training data (clubs, sessions, shots) because the device holds at most one account at a time; the data remains on the server, and the account's email SHALL stay in the sign-in field so the next passkey sign-in can name that account's credentials. If unsynced `pending` records exist at sign-out, the app SHALL warn first that these are not on the server yet and will be lost, and clear only after the user confirms (warn, then discard). In `single` mode the shared-secret field SHALL remain exactly as before and no account UI SHALL be shown. The account flow MUST not persist the session token into the settings draft mirror (`sessionStorage`), and neither the secret nor the token SHALL ever be written to the mirror.
+When the configured server runs in `multi` mode, the sync area SHALL show an account sign-in flow instead of the shared-secret field: „Mit Passkey anmelden“ is the primary action, and below it an email entry with a sign-in-code request is the fallback for devices without a usable passkey. After a code request the block SHALL show a code entry field with a verify action and SHALL keep a way to change the email or request a new code; the code is typed into the app, so no link opening is required anywhere and the flow works identically in a browser tab and in the installed standalone PWA. The stored auth mode SHALL start as unknown (`null`, not `single`), so the credential block is neutral until the mode for the URL in play is known: neither the shared-secret field nor the account flow, only a localized status line (checking / server not reachable / offline) and one manual retry action. The mode SHALL be discovered as soon as a server URL is available – at boot when sync is enabled and a URL is stored (online only), in the sync screen debounced while a URL is typed, when the sync switch is turned on in the form (with the typed value, else the prefilled/stored URL; turning it off never probes) and on the explicit save of the sync settings with sync enabled – without a shared secret, without saving the settings before the probe and without a successful connection test. A `multi` answer to the save probe SHALL show „Anmeldung erforderlich“ on the connection line, so the first enablement with an untouched prefilled URL gates without a restart; a sync starting while a mode probe runs SHALL wait for its answer. A `multi` answer SHALL switch the credential block to the sign-in flow immediately; the shared-secret field MUST NOT be rendered anywhere in `multi` mode. A mode discovered for a URL that is not saved yet SHALL stay a live override of the credential block and SHALL be persisted only with the explicit save (or before an account action that saves the URL); the stored mode SHALL be rewritten for a boot-time discovery of the stored URL and for the save probe of the saved URL. A probe without a usable answer (unreachable, older server without the endpoint, unexpected body) MUST leave the stored mode unchanged, MUST keep the block neutral when the mode was unknown, and MUST NOT raise an error banner. Once signed in, the area SHALL show the account's email and a sign-out action; after a sign-in with a typed code the area SHALL additionally offer passkey registration prominently, and skipping the offer MUST leave the session fully usable. Signing out SHALL revoke the session on the device and clear the device's local training data (clubs, sessions, shots) because the device holds at most one account at a time; the data remains on the server, and the account's email SHALL stay in the sign-in field so the next passkey sign-in can name that account's credentials. If unsynced `pending` records exist at sign-out, the app SHALL warn first that these are not on the server yet and will be lost, and clear only after the user confirms (warn, then discard). In `single` mode the shared-secret field SHALL remain exactly as before and no account UI SHALL be shown. The account flow MUST not persist the session token into the settings draft mirror (`sessionStorage`), and neither the secret nor the token SHALL ever be written to the mirror.
 
 #### Scenario: Multi mode shows sign-in, not a secret field
 
 - **WHEN** the user configures sync against a server reporting `multi` mode
-- **THEN** the sync area shows the sign-in flow (email + passkey) and no shared-secret field
+- **THEN** the sync area shows the sign-in flow (passkey primary, email + code fallback) and no shared-secret field
 
 #### Scenario: A fresh sync screen is neutral
 
@@ -396,7 +396,7 @@ When the configured server runs in `multi` mode, the sync area SHALL show an acc
 
 #### Scenario: Switching sync on reveals the correct credential field
 
-- **WHEN** the user switches „Sync aktivieren“ on while the form shows a usable server URL (typed value, else the prefilled/stored one)
+- **WHEN** the user enables the „Sync aktivieren“ switch while the form shows a usable server URL (typed value, else the prefilled/stored one)
 - **THEN** the app probes the public mode endpoint once for that URL and shows the shared-secret field for `single` or the account flow for `multi` – without „Speichern“ and without a reload; switching sync off makes no request
 
 #### Scenario: An unknown mode is not guessed while offline
@@ -449,6 +449,26 @@ When the configured server runs in `multi` mode, the sync area SHALL show an acc
 - **WHEN** the user types the URL of a `multi` server, sees the sign-in flow and leaves the settings without saving
 - **THEN** the stored auth mode is unchanged and the next visit shows the credential block of the stored server
 
+#### Scenario: Code request switches the block to code entry
+
+- **WHEN** the user enters an email in the signed-out block and presses the code-request button
+- **THEN** the block shows a code entry field and a verify action (plus a way to change the email or request a new code) and a localized status line that the code was sent
+
+#### Scenario: Typing the code signs in without opening any link
+
+- **WHEN** the user types the emailed code (in any casing, with or without separator) and confirms
+- **THEN** the app stores the session, shows the signed-in state, and no navigation or link opening was involved
+
+#### Scenario: A wrong code shows the server error
+
+- **WHEN** the user submits an unknown, expired or already-used code
+- **THEN** the server's English error is shown, the user stays signed out and the code field remains usable
+
+#### Scenario: Code sign-in offers a passkey
+
+- **WHEN** a sign-in with a typed code succeeds on a device that supports WebAuthn
+- **THEN** the signed-in block prominently offers passkey registration, and skipping it leaves the account signed in and sync usable
+
 #### Scenario: Signed-in state shows email and sign-out
 
 - **WHEN** a user has signed in on the device
@@ -473,10 +493,9 @@ When the configured server runs in `multi` mode, the sync area SHALL show an acc
 
 - **WHEN** a sign-in is performed and the settings draft mirror is inspected
 - **THEN** the mirror contains neither the session token nor its field id (the token's field id SHALL be in the same exclusion list as `settings-sync-secret`)
+### Requirement: Sign-in deep link remains handled at boot
 
-### Requirement: Magic-link deep link is handled at boot
-
-The magic link points back as `<server-or-app URL>#verify=<code>`, which collides with the app's hash routing. The app SHALL intercept a `#verify=` fragment at boot, before the hash router runs: it SHALL call the verify endpoint exactly once, store the returned session token in the account state (IndexedDB), and strip the fragment from the URL. An invalid, expired, already-used or rate-limited code SHALL show the server's English error and leave the user signed out.
+The optional email link points back as `<server-or-app URL>#verify=<code>`, which collides with the app's hash routing. The app SHALL keep intercepting a `#verify=` fragment at boot, before the hash router runs: it SHALL call the verify endpoint exactly once with the embedded code, store the returned session token in the account state (IndexedDB), and strip the fragment from the URL. An invalid, expired, already-used or rate-limited code SHALL show the server's English error and leave the user signed out. The deep link is a convenience for browser users only: the sign-in flow MUST not depend on it, because an installed standalone PWA never receives such a link, and the code entry in the settings screen is the equivalent path in every context.
 
 #### Scenario: Valid verify code signs in at boot
 
