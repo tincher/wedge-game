@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { changeLanguage } from '../i18n/index.js'
 import {
   renderConfigView,
   sortClubs,
@@ -244,6 +245,38 @@ describe('unit threshold screen (autosave + validation gate)', () => {
 
     expect(onAutosaveSettings).not.toHaveBeenCalled()
     expect(el.querySelector('#settings-threshold-error').classList.contains('hidden')).toBe(false)
+  })
+
+  it('shows the exact English errors from errors.json with the German label and keeps focus', () => {
+    const onAutosaveSettings = vi.fn(() => Promise.resolve())
+    const el = renderUnit({ onAutosaveSettings })
+    document.body.appendChild(el)
+    const input = el.querySelector('#settings-threshold')
+    const error = el.querySelector('#settings-threshold-error')
+    const label = el.querySelector('#settings-threshold-label')
+
+    input.focus()
+    for (const value of ['', '0']) {
+      input.value = value
+      input.dispatchEvent(new Event('input'))
+      vi.advanceTimersByTime(400)
+      expect(error.classList.contains('hidden')).toBe(false)
+      expect(error.textContent).toBe('The tolerance must be greater than 0.')
+      expect(input.getAttribute('aria-invalid')).toBe('true')
+      expect(document.activeElement).toBe(input)
+      expect(label.textContent).toBe('Toleranz (Yards)')
+    }
+
+    input.value = '7.5'
+    input.dispatchEvent(new Event('input'))
+    vi.advanceTimersByTime(400)
+    expect(error.classList.contains('hidden')).toBe(false)
+    expect(error.textContent).toBe('The absolute tolerance must be a whole number.')
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(input)
+    expect(label.textContent).toBe('Toleranz (Yards)')
+    expect(onAutosaveSettings).not.toHaveBeenCalled()
+    el.remove()
   })
 
   it('saves an integer absolute threshold with the mode', () => {
@@ -563,6 +596,53 @@ describe('sync screen', () => {
     expect(el.querySelector('#sync-status').textContent).toContain('Ausstehend: 0')
     expect(el.querySelector('#sync-status').textContent).toContain('noch keiner')
     expect(el.querySelector('#sync-now').disabled).toBe(true)
+  })
+
+  it('renders the plain-language sync copy in German and English', async () => {
+    const cases = [
+      [
+        'de',
+        {
+          secret: 'Server-Geheimnis (Shared Secret)',
+          placeholder: 'Geheimnis aus der Server-Konfiguration',
+          minimal: 'Minimal lokal (alte synchronisierte Sessions entfernen)',
+          hint: 'Dieser Server nutzt Konten. Melde dich bevorzugt mit einem Passkey an. Ohne Passkey sende dir einen Anmeldecode per E-Mail – ein Server-Geheimnis brauchst du nicht.',
+          absent: ['Bearer-Secret', 'Anmeldeart', 'synced'],
+        },
+      ],
+      [
+        'en',
+        {
+          secret: 'Server secret (shared secret)',
+          placeholder: 'Secret from the server configuration',
+          minimal: 'Minimal local (remove old synchronized sessions)',
+          hint: 'This server uses accounts. Sign in with a passkey first. Without a passkey, request a sign-in code by email – no server secret is needed.',
+          absent: ['bearer secret', 'sign-in method', 'old synced sessions'],
+        },
+      ],
+    ]
+    for (const [language, expected] of cases) {
+      await changeLanguage(language)
+      const el = renderSync()
+      expect(el.querySelector('label[for="settings-sync-secret"]').textContent).toBe(
+        expected.secret
+      )
+      expect(el.querySelector('#settings-sync-secret').getAttribute('placeholder')).toBe(
+        expected.placeholder
+      )
+      const options = [...el.querySelectorAll('#settings-storage-mode option')].map(
+        (option) => option.textContent
+      )
+      expect(options).toContain(expected.minimal)
+      const text = el.textContent
+      for (const phrase of expected.absent) {
+        expect(text, `${language}: ${phrase}`).not.toContain(phrase)
+      }
+
+      const multi = renderSync({ settings: { ...baseSettings, authMode: 'multi' } })
+      expect(multi.querySelector('#sync-credentials .hint').textContent).toBe(expected.hint)
+    }
+    await changeLanguage('de')
   })
 
   it('always renders the sync result and status nodes the in-place updaters patch', () => {
@@ -950,6 +1030,38 @@ describe('form field grouping', () => {
 })
 
 describe('voice model list controls', () => {
+  it('renders only the endonyms without a locale code in the German UI', () => {
+    const el = render({ screen: 'voice', settings: { ...baseSettings, voiceModels: [] } })
+    const rows = [...el.querySelectorAll('.voice-model-row')]
+    expect(rows.map((row) => row.querySelector('.voice-model-name').textContent)).toEqual([
+      'Deutsch',
+      'English',
+    ])
+    expect(el.querySelectorAll('.voice-model-code')).toHaveLength(0)
+    for (const row of rows) {
+      expect(row.querySelector('.voice-model-name').textContent).not.toMatch(
+        /\b(DE|EN|de|en)\b/
+      )
+    }
+  })
+
+  it('keeps the endonyms without a locale code in the English UI', async () => {
+    await changeLanguage('en')
+    const el = render({ screen: 'voice', settings: { ...baseSettings, voiceModels: [] } })
+    const rows = [...el.querySelectorAll('.voice-model-row')]
+    expect(rows.map((row) => row.querySelector('.voice-model-name').textContent)).toEqual([
+      'Deutsch',
+      'English',
+    ])
+    expect(el.querySelectorAll('.voice-model-code')).toHaveLength(0)
+    for (const row of rows) {
+      expect(row.querySelector('.voice-model-name').textContent).not.toMatch(
+        /\b(DE|EN|de|en)\b/
+      )
+    }
+    await changeLanguage('de')
+  })
+
   it('renders both downloads as secondary actions without a green primary', () => {
     const el = render({ screen: 'voice', settings: { ...baseSettings, voiceModels: [] } })
     const downloads = [...el.querySelectorAll('[data-voice-action="download"]')]

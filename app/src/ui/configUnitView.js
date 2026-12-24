@@ -1,5 +1,5 @@
 /**
- * "Einheit und Schwelle" screen: unit, display language and threshold mode with
+ * "Einheit und Toleranz" screen: unit, display language and threshold mode with
  * autosave and a validation gate for the threshold value.
  */
 import { i18n, t } from '../i18n/index.js'

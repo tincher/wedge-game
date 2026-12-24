@@ -38,7 +38,7 @@ test('switching to English re-renders the settings immediately and persists with
 
   await openSettings(page)
   await openUnit(page)
-  await expect(page.locator('.settings-header h1')).toHaveText('Einheit und Schwelle')
+  await expect(page.locator('.settings-header h1')).toHaveText('Einheit und Toleranz')
 
   // Native endonyms stay constant regardless of the active language.
   const options = page.locator('#settings-language option')
@@ -48,7 +48,7 @@ test('switching to English re-renders the settings immediately and persists with
   await page.selectOption('#settings-language', 'en')
 
   // Same DOM screen, English copy, no navigation/reload.
-  await expect(page.locator('.settings-header h1')).toHaveText('Unit and threshold')
+  await expect(page.locator('.settings-header h1')).toHaveText('Unit and tolerance')
   await expect(page.locator('label[for="settings-unit"]')).toHaveText('Display unit')
   await expect(page.locator('#unit-saved')).toHaveText('Saved')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
@@ -124,7 +124,7 @@ test('English formats dates and decimals while user data stays untouched', async
   await openSettings(page)
   await openUnit(page)
   await page.selectOption('#settings-language', 'en')
-  await expect(page.locator('.settings-header h1')).toHaveText('Unit and threshold')
+  await expect(page.locator('.settings-header h1')).toHaveText('Unit and tolerance')
 
   // Summary: English date and dot decimal for the tolerance.
   await page.goto('/#/statistik/i18n-session')

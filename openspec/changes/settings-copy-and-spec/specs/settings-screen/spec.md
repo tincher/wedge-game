@@ -95,7 +95,7 @@ The app SHALL continue to store the absolute tolerance in `thresholdUnit` (seman
 
 ### Requirement: Speech models section in the settings
 
-The settings page SHALL show a „Sprachmodelle“ section with one row per voice model, named by its endonym ("Deutsch", "English") without a locale code or language tag. Each row SHALL carry a status (not loaded / loading with progress / loaded with size) and one action: „Herunterladen“ or „Löschen“. Downloads SHALL be secondary, not green primary; both downloads are peers with no preferred model. Only these actions download or delete; enabling voice or starting a session MUST not download implicitly.
+The settings page SHALL show a „Sprachmodelle“ section with one row per voice model, named only by its endonym without a locale code or language tag. Each row SHALL carry a status (not loaded / loading with progress / loaded with size) and one action: „Herunterladen“ or „Löschen“. Downloads SHALL be secondary, not green primary; both downloads are peers. Only these actions download or delete; enabling voice or starting a session MUST not download implicitly.
 
 #### Scenario: Model status is visible
 

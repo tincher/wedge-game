@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 const SCREENS = [
   ['#settings-row-clubs', '.bag-view', 'Schläger'],
-  ['#settings-row-unit', '.unit-view', 'Einheit und Schwelle'],
+  ['#settings-row-unit', '.unit-view', 'Einheit und Toleranz'],
   ['#settings-row-voice', '.voice-view', 'Spracheingabe'],
   ['#settings-row-data', '.data-view', 'Daten'],
   ['#settings-row-sync', '.sync-view', 'Sync'],
@@ -308,7 +308,7 @@ for (const config of [
       const overflow = await assertNoOverflow(heading)
 
       if (viewClass === '.unit-view') {
-        // The "Einheit und Schwelle" title wraps instead of being cut off.
+        // The "Einheit und Toleranz" title wraps instead of being cut off.
         const title = page.locator('.settings-header h1')
         const titleBox = await title.evaluate((el) => ({
           scrollWidth: el.scrollWidth,
@@ -316,7 +316,7 @@ for (const config of [
           whiteSpace: getComputedStyle(el).whiteSpace,
           text: el.textContent.trim(),
         }))
-        expect(titleBox.text).toBe('Einheit und Schwelle')
+        expect(titleBox.text).toBe('Einheit und Toleranz')
         expect(titleBox.whiteSpace).toBe('normal')
         expect(titleBox.scrollWidth).toBeLessThanOrEqual(titleBox.clientWidth + 1)
       }

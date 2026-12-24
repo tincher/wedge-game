@@ -317,8 +317,10 @@ describe('sync credential block', () => {
   it('explains that no shared secret is needed in multi mode', () => {
     const el = render({ settings: { ...BASE_SETTINGS, authMode: 'multi' } })
 
-    expect(el.querySelector('#sync-credentials .hint').textContent).toContain('Shared Secret')
-    expect(el.querySelector('#sync-credentials .hint').textContent).toContain('brauchst du nicht')
+    expect(el.querySelector('#sync-credentials .hint').textContent).toContain('Server-Geheimnis')
+    expect(el.querySelector('#sync-credentials .hint').textContent).toContain(
+      'brauchst du nicht'
+    )
   })
 })
 
@@ -452,7 +454,7 @@ describe('neutral credential area', () => {
     expect(el.querySelector('#auth-account-email')).toBeNull()
     const status = el.querySelector('#auth-mode-status')
     expect(status).not.toBeNull()
-    expect(status.textContent).toContain('Anmeldeart noch unbekannt')
+    expect(status.textContent).toContain('Noch unbekannt, ob dieser Server Konten nutzt')
     // The neutral area is not an error surface.
     expect(el.querySelector('#sync-credentials .error')).toBeNull()
   })

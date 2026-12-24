@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 /**
  * Shared navigation helpers for the settings index + sub-screens.
  *
- * The settings are an index (Schläger, Einheit und Schwelle, Spracheingabe,
+ * The settings are an index (Schläger, Einheit und Toleranz, Spracheingabe,
  * Daten, Sync) with one sub-screen per group. These helpers keep the specs
  * independent of the exact navigation so a UI change only touches this file.
  */

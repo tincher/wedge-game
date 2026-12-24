@@ -17,7 +17,7 @@ test('index shows the five groups with summary and chevron, no save button', asy
 
   const rows = [
     ['#settings-row-clubs', 'Schläger'],
-    ['#settings-row-unit', 'Einheit und Schwelle'],
+    ['#settings-row-unit', 'Einheit und Toleranz'],
     ['#settings-row-voice', 'Spracheingabe'],
     ['#settings-row-data', 'Daten'],
     ['#settings-row-sync', 'Sync'],
@@ -44,7 +44,7 @@ test('each group row opens its own sub-screen and back returns to the index', as
 
   const screens = [
     ['#settings-row-clubs', '.bag-view', 'Schläger'],
-    ['#settings-row-unit', '.unit-view', 'Einheit und Schwelle'],
+    ['#settings-row-unit', '.unit-view', 'Einheit und Toleranz'],
     ['#settings-row-voice', '.voice-view', 'Spracheingabe'],
     ['#settings-row-data', '.data-view', 'Daten'],
     ['#settings-row-sync', '.sync-view', 'Sync'],
@@ -125,27 +125,36 @@ test('an invalid threshold keeps the input, shows an English error and never per
   await openUnit(page)
   const input = page.locator('#settings-threshold')
   const error = page.locator('#settings-threshold-error')
+  const label = page.locator('#settings-threshold-label')
+  await expect(label).toHaveText('Toleranz (Yards)')
 
   // Empty value: the error appears after the debounce, the input keeps "".
   await input.fill('')
   await expect(error).toBeVisible({ timeout: 5000 })
+  await expect(error).toHaveText('The tolerance must be greater than 0.')
   await expect(error).toContainText('greater than 0')
   await expect(input).toHaveAttribute('aria-invalid', 'true')
   await expect(input).toHaveValue('')
   await expect(input).toBeFocused()
+  await expect(label).toHaveText('Toleranz (Yards)')
 
   // Zero is not a threshold either.
   await input.fill('0')
   await expect(error).toBeVisible()
+  await expect(error).toHaveText('The tolerance must be greater than 0.')
   await expect(input).toHaveAttribute('aria-invalid', 'true')
   await expect(input).toHaveValue('0')
   await expect(input).toBeFocused()
+  await expect(label).toHaveText('Toleranz (Yards)')
 
   // Absolute thresholds are whole distances.
   await input.fill('7.5')
+  await expect(error).toHaveText('The absolute tolerance must be a whole number.')
   await expect(error).toContainText('whole number')
   await expect(input).toHaveAttribute('aria-invalid', 'true')
   await expect(input).toHaveValue('7.5')
+  await expect(input).toBeFocused()
+  await expect(label).toHaveText('Toleranz (Yards)')
 
   // Nothing invalid reached the store.
   const settings = await readSettings(page)
@@ -228,7 +237,7 @@ test('navigation puts the focus on the new heading', async ({ page }) => {
 
   await page.click('#settings-row-unit')
   await expect(page.locator('.unit-view')).toBeVisible()
-  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Einheit und Schwelle')
+  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Einheit und Toleranz')
 
   await page.click('#config-back')
   await expect(page.locator('.settings-index-view')).toBeVisible()

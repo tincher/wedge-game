@@ -21,7 +21,7 @@ function modelRowHtml(model, { loaded, progress }) {
   return `
     <li class="voice-model-row" data-voice-model="${model.key}">
       <div class="voice-model-info">
-        <span class="voice-model-name">${t(`languages.${model.lang}`)} <span class="voice-model-code">${model.lang}</span></span>
+        <span class="voice-model-name">${t(`languages.${model.lang}`)}</span>
         <span class="voice-model-status${downloading ? ' is-loading' : ''}" data-voice-status="${model.key}">${status}</span>
       </div>
       ${action}

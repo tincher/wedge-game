@@ -197,6 +197,14 @@ test('an offline start stays local and probes no auth mode', async ({ page }) =>
 test('a fresh sync screen shows neither credential until the mode is known', async ({ page }) => {
   const requests = await mockAuthServer(page, { authMode: 'multi' })
 
+  // An installation without a configured server URL: enabling sync on the
+  // fresh screen keeps the neutral status visible without probing a server.
+  await page.goto('/')
+  await expect(page.locator('.setup-view')).toBeVisible()
+  await writeSettings(page, { serverUrl: '', authMode: null, syncEnabled: true })
+  await page.reload()
+  await expect(page.locator('.setup-view')).toBeVisible()
+
   await openSettings(page)
   await openSync(page)
 
@@ -205,7 +213,10 @@ test('a fresh sync screen shows neither credential until the mode is known', asy
   await expect(page.locator('#sync-credentials')).toHaveAttribute('data-auth-mode', 'unknown')
   await expect(page.locator('#settings-sync-secret')).toHaveCount(0)
   await expect(page.locator('#auth-send-link')).toHaveCount(0)
-  await expect(page.locator('#auth-mode-status')).toContainText('Anmeldeart noch unbekannt')
+  await expect(page.locator('#auth-mode-status')).toBeVisible()
+  await expect(page.locator('#auth-mode-status')).toContainText(
+    'Noch unbekannt, ob dieser Server Konten nutzt'
+  )
   expect(requests.mode).toHaveLength(0)
 })
 
