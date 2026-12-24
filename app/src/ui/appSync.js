@@ -207,7 +207,7 @@ export function createSyncController({
   }
 
   /** Runs one sync attempt and renders its outcome as a banner/status. */
-  async function runSyncTrigger({ pull = false } = {}) {
+  async function runSyncTrigger({ pull = false, focusOnFailure = false } = {}) {
     if (state.syncing) return
     if (!navigator.onLine) {
       state.syncResult = { status: 'offline', message: t('errors.sync.offline') }
@@ -234,10 +234,12 @@ export function createSyncController({
     state.dismissedError = null
     if (state.view === 'config') render()
 
+    let failed = false
     try {
       const result = await syncNow({ pull })
       state.syncResult = result
       if (result.status === 'error') {
+        failed = true
         setSyncError(result.message)
       } else {
         state.syncError = null
@@ -247,11 +249,16 @@ export function createSyncController({
       // collections so the next screen shows them.
       if (result.restored) await reloadData?.()
     } catch (error) {
+      failed = true
       setSyncError(error instanceof Error ? error.message : String(error))
     } finally {
       state.syncing = false
       state.settings = await getSettings()
       state.pendingCount = await countPendingRecords()
+      // One-shot request for the render that mounts a fresh failure banner:
+      // only a manual sync/retry asks to focus it, automatic syncs never steal
+      // the user's focus.
+      state.focusSyncErrorBanner = Boolean(focusOnFailure && failed)
       // Render regardless of the current view so a sync error becomes a
       // visible banner (e.g. right after a session ended in the stats view).
       render()
@@ -285,7 +292,7 @@ export function createSyncController({
    * which is the successful contact the retention cleanup needs); it also pulls
    * first, which makes it the manual restore.
    */
-  async function maybeAutoSync({ force = false, pull = false } = {}) {
+  async function maybeAutoSync({ force = false, pull = false, focusOnFailure = false } = {}) {
     if (!state.settings?.syncEnabled) {
       if (force) {
         state.syncResult = { status: 'disabled', message: t('sync.disabled') }
@@ -308,13 +315,13 @@ export function createSyncController({
         return
       }
     }
-    await runSyncTrigger({ pull })
+    await runSyncTrigger({ pull, focusOnFailure })
   }
 
   /** Dismissed banner of an earlier attempt is cleared before a forced retry. */
   function retrySync() {
     state.dismissedError = null
-    void maybeAutoSync({ force: true, pull: true })
+    void maybeAutoSync({ force: true, pull: true, focusOnFailure: true })
   }
 
   return {

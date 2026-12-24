@@ -89,7 +89,7 @@ async function mockAssertionOptions(page, credentialIdOf) {
 async function openSignedIn(page) {
   await page.goto('/')
   await expect(page.locator('.setup-view')).toBeVisible()
-  await writeSettings(page, { serverUrl: SERVER_URL, authMode: 'multi' })
+  await writeSettings(page, { serverUrl: SERVER_URL, authMode: 'multi', syncEnabled: true })
   await page.goto('about:blank')
   await page.goto('/#verify=code-abc')
   await expect(page.locator('#auth-account-email')).toContainText(ACCOUNT_EMAIL)

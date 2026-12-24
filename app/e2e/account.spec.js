@@ -39,6 +39,7 @@ async function writeAccountSettings(page, overrides = {}) {
   await writeSettings(page, {
     serverUrl: SERVER_URL,
     authMode: 'multi',
+    syncEnabled: true,
     ...overrides,
   })
 }
@@ -58,7 +59,13 @@ test('a typed multi server switches to sign-in immediately, without a secret or 
 
   // No connection test, no secret, no save: the public mode endpoint is enough
   // to know that a shared secret is not the credential and that an account is
-  // required. The sign-in gate appears right here, on connect.
+  // required. While sync is off the credential surface stays hidden; switching
+  // sync on reveals the already-discovered answer without a second probe.
+  await expect.poll(() => requests.mode.length).toBeGreaterThanOrEqual(1)
+  await expect(page.locator('#sync-credentials')).toBeHidden()
+  await page.check('#settings-sync-enabled')
+
+  // The sign-in gate appears right here, on connect.
   await expect(page.locator('#sync-credentials')).toHaveAttribute('data-auth-mode', 'multi')
   await expect(page.locator('#auth-passkey-signin')).toBeVisible()
   await expect(page.locator('#auth-passkey-signin')).toHaveText('Mit Passkey anmelden')
@@ -155,8 +162,10 @@ test('saving an untouched prefilled multi URL gates immediately, without a resta
   expect(requests.mode.length).toBeGreaterThanOrEqual(1)
 
   // The very next push takes the account gate: no shared-secret request, no
-  // misleading "check URL and secret" banner.
-  await page.click('#sync-now')
+  // misleading "check URL and secret" banner. The final actions are hidden
+  // while signed out (guided flow), so trigger the same manual-sync handler
+  // programmatically to prove the credential gate still holds.
+  await page.evaluate(() => document.querySelector('#sync-now').click())
   await expect(page.locator('#sync-status')).toContainText('Sign-in required')
   expect(requests.sync).toHaveLength(0)
   await expect(page.locator('.error-banner')).toHaveCount(0)
@@ -259,6 +268,7 @@ test('single mode keeps the shared-secret field and no account UI', async ({ pag
   await openSettings(page)
   await openSync(page)
   await page.fill('#settings-server', SERVER_URL)
+  await page.check('#settings-sync-enabled')
 
   // The mode is discovered on connect (no secret) and `single` keeps the
   // shared-secret flow exactly as before.

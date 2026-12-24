@@ -19,14 +19,17 @@
  *   },
  *   onRetrySync: () => void,
  *   navigate: (route: object) => void,
+ *   onSyncErrorDismissed?: () => void,
  * }} options
  *   `onRetrySync` runs the retry action of a sync banner (forced sync);
  *   `navigate` runs the optional action of a danger banner (e.g. the missing
- *   speech model shortcut to the voice model list).
+ *   speech model shortcut to the voice model list);
+ *   `onSyncErrorDismissed` restores focus to the sync trigger after a sync
+ *   banner is dismissed.
  */
 import { t } from '../i18n/index.js'
 
-export function createErrorBanner({ state, onRetrySync, navigate }) {
+export function createErrorBanner({ state, onRetrySync, navigate, onSyncErrorDismissed }) {
   // The currently mounted error banner and the message occurrence it shows.
   let bannerRefs = null
 
@@ -109,11 +112,12 @@ export function createErrorBanner({ state, onRetrySync, navigate }) {
     const root = document.createElement('div')
     root.className = kind === 'sync' ? 'error-banner error-banner-sync' : 'error-banner'
     root.setAttribute('role', 'alert')
+    // Programmatically focusable so a visible alert (a failed
+    // model download, a manual sync failure) can receive focus instead of
+    // letting it fall back to <body>.
+    root.setAttribute('tabindex', '-1')
 
     if (kind !== 'sync') {
-      // Programmatically focusable so a failed model download can put focus on
-      // the visible alert instead of letting it fall back to <body>.
-      root.setAttribute('tabindex', '-1')
       buildDangerBanner(root, message)
       bannerRefs = { root, seq, kind }
       return root
@@ -132,13 +136,14 @@ export function createErrorBanner({ state, onRetrySync, navigate }) {
   function handleDismissError(seq) {
     if (!bannerRefs || bannerRefs.seq !== seq) return
     state.dismissedError = seq
-    const root = bannerRefs.root
+    const { root, kind } = bannerRefs
     bannerRefs = null
     if (typeof root.remove === 'function') {
       root.remove()
     } else if (root.parentNode?.removeChild) {
       root.parentNode.removeChild(root)
     }
+    if (kind === 'sync') onSyncErrorDismissed?.()
   }
 
   return { renderErrorBanner }

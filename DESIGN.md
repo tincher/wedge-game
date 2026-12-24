@@ -252,6 +252,10 @@ Eine benannte Radiogruppe („Modus") aus nativen `<input type="radio">`-Element
 ### Disclosure-Zeile (Range, Toleranz)
 Ein Button über die volle Breite, 44 px hoch, 1px `Rope Line`, 10px Radius, ohne Grün, mit `aria-expanded`/`aria-controls`; er blendet ein `<fieldset class="setup-fields">` ein und setzt den Fokus ins erste Feld. Die Felder liegen in `.field-row`-Divs, nicht in einem `display:flex`-Fieldset; die Legende hat `padding-inline: 8px`, damit der Rahmen nicht durch den Text läuft.
 
+### Sync-Disclosure und Dirty-Save-Bar
+- Die Sync-Unterseite ist progressiv: mit Sync aus nur Schalter, Hinweis, Statuszeile, Server-URL und die 44-px-Disclosure „Erweitert“ (`#sync-advanced-toggle`, `.sync-disclosure`) in der Geometrie der Disclosure-Zeile oben (1px `Rope Line`, 10px Radius, kein Grün); Speichermodus und Aufbewahrung liegen im Panel. Mit Sync an gliedern die Schritte `#sync-step-server`, `#sync-step-credentials`, `#sync-step-actions` den Flow; Aktionen stapeln voll-breit in einer Spalte (≥44 px, einzeilig, `white-space: nowrap`) und die neutrale Statuszeile trägt ihren einzelnen Retry inline.
+- Die Save-Leiste (`#sync-save-bar`) liegt sauber im Fluss ohne sichtbaren Button und zeigt nur die ruhige Live-Zeile („Gespeichert“ in Sight Green). Nur im Dirty-Zustand wird sie sticky am unteren Viewport-Rand: `Night Turf`, 1px `Rope Line` oben, volle Breite und der einzige primäre „Speichern“-Button. Sie nutzt die bestehenden Control-Tokens aus Change 2 (Buttons, Inputs, Switch, Fokus) unverändert; das Abmelde-Warnpanel (`#auth-signout-warning`) zeigt allein Warnung, Danger-Bestätigung und Abbruch.
+
 ### Toleranzzeile
 Read-only: „Toleranz" (0.9375rem) und dahinter der exakte Wert (z. B. „5,5 yd", höchstens eine Nachkommastelle, `tabular-nums`) plus „ändern" als benannter 44-px-Button. Der angezeigte Wert ist der gespeicherte Wert; das Feld dahinter zeigt dieselbe Zahl und wird erst über „ändern" sichtbar. Ein Moduswechsel (absolut ↔ prozentual) leert das Feld, statt die Ziffer umzudeuten.
 

@@ -504,3 +504,129 @@ describe('neutral credential area', () => {
     )
   })
 })
+
+describe('sync disclosure account focus and hierarchy', () => {
+  function stateModel(overrides = {}) {
+    return {
+      mode: 'multi',
+      secret: '',
+      signedIn: false,
+      email: '',
+      accountEmail: '',
+      code: '',
+      pendingCount: 0,
+      status: null,
+      error: null,
+      offeredPasskey: false,
+      signOutConfirm: false,
+      busy: false,
+      probeStatus: null,
+      passkeySupported: true,
+      ...overrides,
+    }
+  }
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('keeps the neutral mode block hidden while sync is off and reveals the discovered state on toggle', () => {
+    let live = stateModel({ mode: 'unknown', probeStatus: 'unavailable' })
+    const el = render({
+      settings: { ...BASE_SETTINGS, syncEnabled: false, authMode: null },
+      buildAuthState: () => live,
+    })
+    const credentials = el.querySelector('#sync-credentials')
+    expect(credentials.hidden).toBe(true)
+    expect(credentials.querySelector('#auth-mode-status')).not.toBeNull()
+    expect(credentials.querySelector('#auth-mode-retry').closest('.sync-mode-status')).not.toBeNull()
+    expect(credentials.querySelector('#auth-mode-retry').closest('.sync-actions')).toBeNull()
+
+    live = stateModel({ mode: 'multi' })
+    el.updateAuthSection()
+    expect(credentials.dataset.authMode).toBe('multi')
+    expect(credentials.hidden).toBe(true)
+    expect(credentials.querySelector('#auth-passkey-signin')).not.toBeNull()
+
+    const toggle = el.querySelector('#settings-sync-enabled')
+    toggle.checked = true
+    toggle.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(credentials.hidden).toBe(false)
+    expect(credentials.dataset.authMode).toBe('multi')
+    expect(el.querySelector('#auth-passkey-signin')).not.toBeNull()
+  })
+
+  it('demotes the passkey action to secondary while the form is dirty', () => {
+    const el = render({ settings: { ...BASE_SETTINGS, syncEnabled: true, authMode: 'multi' } })
+    const passkey = el.querySelector('#auth-passkey-signin')
+    expect(passkey.classList.contains('btn-primary')).toBe(true)
+
+    const server = el.querySelector('#settings-server')
+    server.value = 'https://other.example.test'
+    server.dispatchEvent(new Event('input', { bubbles: true }))
+
+    expect(passkey.classList.contains('btn-secondary')).toBe(true)
+    expect(passkey.classList.contains('btn-primary')).toBe(false)
+    expect(el.querySelector('#save-sync').hidden).toBe(false)
+    expect(el.querySelector('#save-sync').classList.contains('btn-primary')).toBe(true)
+
+    server.value = BASE_SETTINGS.serverUrl
+    server.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(el.querySelector('#auth-passkey-signin').classList.contains('btn-primary')).toBe(true)
+  })
+
+  it('focuses the code field after a successful code request', () => {
+    let live = stateModel({ mode: 'multi', signedIn: false })
+    const el = render({
+      settings: { ...BASE_SETTINGS, authMode: 'multi' },
+      buildAuthState: () => live,
+    })
+    document.body.appendChild(el)
+
+    live = stateModel({ mode: 'multi', signedIn: false, status: 'linkSent', email: 'b@example.com' })
+    el.updateAuthSection()
+
+    expect(el.querySelector('#settings-auth-code')).not.toBeNull()
+    expect(document.activeElement).toBe(el.querySelector('#settings-auth-code'))
+  })
+
+  it('focuses the sign-out warning, isolates it and restores the account actions on cancel', () => {
+    let live = stateModel({
+      mode: 'multi',
+      signedIn: true,
+      accountEmail: 'a@example.com',
+      pendingCount: 2,
+    })
+    const el = render({
+      settings: { ...BASE_SETTINGS, authMode: 'multi' },
+      buildAuthState: () => live,
+    })
+    document.body.appendChild(el)
+    expect(el.querySelector('#auth-passkey-offer')).toBeNull()
+
+    live = { ...live, signOutConfirm: true }
+    el.updateAuthSection()
+
+    const warning = el.querySelector('#auth-signout-warning')
+    expect(warning).not.toBeNull()
+    expect(warning.getAttribute('role')).toBe('alert')
+    expect(warning.getAttribute('tabindex')).toBe('-1')
+    expect(warning.textContent).toContain('2 Datensätze')
+    expect(document.activeElement).toBe(warning)
+    expect(el.querySelector('#auth-add-passkey')).toBeNull()
+    expect(el.querySelector('#auth-sign-out')).toBeNull()
+    expect(el.querySelector('#auth-signout-confirm').classList.contains('btn-danger')).toBe(true)
+    expect(el.querySelector('#auth-signout-cancel').classList.contains('btn-secondary')).toBe(true)
+    expect(el.querySelector('#sync-save-bar').hidden).toBe(true)
+    const visiblePrimaries = [...el.querySelectorAll('.btn-primary')].filter(
+      (button) => !button.hidden && !button.closest('[hidden]')
+    )
+    expect(visiblePrimaries).toHaveLength(0)
+
+    live = { ...live, signOutConfirm: false }
+    el.updateAuthSection()
+    expect(el.querySelector('#auth-signout-warning')).toBeNull()
+    expect(el.querySelector('#auth-sign-out')).not.toBeNull()
+    expect(document.activeElement).toBe(el.querySelector('#auth-sign-out'))
+  })
+})

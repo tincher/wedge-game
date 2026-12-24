@@ -306,16 +306,22 @@ test('sync stays an explicit save: dirty marker, saved confirmation and stored s
   await expect(page.locator('#sync-test-result')).toHaveAttribute('role', 'status')
   await expect(page.locator('#sync-test-result')).toHaveAttribute('aria-live', 'polite')
 
-  // The save action is inside the first viewport and thumb-sized.
-  const saveBox = await page.locator('#save-sync').boundingBox()
-  expect(saveBox).not.toBeNull()
-  expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(844)
-  expect(saveBox.height).toBeGreaterThanOrEqual(44)
+  // Clean: no sticky bar and no visible save button cover content.
+  await expect(page.locator('#save-sync')).toBeHidden()
+  expect(
+    await page.locator('#sync-save-bar').evaluate((el) => getComputedStyle(el).position)
+  ).not.toBe('sticky')
 
   // Toggling alone changes nothing in the store, but is marked as unsaved.
   await page.check('#settings-sync-enabled')
   await expect(saved).toHaveText('Ungespeicherte Änderungen')
   expect(await readSettings(page).then((settings) => settings.syncEnabled)).toBe(false)
+
+  // The save action is inside the first viewport and thumb-sized.
+  const saveBox = await page.locator('#save-sync').boundingBox()
+  expect(saveBox).not.toBeNull()
+  expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(844)
+  expect(saveBox.height).toBeGreaterThanOrEqual(44)
 
   // The index keeps naming the stored state and flags the differing draft.
   await page.click('#config-back')

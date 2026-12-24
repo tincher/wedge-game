@@ -1,6 +1,6 @@
 import { test, expect } from './helpers/lang.js'
 import { installVoiceMocks, startSession } from './helpers/voiceMocks.js'
-import { openSettings, addClub, openSync, readSettings, readStore } from './helpers/settings.js'
+import { openSettings, addClub, openSync, readSettings, readStore, expandSyncAdvanced } from './helpers/settings.js'
 
 // Browser regression for the startup failure grammar (app-startup capability):
 // - the three German start error classes and their details disclosure,
@@ -90,9 +90,12 @@ async function enableSync(page) {
   await openSync(page)
   await page.check('#settings-sync-enabled')
   await page.fill('#settings-server', SERVER_URL)
+  await expect(page.locator('#settings-sync-secret')).toBeVisible()
   await page.fill('#settings-sync-secret', SECRET)
+  await expandSyncAdvanced(page)
   await page.selectOption('#settings-storage-mode', 'local-first')
   await page.fill('#settings-retention-days', '30')
+  await expect(page.locator('#save-sync')).toBeVisible()
   await page.click('#save-sync')
   await expect(page.locator('#config-back')).toBeVisible()
   await expect(page.locator('#settings-sync-enabled')).toBeChecked()

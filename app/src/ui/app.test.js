@@ -311,6 +311,10 @@ describe('app', () => {
         addEventListener: vi.fn((type, listener) => {
           ;(el.listeners[type] ??= []).push(listener)
         }),
+        focus: vi.fn(function () {
+          globalThis.document.activeElement = this
+        }),
+        scrollIntoView: vi.fn(),
         setAttribute: vi.fn(),
         querySelector: vi.fn(() => null),
         querySelectorAll: vi.fn(() => []),
@@ -718,6 +722,11 @@ describe('app', () => {
     const banner = errorBanners().at(-1)
     expect(banner.className).toBe('error-banner error-banner-sync')
     expect(hasRoleAlert(banner)).toBe(true)
+    expect(
+      banner.setAttribute.mock.calls.some(([name, value]) => name === 'tabindex' && value === '-1')
+    ).toBe(true)
+    // An automatic/other-screen failure never steals focus.
+    expect(banner.focus).not.toHaveBeenCalled()
     const message = banner.children.find((child) => child.className === 'error-banner-message')
     expect(message.textContent).toBe(
       'Sync refused: check server URL and secret. Data stays local.'
@@ -732,6 +741,51 @@ describe('app', () => {
         ([name, value]) => name === 'aria-label' && value === 'Hinweis schließen'
       )
     ).toBe(true)
+  })
+
+  it('focuses a manual sync failure banner in view and returns focus to the trigger on dismiss', async () => {
+    clubsRepo.getAllClubs.mockResolvedValue([
+      { id: 'club-1', name: 'SW', minDistance: 60, maxDistance: 110, unit: 'yd', syncStatus: 'synced' },
+    ])
+    settingsRepo.getSettings.mockResolvedValue({
+      unit: 'yd',
+      thresholdMode: 'absolute',
+      threshold: 5,
+      thresholdUnit: 'm',
+      ttsLang: 'de-DE',
+      voiceEnabled: false,
+      syncEnabled: true,
+      serverUrl: 'https://sync.example.test',
+      syncSecret: 's3cret',
+      authMode: 'single',
+    })
+    syncService.syncNow.mockResolvedValue({
+      status: 'error',
+      message: 'Sync refused: check server URL and secret. Data stays local.',
+    })
+
+    await initApp(container)
+    await capturedSetupViewProps.onOpenConfig()
+    await vi.waitFor(() => expect(capturedConfigViewProps).not.toBeNull())
+    await capturedConfigViewProps.onNavigate('sync')
+    await vi.waitFor(() => expect(capturedConfigViewProps.screen).toBe('sync'))
+
+    capturedConfigViewProps.onSyncNow()
+    await vi.waitFor(() => expect(errorBanners().length).toBeGreaterThan(0))
+
+    const banner = errorBanners().at(-1)
+    expect(banner.className).toContain('error-banner-sync')
+    expect(banner.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+    expect(banner.focus).toHaveBeenCalledWith({ preventScroll: true })
+    expect(globalThis.document.activeElement).toBe(banner)
+
+    const trigger = { disabled: false, focus: vi.fn() }
+    container.querySelector = vi.fn((selector) => (selector === '#sync-now' ? trigger : null))
+    const actions = banner.children.find((child) => child.className === 'error-banner-actions')
+    const dismiss = actions.children.find((child) => child.id === 'error-banner-dismiss')
+    dismiss.listeners.click[0]()
+
+    expect(trigger.focus).toHaveBeenCalledWith({ preventScroll: true })
   })
 
   it('keeps one banner node for the same error and lets a new one reappear', async () => {

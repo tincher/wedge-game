@@ -31,6 +31,7 @@ async function writeAccountSettings(page, overrides = {}) {
   await writeSettings(page, {
     serverUrl: SERVER_URL,
     authMode: 'multi',
+    syncEnabled: true,
     ...overrides,
   })
 }

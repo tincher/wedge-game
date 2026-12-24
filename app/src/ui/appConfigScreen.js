@@ -456,7 +456,7 @@ export function createConfigScreen({
    * itself in place after a mode discovery or a sign-in, so this reads the
    * current state instead of the props captured at mount time.
    */
-  function buildAuthState() {
+  function buildAuthState(options = {}) {
     return buildAuthViewModel({
       authMode: activeAuthMode(),
       account: state.account,
@@ -464,6 +464,7 @@ export function createConfigScreen({
       authUi: state.authUi,
       authProbe: currentAuthProbe(),
       secret: state.settings?.syncSecret,
+      dirty: Boolean(options.dirty),
     })
   }
 
@@ -552,7 +553,14 @@ export function createConfigScreen({
       onDeleteVoiceModel: handleDeleteVoiceModel,
       onTestSyncConnection: sync.handleTestSyncConnection,
       onDiscoverAuthMode: sync.discoverServerAuthMode,
-      onSyncNow: () => sync.maybeAutoSync({ force: true, pull: true }),
+      onSyncNow: () =>
+        sync.maybeAutoSync({
+          force: true,
+          pull: true,
+          // Only the manual action on the sync screen requests focus on the
+          // resulting sync-error banner (never auto/boot/session-end syncs).
+          focusOnFailure: state.view === 'config' && state.configScreen === 'sync',
+        }),
       onExportAll: exportAllSessionsCsv,
       onExportServer: () =>
         exportServerCsv({

@@ -98,6 +98,10 @@ function createInitialState() {
     // banner stays dismissed for that message but a new one appears again.
     errorSeq: 0,
     dismissedError: null,
+    // One-shot: the render that mounts a sync failure banner after a manual
+    // sync/retry scrolls it into view and focuses it. Automatic syncs never set
+    // this, so user focus is not stolen.
+    focusSyncErrorBanner: false,
     pendingCount: 0,
     syncTestResult: null,
     syncResult: null,
@@ -147,6 +151,27 @@ export async function initApp(container) {
   function clearError() {
     state.error = null
     state.errorAction = null
+  }
+
+  function focusElement(target) {
+    if (!target) return false
+    try {
+      target.focus({ preventScroll: true })
+    } catch {
+      target.focus?.()
+    }
+    return true
+  }
+
+  /** Dismissing a sync failure banner returns focus to its trigger or heading. */
+  function focusSyncErrorTrigger() {
+    const trigger = container.querySelector?.('#sync-now')
+    if (trigger && !trigger.disabled) {
+      focusElement(trigger)
+      return
+    }
+    const heading = container.querySelector?.('.sync-view h1')
+    if (heading) focusElement(heading)
   }
 
   /** Runs an action, reports its failure as a banner and re-throws it. */
@@ -208,6 +233,7 @@ export async function initApp(container) {
     state,
     onRetrySync: sync.retrySync,
     navigate: (route) => router.navigate(route),
+    onSyncErrorDismissed: focusSyncErrorTrigger,
   })
   // The countdown saves the shot through the session flow, which is created
   // below: the callback only runs from a timer, when both parts exist.
@@ -590,10 +616,21 @@ export async function initApp(container) {
     container.classList?.toggle?.('app-session', state.view === 'session')
     container.appendChild(statusBar.ensureStatusBar())
 
+    const focusSyncBanner = Boolean(state.focusSyncErrorBanner)
+    state.focusSyncErrorBanner = false
     const banner = errorBanner.renderErrorBanner()
     if (banner) container.appendChild(banner)
 
     mountView()
+    if (
+      focusSyncBanner &&
+      banner &&
+      typeof banner.className === 'string' &&
+      banner.className.includes('error-banner-sync')
+    ) {
+      banner.scrollIntoView?.({ block: 'center' })
+      focusElement(banner)
+    }
   }
 
   // The privacy-notice identity is runtime configuration: cached values are

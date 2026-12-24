@@ -1,5 +1,6 @@
 import { test, expect } from './helpers/lang.js'
 import { installVoiceMocks, openSettings, addClub, startSession, openSync } from './helpers/voiceMocks.js'
+import { expandSyncAdvanced } from './helpers/settings.js'
 
 const SERVER_URL = 'https://sync.example.test'
 const SECRET = 's3cret'
@@ -72,9 +73,12 @@ async function enableSync(
   await openSync(page)
   await page.check('#settings-sync-enabled')
   await page.fill('#settings-server', url)
+  await expect(page.locator('#settings-sync-secret')).toBeVisible()
   await page.fill('#settings-sync-secret', secret)
+  await expandSyncAdvanced(page)
   await page.selectOption('#settings-storage-mode', storageMode)
   await page.fill('#settings-retention-days', String(retentionDays))
+  await expect(page.locator('#save-sync')).toBeVisible()
   await page.click('#save-sync')
   await expect(page.locator('#config-back')).toBeVisible()
   await expect(page.locator('#settings-sync-enabled')).toBeChecked()
@@ -255,9 +259,12 @@ test('connection test reports reachable and failure', async ({ page }) => {
 
   await openSettings(page)
   await openSync(page)
+  await page.check('#settings-sync-enabled')
   await page.fill('#settings-server', SERVER_URL)
+  await expect(page.locator('#settings-sync-secret')).toBeVisible()
   await page.fill('#settings-sync-secret', SECRET)
 
+  await expect(page.locator('#test-connection')).toBeVisible()
   await page.click('#test-connection')
   await expect(page.locator('#sync-test-result')).toContainText('erreichbar')
 
@@ -279,6 +286,8 @@ test('failed connection test keeps the typed URL and focus for a retry', async (
   await openSettings(page)
   await openSync(page)
   await expect(page.locator('#settings-server')).toHaveValue('https://tincher.de')
+  await page.check('#settings-sync-enabled')
+  await expect(page.locator('#test-connection')).toBeVisible()
 
   // A typo in the URL and the caret still in the field, like after editing.
   const TYPO_URL = 'https://typo.example.test'
@@ -341,6 +350,8 @@ test('the first connection test on a freshly opened settings view keeps the type
   await openSettings(page)
   await openSync(page)
   await expect(page.locator('#settings-server')).toHaveValue('https://tincher.de')
+  await page.check('#settings-sync-enabled')
+  await expect(page.locator('#test-connection')).toBeVisible()
 
   const TYPO_URL = 'https://typo.example.test'
   await page.fill('#settings-server', TYPO_URL)
@@ -379,6 +390,8 @@ test.describe('touch input', () => {
 
     await openSettings(page)
     await openSync(page)
+    await page.check('#settings-sync-enabled')
+    await expect(page.locator('#test-connection')).toBeVisible()
     const TYPO_URL = 'https://typo.example.test'
     await page.fill('#settings-server', TYPO_URL)
     await page.evaluate(() => {

@@ -91,6 +91,20 @@ export async function openVoice(page) {
   await openScreen(page, '#settings-row-voice', '.voice-view')
 }
 
+/**
+ * Opens the sync "Advanced" disclosure so storage mode and retention period
+ * are visible. Idempotent: a panel that is already expanded stays open.
+ */
+export async function expandSyncAdvanced(page) {
+  const toggle = page.locator('#sync-advanced-toggle')
+  await expect(toggle).toBeVisible()
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click()
+  }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('#sync-advanced')).toBeVisible()
+}
+
 /** Reads the persisted settings record from IndexedDB. */
 export async function readSettings(page) {
   return page.evaluate(

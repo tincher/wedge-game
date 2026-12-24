@@ -16,6 +16,20 @@ import { t } from '../i18n/index.js'
 import { escapeHtml } from './escapeHtml.js'
 import { isPasskeySupported } from '../auth/authService.js'
 
+/**
+ * The single next primary action of the clean credential flow, or null when
+ * the form is dirty (the sticky Save bar owns the only primary then) or the
+ * current state does not offer one.
+ */
+export function primaryActionFor(model, dirty = false) {
+  if (!model || dirty || model.signOutConfirm) return null
+  if (model.mode !== 'multi') return null
+  if (model.signedIn) {
+    return model.offeredPasskey && model.passkeySupported ? 'offer' : null
+  }
+  return model.status === 'linkSent' ? 'verify' : 'passkey'
+}
+
 /** The view model the section renders; built from settings + account + UI state. */
 export function buildAuthViewModel({
   authMode,
@@ -24,11 +38,12 @@ export function buildAuthViewModel({
   authUi,
   authProbe,
   secret,
+  dirty = false,
 } = {}) {
   const known = authMode === 'multi' || authMode === 'single'
   const mode = known ? authMode : 'unknown'
   const signedIn = Boolean(account?.token)
-  return {
+  const model = {
     mode,
     // Single mode keeps showing the stored shared secret, exactly as before.
     secret: secret ?? '',
@@ -46,7 +61,18 @@ export function buildAuthViewModel({
     // "checking" / "not reachable" status and the manual retry.
     probeStatus: mode === 'unknown' ? (authProbe?.status ?? 'unknown') : null,
     passkeySupported: isPasskeySupported(),
+    dirty: Boolean(dirty),
   }
+  model.primaryAction = primaryActionFor(model, Boolean(dirty))
+  return model
+}
+
+function actionClass(model, action) {
+  const primary =
+    model.primaryAction !== undefined
+      ? model.primaryAction
+      : primaryActionFor(model, Boolean(model.dirty))
+  return primary === action ? 'btn-primary' : 'btn-secondary'
 }
 
 function statusText(model) {
@@ -73,7 +99,8 @@ const PROBE_STATUS_KEYS = {
  * The neutral credential area: no secret field, no account flow, only the state
  * of the public mode probe. A single retry action re-probes exactly once (no
  * polling): reopening, editing the URL, switching sync on and saving are the
- * other probe triggers.
+ * other probe triggers. Both the status line and the retry action live in the
+ * same mode-status block (not in a `.sync-actions` row).
  */
 function unknownHtml(model) {
   const key = PROBE_STATUS_KEYS[model.probeStatus] ?? 'config.sync.auth.unknown'
@@ -81,11 +108,11 @@ function unknownHtml(model) {
     model.probeStatus === 'pending'
       ? ''
       : `
-      <div class="sync-actions">
-        <button type="button" class="btn btn-secondary" id="auth-mode-retry">${t('config.sync.auth.retry')}</button>
-      </div>`
+        <button type="button" class="btn btn-secondary" id="auth-mode-retry">${t('config.sync.auth.retry')}</button>`
   return `
-      <p class="hint" id="auth-mode-status" role="status" aria-live="polite">${t(key)}</p>${retry}`
+      <div class="sync-mode-status">
+        <p class="hint" id="auth-mode-status" role="status" aria-live="polite">${t(key)}</p>${retry}
+      </div>`
 }
 
 function signedOutHtml(model) {
@@ -103,7 +130,7 @@ function signedOutHtml(model) {
       <p class="sync-account-title">${t('config.sync.account.title')}</p>
       <p class="hint">${t('config.sync.account.signInHint')}</p>
       <div class="sync-actions">
-        <button type="button" class="btn btn-primary" id="auth-passkey-signin" ${passkeyDisabled}>${t('config.sync.account.passkeySignIn')}</button>
+        <button type="button" class="btn ${actionClass(model, 'passkey')}" id="auth-passkey-signin" ${passkeyDisabled}>${t('config.sync.account.passkeySignIn')}</button>
       </div>`
 
   // After a code request the block shows the code entry with a verify action
@@ -116,7 +143,7 @@ ${emailFields}
         <input id="settings-auth-code" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" value="${escapeHtml(model.code)}" placeholder="${t('config.sync.account.codePlaceholder')}">
       </div>
       <div class="sync-actions">
-        <button type="button" class="btn btn-primary" id="auth-verify-code" ${disabled}>${t('config.sync.account.verifyCode')}</button>
+        <button type="button" class="btn ${actionClass(model, 'verify')}" id="auth-verify-code" ${disabled}>${t('config.sync.account.verifyCode')}</button>
         <button type="button" class="btn btn-secondary" id="auth-send-link" ${disabled}>${t('config.sync.account.resendCode')}</button>
       </div>${statusLines}`
   }
@@ -134,7 +161,7 @@ function signOutWarningHtml(model) {
       ? `<p>${t('config.sync.account.signOutPending', { count: model.pendingCount })}</p>`
       : ''
   return `
-      <div class="sync-signout-warning" id="auth-signout-warning" role="alert">
+      <div class="sync-signout-warning" id="auth-signout-warning" role="alert" tabindex="-1">
         <p class="sync-signout-title">${t('config.sync.account.signOutTitle')}</p>
         ${pending}
         <p>${t('config.sync.account.signOutLocal')}</p>
@@ -152,21 +179,26 @@ function passkeyOfferHtml(model) {
         <p class="sync-signout-title">${t('config.sync.account.passkeyOfferTitle')}</p>
         <p>${t('config.sync.account.passkeyOfferText')}</p>
         <div class="sync-actions">
-          <button type="button" class="btn btn-primary" id="auth-passkey-offer-save" ${model.busy ? 'disabled' : ''}>${t('config.sync.account.passkeyOfferSave')}</button>
+          <button type="button" class="btn ${actionClass(model, 'offer')}" id="auth-passkey-offer-save" ${model.busy ? 'disabled' : ''}>${t('config.sync.account.passkeyOfferSave')}</button>
           <button type="button" class="btn btn-secondary" id="auth-passkey-offer-dismiss" ${model.busy ? 'disabled' : ''}>${t('config.sync.account.passkeyOfferDismiss')}</button>
         </div>
       </div>`
 }
 
 function signedInHtml(model) {
-  return `
+  const heading = `
       <p class="sync-account-title">${t('config.sync.account.title')}</p>
-      <p class="sync-account-email" id="auth-account-email">${t('config.sync.account.signedInAs', { email: escapeHtml(model.accountEmail) })}</p>${passkeyOfferHtml(model)}
+      <p class="sync-account-email" id="auth-account-email">${t('config.sync.account.signedInAs', { email: escapeHtml(model.accountEmail) })}</p>`
+  // The warning is the only content while sign-out awaits confirmation: no
+  // competing passkey offer / add-passkey / sign-out row.
+  if (model.signOutConfirm) {
+    return `${heading}${signOutWarningHtml(model)}`
+  }
+  return `${heading}${passkeyOfferHtml(model)}
       <div class="sync-actions">
         <button type="button" class="btn btn-secondary" id="auth-add-passkey" ${model.busy || !model.passkeySupported ? 'disabled' : ''}>${t('config.sync.account.addPasskey')}</button>
         <button type="button" class="btn btn-secondary" id="auth-sign-out" ${model.busy ? 'disabled' : ''}>${t('config.sync.account.signOut')}</button>
       </div>
-      ${signOutWarningHtml(model)}
       <p class="hint" id="auth-status" role="status" aria-live="polite">${statusText(model)}</p>
       <p class="error" id="auth-error" role="alert">${escapeHtml(model.error ?? '')}</p>`
 }
@@ -178,11 +210,38 @@ function credentialSectionInnerHtml(model) {
 }
 
 /** The credential block markup (the container carries the mode for the UI). */
-export function credentialSectionHtml(model) {
+export function credentialSectionHtml(model, { hidden = false } = {}) {
   return `
-      <div class="sync-credentials" id="sync-credentials" data-auth-mode="${model.mode}">
+      <div class="sync-credentials" id="sync-credentials" data-auth-mode="${model.mode}"${hidden ? ' hidden' : ''}>
 ${credentialSectionInnerHtml(model)}
       </div>`
+}
+
+/**
+ * Applies the one-primary rule to the action buttons of the credential and
+ * action steps in place (no re-render, focus stays untouched). The sticky save
+ * button is styled separately and hidden outside the dirty state.
+ */
+export function applyActionHierarchy(root, model, dirty = false) {
+  if (!root?.querySelectorAll) return
+  const primary = primaryActionFor(model, dirty)
+  const primaryId =
+    primary === 'passkey'
+      ? 'auth-passkey-signin'
+      : primary === 'verify'
+        ? 'auth-verify-code'
+        : primary === 'offer'
+          ? 'auth-passkey-offer-save'
+          : null
+  const buttons = root.querySelectorAll('#sync-step-credentials .btn, #sync-step-actions .btn')
+  for (const button of buttons) {
+    const classes = button.classList
+    if (!classes) continue
+    if (classes.contains('btn-danger')) continue
+    const isPrimary = Boolean(primaryId) && button.id === primaryId
+    classes.toggle('btn-primary', isPrimary)
+    classes.toggle('btn-secondary', !isPrimary)
+  }
 }
 
 function readEmail(el) {
@@ -238,10 +297,41 @@ export function bindCredentialSection(el, handlers = {}) {
   })
 }
 
+// Last rendered model per view element, for deterministic focus moves after
+// code request, sign-out warning and cancel.
+const previousModels = new WeakMap()
+
+function snapshotModel(model) {
+  return {
+    mode: model?.mode ?? 'unknown',
+    signedIn: Boolean(model?.signedIn),
+    status: model?.status ?? null,
+    signOutConfirm: Boolean(model?.signOutConfirm),
+  }
+}
+
+/** Seeds the transition tracker for a freshly rendered view. */
+export function rememberCredentialModel(el, model) {
+  if (!el) return
+  previousModels.set(el, snapshotModel(model))
+}
+
+function focusTarget(root, target) {
+  if (!target) return false
+  try {
+    target.focus({ preventScroll: true })
+  } catch {
+    target.focus?.()
+  }
+  return true
+}
+
 /**
- * Re-renders only the credential block and re-binds its actions. The focus and
- * the caret inside the block are restored, so a background update never
- * interrupts typing an email address.
+ * Re-renders only the credential block and re-binds its actions. A background
+ * update restores focus and caret inside the block (typing an email stays
+ * uninterrupted); explicit state transitions move focus deterministically:
+ * a successful code request to the code field, opening the sign-out warning to
+ * the warning block, cancelling it back to the sign-out button.
  */
 export function refreshCredentialSection(el, model, handlers = {}) {
   const section = el.querySelector?.('#sync-credentials')
@@ -254,19 +344,48 @@ export function refreshCredentialSection(el, model, handlers = {}) {
     focusId && typeof active.selectionStart === 'number'
       ? [active.selectionStart, active.selectionEnd]
       : null
+  const previous = previousModels.get(el) ?? null
+
+  let transitionFocusId = null
+  if (previous) {
+    if (
+      model.mode === 'multi' &&
+      !model.signedIn &&
+      model.status === 'linkSent' &&
+      previous.status !== 'linkSent'
+    ) {
+      transitionFocusId = 'settings-auth-code'
+    } else if (
+      model.mode === 'multi' &&
+      model.signedIn &&
+      model.signOutConfirm &&
+      !previous.signOutConfirm
+    ) {
+      transitionFocusId = 'auth-signout-warning'
+    } else if (
+      model.mode === 'multi' &&
+      model.signedIn &&
+      !model.signOutConfirm &&
+      previous.signOutConfirm
+    ) {
+      transitionFocusId = 'auth-sign-out'
+    }
+  }
 
   section.dataset.authMode = model.mode
   section.innerHTML = credentialSectionInnerHtml(model)
   bindCredentialSection(el, handlers)
+  previousModels.set(el, snapshotModel(model))
+
+  if (transitionFocusId) {
+    const target = el.querySelector(`#${transitionFocusId}`)
+    if (target) return focusTarget(el, target) || true
+  }
 
   if (focusId) {
     const target = el.querySelector(`#${focusId}`)
     if (target && !target.disabled) {
-      try {
-        target.focus({ preventScroll: true })
-      } catch {
-        target.focus()
-      }
+      focusTarget(el, target)
       if (selection && typeof target.setSelectionRange === 'function') {
         try {
           target.setSelectionRange(selection[0], selection[1])

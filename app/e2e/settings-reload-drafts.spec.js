@@ -26,6 +26,9 @@ test('a settings draft survives a full reload and never stores the secret', asyn
   await openSettings(page)
   await openSync(page)
   await page.fill('#settings-server', TYPO_URL)
+  // The secret field lives in the credential surface revealed with sync on.
+  await page.check('#settings-sync-enabled')
+  await expect(page.locator(`#${SECRET_INPUT_ID}`)).toBeVisible()
   await page.fill(`#${SECRET_INPUT_ID}`, TYPED_SECRET)
   // The threshold lives on its own sub-screen; the mirror is one id-keyed
   // payload and must span both screens.

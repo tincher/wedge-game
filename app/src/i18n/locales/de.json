@@ -258,6 +258,12 @@
       "hint": "Aus (Default): Alle Daten bleiben ausschließlich lokal. Eine leere Server-URL gilt als nicht konfiguriert.",
       "serverUrl": "Server-URL",
       "serverUrlPlaceholder": "https://dein-server.example",
+      "advanced": "Erweitert",
+      "steps": {
+        "server": "1 · Server",
+        "credentials": "2 · Zugang",
+        "actions": "3 · Verbinden"
+      },
       "sharedSecret": "Shared Secret",
       "secretPlaceholder": "Bearer-Secret des Servers",
       "storageMode": "Speichermodus",

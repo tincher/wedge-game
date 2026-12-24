@@ -913,13 +913,15 @@ describe('form field grouping', () => {
   it('wraps sync fields and credential fields in .field and keeps toggles as switches', () => {
     const el = render({ screen: 'sync' })
     const form = el.querySelector('#settings-form')
-    const topFields = [...form.children].filter((child) => child.classList.contains('field'))
-    expect(topFields.map((field) => field.querySelector('select, input').id)).toEqual([
+    const syncFields = [
+      ...form.querySelectorAll('#sync-step-server .field'),
+    ]
+    expect(syncFields.map((field) => field.querySelector('select, input').id)).toEqual([
       'settings-server',
       'settings-storage-mode',
       'settings-retention-days',
     ])
-    for (const field of topFields) {
+    for (const field of syncFields) {
       const label = field.querySelector('label')
       const control = field.querySelector('select, input')
       expect(label.getAttribute('for')).toBe(control.id)
@@ -1047,5 +1049,299 @@ describe('voice screen status', () => {
     const status = el.querySelector('#voice-status')
     expect(status.textContent).toBe(`Error: ${message}`)
     expect(status.classList.contains('error')).toBe(true)
+  })
+})
+describe('sync progressive disclosure and guided flow', () => {
+  function renderSync(overrides = {}) {
+    return render({ screen: 'sync', ...overrides })
+  }
+
+  function model(overrides = {}) {
+    return {
+      mode: 'unknown',
+      secret: '',
+      signedIn: false,
+      email: '',
+      accountEmail: '',
+      code: '',
+      pendingCount: 0,
+      status: null,
+      error: null,
+      offeredPasskey: false,
+      signOutConfirm: false,
+      busy: false,
+      probeStatus: null,
+      passkeySupported: false,
+      ...overrides,
+    }
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+    document.body.innerHTML = ''
+  })
+
+  it('keeps the default off state compact and toggles the disclosure in place', () => {
+    const onUpdateSettings = vi.fn()
+    const el = renderSync({ onUpdateSettings })
+    document.body.appendChild(el)
+
+    const credentials = el.querySelector('#sync-credentials')
+    const credentialsStep = el.querySelector('#sync-step-credentials')
+    const actionsStep = el.querySelector('#sync-step-actions')
+    const activeStep = el.querySelector('#sync-step-actions')
+    const ios = el.querySelector('.ios-warning')
+    const bar = el.querySelector('#sync-save-bar')
+    const save = el.querySelector('#save-sync')
+    const disclosure = el.querySelector('#sync-advanced-toggle')
+
+    expect(credentials.hidden).toBe(true)
+    expect(credentialsStep.hidden).toBe(true)
+    expect(actionsStep.hidden).toBe(true)
+    expect(activeStep.hidden).toBe(true)
+    expect(ios.hidden).toBe(true)
+    expect(bar.hidden).toBe(true)
+    expect(save.hidden).toBe(true)
+    expect(el.querySelector('#test-connection').closest('#sync-step-actions').hidden).toBe(true)
+    expect(disclosure.getAttribute('aria-expanded')).toBe('false')
+    expect(disclosure.getAttribute('aria-controls')).toBe('sync-advanced')
+    expect(el.querySelector('#sync-advanced').hidden).toBe(true)
+    expect(el.querySelector('#settings-storage-mode').closest('#sync-advanced')).not.toBeNull()
+    expect(el.querySelector('#settings-retention-days').closest('#sync-advanced')).not.toBeNull()
+
+    const storedMode = el.querySelector('#settings-storage-mode').value
+    const storedRetention = el.querySelector('#settings-retention-days').value
+    disclosure.click()
+    expect(disclosure.getAttribute('aria-expanded')).toBe('true')
+    expect(el.querySelector('#sync-advanced').hidden).toBe(false)
+    expect(document.activeElement).toBe(el.querySelector('#settings-storage-mode'))
+
+    el.querySelector('#settings-retention-days').value = '45'
+    disclosure.click()
+    expect(disclosure.getAttribute('aria-expanded')).toBe('false')
+    expect(el.querySelector('#sync-advanced').hidden).toBe(true)
+    expect(el.querySelector('#settings-storage-mode').value).toBe(storedMode)
+    expect(el.querySelector('#settings-retention-days').value).toBe('45')
+    expect(storedRetention).toBe('30')
+    expect(onUpdateSettings).not.toHaveBeenCalled()
+  })
+
+  it('opens the hidden disclosure before showing and focusing an invalid retention error', () => {
+    const onUpdateSettings = vi.fn()
+    const el = renderSync({ onUpdateSettings })
+    document.body.appendChild(el)
+
+    const disclosure = el.querySelector('#sync-advanced-toggle')
+    disclosure.click()
+    el.querySelector('#settings-retention-days').value = ''
+    disclosure.click()
+    expect(el.querySelector('#sync-advanced').hidden).toBe(true)
+
+    submitForm(el, '#settings-form')
+
+    expect(onUpdateSettings).not.toHaveBeenCalled()
+    expect(disclosure.getAttribute('aria-expanded')).toBe('true')
+    expect(el.querySelector('#sync-advanced').hidden).toBe(false)
+    const error = el.querySelector('#settings-retention-error')
+    expect(error.classList.contains('hidden')).toBe(false)
+    const retention = el.querySelector('#settings-retention-days')
+    expect(retention.getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(retention)
+  })
+
+  it('probes a typed URL while sync is off without revealing credentials and reveals the answer on toggle', async () => {
+    vi.useFakeTimers()
+    let liveMode = 'unknown'
+    const onDiscoverAuthMode = vi.fn(() => Promise.resolve('multi'))
+    const el = renderSync({
+      settings: { ...baseSettings, syncEnabled: false, authMode: null },
+      buildAuthState: () => model({ mode: liveMode }),
+      onDiscoverAuthMode,
+    })
+
+    const input = el.querySelector('#settings-server')
+    const credentials = el.querySelector('#sync-credentials')
+    input.value = 'https://typed.example.test'
+    input.focus()
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+
+    expect(onDiscoverAuthMode).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(500)
+    await Promise.resolve()
+    expect(onDiscoverAuthMode).toHaveBeenCalledTimes(1)
+    expect(onDiscoverAuthMode).toHaveBeenCalledWith({ serverUrl: 'https://typed.example.test' })
+    expect(credentials.hidden).toBe(true)
+
+    // The hidden credential block is still updated in place (ready for reveal).
+    liveMode = 'multi'
+    el.updateAuthSection()
+    expect(credentials.dataset.authMode).toBe('multi')
+    expect(credentials.hidden).toBe(true)
+    expect(el.querySelector('#auth-passkey-signin')).not.toBeNull()
+
+    const toggle = el.querySelector('#settings-sync-enabled')
+    toggle.checked = true
+    toggle.dispatchEvent(new Event('change', { bubbles: true }))
+
+    expect(el.querySelector('#settings-server')).toBe(input)
+    expect(input.value).toBe('https://typed.example.test')
+    expect(credentials.hidden).toBe(false)
+    expect(credentials.dataset.authMode).toBe('multi')
+    expect(el.querySelector('#auth-passkey-signin')).not.toBeNull()
+    expect(el.querySelector('#settings-sync-secret')).toBeNull()
+    // The answer was already discovered for this URL: no second probe.
+    expect(onDiscoverAuthMode).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows ordered steps with inline retry and hides unusable later steps', () => {
+    const el = renderSync({
+      settings: { ...baseSettings, syncEnabled: true, authMode: null },
+      buildAuthState: () => model({ mode: 'unknown', probeStatus: 'unavailable' }),
+    })
+
+    const serverStep = el.querySelector('#sync-step-server')
+    const credentialsStep = el.querySelector('#sync-step-credentials')
+    const actionsStep = el.querySelector('#sync-step-actions')
+    const credentials = el.querySelector('#sync-credentials')
+    const status = el.querySelector('#auth-mode-status')
+    const retry = el.querySelector('#auth-mode-retry')
+
+    expect(credentials.hidden).toBe(false)
+    expect(credentialsStep.hidden).toBe(false)
+    expect(actionsStep.hidden).toBe(true)
+    expect(serverStep.getAttribute('aria-current')).toBe('step')
+    expect(status).not.toBeNull()
+    expect(retry).not.toBeNull()
+    expect(retry.closest('.sync-mode-status')).not.toBeNull()
+    expect(status.closest('.sync-mode-status')).toBe(retry.closest('.sync-mode-status'))
+    expect(retry.closest('.sync-actions')).toBeNull()
+    expect(el.querySelector('#sync-actions').hidden).toBe(true)
+    expect(el.querySelector('#settings-sync-secret')).toBeNull()
+    expect(el.querySelector('#settings-auth-email')).toBeNull()
+    // Unknown mode never shows test/sync controls (they are inside the hidden
+    // action step).
+    expect(actionsStep.contains(el.querySelector('#test-connection'))).toBe(true)
+    expect(actionsStep.contains(el.querySelector('#sync-now'))).toBe(true)
+    // The step label of the visible server step is shown once sync is on.
+    expect(el.querySelector('#sync-step-server .sync-step-label').hidden).toBe(false)
+  })
+
+  it('reveals the single-mode secret and final actions while keeping nodes intact', () => {
+    const el = renderSync({
+      settings: { ...baseSettings, syncEnabled: false, authMode: 'single', syncSecret: 'stored-secret' },
+      buildAuthState: () => model({ mode: 'single', secret: 'stored-secret' }),
+    })
+    const input = el.querySelector('#settings-server')
+    const credentials = el.querySelector('#sync-credentials')
+    const actionsStep = el.querySelector('#sync-step-actions')
+    const toggle = el.querySelector('#settings-sync-enabled')
+
+    expect(credentials.hidden).toBe(true)
+    expect(actionsStep.hidden).toBe(true)
+
+    toggle.checked = true
+    toggle.dispatchEvent(new Event('change', { bubbles: true }))
+
+    expect(el.querySelector('#settings-server')).toBe(input)
+    expect(el.querySelector('#sync-credentials')).toBe(credentials)
+    expect(el.querySelector('#sync-step-actions')).toBe(actionsStep)
+    expect(credentials.hidden).toBe(false)
+    expect(credentials.dataset.authMode).toBe('single')
+    expect(el.querySelector('#settings-sync-secret')).not.toBeNull()
+    expect(actionsStep.hidden).toBe(false)
+    expect(el.querySelector('#test-connection').closest('#sync-step-actions')).toBe(actionsStep)
+    // The unsaved toggle alone does not enable the manual sync until saved.
+    expect(el.querySelector('#sync-now').disabled).toBe(true)
+  })
+
+  it('keeps final actions hidden for a signed-out multi account and shows them after sign-in', () => {
+    let live = model({ mode: 'multi', signedIn: false })
+    const el = renderSync({
+      settings: { ...baseSettings, syncEnabled: true, authMode: 'multi' },
+      buildAuthState: () => live,
+    })
+    const actionsStep = el.querySelector('#sync-step-actions')
+    expect(actionsStep.hidden).toBe(true)
+    expect(el.querySelector('#auth-passkey-signin').classList.contains('btn-primary')).toBe(true)
+
+    live = model({ mode: 'multi', signedIn: true, accountEmail: 'a@example.com' })
+    el.updateAuthSection()
+
+    expect(actionsStep.hidden).toBe(false)
+    expect(el.querySelector('#auth-account-email').textContent).toContain('a@example.com')
+    expect(el.querySelector('#settings-sync-secret')).toBeNull()
+  })
+
+  it('shows the sticky save bar only while dirty and confirms a save in place', () => {
+    const el = renderSync({
+      settings: { ...baseSettings, syncEnabled: false, authMode: 'single', syncSecret: 's' },
+      buildAuthState: () => model({ mode: 'single', secret: 's' }),
+    })
+    document.body.appendChild(el)
+
+    const bar = el.querySelector('#sync-save-bar')
+    const save = el.querySelector('#save-sync')
+    const saved = el.querySelector('#sync-saved')
+    expect(bar.hidden).toBe(true)
+    expect(save.hidden).toBe(true)
+    expect(bar.classList.contains('dirty')).toBe(false)
+
+    const toggle = el.querySelector('#settings-sync-enabled')
+    toggle.checked = true
+    toggle.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(bar.hidden).toBe(false)
+    expect(bar.classList.contains('dirty')).toBe(true)
+    expect(save.hidden).toBe(false)
+    expect(save.classList.contains('btn-primary')).toBe(true)
+    expect(saved.textContent).toBe('Ungespeicherte Änderungen')
+    // While dirty every step action is secondary.
+    expect(el.querySelector('#test-connection').classList.contains('btn-secondary')).toBe(true)
+
+    el.markSyncSaved({ ...baseSettings, syncEnabled: true, syncSecret: 's' })
+    expect(bar.classList.contains('dirty')).toBe(false)
+    expect(save.hidden).toBe(true)
+    expect(saved.textContent).toBe('Gespeichert')
+    expect(document.activeElement).toBe(saved)
+    expect(el.querySelector('#sync-now').disabled).toBe(false)
+    expect(el.querySelector('#test-connection').classList.contains('btn-secondary')).toBe(true)
+
+    const url = el.querySelector('#settings-server')
+    url.value = 'https://other.example.test'
+    url.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(bar.classList.contains('dirty')).toBe(true)
+    expect(save.hidden).toBe(false)
+  })
+
+  it('makes code verification primary and passkey secondary in code entry', () => {
+    const el = renderSync({
+      settings: { ...baseSettings, syncEnabled: true, authMode: 'multi' },
+      buildAuthState: () =>
+        model({ mode: 'multi', signedIn: false, status: 'linkSent', email: 'b@example.com' }),
+    })
+    const verify = el.querySelector('#auth-verify-code')
+    const passkey = el.querySelector('#auth-passkey-signin')
+    const resend = el.querySelector('#auth-send-link')
+    expect(verify.classList.contains('btn-primary')).toBe(true)
+    expect(passkey.classList.contains('btn-secondary')).toBe(true)
+    expect(resend.classList.contains('btn-secondary')).toBe(true)
+    expect(el.querySelectorAll('#sync-credentials .btn-primary')).toHaveLength(1)
+  })
+
+  it('makes a passkey offer save the sole primary when present', () => {
+    const el = renderSync({
+      settings: { ...baseSettings, syncEnabled: true, authMode: 'multi' },
+      buildAuthState: () =>
+        model({
+          mode: 'multi',
+          signedIn: true,
+          accountEmail: 'a@example.com',
+          offeredPasskey: true,
+          passkeySupported: true,
+        }),
+    })
+    expect(el.querySelector('#auth-passkey-offer-save').classList.contains('btn-primary')).toBe(true)
+    expect(el.querySelector('#auth-add-passkey').classList.contains('btn-secondary')).toBe(true)
+    expect(el.querySelector('#auth-sign-out').classList.contains('btn-secondary')).toBe(true)
+    expect(el.querySelector('#test-connection').classList.contains('btn-secondary')).toBe(true)
   })
 })

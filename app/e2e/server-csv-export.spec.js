@@ -22,7 +22,9 @@ async function enableSync(page) {
   await openSync(page)
   await page.check('#settings-sync-enabled')
   await page.fill('#settings-server', SERVER_URL)
+  await expect(page.locator('#settings-sync-secret')).toBeVisible()
   await page.fill('#settings-sync-secret', SECRET)
+  await expect(page.locator('#save-sync')).toBeVisible()
   await page.click('#save-sync')
   await expect(page.locator('#config-back')).toBeVisible()
 }

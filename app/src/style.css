@@ -778,14 +778,67 @@ body {
   color: var(--text-h);
 }
 
+.sync-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sync-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sync-step-label {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--placeholder);
+}
+
+/* Sync-specific disclosure row: same geometry as .setup-disclosure (44 px,
+   Rope Line, 10 px radius, no green). */
+.sync-disclosure {
+  width: 100%;
+}
+
+.sync-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Stacked full-width actions with one-line thumb-sized labels. */
 .sync-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 .sync-actions .btn {
-  flex: 1;
+  width: 100%;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+/* Neutral mode status with its single inline retry (not a .sync-actions row). */
+.sync-mode-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sync-mode-status .btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  white-space: nowrap;
 }
 
 .sync-status {
@@ -844,31 +897,39 @@ body {
   color: var(--text-h);
 }
 
-/* Sync is the one explicit-save group: its action sticks to the bottom of the
-   viewport so the user never has to scroll past the form to save. The surface
-   is opaque and carries the same 1px edge as the rest of the system. */
+/* Sync is the one explicit-save group. Clean: in-flow, no surface/border and
+   no save button, only the live status line (Gespeichert in Sight Green).
+   Dirty: sticky at the viewport bottom with an opaque Night Turf surface, a
+   top Rope Line and the sole primary Speichern action, reachable without
+   scrolling. */
 .sync-save-bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 4px -12px -12px;
-  padding: 12px;
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 10px 10px;
+  margin-top: 4px;
 }
 
 .sync-save-bar .saved-feedback {
   min-height: 1.2em;
+  margin: 0;
   text-align: center;
+  color: var(--accent-text);
 }
 
 .sync-save-bar .btn {
   width: 100%;
   min-height: 44px;
+}
+
+.sync-save-bar.dirty {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 4px -12px -12px;
+  padding: 12px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 10px 10px;
 }
 
 .sync-save-bar.dirty .saved-feedback {

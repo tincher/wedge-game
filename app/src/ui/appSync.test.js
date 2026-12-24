@@ -419,3 +419,37 @@ describe('auth-mode discovery on connect', () => {
     expect(syncService.syncNow).toHaveBeenCalledWith({ pull: false })
   })
 })
+
+describe('manual sync failure focus request', () => {
+  it('requests focus for a manual failure, never for an automatic one', async () => {
+    syncService.syncNow.mockResolvedValue({
+      status: 'error',
+      message: 'Sync refused: check server URL and secret. Data stays local.',
+    })
+    const { controller, state } = setup({
+      pending: 1,
+      state: { view: 'config', configScreen: 'sync' },
+    })
+
+    await controller.maybeAutoSync({ force: true, pull: true, focusOnFailure: true })
+    expect(state.focusSyncErrorBanner).toBe(true)
+
+    state.focusSyncErrorBanner = false
+    await controller.maybeAutoSync()
+    expect(state.focusSyncErrorBanner).toBe(false)
+  })
+
+  it('marks a retry failure as a fresh focus request', async () => {
+    syncService.syncNow.mockResolvedValue({
+      status: 'error',
+      message: 'Sync refused: check server URL and secret. Data stays local.',
+    })
+    const { controller, state } = setup({
+      pending: 1,
+      state: { view: 'config', configScreen: 'sync' },
+    })
+
+    controller.retrySync()
+    await vi.waitFor(() => expect(state.focusSyncErrorBanner).toBe(true))
+  })
+})

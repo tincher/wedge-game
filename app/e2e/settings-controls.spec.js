@@ -8,6 +8,7 @@ import {
   openSync,
   addClub,
   writeSettings,
+  expandSyncAdvanced,
 } from './helpers/settings.js'
 import { installVoiceMocks, VOICE_MODEL_KEYS } from './helpers/voiceMocks.js'
 import { mockAuthMode } from './helpers/accountMocks.js'
@@ -272,11 +273,19 @@ test('sync keeps its existing primary action and sticky save bar structure', asy
   await openSync(page)
 
   const save = page.locator('#save-sync')
+  const bar = page.locator('#sync-save-bar')
+
+  // Clean: no visible save button and no sticky bar covering content.
+  await expect(save).toBeHidden()
+  expect(await bar.evaluate((el) => getComputedStyle(el).position)).not.toBe('sticky')
+
+  // Dirty: the save button is visible, primary, thumb-sized and sticky in view.
+  await page.check('#settings-sync-enabled')
   await expect(save).toBeVisible()
   await expect(save).toHaveClass(/\bbtn-primary\b/)
   const saveBox = await save.boundingBox()
   expect(saveBox.height).toBeGreaterThanOrEqual(44)
-  const bar = page.locator('#sync-save-bar')
+  expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(844)
   await expect(bar).toBeVisible()
   expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe('sticky')
 })
@@ -321,6 +330,8 @@ test('unit and sync group labels and controls in .field with 16 px field spacing
   await expect(page.locator('.setup-view')).toBeVisible()
   await openSettings(page)
   await openSync(page)
+  await expandSyncAdvanced(page)
+  await page.check('#settings-sync-enabled')
   await expect(page.locator('#settings-sync-secret')).toBeVisible()
   await expectFieldGrouping(page, 'sync', 4)
 
@@ -328,10 +339,14 @@ test('unit and sync group labels and controls in .field with 16 px field spacing
   await page.goto('/')
   await expect(page.locator('.setup-view')).toBeVisible()
   await writeSettings(page, { serverUrl: 'https://sync.example.test', authMode: 'multi' })
+  await page.unroute('**/api/auth/mode')
+  await mockAuthMode(page, 'multi')
   await page.reload()
   await expect(page.locator('.setup-view')).toBeVisible()
   await openSettings(page)
   await openSync(page)
+  await expandSyncAdvanced(page)
+  await page.check('#settings-sync-enabled')
   const email = page.locator('#settings-auth-email')
   await expect(email).toBeVisible()
   await expect(email).toHaveValue('')
