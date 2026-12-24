@@ -71,6 +71,9 @@ test('header title and action stay clear at 320x568 and 390x844 with root 32 px'
     { width: 390, height: 844, rootPx: 32 },
   ]) {
     await openAt(page, { width, height }, rootPx)
+    // The header add action only exists once the bag holds a club.
+    await addClub(page, { name: 'SW', min: '60', max: '110' })
+    await backToIndex(page)
 
     const check = async (expectedTitle) => {
       const geo = await headerGeometry(page)

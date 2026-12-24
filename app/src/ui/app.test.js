@@ -224,6 +224,7 @@ const sessionsRepo = await import('../repos/sessionsRepo.js')
 const syncService = await import('../sync/syncService.js')
 const authService = await import('../auth/authService.js')
 const configView = await import('./configView.js')
+const asr = await import('../voice/asr.js')
 const setupView = await import('./setupView.js')
 const sessionsView = await import('./sessionsView.js')
 const statsView = await import('./statsView.js')
@@ -799,6 +800,48 @@ describe('app', () => {
     expect(banner.className).toBe('error-banner')
     expect(banner.textContent).toBe('Daten nicht lesbar')
     expect(hasRoleAlert(banner)).toBe(true)
+  })
+
+  it('focuses the English alert banner instead of BODY after a failed model download', async () => {
+    await initApp(container)
+    await capturedSetupViewProps.onOpenConfig()
+    await vi.waitFor(() => expect(capturedConfigViewProps).not.toBeNull())
+    await capturedConfigViewProps.onNavigate('voice')
+    await vi.waitFor(() => {
+      if (capturedConfigViewProps.screen !== 'voice') throw new Error('voice screen not rendered yet')
+    })
+
+    globalThis.document.activeElement = { tagName: 'BODY' }
+    const focusedBanner = {
+      focus: vi.fn(() => {
+        globalThis.document.activeElement = focusedBanner
+      }),
+      scrollIntoView: vi.fn(),
+    }
+    container.querySelector = vi.fn((selector) =>
+      selector === '.error-banner' ? focusedBanner : null
+    )
+    asr.downloadVoiceModel.mockResolvedValueOnce({ success: false })
+
+    await capturedConfigViewProps.onDownloadVoiceModel('vosk-model-small-en-us-0.15')
+
+    const banner = errorBanners().at(-1)
+    expect(banner.className).toBe('error-banner')
+    expect(hasRoleAlert(banner)).toBe(true)
+    expect(
+      banner.setAttribute.mock.calls.some(
+        ([name, value]) => name === 'tabindex' && value === '-1'
+      )
+    ).toBe(true)
+    expect(banner.textContent).toBe(
+      'The speech model could not be downloaded. Check the connection and try again.'
+    )
+    expect(focusedBanner.focus).toHaveBeenCalledWith({ preventScroll: true })
+    expect(focusedBanner.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+    expect(globalThis.document.activeElement).toBe(focusedBanner)
+    expect(globalThis.document.activeElement.tagName).not.toBe('BODY')
+    // The partial download marker is cleared again after the failure.
+    expect(capturedConfigViewProps.voiceDownloads).toEqual({})
   })
 
   it('starts continuous voice capture when a session starts', async () => {

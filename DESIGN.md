@@ -135,9 +135,9 @@ Die Grundlage sind die Tailwind-Graustufen (900/800/700/400 mit `system-ui`), ab
 Kühles Nachtgrau als Bühne, Weiß als Schrift, ein einziges Grün als Handlungssignal – plus Rot und Amber ausschließlich für Fehler-, Gefahr- und Offline-Zustände.
 
 ### Primary
-- **Floodlit Green** (#15803d): die einzige Handlungsfarbe. Primärbuttons, `accent-color` von Checkbox und Radio, „Speichern"/„Session starten"/„Weiter". Bewusst dunkel genug, dass Weißtext 4.5:1 erreicht – helles Grün bei Außenlicht blutet und trägt keinen weißen Text.
+- **Floodlit Green** (#15803d): die einzige Handlungsfarbe. Primärbuttons, der Design-System-Switch-Track im eingeschalteten Zustand, „Speichern"/„Session starten"/„Weiter". Bewusst dunkel genug, dass Weißtext 4.5:1 erreicht – helles Grün bei Außenlicht blutet und trägt keinen weißen Text.
 - **Floodlit Green Deep** (#166534): Hover- und Druckvariante des Primärbuttons; nie als Fläche ohne Weißtext.
-- **Sight Green** (#4ade80): nur Schriftfarbe auf dunkler Fläche – der Offline-Status „Offline-fähig", Erfolgsmeldungen und die „Gespeichert"-Rückmeldung. Nie als Fläche, nie als Rahmen.
+- **Sight Green** (#4ade80): Schriftfarbe auf dunkler Fläche – der Offline-Status „Offline-fähig", Erfolgsmeldungen, die „Gespeichert"-Rückmeldung und der Ladezustand eines Sprachmodells –, außerdem der 2-px-`:focus-visible`-Fokusring und die Füllung des Modell-Fortschrittsbalkens. Nie als Fläche für beschriftete Buttons oder Karten.
 
 ### Neutral
 - **Peat Night** (#111827): Seiten- und App-Hintergrund (`--bg`). Alles, was nicht Fläche ist, liegt hier.
@@ -173,7 +173,7 @@ Kühles Nachtgrau als Bühne, Weiß als Schrift, ein einziges Grün als Handlung
 ### Hierarchy
 - **Display** (700, 5rem/80px, line-height 1, gedeckelt auf `min(5rem, 18vh)`): die Ist-Distanz im Session-Flow. Darüber steht als eigener, dauerhafter Slot die kleine Ziel-Zeile (1rem, `tabular-nums`, Flag Shadow, `Ziel 76 yd`), darunter ggf. `Ziel übernommen`. Immer zusammen mit der Einheit in 1.5rem/500, Flag Shadow. Genau eine große Zahl pro Ansicht, zentriert; die Ziel-Zeile ist bewusst keine zweite Display-Zahl. Auf der Setup-Wurzel trägt die Range dieselbe Rolle in gedeckelter Größe (`clamp(1.75rem, 9.5vw, 3rem)`, `tabular-nums`), weil dort zwei bis dreistellige Zahlen plus Einheit auch bei 320 px und 200 % Text in einer Zeile stehen müssen – die 5rem bleiben dem einzelnen Ist-Wert im Session-Flow vorbehalten.
 - **Title** (700, 1.25rem/20px, line-height 1.4): Bildschirmtitel (`h1`) und die Beschriftung großer Buttons. In Headern zentriert, mit `flex: 1` zwischen den Aktionen.
-- **Body** (400, 1rem/16px, line-height 1.4): Fließtext, Formularwerte, Buttonbeschriftung; Eingabefelder erben 1rem, damit iOS nicht hineinzoomt.
+- **Body** (400, 1rem/16px, line-height 1.4): Fließtext, Formularwerte, Buttonbeschriftung; Eingabefelder und Buttons erben die Familie (`font-family: inherit`) und `line-height: 1.4`; Eingabefelder bleiben bei 1rem, damit iOS nicht hineinzoomt.
 - **Label** (400, 0.875rem/14px): Formularlabels, Fehlermeldungen, Hinweise, Metazeilen in Kopfbereichen. `target-label`/`confirm-label` sind die Ausnahme in Versalien mit 0.05em Sperrung und 1rem.
 - **Micro** (400, 0.75rem/12px): Statusleiste, Kartenlabels, Tabellenköpfe, Session-Metadaten (0.8125rem). Timing-Ausgaben nutzen `tabular-nums`.
 
@@ -214,17 +214,22 @@ Weich, aber nicht verspielt: Bedienelemente tragen 10px (`control`), Karten, Key
 ## Components
 
 ### Buttons
-- **Shape:** 10px, große Variante 14px, volle Breite in Formularen und als Abschluss einer Ansicht.
-- **Primary:** `Floodlit Green` auf Weiß, `padding: 12px 16px`, 1rem/500; große Variante `18px 24px` in 1.25rem. Hover dunkelt auf `Floodlit Green Deep`; `:active` skaliert auf `0.98` in 50ms; `:disabled` senkt die Deckkraft auf 0.5 und setzt `cursor: not-allowed`.
+- **Shape:** 10px, große Variante 14px, volle Breite in Formularen und als Abschluss einer Ansicht. Mindesthöhe 44 px für jede Größe (auch `.btn-small` mit 8px/12px Polsterung); die 1px-transparente Rahmenbox lässt Primär-, Sekundär-, Danger- und Small-Buttons dieselbe Mindesthöhe halten. Schriftfamilie wird geerbt, `line-height: 1.4`.
+- **Primary:** `Floodlit Green` auf Weiß, `padding: 12px 16px`, 1rem/500, sichtbar rahmenlos (transparente Rahmenbox); große Variante `18px 24px` in 1.25rem. Hover dunkelt auf `Floodlit Green Deep`; `:active` skaliert auf `0.98` in 50ms; `:disabled` senkt die Deckkraft auf 0.5 und setzt `cursor: not-allowed`.
 - **Secondary:** `Night Turf` mit `Rope Line`-Rahmen und `Chalk Dust`-Text; Hover hellt die Fläche auf `Rope Line`. Immer die Alternative, nie gleichwertig zum Primärbutton.
-- **Danger:** `Penalty Red` auf Weiß, nur für Löschen; Hover `Penalty Red Deep`. Steht in Listen und Tabellen als `btn-small` (8px/12px, 0.875rem).
-- **Header-Aktionen:** sekundäre Buttons in 0.875rem mit 8px/12px Polsterung, `white-space: nowrap`.
+- **Danger:** `Penalty Red` auf Weiß, nur für Löschen; Hover `Penalty Red Deep`. Steht in Listen und Tabellen als `btn-small` (8px/12px, 0.875rem, weiterhin 44 px Mindesthöhe); die transparente Rahmenbox bleibt wie beim Primärbutton.
+- **Header-Aktionen:** sekundäre Buttons in 0.875rem mit 8px/12px Polsterung, `white-space: nowrap`, mindestens 44 px hoch.
 
 ### Inputs / Fields
-- **Style:** volle Breite, `Night Turf`, 1px `Distant Pin` (Feldrahmen ≥3:1 auf Fläche), 10px Radius, 12px Innenabstand, 1rem Text (verhindert iOS-Zoom). Placeholder in `Flag Shadow` (≥4.5:1). Selects erben dieselbe Form; das native Chevron bleibt.
-- **Labels:** 0.875rem, `Floodlight White`, 6px über dem Feld; Gruppen liegen 12px auseinander.
-- **Native Controls:** Checkbox und Radio nutzen `accent-color: var(--accent)`; die Checkbox ist auf 48×28px skaliert und dient als Schalter. Der Radio-/Checkbox-Zustand ist der einzige Ort, an dem das System die Plattform-Optik unverändert lässt.
-- **Error:** Feldübergreifend als `.error` in `Penalty Red` mit 0.875rem, per `.hidden` ausgeblendet; globale Daten-/Ladefehler als Banner (`Penalty Red`, Weiß, 10px Radius, 12px/16px, außen 8px/16px im 16-px-Raster) mit `role="alert"`. Reine Sync-Fehler sind dagegen ein ruhiger, schließbarer Hinweis: `Night Turf` mit `Marshal Amber`-Rahmen und -Aktionen, Meldung ohne HTTP-Code, „Erneut synchronisieren" und „Schließen". Gefahr-Rot bleibt Datenrisiken vorbehalten, damit Rot wieder eine Bedeutung hat.
+- **Style:** volle Breite, `Night Turf`, 1px `Distant Pin` (Feldrahmen ≥3:1 auf Fläche), 10px Radius, 12px Innenabstand, 1rem Text (verhindert iOS-Zoom), `min-height: 44px`; Schriftfamilie geerbt, `line-height: 1.4`. Placeholder in `Flag Shadow` (≥4.5:1). Selects erben dieselbe Form; das native Chevron bleibt.
+- **Labels:** 0.875rem, `Floodlight White`. Label und zugehöriges Control (mit eigenem Hinweis/Fehler) stehen in einer `.field`-Gruppe mit 6 px Abstand; aufeinanderfolgende Felder liegen in `.settings-form`/`.sync-credentials` 16 px auseinander.
+- **Native Controls (Switch):** Spracheingabe und Sync nutzen einen Design-System-Switch statt der Plattform-Checkbox: `<input role="switch">` mit `appearance: none`, 48×28 px Track (`border-radius: 10px`), aus mit 1px-`Rope Line`-Rahmen auf `Night Turf`, ein mit `Floodlit Green`; 20×20-px-Thumb über `::before` (aus `Chalk Dust`, ein Weiß auf Grün), verschoben per Transform, nur Farb-/Transform-Übergang (reduzierte Bewegung schaltet ihn ab). Die ganze `.toggle-row` ist 44 px hoch und klickbar; `role="switch"`/`aria-checked` bleiben synchron, Fokus nutzt den gemeinsamen Sight-Green-Ring. Keine Schatten oder Verläufe. Das Segment-Control bleibt eine benannte Radiogruppe mit verborgenem Input und eigener Zeile.
+- **Error:** Feldübergreifend als `.error` in `Penalty Red` mit 0.875rem, per `.hidden` ausgeblendet; globale Daten-/Ladefehler als Banner (`Penalty Red`, Weiß, 10px Radius, 12px/16px, außen 8px/16px im 16-px-Raster) mit `role="alert"`. Das Gefahr-Banner ist mit `tabindex="-1"` fokussierbar; nach einem Modell-Download-Fehler erhält es den Fokus statt `<body>`. Reine Sync-Fehler sind dagegen ein ruhiger, schließbarer Hinweis: `Night Turf` mit `Marshal Amber`-Rahmen und -Aktionen, Meldung ohne HTTP-Code, „Erneut synchronisieren" und „Schließen". Gefahr-Rot bleibt Datenrisiken vorbehalten, damit Rot wieder eine Bedeutung hat.
+
+### Fokus, Laden und Farbschema
+- **Fokus:** `button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible` zeichnen einen 2px soliden `Sight Green`-Outline mit 2px Offset statt des Browser-Defaults; der Switch nutzt denselben Ring. Die bestehenden `.privacy-link:focus-visible`- und `.segment`-Regeln bleiben kompatibel.
+- **Laden / Fortschritt:** `.voice-model-status.is-loading` nutzt `Sight Green` auf `Night Turf` (≥4.5:1) statt des dunklen Akzents. `<progress class="voice-model-progress">` bleibt 96 px breit und rendert mit `color-scheme: dark`, `accent-color: var(--accent-text)`, dunklem `Rope Line`-Track und `Sight Green`-Füllung; die textuelle Prozentzeile bleibt erhalten.
+- **Farbschema:** `:root { color-scheme: dark }` und `<meta name="color-scheme" content="dark">` sorgen für dunkle native Controls und Scrollbars.
 
 ### Cards / Containers
 - **Stat-Card:** `Night Turf`, 12px, `16px 8px`, zentriert; Label 0.75rem Flag Shadow, Wert 1.25rem/700 Floodlight White. Genau drei nebeneinander als Kennzahlen der Zusammenfassung und des Verlaufs. Die Verlaufs-Kennzahlen nutzen ein rem-basiertes Raster (`minmax(min(100%, 5.5rem), 1fr)`): drei Karten bei 320/390px, eine Spalte bei 200 % Text. Labels haben dort einen festen zweizeiligen Slot (0.75rem, `hyphens: auto`, min-height 2.4em), damit ein Umbruch den Wert nicht verschiebt; Basis und Schwelle stehen als 0.75rem-Zeilen unter dem Wert.

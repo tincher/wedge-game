@@ -407,6 +407,17 @@ export function createConfigScreen({
       state.voiceDownloads = { ...state.voiceDownloads }
       setError(error instanceof Error ? error.message : String(error))
       render()
+      // Put focus on the freshly rendered alert banner (the visible result)
+      // instead of letting it fall back to <body>.
+      const banner = container.querySelector?.('.error-banner')
+      if (banner) {
+        try {
+          banner.focus({ preventScroll: true })
+        } catch {
+          banner.focus?.()
+        }
+        banner.scrollIntoView?.({ block: 'nearest' })
+      }
     }
   }
 

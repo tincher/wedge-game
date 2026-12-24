@@ -59,6 +59,10 @@ describe('sync credential block', () => {
     expect(el.querySelector('#settings-sync-secret').value).toBe('shared-secret')
     expect(el.querySelector('#auth-send-link')).toBeNull()
     expect(el.querySelector('#auth-sign-out')).toBeNull()
+    // The credential field is grouped like every other form field.
+    const secretField = el.querySelector('#settings-sync-secret').closest('.field')
+    expect(secretField).not.toBeNull()
+    expect(secretField.querySelector('label[for="settings-sync-secret"]')).not.toBeNull()
   })
 
   it('shows the sign-in flow and no secret field in multi mode', () => {
@@ -73,6 +77,10 @@ describe('sync credential block', () => {
     expect(el.querySelector('#settings-auth-code')).toBeNull()
     // No token ever reaches the DOM.
     expect(el.innerHTML).not.toContain('session-token')
+    // Email and send action sit in the credential block without a secret field.
+    const emailField = el.querySelector('#settings-auth-email').closest('.field')
+    expect(emailField).not.toBeNull()
+    expect(emailField.querySelector('label[for="settings-auth-email"]')).not.toBeNull()
   })
 
   it('makes the passkey button the primary sign-in action above the email fallback', () => {
@@ -111,6 +119,9 @@ describe('sync credential block', () => {
     expect(el.querySelector('#settings-sync-secret')).toBeNull()
     // The typed code is rendered into its field only, never a shared secret.
     expect(el.innerHTML).not.toContain('shared-secret')
+    const codeField = el.querySelector('#settings-auth-code').closest('.field')
+    expect(codeField).not.toBeNull()
+    expect(codeField.querySelector('label[for="settings-auth-code"]')).not.toBeNull()
   })
 
   it('keeps the code field and server error after a rejected code', () => {

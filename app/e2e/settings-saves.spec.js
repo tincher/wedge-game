@@ -29,7 +29,8 @@ test('saving a club keeps a threshold draft typed before it', async ({ page }) =
 test('changing the unit keeps a club draft typed before it', async ({ page }) => {
   await openSettings(page)
   await openBag(page)
-  await page.click('#add-club')
+  // Empty bag: its single empty-state CTA opens the add form.
+  await page.click('#empty-add-club')
   await page.fill('#club-name', 'GW')
   await page.fill('#club-min', '60')
   await page.fill('#club-max', '110')

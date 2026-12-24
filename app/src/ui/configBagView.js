@@ -114,8 +114,14 @@ function deriveBagState({ clubs, unit, bagUi }) {
 }
 
 function bagHtml({ sorted, unit, bagUi, editingClub, confirmClub, undoClub, isEdit, formOpen }) {
+  // The empty state owns its single primary CTA; the header only carries the
+  // add action once a club exists (never two identical add actions at once).
+  const headerAction =
+    sorted.length > 0
+      ? `<button type="button" class="btn btn-secondary" id="add-club">${t('config.bag.add')}</button>`
+      : undefined
   return `
-    ${settingsHeader(t('config.bag.title'), `<button type="button" class="btn btn-secondary" id="add-club">${t('config.bag.add')}</button>`)}
+    ${settingsHeader(t('config.bag.title'), headerAction)}
     ${clubListHtml(sorted, { unit, editingId: bagUi.editingId, isEdit })}
     ${clubFormHtml({ isEdit, editingClub, formOpen, unit })}
     ${deleteConfirmHtml(confirmClub)}

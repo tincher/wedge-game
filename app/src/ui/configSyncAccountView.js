@@ -57,8 +57,10 @@ function statusText(model) {
 
 function secretFieldHtml(model) {
   return `
-      <label for="settings-sync-secret">${t('config.sync.sharedSecret')}</label>
-      <input id="settings-sync-secret" type="password" value="${escapeHtml(model.secret)}" autocomplete="off" placeholder="${t('config.sync.secretPlaceholder')}">`
+      <div class="field">
+        <label for="settings-sync-secret">${t('config.sync.sharedSecret')}</label>
+        <input id="settings-sync-secret" type="password" value="${escapeHtml(model.secret)}" autocomplete="off" placeholder="${t('config.sync.secretPlaceholder')}">
+      </div>`
 }
 
 const PROBE_STATUS_KEYS = {
@@ -90,8 +92,10 @@ function signedOutHtml(model) {
   const disabled = model.busy ? 'disabled' : ''
   const passkeyDisabled = model.busy || !model.passkeySupported ? 'disabled' : ''
   const emailFields = `
-      <label for="settings-auth-email">${t('config.sync.account.emailLabel')}</label>
-      <input id="settings-auth-email" type="email" inputmode="email" autocomplete="email" value="${escapeHtml(model.email)}" placeholder="${t('config.sync.account.emailPlaceholder')}">`
+      <div class="field">
+        <label for="settings-auth-email">${t('config.sync.account.emailLabel')}</label>
+        <input id="settings-auth-email" type="email" inputmode="email" autocomplete="email" value="${escapeHtml(model.email)}" placeholder="${t('config.sync.account.emailPlaceholder')}">
+      </div>`
   const statusLines = `
       <p class="hint" id="auth-status" role="status" aria-live="polite">${statusText(model)}</p>
       <p class="error" id="auth-error" role="alert">${escapeHtml(model.error ?? '')}</p>`
@@ -107,8 +111,10 @@ function signedOutHtml(model) {
   if (model.status === 'linkSent') {
     return `${header}
 ${emailFields}
-      <label for="settings-auth-code">${t('config.sync.account.codeLabel')}</label>
-      <input id="settings-auth-code" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" value="${escapeHtml(model.code)}" placeholder="${t('config.sync.account.codePlaceholder')}">
+      <div class="field">
+        <label for="settings-auth-code">${t('config.sync.account.codeLabel')}</label>
+        <input id="settings-auth-code" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" value="${escapeHtml(model.code)}" placeholder="${t('config.sync.account.codePlaceholder')}">
+      </div>
       <div class="sync-actions">
         <button type="button" class="btn btn-primary" id="auth-verify-code" ${disabled}>${t('config.sync.account.verifyCode')}</button>
         <button type="button" class="btn btn-secondary" id="auth-send-link" ${disabled}>${t('config.sync.account.resendCode')}</button>

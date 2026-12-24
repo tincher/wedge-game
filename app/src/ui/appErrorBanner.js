@@ -111,6 +111,9 @@ export function createErrorBanner({ state, onRetrySync, navigate }) {
     root.setAttribute('role', 'alert')
 
     if (kind !== 'sync') {
+      // Programmatically focusable so a failed model download can put focus on
+      // the visible alert instead of letting it fall back to <body>.
+      root.setAttribute('tabindex', '-1')
       buildDangerBanner(root, message)
       bannerRefs = { root, seq, kind }
       return root

@@ -27,18 +27,24 @@ function syncValueFieldsHtml({ syncEnabled, serverUrl, storageMode, retentionDay
       </label>
       <p class="hint">${t('config.sync.hint')}</p>
 
-      <label for="settings-server">${t('config.sync.serverUrl')}</label>
-      <input id="settings-server" type="url" value="${escapeHtml(serverUrl)}" placeholder="${t('config.sync.serverUrlPlaceholder')}">
+      <div class="field">
+        <label for="settings-server">${t('config.sync.serverUrl')}</label>
+        <input id="settings-server" type="url" value="${escapeHtml(serverUrl)}" placeholder="${t('config.sync.serverUrlPlaceholder')}">
+      </div>
 
-      <label for="settings-storage-mode">${t('config.sync.storageMode')}</label>
-      <select id="settings-storage-mode">
-        <option value="local-first" ${storageMode === 'local-first' ? 'selected' : ''}>${t('config.sync.localFirst')}</option>
-        <option value="minimal-local" ${storageMode === 'minimal-local' ? 'selected' : ''}>${t('config.sync.minimalLocal')}</option>
-      </select>
+      <div class="field">
+        <label for="settings-storage-mode">${t('config.sync.storageMode')}</label>
+        <select id="settings-storage-mode">
+          <option value="local-first" ${storageMode === 'local-first' ? 'selected' : ''}>${t('config.sync.localFirst')}</option>
+          <option value="minimal-local" ${storageMode === 'minimal-local' ? 'selected' : ''}>${t('config.sync.minimalLocal')}</option>
+        </select>
+      </div>
 
-      <label for="settings-retention-days">${t('config.sync.retention')}</label>
-      <input id="settings-retention-days" type="number" inputmode="numeric" min="0" step="1" value="${retentionDays}">
-      <p class="error hidden" id="settings-retention-error">${t('errors.form.retentionInteger')}</p>
+      <div class="field">
+        <label for="settings-retention-days">${t('config.sync.retention')}</label>
+        <input id="settings-retention-days" type="number" inputmode="numeric" min="0" step="1" value="${retentionDays}">
+        <p class="error hidden" id="settings-retention-error">${t('errors.form.retentionInteger')}</p>
+      </div>
   `
 }
 

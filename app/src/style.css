@@ -27,6 +27,7 @@
   font: 16px/1.4 var(--sans);
   color: var(--text);
   background: var(--bg);
+  color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   touch-action: manipulation;
@@ -34,6 +35,32 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* Form controls inherit the single system font stack and line-height instead
+   of falling back to browser defaults (Arial / normal). */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  line-height: 1.4;
+}
+
+/* Every visible settings control keeps a thumb-sized hit area. Checkboxes,
+   radios and hidden inputs size themselves (switches/segments). */
+input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+select,
+textarea {
+  min-height: 44px;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
 }
 
 /* The `hidden` attribute must win over a component's own `display` (a flex
@@ -274,11 +301,14 @@ body {
 
 .btn {
   appearance: none;
-  border: none;
+  min-height: 44px;
+  border: 1px solid transparent;
   border-radius: 10px;
   padding: 12px 16px;
+  font-family: inherit;
   font-size: 1rem;
   font-weight: 500;
+  line-height: 1.4;
   cursor: pointer;
   background: var(--surface);
   color: var(--text);
@@ -304,7 +334,7 @@ body {
 .btn-secondary {
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border);
+  border-color: var(--border);
 }
 
 .btn-danger {
@@ -336,6 +366,7 @@ body {
 }
 
 .btn-small {
+  min-height: 44px;
   padding: 8px 12px;
   font-size: 0.875rem;
 }
@@ -698,6 +729,19 @@ body {
   color: var(--text-h);
 }
 
+/* Label and control (with their own hint/error) are one field group: 6 px
+   between label and control, 16 px between consecutive fields. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field > label {
+  margin-bottom: 0;
+}
+
 .config-section input,
 .config-section select,
 .club-form input,
@@ -758,7 +802,14 @@ body {
   color: var(--danger-text);
 }
 
-/* Credential step: shared secret (single) or the account flow (multi). */
+/* Credential step: shared secret (single) or the account flow (multi).
+   Fields inside the credential block keep the same 16 px rhythm. */
+.sync-credentials {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .sync-account-title {
   margin: 0;
   font-size: 0.9375rem;
@@ -1019,7 +1070,7 @@ body {
   display: grid;
   place-items: center;
   font-size: 1.125rem;
-  line-height: 1;
+  line-height: 1.4;
 }
 
 .settings-header > :last-child {
@@ -1319,6 +1370,10 @@ body {
   border-radius: 10px;
 }
 
+.settings-form {
+  gap: 16px;
+}
+
 .ios-warning {
   font-size: 0.875rem;
   color: var(--warning);
@@ -1330,14 +1385,14 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 44px;
   cursor: pointer;
 }
 
 /* The block-label rule above (.settings-form label) outranks .toggle-row, so
    the switch never right-aligned. This higher-specificity rule restores the
    flex row with the switch at the panel edge. The whole row is the target and
-   is at least 44 px tall (the app's own hit-area rule); the checkbox keeps its
-   visual switch proportions. */
+   is at least 44 px tall; the input renders as the Design-System switch. */
 .settings-form label.toggle-row,
 .club-form label.toggle-row {
   display: flex;
@@ -1348,12 +1403,44 @@ body {
   padding: 8px 0;
 }
 
-.toggle-row input[type='checkbox'] {
+/* Design-System switch: 48×28 track, 20×20 thumb, Night Turf + Rope Line
+   unchecked, Floodlit Green checked with white thumb. Focus uses the global
+   Sight-Green :focus-visible ring. */
+.toggle-row input[role='switch'] {
+  position: relative;
   flex: 0 0 auto;
   width: 48px;
   height: 28px;
-  accent-color: var(--accent);
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
   cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.toggle-row input[role='switch']::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform 0.15s, background-color 0.15s;
+}
+
+.toggle-row input[role='switch']:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.toggle-row input[role='switch']:checked::before {
+  transform: translateX(20px);
+  background: #fff;
 }
 
 /* Voice model list: one row per available model with status and its single
@@ -1415,12 +1502,26 @@ body {
 }
 
 .voice-model-status.is-loading {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .voice-model-progress {
   width: 96px;
   flex: 0 0 auto;
+  accent-color: var(--accent-text);
+  color-scheme: dark;
+}
+
+.voice-model-progress::-webkit-progress-bar {
+  background: var(--border);
+}
+
+.voice-model-progress::-webkit-progress-value {
+  background: var(--accent-text);
+}
+
+.voice-model-progress::-moz-progress-bar {
+  background: var(--accent-text);
 }
 
 .voice-model-row .btn {
@@ -1745,6 +1846,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .voice-status.is-listening .voice-dot {
     animation: none;
+  }
+
+  .toggle-row input[role='switch'],
+  .toggle-row input[role='switch']::before {
+    transition: none;
   }
 }
 

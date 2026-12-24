@@ -17,7 +17,7 @@ function modelRowHtml(model, { loaded, progress }) {
     ? `<progress class="voice-model-progress" max="100" value="${Math.round(progress * 100)}"></progress>`
     : loaded
       ? `<button type="button" class="btn btn-secondary" data-voice-action="delete" data-key="${model.key}">${t('common.delete')}</button>`
-      : `<button type="button" class="btn btn-primary" data-voice-action="download" data-key="${model.key}">${t('config.voice.download')}</button>`
+      : `<button type="button" class="btn btn-secondary" data-voice-action="download" data-key="${model.key}">${t('config.voice.download')}</button>`
   return `
     <li class="voice-model-row" data-voice-model="${model.key}">
       <div class="voice-model-info">

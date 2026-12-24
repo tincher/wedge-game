@@ -12,29 +12,37 @@ function unitThresholdFormHtml({ unit, thresholdMode, threshold, isPercent, lang
   return `
     ${settingsHeader(t('config.unit.title'))}
     <form class="settings-form" id="unit-threshold-form" novalidate>
-      <label for="settings-unit">${t('config.unit.displayUnit')}</label>
-      <select id="settings-unit">
-        <option value="yd" ${unit === 'yd' ? 'selected' : ''}>${unitLabel('yd')}</option>
-        <option value="m" ${unit === 'm' ? 'selected' : ''}>${unitLabel('m')}</option>
-      </select>
+      <div class="field">
+        <label for="settings-unit">${t('config.unit.displayUnit')}</label>
+        <select id="settings-unit">
+          <option value="yd" ${unit === 'yd' ? 'selected' : ''}>${unitLabel('yd')}</option>
+          <option value="m" ${unit === 'm' ? 'selected' : ''}>${unitLabel('m')}</option>
+        </select>
+      </div>
 
-      <label for="settings-language">${t('config.unit.language')}</label>
-      <select id="settings-language">
-        <option value="de" ${language === 'de' ? 'selected' : ''}>${t('languages.de')}</option>
-        <option value="en" ${language === 'en' ? 'selected' : ''}>${t('languages.en')}</option>
-      </select>
-      <p class="hint">${t('config.unit.languageHint')}</p>
+      <div class="field">
+        <label for="settings-language">${t('config.unit.language')}</label>
+        <select id="settings-language">
+          <option value="de" ${language === 'de' ? 'selected' : ''}>${t('languages.de')}</option>
+          <option value="en" ${language === 'en' ? 'selected' : ''}>${t('languages.en')}</option>
+        </select>
+        <p class="hint">${t('config.unit.languageHint')}</p>
+      </div>
 
-      <label for="settings-threshold-mode">${t('config.unit.thresholdMode')}</label>
-      <select id="settings-threshold-mode">
-        <option value="absolute" ${thresholdMode === 'absolute' ? 'selected' : ''}>${t('config.unit.absoluteDistance')}</option>
-        <option value="percent" ${isPercent ? 'selected' : ''}>${t('config.unit.percentOfTarget')}</option>
-      </select>
+      <div class="field">
+        <label for="settings-threshold-mode">${t('config.unit.thresholdMode')}</label>
+        <select id="settings-threshold-mode">
+          <option value="absolute" ${thresholdMode === 'absolute' ? 'selected' : ''}>${t('config.unit.absoluteDistance')}</option>
+          <option value="percent" ${isPercent ? 'selected' : ''}>${t('config.unit.percentOfTarget')}</option>
+        </select>
+      </div>
 
-      <label for="settings-threshold" id="settings-threshold-label">${t('config.unit.thresholdLabel', { unit: isPercent ? '%' : unitLabel(unit) })}</label>
-      <input id="settings-threshold" type="number" inputmode="${isPercent ? 'decimal' : 'numeric'}" min="${isPercent ? '0.1' : '1'}" step="${isPercent ? 'any' : '1'}" value="${threshold}" aria-describedby="settings-threshold-error settings-threshold-hint">
-      <p class="error hidden" id="settings-threshold-error">${t('errors.form.thresholdAbsolute')}</p>
-      <p class="hint" id="settings-threshold-hint"></p>
+      <div class="field">
+        <label for="settings-threshold" id="settings-threshold-label">${t('config.unit.thresholdLabel', { unit: isPercent ? '%' : unitLabel(unit) })}</label>
+        <input id="settings-threshold" type="number" inputmode="${isPercent ? 'decimal' : 'numeric'}" min="${isPercent ? '0.1' : '1'}" step="${isPercent ? 'any' : '1'}" value="${threshold}" aria-describedby="settings-threshold-error settings-threshold-hint">
+        <p class="error hidden" id="settings-threshold-error">${t('errors.form.thresholdAbsolute')}</p>
+        <p class="hint" id="settings-threshold-hint"></p>
+      </div>
       <p class="saved-feedback" id="unit-saved" role="status" aria-live="polite"></p>
     </form>
   `

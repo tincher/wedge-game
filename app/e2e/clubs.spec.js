@@ -5,8 +5,8 @@ test('add-club flow says Hinzufügen, edit flow says Änderungen speichern', asy
   await openSettings(page)
   await openBag(page)
 
-  // Adding a club.
-  await page.click('#add-club')
+  // Adding a club (empty bag: the single empty-state CTA opens the form).
+  await page.click('#empty-add-club')
   await expect(page.locator('#save-club')).toHaveText('Hinzufügen')
   await page.fill('#club-name', 'SW')
   await page.fill('#club-min', '60')

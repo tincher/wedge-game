@@ -332,7 +332,7 @@ describe('bag screen club form', () => {
     const onSaveClub = vi.fn()
     const el = renderBag({ onSaveClub })
 
-    el.querySelector('#add-club').click()
+    el.querySelector('#empty-add-club').click()
     expect(el.querySelector('#save-club').textContent).toBe('Hinzufügen')
 
     el.querySelector('#club-name').value = 'SW'
@@ -367,7 +367,7 @@ describe('bag screen club form', () => {
   it('rejects an empty name', () => {
     const onSaveClub = vi.fn()
     const el = renderBag({ onSaveClub })
-    el.querySelector('#add-club').click()
+    el.querySelector('#empty-add-club').click()
     el.querySelector('#club-name').value = '   '
     el.querySelector('#club-min').value = '60'
     el.querySelector('#club-max').value = '110'
@@ -421,11 +421,33 @@ describe('bag screen club form', () => {
     })
   })
 
-  it('renders an empty state with a CTA when there are no clubs', () => {
+  it('renders an empty state with exactly one add CTA when there are no clubs', () => {
     const el = renderBag()
     expect(el.querySelector('.bag-empty')).not.toBeNull()
     expect(el.querySelector('#empty-add-club')).not.toBeNull()
+    // The header duplicates neither the label nor the action in the empty state.
+    expect(el.querySelector('#add-club')).toBeNull()
+    const addActions = [...el.querySelectorAll('button')].filter(
+      (button) => button.textContent.trim() === '+ Hinzufügen'
+    )
+    expect(addActions).toHaveLength(1)
+    expect(addActions[0].id).toBe('empty-add-club')
+    expect(addActions[0].classList.contains('btn-primary')).toBe(true)
     expect(el.querySelector('.club-list')).toBeNull()
+  })
+
+  it('keeps the header add action secondary once a club exists', () => {
+    const el = renderBag({ clubs: [club] })
+    expect(el.querySelector('#empty-add-club')).toBeNull()
+    const headerAdd = el.querySelector('.settings-header #add-club')
+    expect(headerAdd).not.toBeNull()
+    expect(headerAdd.textContent.trim()).toBe('+ Hinzufügen')
+    expect(headerAdd.classList.contains('btn-secondary')).toBe(true)
+    expect(headerAdd.classList.contains('btn-primary')).toBe(false)
+    const addActions = [...el.querySelectorAll('button')].filter(
+      (button) => button.textContent.trim() === '+ Hinzufügen'
+    )
+    expect(addActions).toHaveLength(1)
   })
 
   it('gives every row button an accessible name containing the club name', () => {
@@ -862,6 +884,101 @@ describe('data screen server CSV export', () => {
     expect(notice.textContent).toContain('Export failed')
     expect(notice.textContent).toContain('not authorized')
     expect(el.querySelector('#export-server-csv').disabled).toBe(false)
+  })
+})
+
+describe('form field grouping', () => {
+  it('wraps every unit/threshold field in .field with its label, control and hints', () => {
+    const el = render({ screen: 'unit' })
+    const form = el.querySelector('#unit-threshold-form')
+    const fields = [...form.children].filter((child) => child.classList.contains('field'))
+    expect(fields).toHaveLength(4)
+    expect([...form.children].filter((child) => child.tagName === 'LABEL')).toHaveLength(0)
+
+    for (const field of fields) {
+      const label = field.querySelector('label')
+      const control = field.querySelector('select, input')
+      expect(label).not.toBeNull()
+      expect(control).not.toBeNull()
+      expect(label.getAttribute('for')).toBe(control.id)
+    }
+
+    const languageField = el.querySelector('#settings-language').closest('.field')
+    expect(languageField.contains(el.querySelector('.hint'))).toBe(true)
+    const thresholdField = el.querySelector('#settings-threshold').closest('.field')
+    expect(thresholdField.contains(el.querySelector('#settings-threshold-error'))).toBe(true)
+    expect(thresholdField.contains(el.querySelector('#settings-threshold-hint'))).toBe(true)
+  })
+
+  it('wraps sync fields and credential fields in .field and keeps toggles as switches', () => {
+    const el = render({ screen: 'sync' })
+    const form = el.querySelector('#settings-form')
+    const topFields = [...form.children].filter((child) => child.classList.contains('field'))
+    expect(topFields.map((field) => field.querySelector('select, input').id)).toEqual([
+      'settings-server',
+      'settings-storage-mode',
+      'settings-retention-days',
+    ])
+    for (const field of topFields) {
+      const label = field.querySelector('label')
+      const control = field.querySelector('select, input')
+      expect(label.getAttribute('for')).toBe(control.id)
+    }
+    const retentionField = el.querySelector('#settings-retention-days').closest('.field')
+    expect(retentionField.contains(el.querySelector('#settings-retention-error'))).toBe(true)
+
+    const credentialFields = [
+      ...el.querySelector('#sync-credentials').querySelectorAll('.field'),
+    ]
+    expect(credentialFields).toHaveLength(1)
+    const secretField = el.querySelector('#settings-sync-secret').closest('.field')
+    expect(secretField.contains(el.querySelector('label[for="settings-sync-secret"]'))).toBe(true)
+
+    const syncToggle = el.querySelector('#settings-sync-enabled')
+    expect(syncToggle.closest('label.toggle-row')).not.toBeNull()
+    expect(syncToggle.getAttribute('role')).toBe('switch')
+    expect(syncToggle.getAttribute('aria-checked')).toBe('false')
+
+    const voice = render({ screen: 'voice', settings: { ...baseSettings, voiceEnabled: true } })
+    const voiceToggle = voice.querySelector('#settings-voice-enabled')
+    expect(voiceToggle.closest('label.toggle-row')).not.toBeNull()
+    expect(voiceToggle.getAttribute('role')).toBe('switch')
+    expect(voiceToggle.getAttribute('aria-checked')).toBe('true')
+  })
+})
+
+describe('voice model list controls', () => {
+  it('renders both downloads as secondary actions without a green primary', () => {
+    const el = render({ screen: 'voice', settings: { ...baseSettings, voiceModels: [] } })
+    const downloads = [...el.querySelectorAll('[data-voice-action="download"]')]
+    expect(downloads).toHaveLength(2)
+    for (const button of downloads) {
+      expect(button.textContent).toBe('Herunterladen')
+      expect(button.classList.contains('btn-secondary')).toBe(true)
+      expect(button.classList.contains('btn-primary')).toBe(false)
+    }
+    expect(el.querySelectorAll('.btn-primary')).toHaveLength(0)
+  })
+
+  it('keeps the delete action secondary and marks loading with progress text', () => {
+    const el = render({
+      screen: 'voice',
+      settings: { ...baseSettings, voiceModels: ['vosk-model-small-de-0.15'] },
+      voiceDownloads: { 'vosk-model-small-en-us-0.15': 0.5 },
+    })
+    const loadedDelete = el.querySelector(
+      '[data-voice-model="vosk-model-small-de-0.15"] [data-voice-action="delete"]'
+    )
+    expect(loadedDelete.classList.contains('btn-secondary')).toBe(true)
+
+    const row = el.querySelector('[data-voice-model="vosk-model-small-en-us-0.15"]')
+    const status = row.querySelector('[data-voice-status]')
+    expect(status.classList.contains('is-loading')).toBe(true)
+    expect(status.textContent).toContain('50')
+    const progress = row.querySelector('progress.voice-model-progress')
+    expect(progress).not.toBeNull()
+    expect(progress.getAttribute('max')).toBe('100')
+    expect(progress.value).toBe(50)
   })
 })
 

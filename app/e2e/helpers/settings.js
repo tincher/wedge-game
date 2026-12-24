@@ -38,7 +38,13 @@ export async function openBag(page) {
 /** Adds a club from the bag screen and waits until its row shows in the list. */
 export async function addClub(page, { name = 'SW', min = '60', max = '110' } = {}) {
   await openBag(page)
-  await page.click('#add-club')
+  // The empty bag offers exactly one CTA; once clubs exist the header carries
+  // the add action instead.
+  if (await page.locator('#empty-add-club').isVisible()) {
+    await page.click('#empty-add-club')
+  } else {
+    await page.click('#add-club')
+  }
   await expect(page.locator('#club-form')).toBeVisible()
   await page.fill('#club-name', name)
   await page.fill('#club-min', String(min))
