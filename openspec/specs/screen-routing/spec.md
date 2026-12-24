@@ -52,7 +52,7 @@ The app SHALL derive its visible screen from the URL fragment and update the fra
 | Sessions list | `#/sessions` |
 | Settings (index) | `#/einstellungen` |
 | Clubs | `#/einstellungen/schlaeger` |
-| Unit and threshold | `#/einstellungen/einheit` |
+| Unit and tolerance | `#/einstellungen/einheit` |
 | Voice input | `#/einstellungen/sprache` |
 | Data | `#/einstellungen/daten` |
 | Sync | `#/einstellungen/sync` |
@@ -72,7 +72,7 @@ Routing happens via the fragment (hash), so that the app shell stays precached u
 
 #### Scenario: Settings subpage receives a URL
 
-- **WHEN** the test opens the group „Schläger“, „Einheit und Schwelle“, „Spracheingabe“, „Daten“ or „Sync“ in the settings index
+- **WHEN** the test opens the group „Schläger“, „Einheit und Toleranz“, „Spracheingabe“, „Daten“ or „Sync“ in the settings index
 - **THEN** the fragment reads `#/einstellungen/<slug>` with `schlaeger`, `einheit`, `sprache`, `daten` or `sync`
 
 #### Scenario: Privacy notice receives a URL
@@ -116,7 +116,7 @@ A screen change SHALL create exactly one history entry. Browser back SHALL resto
 
 #### Scenario: Settings subpage lies in the history
 
-- **WHEN** the test opens the subpage „Einheit und Schwelle“ from the index, presses back and presses back again
+- **WHEN** the test opens the subpage „Einheit und Toleranz“ from the index, presses back and presses back again
 - **THEN** it lands first on `#/einstellungen` (index) and then on `/` (setup)
 
 ### Requirement: Reload and deep link restore the screen, even offline

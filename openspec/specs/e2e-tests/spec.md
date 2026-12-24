@@ -265,12 +265,12 @@ The Playwright spec `app/e2e/club-units.spec.js` SHALL check the display and sto
 
 ### Requirement: E2E suite covers the settings index
 
-The Playwright spec `app/e2e/settings-index.spec.js` SHALL check the index: group rows with value summary and chevron, no save button, navigation to the subpages, the back target (statistics or setup), the autosave feedback and that an invalid threshold retains the input. The tests set the viewport to 390×844 per test and use `app/e2e/helpers/settings.js`. In addition, the spec checks the absolute threshold in the display unit, the unchanged value on unit change and the one-time migration of an old meter threshold without conversion; for this, `writeSettings` from `app/e2e/helpers/settings.js` seeds an existing entry before the app start.
+The Playwright spec `app/e2e/settings-index.spec.js` SHALL check the index: group rows with value summary and chevron, no save button, subpage navigation, back target, autosave feedback and that an invalid threshold retains the input. It runs at 390×844 using `app/e2e/helpers/settings.js`, checks the absolute threshold in the display unit, the unchanged value on unit change and the old-meter migration, and seeds the existing entry with `writeSettings`. Row and title read „Einheit und Toleranz“.
 
 #### Scenario: Index shows groups and summaries
 
 - **WHEN** the test opens the settings
-- **THEN** the group rows (clubs, unit and threshold, voice input, data, sync) are visible with summary and chevron, without a save button
+- **THEN** the group rows (clubs, unit and tolerance, voice input, data, sync) are visible with summary and chevron, without a save button
 
 #### Scenario: Back target from the statistics
 
@@ -279,12 +279,12 @@ The Playwright spec `app/e2e/settings-index.spec.js` SHALL check the index: grou
 
 #### Scenario: Invalid threshold retains input
 
-- **WHEN** the test enters an empty or 0 threshold
-- **THEN** the input stays in the field, a German inline error appears and aria-invalid is set
+- **WHEN** the test enters an empty or 0 threshold in the German UI
+- **THEN** the input stays in the field, an English inline error appears while the field label stays German, and aria-invalid is set
 
 #### Scenario: Threshold is labeled and stored in the display unit
 
-- **WHEN** the test opens the unit-and-threshold page with display unit yards, enters 7 and reads IndexedDB
+- **WHEN** the test opens the unit-and-tolerance page with display unit yards, enters 7 and reads IndexedDB
 - **THEN** the label reads `Toleranz (Yards)`, the hint names yards, a converted equivalent is missing, and `threshold: 7` with `thresholdUnit: 'yd'` is stored
 
 #### Scenario: Unit change keeps the threshold value
@@ -543,7 +543,7 @@ The Playwright spec `app/e2e/navigation.spec.js` SHALL check the routing on the 
 
 #### Scenario: Settings subpage lies in the history
 
-- **WHEN** the test opens „Einheit und Schwelle“ from the index and executes `page.goBack()` twice
+- **WHEN** the test opens „Einheit und Toleranz“ from the index and executes `page.goBack()` twice
 - **THEN** after the first back the index (`#/einstellungen`) is visible and after the second the setup (`/`)
 
 #### Scenario: Deep-link reload restores the subpage
@@ -563,7 +563,7 @@ The Playwright spec `app/e2e/navigation.spec.js` SHALL check the routing on the 
 
 #### Scenario: Draft survives index and subpage
 
-- **WHEN** the test types a threshold on „Einheit und Schwelle“, navigates to the index and back again
+- **WHEN** the test types a threshold on „Einheit und Toleranz“, navigates to the index and back again
 - **THEN** the typed value still stands in the field
 
 #### Scenario: Browser back out of the settings discards the draft
@@ -1515,7 +1515,7 @@ The Playwright spec `app/e2e/privacy.spec.js` SHALL cover the privacy notice end
 
 #### Scenario: No horizontal overflow on any settings screen
 
-- **WHEN** the spec opens the settings index, clubs, unit and threshold, voice input, data and sync at 320×568 and at 390×844 with root font size 32 px
+- **WHEN** the spec opens the settings index, clubs, unit and tolerance, voice input, data and sync at 320×568 and at 390×844 with root font size 32 px
 - **THEN** `document.documentElement.scrollWidth` equals `document.documentElement.clientWidth` on each screen
 
 #### Scenario: Index rows stack without losing the chevron
@@ -1536,7 +1536,7 @@ The Playwright spec `app/e2e/privacy.spec.js` SHALL cover the privacy notice end
 #### Scenario: Unit title and voice model info are not clipped
 
 - **WHEN** the spec opens the unit screen and the voice screen at 320×568 and at 390×844 with root font size 32 px
-- **THEN** the „Einheit und Schwelle“ heading's `scrollWidth` fits its `clientWidth`, and every voice model name/status fits inside its row without overflowing the document
+- **THEN** the „Einheit und Toleranz“ heading's `scrollWidth` fits its `clientWidth`, and every voice model name/status fits inside its row without overflowing the document
 
 #### Scenario: Existing 390 px header guarantees hold
 
@@ -1664,3 +1664,47 @@ Existing Playwright specs touching sync controls (`app/e2e/{sync,settings-index,
 
 - **WHEN** `cd app && npm run test:e2e` is executed
 - **THEN** all tests of the suite pass (0 failures), including `settings-sync-disclosure.spec.js`, migrated specs and unchanged `settings-responsive.spec.js`
+
+### Requirement: E2E suite covers settings copy and terminology
+
+The Playwright spec `app/e2e/settings-copy.spec.js` SHALL verify the settings copy in the built bundle using `app/e2e/helpers/lang.js` (German fixture and English pinning), `app/e2e/helpers/settings.js` (navigation), `app/e2e/helpers/accountMocks.js` (auth-mode mock) and `app/e2e/helpers/voiceMocks.js` (`VOICE_MODEL_KEYS`): consistent tolerance terminology, English threshold errors in the German UI, jargon-free sync copy and speech-model rows without locale codes.
+
+#### Scenario: All E2E tests run green
+
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `app/e2e/settings-copy.spec.js` and the updated existing settings specs
+
+#### Scenario: German settings terminology is consistent
+
+- **WHEN** the test opens the settings index and the unit and tolerance subpage in the German UI
+- **THEN** the index row and heading read „Einheit und Toleranz“, the mode label reads „Toleranz-Modus“, the value label reads „Toleranz (Yards)“, the index summary names „Toleranz“, and „Schwellen-Modus“ is absent
+
+#### Scenario: English settings terminology is consistent
+
+- **WHEN** the test pins the browser language to English and opens the settings index and the unit and tolerance subpage
+- **THEN** the index row and heading read "Unit and tolerance", the mode label reads "Tolerance mode", the value label reads "Tolerance (Yards)", the index summary names "Tolerance", and "Threshold mode" is absent
+
+#### Scenario: Invalid threshold shows English errors in the German UI
+
+- **WHEN** the test enters 0 and then 7.5 as absolute threshold in the German UI
+- **THEN** the inline errors read "The tolerance must be greater than 0." and "The absolute tolerance must be a whole number.", no German error fragment appears, the field label stays „Toleranz (Yards)“, aria-invalid is true and focus stays in the field
+
+#### Scenario: German sync copy avoids jargon
+
+- **WHEN** the test opens the sync subpage in the German UI, expands „Erweitert“ with `expandSyncAdvanced`, first enables sync with an unknown mode and then uses a mocked `single` auth mode
+- **THEN** the neutral status reads „Noch unbekannt, ob dieser Server Konten nutzt – das wird beim Verbinden geprüft.“, the credential label reads „Server-Geheimnis (Shared Secret)“ with placeholder „Geheimnis aus der Server-Konfiguration“, the minimal storage option reads „Minimal lokal (alte synchronisierte Sessions entfernen)“, and „Anmeldeart“, „Bearer-Secret“ and „synced“ appear nowhere
+
+#### Scenario: English sync copy avoids jargon
+
+- **WHEN** the test pins the browser language to English and opens the sync subpage, expands the sync disclosure with `expandSyncAdvanced`, first enables sync with an unknown mode and then uses a mocked `single` auth mode
+- **THEN** the neutral status reads "Not known yet whether this server uses accounts – it is checked on connect.", the credential label reads "Server secret (shared secret)" with placeholder "Secret from the server configuration", the minimal storage option reads "Minimal local (remove old synchronized sessions)", and "sign-in method", "bearer secret" and "old synced sessions" appear nowhere
+
+#### Scenario: Speech model rows show endonyms without locale codes
+
+- **WHEN** the test opens the voice settings in the German UI and then in the English UI
+- **THEN** the rows name the languages „Deutsch“ and „English“ in both languages, no `.voice-model-code` element exists, and no row shows a separate „DE“/„EN“ or „de“/„en“ tag
+
+#### Scenario: New specs from changes 1 to 3 follow the rename without losing change 3 labels
+
+- **WHEN** `cd app && npm run test:e2e` runs `settings-responsive.spec.js`, `settings-controls.spec.js` and `settings-sync-disclosure.spec.js` after the copy migration
+- **THEN** every assertion on the renamed group title or mode label uses „Einheit und Toleranz“ / „Toleranz-Modus“, the sync disclosure label („Erweitert“ in German) and its step labels remain unchanged, and no assertion was weakened or removed
