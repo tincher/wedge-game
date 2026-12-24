@@ -150,7 +150,7 @@ Hinweise:
 | Change | Owner-Session | Status | Letzter Gate-Lauf | Offen |
 | --- | --- | --- | --- | --- |
 | `settings-responsive-reflow` | `Change-1-Session (opencode-go/deepseek-v4.1-flash)` | `umgesetzt, committet, Specs synchronisiert` | `42698ca` | `keine (5.2-Gate-Ausnahme dokumentiert)` |
-| `settings-system-controls` | `Change-2-Session (opencode-go/deepseek-v4.1-flash)` | `geplant` | `–` | `–` |
+| `settings-system-controls` | `Change-2-Session (opencode-go/deepseek-v4.1-flash)` | `umgesetzt, committet, Specs synchronisiert` | `8cfec60` | `keine (bekannte vorbestehende security.spec.js-Restfehler im Gate)` |
 | `settings-sync-disclosure` | `Change-3-Session (opencode-go/deepseek-v4.1-flash)` | `geplant` | `–` | `–` |
 | `settings-copy-and-spec` | `Change-4-Session (opencode-go/deepseek-v4.1-flash)` | `geplant` | `–` | `–` |
 
