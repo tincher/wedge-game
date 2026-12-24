@@ -28,9 +28,9 @@ function clubListItemHtml(club, { unit, editingId, isEdit }) {
     <li data-id="${club.id}" class="${editing ? 'editing' : ''}">
       <button type="button" class="club-row-main btn" data-id="${club.id}">
         <span class="club-row-name">${escapeHtml(club.name)}</span>
-        <span class="club-row-range">${formatClubRange(club, unit)}</span>
         <span class="club-row-chevron" aria-hidden="true">›</span>
       </button>
+      <span class="club-row-range">${formatClubRange(club, unit)}</span>
       <button type="button" class="club-row-delete btn btn-secondary" data-id="${club.id}" aria-label="${t('config.bag.deleteAria', { name: escapeHtml(club.name) })}">${t('common.delete')}</button>
     </li>
   `

@@ -855,7 +855,7 @@ body {
 }
 
 .club-row-name {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
   font-weight: 600;
   color: var(--text-h);
@@ -872,6 +872,7 @@ body {
 }
 
 .club-row-chevron {
+  flex: 0 0 auto;
   color: var(--placeholder);
 }
 
@@ -887,12 +888,64 @@ body {
   white-space: nowrap;
 }
 
+/* Narrow / 200 % text: the name gets the whole first row and may wrap; range
+   (left) and delete (right) move to a second row below it, both still at
+   least 44x44 px with a 12 px gap. */
+@container (max-width: 20em) {
+  .club-list li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'main main'
+      'range delete';
+    align-items: center;
+    gap: 12px;
+  }
+
+  .club-row-main {
+    grid-area: main;
+    width: 100%;
+  }
+
+  .club-row-name {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  .club-row-range {
+    grid-area: range;
+    margin-left: 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .club-row-delete {
+    grid-area: delete;
+    justify-self: end;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .club-actions {
   display: flex;
   gap: 8px;
 }
 
 /* Settings index + sub-screens */
+/* The settings views are the inline-size query container for the em-based
+   reflow (same threshold as the shots table): at 390x844 normal text the
+   content is ~22.4em and the query does not trigger; at 320 px (~18em) or
+   390x844 with 200 % text (~11.2em) it stacks the header and rows. The base
+   rules stay overflow-safe without the query. */
+.config-view {
+  container-type: inline-size;
+}
+
 .settings-header {
   /* Absolute side columns: the h1 is the only in-flow child, so it is centred
      on the viewport instead of inside the middle grid column. */
@@ -913,6 +966,7 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   /* Reserve the chevron column at every text size: 46 px per side of the
      viewport (44 px control + 2 px gap). At 390 px and 32 px root this leaves
      298 px, enough for "Deine Sessions" (≈295 px), while a longer truncated
@@ -926,10 +980,19 @@ body {
    the full title would slide under it. Reserve one 52 px column per side
    (44 px control + 8 px) so the title truncates with the existing ellipsis
    instead. From 390 px up the wider reservation above is enough. */
-@media (max-width: 389.98px) {
+@media (max-width: 24.374em) {
   .settings-header h1 {
     max-width: calc(100% - 104px);
   }
+}
+
+/* The settings views reserve the chevron column in `em`/`rem` so it grows
+   with the root font size instead of staying fixed; the breakpoint above no
+   longer applies to them (higher specificity). At 390x844 normal this equals
+   the 60 px reservation; below the 20em container query the title switches to
+   the full padded column and wraps. */
+.config-view .settings-header h1 {
+  max-width: calc(100% - 3.75rem);
 }
 
 .settings-header .btn {
@@ -965,6 +1028,39 @@ body {
   top: 0;
 }
 
+/* Narrow / 200 % text: the title wraps inside the reserved chevron columns
+   and grows the header to content height; a real header action (e.g.
+   `#add-club`) leaves its absolute slot and becomes a full-width row below
+   the title. The spacer that stands in when there is no action disappears. */
+@container (max-width: 20em) {
+  .settings-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    justify-content: stretch;
+    gap: 12px;
+    padding-inline: 1.875rem;
+  }
+
+  .config-view .settings-header h1 {
+    max-width: none;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  .settings-header > :last-child {
+    position: static;
+    width: 100%;
+  }
+
+  .settings-header > .settings-header-spacer {
+    display: none;
+  }
+}
+
 .settings-index {
   display: flex;
   flex-direction: column;
@@ -972,7 +1068,8 @@ body {
 }
 
 .settings-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   min-height: 44px;
@@ -984,30 +1081,66 @@ body {
   text-align: left;
 }
 
+/* Label, summary and the unsaved marker share one wrapping text cell; the
+   chevron keeps its own grid column so it can never wrap out of the row. */
+.settings-row-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+  text-align: left;
+}
+
 .settings-row-label {
+  min-width: 0;
   font-weight: 600;
   color: var(--text-h);
+  overflow-wrap: anywhere;
 }
 
 .settings-row-summary {
   margin-left: auto;
+  min-width: 0;
   font-size: 0.875rem;
   color: var(--placeholder);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
 }
 
 .settings-row-chevron {
+  align-self: center;
+  justify-self: end;
   color: var(--placeholder);
 }
 
 /* The index row keeps naming the stored value; this marker only flags that a
    draft differs from it (e.g. a toggled but unsaved Sync). */
 .settings-row-unsaved {
+  min-width: 0;
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-h);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Narrow / 200 % text: label, summary (and unsaved marker) stack left-aligned
+   inside the text cell while the chevron stays in its right-hand column. */
+@container (max-width: 20em) {
+  .settings-row-text {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .settings-row-summary,
+  .settings-row-unsaved {
+    margin-left: 0;
+    text-align: left;
+  }
 }
 
 .settings-footer {
@@ -1242,6 +1375,7 @@ body {
 
 .voice-model-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -1255,13 +1389,16 @@ body {
 
 .voice-model-info {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
 
 .voice-model-name {
+  min-width: 0;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .voice-model-code {
@@ -1271,8 +1408,10 @@ body {
 }
 
 .voice-model-status {
+  min-width: 0;
   font-size: 0.875rem;
   color: var(--placeholder);
+  overflow-wrap: anywhere;
 }
 
 .voice-model-status.is-loading {
@@ -1286,6 +1425,15 @@ body {
 
 .voice-model-row .btn {
   flex: 0 0 auto;
+}
+
+/* Narrow / 200 % text: model name and status take the full row first; the
+   download/delete action or progress bar wraps into the next line instead of
+   squeezing the info column. */
+@container (max-width: 20em) {
+  .voice-model-info {
+    flex: 1 1 100%;
+  }
 }
 
 .error {

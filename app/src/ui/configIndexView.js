@@ -64,9 +64,11 @@ function indexRowsHtml(rows) {
     .map(
       (row) => `
         <button type="button" class="settings-row btn" id="${row.id}" data-screen="${row.screen}">
-          <span class="settings-row-label">${row.label}</span>
-          <span class="settings-row-summary">${escapeHtml(row.summary)}</span>
-          ${row.unsaved ? `<span class="settings-row-unsaved">${t('config.index.unsavedRow')}</span>` : ''}
+          <span class="settings-row-text">
+            <span class="settings-row-label">${row.label}</span>
+            <span class="settings-row-summary">${escapeHtml(row.summary)}</span>
+            ${row.unsaved ? `<span class="settings-row-unsaved">${t('config.index.unsavedRow')}</span>` : ''}
+          </span>
           <span class="settings-row-chevron" aria-hidden="true">›</span>
         </button>
       `

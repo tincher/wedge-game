@@ -6,10 +6,13 @@ import { t } from '../i18n/index.js'
  *
  * The settings header is the reference: a 44x44 chevron on the left, a centred
  * one-line title as the only in-flow child and an optional header action on the
- * right. The title is the only in-flow element; back and action sit absolutely
- * in the side columns. A visible "← Zurück" cannot coexist with the centred
- * title at 390 px (the label needs ~103 px, the side column only ~76 px), so the
- * back control is a 44x44 chevron with an accessible name. The header keeps one
+ * right. At normal text (> 20em container width) the title is the only in-flow
+ * element; back and action sit absolutely in the side columns. On settings
+ * screens below that threshold (320 px / 200 % text, see `style.css`) the title
+ * wraps inside the chevron columns and the action becomes a full-width row
+ * below it. A visible "← Zurück" cannot coexist with the centred title at
+ * 390 px (the label needs ~103 px, the side column only ~76 px), so the back
+ * control is a 44x44 chevron with an accessible name. The header keeps one
  * height on all screens instead of growing to 75 px on three.
  *
  * Each screen passes its own `backId` (`#config-back`, `#back-to-setup`,
