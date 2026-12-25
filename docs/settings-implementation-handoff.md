@@ -149,10 +149,10 @@ Hinweise:
 
 | Change | Owner-Session | Status | Letzter Gate-Lauf | Offen |
 | --- | --- | --- | --- | --- |
-| `settings-responsive-reflow` | `Change-1-Session (opencode-go/deepseek-v4.1-flash)` | `umgesetzt, committet, Specs synchronisiert` | `42698ca` | `keine (5.2-Gate-Ausnahme dokumentiert)` |
-| `settings-system-controls` | `Change-2-Session (opencode-go/deepseek-v4.1-flash)` | `umgesetzt, committet, Specs synchronisiert` | `8cfec60` | `keine (bekannte vorbestehende security.spec.js-Restfehler im Gate)` |
-| `settings-sync-disclosure` | `Change-3-Session (opencode-go/deepseek-v4.1-flash)` | `umgesetzt, committet, Specs synchronisiert` | `693ce86` | `keine (bekannte vorbestehende security.spec.js-Restfehler im Gate; Task 7.5 Push-Anfrage offen)` |
-| `settings-copy-and-spec` | `Change-4-Session (opencode-go/deepseek-v4.1-flash)` | `umgesetzt, committet, Specs synchronisiert` | `f70b8cf` | `keine (bekannte vorbestehende security.spec.js-Restfehler im Gate; Archivierung und Push offen)` |
+| `settings-responsive-reflow` | `Change-1-Session (opencode-go/deepseek-v4.1-flash)` | `umgesetzt, committet, Specs synchronisiert, archiviert (2026-12-25)` | `42698ca` | `keine (5.2-Gate-Ausnahme dokumentiert)` |
+| `settings-system-controls` | `Change-2-Session (opencode-go/deepseek-v4.1-flash)` | `umgesetzt, committet, Specs synchronisiert, archiviert (2026-12-25)` | `8cfec60` | `keine (bekannte vorbestehende security.spec.js-Restfehler im Gate)` |
+| `settings-sync-disclosure` | `Change-3-Session (opencode-go/deepseek-v4.1-flash)` | `umgesetzt, committet, Specs synchronisiert, archiviert (2026-12-25)` | `693ce86` | `keine (bekannte vorbestehende security.spec.js-Restfehler im Gate; Task 7.5 Push-Anfrage offen)` |
+| `settings-copy-and-spec` | `Change-4-Session (opencode-go/deepseek-v4.1-flash)` | `umgesetzt, committet, Specs synchronisiert, archiviert (2026-12-25)` | `f70b8cf` | `keine (bekannte vorbestehende security.spec.js-Restfehler im Gate; Archivierung und Push offen)` |
 
 ## 7. Handoff-Prompts
 
