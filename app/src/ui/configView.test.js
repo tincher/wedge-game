@@ -102,6 +102,25 @@ describe('settings index', () => {
     expect(el.querySelectorAll('.settings-row')).toHaveLength(5)
   })
 
+  it('offers a GitHub link in the footer next to the privacy notice', () => {
+    const el = render()
+    const footer = el.querySelector('#settings-footer')
+    const privacy = footer.querySelector('#open-privacy')
+    const github = footer.querySelector('#open-github')
+    expect(privacy).not.toBeNull()
+    expect(github).not.toBeNull()
+    expect(github.tagName).toBe('A')
+    expect(github.getAttribute('href')).toBe('https://github.com/tincher/wedge-game')
+    expect(github.getAttribute('target')).toBe('_blank')
+    expect(github.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(github.textContent).toBe('GitHub')
+    expect(github.getAttribute('aria-label')).toBe(
+      'Quellcode auf GitHub öffnen (öffnet in neuem Tab)'
+    )
+    // DOM order: privacy notice first, then the source link.
+    expect(privacy.compareDocumentPosition(github) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('shows an empty bag summary and percent threshold', () => {
     const el = render({ settings: { ...baseSettings, thresholdMode: 'percent', threshold: 7.5 } })
     expect(el.querySelector('#settings-row-clubs').textContent).toContain('Noch keine')

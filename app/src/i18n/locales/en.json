@@ -207,7 +207,9 @@
       "on": "On",
       "off": "Off",
       "noClubsYet": "None yet",
-      "unsavedRow": "Unsaved change"
+      "unsavedRow": "Unsaved change",
+      "githubLink": "GitHub",
+      "githubAriaLabel": "Open source code on GitHub (opens in a new tab)"
     },
     "unit": {
       "title": "Unit and tolerance",

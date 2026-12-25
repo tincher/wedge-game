@@ -1274,7 +1274,9 @@ body {
   opacity: 0.8;
 }
 
-.privacy-link {
+.privacy-link,
+.github-link {
+  display: inline-block;
   appearance: none;
   border: none;
   background: none;
@@ -1287,7 +1289,8 @@ body {
   cursor: pointer;
 }
 
-.privacy-link:focus-visible {
+.privacy-link:focus-visible,
+.github-link:focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }

@@ -21,7 +21,7 @@ if command -v git >/dev/null 2>&1; then
 fi
 
 if [ -n "$head" ]; then
-  stamp="$head $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  stamp="$head $(date -u +%Y-%m-%dT%H:%MZ)"
   echo "docker-build: stamping web build with '$stamp'" >&2
 elif [ "$allow_unstamped" = "1" ]; then
   stamp=

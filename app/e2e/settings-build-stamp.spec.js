@@ -1,9 +1,9 @@
 import { test, expect } from './helpers/lang.js'
 import { openSettings } from './helpers/settings.js'
 
-// The stamp is baked in at build time: short git HEAD + UTC build time
-// (vite define __WEDGE_BUILD__, see src/buildInfo.js).
-const STAMP_PATTERN = /^Build: [0-9a-f]{7,40} \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+// The stamp is baked in at build time: short git HEAD + UTC build time to the
+// minute (vite define __WEDGE_BUILD__, see src/buildInfo.js).
+const STAMP_PATTERN = /^Build: [0-9a-f]{7,40} \d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/
 
 test.use({ viewport: { width: 390, height: 844 } })
 
@@ -28,6 +28,6 @@ test('settings footer shows which build is running', async ({ page }) => {
     .poll(() => consoleLines.filter((line) => line.startsWith('[wedge] build ')).length)
     .toBe(1)
   expect(consoleLines.find((line) => line.startsWith('[wedge] build '))).toMatch(
-    /\[wedge\] build [0-9a-f]{7,40} \d{4}-\d{2}-\d{2}T/
+    /^\[wedge\] build [0-9a-f]{7,40} \d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/
   )
 })

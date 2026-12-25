@@ -76,6 +76,8 @@ function indexRowsHtml(rows) {
     .join('')
 }
 
+const GITHUB_URL = 'https://github.com/tincher/wedge-game'
+
 /** Renders the settings index with its group summaries and navigation rows. */
 export function renderIndexView({ clubs, settings, unsavedDrafts = {}, onNavigate, onBack, onOpenPrivacy }) {
   const el = document.createElement('section')
@@ -86,7 +88,7 @@ export function renderIndexView({ clubs, settings, unsavedDrafts = {}, onNavigat
     <nav class="settings-index" aria-label="${t('config.index.navAria')}">
       ${indexRowsHtml(indexRows({ clubs, settings, unsavedDrafts }))}
     </nav>
-    <p id="settings-footer" class="settings-footer"><span class="build-stamp" id="build-stamp">Build: ${escapeHtml(getBuildStamp())}</span><span class="footer-sep" aria-hidden="true"> · </span><button type="button" class="privacy-link" id="open-privacy">${escapeHtml(t('privacy.link'))}</button></p>
+    <p id="settings-footer" class="settings-footer"><span class="build-stamp" id="build-stamp">Build: ${escapeHtml(getBuildStamp())}</span><span class="footer-sep" aria-hidden="true"> · </span><button type="button" class="privacy-link" id="open-privacy">${escapeHtml(t('privacy.link'))}</button><span class="footer-sep" aria-hidden="true"> · </span><a class="github-link" id="open-github" href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(t('config.index.githubAriaLabel'))}">${escapeHtml(t('config.index.githubLink'))}</a></p>
   `
 
   el.querySelectorAll('.settings-row').forEach((btn) => {

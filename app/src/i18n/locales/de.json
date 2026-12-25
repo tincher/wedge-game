@@ -207,7 +207,9 @@
       "on": "An",
       "off": "Aus",
       "noClubsYet": "Noch keine",
-      "unsavedRow": "Ungespeicherte Änderung"
+      "unsavedRow": "Ungespeicherte Änderung",
+      "githubLink": "GitHub",
+      "githubAriaLabel": "Quellcode auf GitHub öffnen (öffnet in neuem Tab)"
     },
     "unit": {
       "title": "Einheit und Toleranz",

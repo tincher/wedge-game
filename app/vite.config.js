@@ -30,7 +30,7 @@ function readGitHead() {
   }
 }
 
-const buildStamp = readEnvStamp() ?? `${readGitHead()} ${new Date().toISOString()}`
+const buildStamp = readEnvStamp() ?? `${readGitHead()} ${new Date().toISOString().slice(0, 16)}Z`
 
 const useHttps = process.env.HTTPS === 'true'
 function loadCert(file) {
