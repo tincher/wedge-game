@@ -8,7 +8,7 @@ The settings as an entry index with one subpage per group (clubs, unit and thres
 
 ### Requirement: Settings index with group rows
 
-The app SHALL open the settings as an index of group rows: clubs, unit and threshold, voice input, data and sync. Every row SHALL carry a value summary and a chevron and lead to its subpage. The index SHALL contain no save button and provide a footer (`#settings-footer`) at the end containing the build stamp and a localized privacy link (`#open-privacy`) that opens the privacy notice (`#/datenschutz`). The clubs summary names count and total range in the display unit; unit and threshold names display unit and threshold value separately (e.g. „Yards · Toleranz 5 m“); voice input and sync name on/off. The summary MUST show the stored state, never the draft. If a sync draft deviates from the stored state, the sync row SHALL additionally show „Ungespeicherte Änderung“.
+The app SHALL open the settings as an index of group rows (clubs, unit and threshold, voice input, data, sync) with value summary, chevron and no save button; each leads to its subpage. A footer (`#settings-footer`) SHALL contain the build stamp, a localized privacy link (`#open-privacy`, opens `#/datenschutz`) and a localized GitHub link (`#open-github`) to `https://github.com/tincher/wedge-game` opening in a new tab with `rel="noopener noreferrer"`. Summaries SHALL show the stored state, never the draft; a deviating sync draft adds „Ungespeicherte Änderung“.
 
 #### Scenario: Index shows groups with summary
 
@@ -34,6 +34,16 @@ The app SHALL open the settings as an index of group rows: clubs, unit and thres
 
 - **WHEN** the user opens the settings
 - **THEN** the footer shows the build stamp and a „Datenschutz“ link (`#open-privacy`) that opens the privacy notice at `#/datenschutz`
+
+#### Scenario: Footer links the GitHub source in a new tab
+
+- **WHEN** the user opens the settings in German or English
+- **THEN** the footer shows the localized GitHub link (`#open-github`) next to `#open-privacy` with href `https://github.com/tincher/wedge-game`, `target="_blank"`, `rel="noopener noreferrer"` and a localized aria-label announcing that it opens in a new tab
+
+#### Scenario: Footer wraps without horizontal overflow
+
+- **WHEN** the settings index is shown at 320×568 or at 390×844 with root font size 32 px
+- **THEN** `#open-privacy` and `#open-github` remain visible, at least 44 px high, inside the viewport, and the document has no horizontal overflow
 
 ### Requirement: Navigation and back target
 
@@ -252,17 +262,22 @@ The app SHALL retain user inputs (drafts) across render and page changes. Saving
 
 ### Requirement: Visible build stamp
 
-In the footer of the settings index (`#settings-footer`), the app SHALL show the build stamp of the actually running shell as a quiet line (`#build-stamp`): „Build: <kurzer Git-HEAD> <UTC-Build-Zeit>“. The stamp SHALL be generated at build time (`vite.config.js`, define `__WEDGE_BUILD__`) and be visible without any action; without the define (development, Vitest) it shows `dev`. The stamp SHALL be at least 12 px large and still quiet (muted color). In addition, the same stamp SHALL be written to the console once at startup, so that a device with an outdated precache shell is recognizable at a glance.
+In the settings index footer (`#settings-footer`), `#build-stamp` SHALL show the running shell's build stamp as a quiet line: „Build: <short Git HEAD> <UTC build time to the minute, YYYY-MM-DDTHH:MMZ>“, at least 12 px and muted. The stamp SHALL be baked in at build time (`__WEDGE_BUILD__`), shows `dev` without the define, and is logged once at startup in the console.
 
 #### Scenario: Footer shows the running build
 
 - **WHEN** the user opens the settings
-- **THEN** a visible build line with short Git HEAD and UTC build time is present in the footer of the index
+- **THEN** a visible build line with short Git HEAD and UTC build time to the minute (`YYYY-MM-DDTHH:MMZ`, no seconds or milliseconds) is present in the footer of the index
 
 #### Scenario: Stamp follows the delivered build
 
 - **WHEN** a new build is delivered and the app is reloaded
 - **THEN** the footer names the HEAD of the new build instead of the old one
+
+#### Scenario: Console line uses the same minute stamp
+
+- **WHEN** the app starts up
+- **THEN** exactly one `[wedge] build <short HEAD> <YYYY-MM-DDTHH:MMZ>` line appears in the console
 
 ### Requirement: Drafts survive a reload, secret never persisted
 
@@ -338,19 +353,22 @@ The app SHALL continue to store the absolute tolerance in `thresholdUnit` (seman
 
 ### Requirement: Build stamp follows the built commit even without Git metadata
 
-The build stamp (`__WEDGE_BUILD__`, shown as `#build-stamp`) SHALL arise from the following ranking: (1) `WEDGE_BUILD_STAMP` from the build environment, trimmed and taken over unchanged as the stamp; (2) otherwise `<kurzer Git-HEAD> <UTC-Build-Zeit>` from the checkout; (3) otherwise `unknown`. An empty `WEDGE_BUILD_STAMP` or one consisting only of spaces MUST be treated as „not set“. Thus the footer names the commit from which the image was built also in a container build whose context contains no `.git`.
-
-A web image build without a stamp MUST abort before `npm run build` runs, unless `WEDGE_ALLOW_UNSTAMPED=1` explicitly permits the unstamped build. The abort message MUST name `scripts/docker-build.sh`, `WEDGE_ALLOW_UNSTAMPED` and the consequence: the footer shows „Build: unknown“, the image cannot be assigned to a commit, and outdated precaches can no longer be distinguished from the current build. `scripts/docker-build.sh` MUST export `WEDGE_ALLOW_UNSTAMPED=0` explicitly, warn without a git checkout and likewise abort, unless `WEDGE_ALLOW_UNSTAMPED=1` deliberately permits the build. The stamp format and the display in the footer („Build: <Stempel>“, ≥12 px, muted, additionally once in the console) remain unchanged.
+The build stamp (`__WEDGE_BUILD__`, shown as `#build-stamp`) SHALL follow this precedence: (1) `WEDGE_BUILD_STAMP` from the build environment, trimmed and taken over verbatim; (2) otherwise `<short Git HEAD> <UTC build time to the minute, YYYY-MM-DDTHH:MMZ>`; (3) otherwise `unknown`. Empty/whitespace `WEDGE_BUILD_STAMP` counts as not set; the Docker guard and wrapper rules stay unchanged.
 
 #### Scenario: Build env wins against the Git fallback
 
-- **WHEN** the build is executed with `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00:00Z"`
-- **THEN** the built bundle contains exactly this stamp, and the footer shows „Build: deadbeef 2026-11-28T00:00:00Z“ – even if a different HEAD or no `.git` at all is present in the build context
+- **WHEN** the build is executed with `WEDGE_BUILD_STAMP="deadbeef 2026-11-28T00:00Z"`
+- **THEN** the built bundle contains exactly this stamp, and the footer shows „Build: deadbeef 2026-11-28T00:00Z“ – even if a different HEAD or no `.git` at all is present in the build context
 
 #### Scenario: Without an env value the local Git fallback remains
 
 - **WHEN** `npm run build` is executed without `WEDGE_BUILD_STAMP`
-- **THEN** the stamp consists of the short HEAD of the checkout and the UTC build time
+- **THEN** the stamp consists of the short HEAD of the checkout and the UTC build time to the minute (`YYYY-MM-DDTHH:MMZ`)
+
+#### Scenario: Docker wrapper stamps with minute precision
+
+- **WHEN** `sh scripts/docker-build.sh` runs in a Git checkout
+- **THEN** it passes `WEDGE_BUILD_STAMP="<short HEAD> <YYYY-MM-DDTHH:MMZ>"` (UTC, minute precision) to `docker compose build`
 
 #### Scenario: Container build without a stamp is rejected
 
@@ -528,6 +546,7 @@ In `multi` mode the sync area SHALL show the account sign-in flow (passkey and e
 
 - **WHEN** a sign-in is performed and the settings draft mirror is inspected
 - **THEN** the mirror contains neither the session token nor its field id (the token's field id SHALL be in the same exclusion list as `settings-sync-secret`)
+
 ### Requirement: Sign-in deep link remains handled at boot
 
 The optional email link points back as `<server-or-app URL>#verify=<code>`, which collides with the app's hash routing. The app SHALL keep intercepting a `#verify=` fragment at boot, before the hash router runs: it SHALL call the verify endpoint exactly once with the embedded code, store the returned session token in the account state (IndexedDB), and strip the fragment from the URL. An invalid, expired, already-used or rate-limited code SHALL show the server's English error and leave the user signed out. The deep link is a convenience for browser users only: the sign-in flow MUST not depend on it, because an installed standalone PWA never receives such a link, and the code entry in the settings screen is the equivalent path in every context.

@@ -28,3 +28,8 @@
 
 - [x] 5.1 Create `proposal.md`, `tasks.md`, `.openspec.yaml` and delta specs under `openspec/changes/voice-range-450-and-countdown-5s/specs/{voice-shot-entry,practice-session,e2e-tests}/spec.md`. Main specs under `openspec/specs/` are untouched; sync happens on archive.
 - [x] 5.2 Validate the change with `openspec validate voice-range-450-and-countdown-5s --strict` (green) and commit the changes on the session branch (no push).
+
+## 6. User verification
+
+- [x] 6.1 User tested the deployed-like stack end-to-end via the Cloudflare dev tunnel (`https://arlington-budget-violation-paso.trycloudflare.com`, build `1cff249`) and confirmed all changes work (2026-12-25).
+- [x] 6.2 Record automated test results: unit `cd app && npm test` → 796 passed (49 files). E2E `cd app && npm run test:e2e` → 258 passed, 15 skipped, 2 did not run; only the known environment-only `app/e2e/env-config.spec.js` fails (`varlock`/`uv` unavailable in the sandbox). All voice/setup/security specs pass.

@@ -99,11 +99,11 @@ The app SHALL draw the target distance uniformly at random (uniform random) as a
 
 ### Requirement: Result capture with confirmation
 
-The app SHALL enable entering the actual distance via a numeric input. In addition, the app SHALL continuously listen for spoken distances during the entire session. After recognizing a value or after a manual entry, the app waits 3 seconds for a correction; on silence, the shot is stored automatically with target distance, actual distance, unit, mode and timestamp.
+The app SHALL enable entering the actual distance via a numeric input. In addition, the app SHALL continuously listen for spoken distances during the entire session. After recognizing a value or after a manual entry, the app waits 5 seconds for a correction; on silence, the shot is stored automatically with target distance, actual distance, unit, mode and timestamp.
 
 #### Scenario: Confirming input stores the shot
 
-- **WHEN** the app announces the target 80, the user says "dreiundsiebzig" and stays silent for 3 seconds
+- **WHEN** the app announces the target 80, the user says "dreiundsiebzig" and stays silent for 5 seconds
 - **THEN** the shot is stored with target distance 80 and actual distance 73
 
 #### Scenario: Correcting input discards the draft
@@ -113,8 +113,13 @@ The app SHALL enable entering the actual distance via a numeric input. In additi
 
 #### Scenario: Manual input stores the shot
 
-- **WHEN** the user enters 73 via the numpad in the result step and no further input follows for 3 seconds
+- **WHEN** the user enters 73 via the numpad in the result step and no further input follows for 5 seconds
 - **THEN** the shot is stored with actual distance 73
+
+#### Scenario: No auto-save before 5 seconds
+
+- **WHEN** the app announced the value 73 and 3 seconds pass without further input
+- **THEN** the shot is not stored yet; it is stored only after the full 5-second correction phase
 
 ### Requirement: Continuous play flow
 
@@ -243,25 +248,6 @@ The app shell (HTML, JS bundle, CSS, manifest, icons) MUST be loaded fully from 
 
 - **WHEN** the generated service worker contains the precache list
 - **THEN** both `index.html` and `/` (the `start_url` from the manifest) are present as precache entries
-
-### Requirement: Valid inputs before the start
-
-The card SHALL validate min/max and tolerance before the start and show errors inline at the affected row: German text, `aria-invalid` on the field, focus in the field, and the primary action stays locked until the error is fixed. `window.alert` MUST NOT be used for validation. The range MUST be integer and `Min < Max`; both values MUST be greater than 0. If voice input is active, the range MUST lie within 1–250 (the grammar of speech recognition knows only these numbers); if it is off, 1–999 applies. The absolute tolerance MUST be an integer greater than 0, the percentage one a decimal greater than 0. A decimal comma SHALL be accepted as decimal separator or rejected with an error; it MUST NOT be silently removed („12,5“ must not become 125). An unreachable reason for a locked action SHALL be linked to the action via `aria-describedby`.
-
-#### Scenario: Invalid range shows an inline error
-
-- **WHEN** the user enters min 200 and max 150 and taps „Session starten“
-- **THEN** an error text appears below the range row, both fields are marked as invalid, focus stands in the affected field, and no session starts
-
-#### Scenario: Range above 250 with active voice
-
-- **WHEN** voice input is active and the user enters max 300
-- **THEN** the card shows an error naming the upper bound 250, and the start stays locked
-
-#### Scenario: Decimal comma is not silently removed
-
-- **WHEN** the user enters „12,5“ in the percentage tolerance field
-- **THEN** the value is taken over as 12.5 or rejected with an inline error, never stored as 125
 
 ### Requirement: Setup state is accessible for assistive technology
 
@@ -405,3 +391,27 @@ In every state of the running session, the primary action („Weiter“ or „Be
 
 - **WHEN** the test opens the `confirming-countdown` at 320×568
 - **THEN** `#confirm-shot` lies fully within the viewport and is at least 44 px high, and `#correct-shot` is reachable without scrolling, while the target row stays visible
+
+### Requirement: Valid input before the start up to 450
+
+The card SHALL validate min/max and tolerance before the start and show errors inline at the affected row with `aria-invalid`, focus in the field, and a locked primary action until fixed. `window.alert` MUST NOT be used. Min/Max MUST be integers with `Min < Max` and > 0; with voice input active the range MUST lie within 1–450, otherwise 1–999. Tolerance and decimal comma rules stay unchanged; a locked action's reason SHALL be linked via `aria-describedby`.
+
+#### Scenario: Invalid range shows an inline error
+
+- **WHEN** the user enters min 200 and max 150 and taps „Session starten“
+- **THEN** an error text appears below the range row, both fields are marked as invalid, focus stands in the affected field, and no session starts
+
+#### Scenario: Range up to 450 with active voice is accepted
+
+- **WHEN** voice input is active and the user enters min 100 and max 450
+- **THEN** the hint names 1 to 450, the start is not blocked, and the session stores rangeMax 450
+
+#### Scenario: Range above 450 with active voice
+
+- **WHEN** voice input is active and the user enters max 500
+- **THEN** the card shows an error naming the upper bound 450, and the start stays locked
+
+#### Scenario: Decimal comma is not silently removed
+
+- **WHEN** the user enters „12,5“ in the percentage tolerance field
+- **THEN** the value is taken over as 12.5 or rejected with an inline error, never stored as 125

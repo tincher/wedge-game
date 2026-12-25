@@ -19,3 +19,8 @@
 - [x] 3.2 Update `README.md` to state the minute stamp format (`YYYY-MM-DDTHH:MMZ`) and the GitHub footer source link.
 - [x] 3.3 Create OpenSpec change artifacts (`proposal.md`, `tasks.md`, `.openspec.yaml`, delta specs `specs/settings-screen/spec.md` and `specs/e2e-tests/spec.md`); main specs remain untouched. Validate with `openspec validate settings-footer-stamp-and-github --strict`.
 - [x] 3.4 Verify `cd app && npm test` green and `cd app && npm run test:e2e` green except the known environment-only `app/e2e/env-config.spec.js` failure (`varlock`/`uv` unavailable in the sandbox). Commit on `focal-koala` (no push).
+
+## 4. User verification
+
+- [x] 4.1 User tested the deployed-like stack end-to-end via the Cloudflare dev tunnel (`https://arlington-budget-violation-paso.trycloudflare.com`, build `1cff249`) and confirmed all changes work (2026-12-25).
+- [x] 4.2 Record automated test results: unit `cd app && npm test` → 796 passed (49 files). E2E `cd app && npm run test:e2e` → 262 passed, 15 skipped, 2 did not run, 1 failed (`app/e2e/env-config.spec.js`, the known environment-only sandbox failure because `varlock`/`uv` are unavailable). All settings/build-stamp/GitHub specs pass.

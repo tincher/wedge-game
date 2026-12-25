@@ -23,7 +23,7 @@ During a running session, the app SHALL keep the microphone permanently active a
 #### Scenario: Voice input without pressing a button
 
 - **WHEN** the session runs and the user says "dreiundsiebzig" after the target announcement, without pressing a button
-- **THEN** the app recognizes the value 73 and begins the 3-second correction phase
+- **THEN** the app recognizes the value 73 and begins the 5-second correction phase
 
 #### Scenario: Continuous listening between shots
 
@@ -32,7 +32,7 @@ During a running session, the app SHALL keep the microphone permanently active a
 
 ### Requirement: Fully local recognition
 
-Speech recognition SHALL take place exclusively on the device. During recording and recognition, no network connection MUST be required and audio MUST not leave the device. The download of model files via the model list is the only permitted network access of this function. Recognition SHALL happen via grammar-restricted speech recognition (Vosk, WebAssembly), whose permitted phrases comprise exactly the number words 1–250 of the language of the model used (German or English) and the token `[unk]`.
+Speech recognition SHALL take place exclusively on the device. During recording and recognition, no network connection MUST be required and audio MUST not leave the device. The download of model files via the model list is the only permitted network access of this function. Recognition SHALL happen via grammar-restricted speech recognition (Vosk, WebAssembly), whose permitted phrases comprise exactly the number words 1–450 of the language of the model used (German or English) and the token `[unk]`.
 
 #### Scenario: Recognition in airplane mode
 
@@ -41,8 +41,13 @@ Speech recognition SHALL take place exclusively on the device. During recording 
 
 #### Scenario: Grammar-restricted recognition of a distance
 
-- **WHEN** the user says "dreiundsiebzig" and the grammar of the German model is restricted to number words 1–250
+- **WHEN** the user says "dreiundsiebzig" and the grammar of the German model is restricted to number words 1–450
 - **THEN** recognition returns "dreiundsiebzig" as transcript
+
+#### Scenario: Grammar boundary 450 is recognized
+
+- **WHEN** the user says "vierhundertfünfzig" (German) or "four hundred fifty" (English) and the model grammar covers number words 1–450
+- **THEN** the transcript contains that number word, the parser extracts 450, and the grammar list has 451 entries (450 numbers plus `[unk]`)
 
 #### Scenario: English grammar
 
@@ -51,27 +56,32 @@ Speech recognition SHALL take place exclusively on the device. During recording 
 
 #### Scenario: Input outside the grammar
 
-- **WHEN** the user says something that corresponds to no number word 1–250 of the model language (e.g. "hallo" / "hello")
+- **WHEN** the user says something that corresponds to no number word 1–450 of the model language (e.g. "hallo" / "hello" or "fünfhundert" / "five hundred")
 - **THEN** recognition returns `[unk]` or an empty transcript, and the app reports "nicht verstanden" with an offer for renewed input
 
 ### Requirement: Confirmation obligation
 
-The recognized value SHALL be stored automatically after a 3-second correction phase, provided the user speaks no other valid number and makes no manual entry. The app announces the recognized value via TTS and confirms the storage with a short low tone, followed by the announcement of the next target distance. Manual entries overwrite the recognized value at any time.
+The recognized value SHALL be stored automatically after a 5-second correction phase, provided the user speaks no other valid number and makes no manual entry. The app announces the recognized value via TTS and confirms the storage with a short low tone, followed by the announcement of the next target distance. Manual entries overwrite the recognized value at any time.
 
 #### Scenario: Confirm the recognized value
 
-- **WHEN** the app announced the value 73 and the user says nothing for 3 seconds
+- **WHEN** the app announced the value 73 and the user says nothing for 5 seconds
 - **THEN** the shot is stored with the value 73, followed by a short confirmation tone and the announcement of the next target
 
 #### Scenario: Discard the recognized value
 
-- **WHEN** the app announced the value 73 and the user says "fünfundachtzig" within 3 seconds
-- **THEN** 73 is discarded, the app announces "85" and restarts the 3-second phase
+- **WHEN** the app announced the value 73 and the user says "fünfundachtzig" within 5 seconds
+- **THEN** 73 is discarded, the app announces "85" and restarts the 5-second phase
 
 #### Scenario: Overwrite the recognized value by manual entry
 
 - **WHEN** the app announced the value 73 and the user enters 88 in the numpad
-- **THEN** 73 is replaced by 88 and after 3 seconds of silence the shot is stored with 88
+- **THEN** 73 is replaced by 88 and after 5 seconds of silence the shot is stored with 88
+
+#### Scenario: Shot stays unsaved before 5 seconds
+
+- **WHEN** the app announced the value 73 and the user stays silent for 3 seconds
+- **THEN** no shot is stored yet because the correction phase lasts 5 seconds
 
 ### Requirement: Audio feedback for recognized values
 
@@ -80,7 +90,7 @@ The app SHALL announce every recognized valid value immediately via TTS, so that
 #### Scenario: Read out the recognized value
 
 - **WHEN** the app recognized the value 73 from the audio stream
-- **THEN** it announces „73 Yards" (German) or "73 yards" (English), depending on the active unit and UI language, before the 3-second phase begins
+- **THEN** it announces „73 Yards" (German) or "73 yards" (English), depending on the active unit and UI language, before the 5-second phase begins
 
 ### Requirement: Audio feedback for auto-confirmation
 
@@ -88,7 +98,7 @@ The app SHALL signal the auto-confirmation of a shot with a short low tone, inst
 
 #### Scenario: Confirmation tone after silence
 
-- **WHEN** the 3-second correction phase ends without new input
+- **WHEN** the 5-second correction phase ends without new input
 - **THEN** the app emits a short low tone and subsequently announces the next target distance
 
 ### Requirement: Manual entry takes precedence over voice
@@ -281,9 +291,9 @@ Speech output (TTS) SHALL happen in the active UI language (`de` → `de-DE`, `e
 - **WHEN** the UI language is German and the value 73 is recognized
 - **THEN** the app announces „73 Yards" with a German voice (`lang="de-DE"`)
 
-### Requirement: Language-dependent number parsing
+### Requirement: Language-dependent number parsing up to 450
 
-The app SHALL extract the spoken distance as a number from the transcript – from German number words (e.g. "dreiundsiebzig", "hundertfünf"), English number words (e.g. "seventy three", "one hundred five", "two hundred fifty") as well as from digits. The parsing language follows the language of the model used. Exclusively values from **1 to 250** are supported; recognized values outside the plausible range are not adopted.
+The app SHALL extract the spoken distance as a number from German and English number words (e.g. "dreiundsiebzig", "vierhundertfünfzig", "seventy three", "four hundred fifty") as well as from digits. The parsing language follows the language of the model used. Exclusively values from **1 to 450** are supported; recognized values outside the plausible range are not adopted.
 
 #### Scenario: German number word is recognized
 
@@ -295,9 +305,14 @@ The app SHALL extract the spoken distance as a number from the transcript – fr
 - **WHEN** the transcript contains "one hundred five"
 - **THEN** the value 105 is shown in the confirmation dialog
 
-#### Scenario: Number outside 1–250
+#### Scenario: Upper boundary 450 is recognized
 
-- **WHEN** the transcript contains a number greater than 250 or 0 (e.g. "dreihundert" / "three hundred")
+- **WHEN** the transcript contains "vierhundertfünfzig" or "four hundred fifty" (or the English short form "four fifty")
+- **THEN** the value 450 is shown in the confirmation dialog
+
+#### Scenario: Number outside 1–450
+
+- **WHEN** the transcript contains a number greater than 450 or 0 (e.g. "fünfhundert" / "five hundred")
 - **THEN** no value is adopted and the app reports "nicht verstanden" with an offer for renewed input
 
 #### Scenario: Incomprehensible input

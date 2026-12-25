@@ -20,7 +20,7 @@ The E2E suite SHALL cover the complete session flow according to the archived ch
 
 #### Scenario: Voice value recognized and auto-confirmed without button press
 - **WHEN** the voice mock delivers a transcript such as "dreiundsiebzig" and the session runs
-- **THEN** the value 73 appears in the `confirming-countdown` state (`.confirm-value`, label "Erkannte Distanz", `.countdown`) and after the countdown expires (3 s) the shot is stored (header counts "1 Schläge") and the next target shown
+- **THEN** the value 73 appears in the `confirming-countdown` state (`.confirm-value`, label "Erkannte Distanz", `.countdown`) and after the countdown expires (5 s) the shot is stored (header counts "1 Schläge") and the next target shown
 
 #### Scenario: Manual input overwrites the voice value
 - **WHEN** a voice value is shown in the countdown and the test taps numpad keys and clicks "Weiter"
@@ -44,7 +44,7 @@ The E2E suite SHALL fully mock the microphone, the ASR pipeline and the speech o
 
 #### Scenario: TTS announcement does not block the countdown
 - **WHEN** the app outputs a target announcement or value announcement via `speechSynthesis.speak()` in the test
-- **THEN** the mock fires `onend` immediately, so that `isSpeaking` is reset and the countdown expires deterministically after 3 s (or per test configuration)
+- **THEN** the mock fires `onend` immediately, so that `isSpeaking` is reset and the countdown expires deterministically after 5 s (or per test configuration)
 
 ### Requirement: Voice-disabled fallback is E2E-tested
 
@@ -56,7 +56,7 @@ The E2E suite SHALL cover that with voice input disabled no listening starts, no
 
 ### Requirement: E2E suite stays maintainable and fast
 
-The voice specs SHALL use shared setup helpers (create club, enable voice, start session), so that changes to the setup are maintained in only one place. The countdown duration (`CONFIRM_DELAY_MS`, 3000 ms) SHALL not be strained by long real waiting times in the tests – either the countdown is skipped via "Bestätigen" click or the waiting time is explicitly and generously timed out (Playwright default timeouts raised where necessary).
+The voice specs SHALL use shared setup helpers (create club, enable voice, start session), so that changes to the setup are maintained in only one place. The countdown duration (`CONFIRM_DELAY_MS`, 5000 ms) SHALL not be strained by long real waiting times in the tests – either the countdown is skipped via "Bestätigen" click or the waiting time is explicitly and generously timed out (Playwright default timeouts raised where necessary).
 
 #### Scenario: Setup helpers maintained centrally
 - **WHEN** the setup UI changes (e.g. new button text)
@@ -64,7 +64,7 @@ The voice specs SHALL use shared setup helpers (create club, enable voice, start
 
 #### Scenario: Countdown tests are not flaky
 - **WHEN** a test waits for the auto-confirmation after the countdown
-- **THEN** it uses `expect(...).toHaveCount(..., { timeout: ... })` with sufficient buffer (countdown 3 s + TTS mock + rendering) and is stable in repeated runs
+- **THEN** it uses `expect(...).toHaveCount(..., { timeout: ... })` with sufficient buffer (countdown 5 s + TTS mock + rendering) and is stable in repeated runs
 
 ### Requirement: E2E suite stays green with a varlock-configured server
 
@@ -1708,3 +1708,51 @@ The Playwright spec `app/e2e/settings-copy.spec.js` SHALL verify the settings co
 
 - **WHEN** `cd app && npm run test:e2e` runs `settings-responsive.spec.js`, `settings-controls.spec.js` and `settings-sync-disclosure.spec.js` after the copy migration
 - **THEN** every assertion on the renamed group title or mode label uses „Einheit und Toleranz“ / „Toleranz-Modus“, the sync disclosure label („Erweitert“ in German) and its step labels remain unchanged, and no assertion was weakened or removed
+
+### Requirement: E2E suite covers the 450 voice range and 5-second countdown
+
+The Playwright specs `app/e2e/setup-card.spec.js` and `app/e2e/voice-input.spec.js` SHALL prove voice input accepts a range up to 450 and rejects values above 450, and that the correction countdown lasts 5 seconds. They use `app/e2e/helpers/voiceMocks.js` (`installVoiceMocks`, `enableVoice`, `startSession`) and `app/e2e/helpers/settings.js` without real microphone, TTS or ASR model.
+
+#### Scenario: All E2E tests run green via `npm run test:e2e`
+
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `app/e2e/setup-card.spec.js` and `app/e2e/voice-input.spec.js`
+
+#### Scenario: Setup accepts a range of 450 with voice input
+
+- **WHEN** `app/e2e/setup-card.spec.js` enables voice input, opens „Range anpassen“ and enters max 450
+- **THEN** the hint reads values from 1 to 450, the session starts, and the stored session carries rangeMax 450
+
+#### Scenario: Setup rejects a range above 450 with voice input
+
+- **WHEN** the spec enters max 500 with voice input enabled and taps „Session starten“
+- **THEN** `#range-error` names the limit 450, no numpad appears, the URL stays `/`, and no session is stored
+
+#### Scenario: Recognized value waits out the 5-second countdown
+
+- **WHEN** `app/e2e/voice-input.spec.js` voices "dreiundsiebzig" and the confirming countdown appears
+- **THEN** `#confirm-countdown` reads „Wird in 5 Sekunden gespeichert …“, the shot count stays at 0 after 3.5 seconds, and after the countdown expires the header shows "1 Schläge" and the numpad is visible again
+
+### Requirement: E2E suite covers the settings footer build stamp minutes and GitHub link
+
+The Playwright specs `app/e2e/settings-build-stamp.spec.js` and `app/e2e/settings-footer.spec.js` SHALL verify the footer on the built bundle: minute build stamp format in footer and console, and the localized GitHub link next to the privacy link with href, new-tab attributes and localized labels. Both use `app/e2e/helpers/settings.js` and the German fixture from `app/e2e/helpers/lang.js`; `app/e2e/helpers/voiceMocks.js` stays untouched.
+
+#### Scenario: All E2E tests run green via `npm run test:e2e`
+
+- **WHEN** `cd app && npm run test:e2e` is executed
+- **THEN** all tests of the suite pass (0 failures), including `app/e2e/settings-build-stamp.spec.js` and `app/e2e/settings-footer.spec.js`
+
+#### Scenario: Build stamp shows minutes in footer and console
+
+- **WHEN** `app/e2e/settings-build-stamp.spec.js` opens the settings index and collects console output
+- **THEN** `#build-stamp` matches `^Build: [0-9a-f]{7,40} \d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$`, stays at least 12 px, and the single `[wedge] build …` console line matches the same minute stamp format
+
+#### Scenario: GitHub link sits next to the privacy notice
+
+- **WHEN** `app/e2e/settings-footer.spec.js` opens the settings in German and in English
+- **THEN** `#settings-footer #open-github` is visible with text „GitHub“, href `https://github.com/tincher/wedge-game`, `target="_blank"`, `rel="noopener noreferrer"`, localized German/English aria-label, follows `#open-privacy` in DOM order, and the privacy link keeps its localized label
+
+#### Scenario: Footer links stay contained on mobile and at 200 % text
+
+- **WHEN** `app/e2e/settings-footer.spec.js` opens the settings at 320×568 or at 390×844 with root font size 32 px
+- **THEN** both `#open-privacy` and `#open-github` are visible, at least 44 px high, inside the viewport, and `document.documentElement.scrollWidth` equals `clientWidth`
