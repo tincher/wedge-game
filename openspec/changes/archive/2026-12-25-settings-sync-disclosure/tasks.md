@@ -43,7 +43,7 @@
 - [x] 7.2 Run E2E gate `cd app && npm run test:e2e` (0 failures, including `settings-sync-disclosure.spec.js` and migrated specs)
 - [x] 7.3 Run `openspec validate settings-sync-disclosure --strict` from the repo root and confirm green with no warnings/errors
 - [x] 7.4 Review diff for scope: no changes to sync/auth/export semantics, data model, server endpoints, account storage, `app/src/ui/configSyncDraft.js` secret exclusion or `settingsDraftStorage.js`; verify with `git diff --stat` and targeted tests
-- [ ] 7.5 Commit small focused commits on the session branch and ask the user to push the branch for testing on the other machine (per `AGENTS.md`; never route around the push block)
+- [x] 7.5 Commit small focused commits on the session branch and ask the user to push the branch for testing on the other machine (per `AGENTS.md`; never route around the push block) — committed as `693ce86` (follow-up docs `94ac92b`); push requested from the user (sandbox blocks `git push`)
 
 ## Workflow follow-up
 

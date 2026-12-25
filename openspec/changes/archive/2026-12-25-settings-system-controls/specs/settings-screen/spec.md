@@ -28,12 +28,17 @@ The app SHALL provide hit areas of at least 44×44 px with at least 12 px spacin
 
 ### Requirement: Speech models section in the settings
 
-The settings page SHALL show a „Sprachmodelle“ section with one row per voice model (native name plus language tag). Each row SHALL carry a status (not loaded / loading with progress / loaded with size) and one action: „Herunterladen“ or „Löschen“. Downloads SHALL be secondary, not green primary; both downloads are peers with no preferred model. Downloads and deletions happen exclusively via these actions; enabling voice input or starting a session MUST not download implicitly.
+The settings page SHALL show a „Sprachmodelle“ section with one row per voice model, named only by its endonym without a locale code or language tag. Each row SHALL carry a status (not loaded / loading with progress / loaded with size) and one action: „Herunterladen“ or „Löschen“. Downloads SHALL be secondary, not green primary; both downloads are peers. Only these actions download or delete; enabling voice or starting a session MUST not download implicitly.
 
 #### Scenario: Model status is visible
 
 - **WHEN** the user opens the settings and only the German model is loaded
 - **THEN** the English row shows „Herunterladen" and the German row shows „Geladen" with size and „Löschen"
+
+#### Scenario: Model rows show endonyms without locale code
+
+- **WHEN** the user opens the voice settings in the German or English UI
+- **THEN** the German row names the language „Deutsch" and the English row names it „English", with no „DE", „EN", „de" or „en" tag and no `.voice-model-code` element in the row
 
 #### Scenario: Download with progress
 
