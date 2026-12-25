@@ -1,11 +1,12 @@
 #!/bin/sh
 # Start/query/stop the ephemeral Cloudflare Quick Tunnel for phone tests.
 #
-# `up` builds the stamped images (unless --no-build), starts web, server and
+# `up` builds the stamped images (unless --no-build), replaces any existing
+# cloudflared-dev container (keeping web and server), starts web, server and
 # cloudflared-dev under the compose profile `dev-tunnel`, waits for the random
-# https://<name>.trycloudflare.com URL in the cloudflared-dev logs and prints
-# just that URL. `url` re-prints it from the logs; `stop` stops only
-# cloudflared-dev, leaving web and server running.
+# https://<name>.trycloudflare.com URL in the fresh cloudflared-dev logs and
+# prints just that URL. `url` re-prints the newest URL from the logs; `stop`
+# stops only cloudflared-dev, leaving web and server running.
 #
 # Before building, `up` checks the gitignored root .env for a multi-mode auth
 # setup without SMTP relay settings and warns early (server startup would abort
@@ -23,11 +24,12 @@ usage() {
 Usage: sh scripts/dev-tunnel.sh <command> [options]
 
 Commands:
-  up [--no-build]  Build the stamped images (unless --no-build), start web,
-                   server and cloudflared-dev with the dev-tunnel profile,
-                   wait for the quick-tunnel URL and print it.
-  url              Print the https://<name>.trycloudflare.com URL from the
-                   cloudflared-dev logs.
+  up [--no-build]  Build the stamped images (unless --no-build), recreate
+                   cloudflared-dev, start web, server and cloudflared-dev
+                   with the dev-tunnel profile, wait for the quick-tunnel
+                   URL and print it.
+  url              Print the newest https://<name>.trycloudflare.com URL from
+                   the cloudflared-dev logs.
   stop             Stop only cloudflared-dev (web and server keep running).
 EOF
 }
@@ -89,7 +91,7 @@ warn_missing_smtp() {
 tunnel_url() {
   docker compose $profile_args logs cloudflared-dev 2>&1 \
     | grep -Eo 'https://[A-Za-z0-9-]+\.trycloudflare\.com' \
-    | head -n 1 || true
+    | tail -n 1 || true
 }
 
 print_tunnel_url() {
@@ -137,6 +139,12 @@ cmd_up() {
     sh scripts/docker-build.sh
   else
     echo "dev-tunnel: skipping image build (--no-build)" >&2
+  fi
+
+  # Recreate only cloudflared-dev so its logs start empty and never contain a
+  # stale URL from an earlier quick tunnel; web and server stay untouched.
+  if [ -n "$(docker compose $profile_args ps -aq cloudflared-dev)" ]; then
+    docker compose $profile_args rm -sf cloudflared-dev
   fi
 
   docker compose $profile_args up -d
