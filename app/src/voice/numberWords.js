@@ -1,6 +1,6 @@
 /**
  * Generates the Vosk grammar phrase lists for the supported number words
- * (1–250) and converts numbers to their spoken word form.
+ * (1–450) and converts numbers to their spoken word form.
  *
  * The generated lists match the vocabulary understood by `numberParser.js`
  * (same words, same compound forms such as "dreiundsiebzig" and "seventy
@@ -83,9 +83,9 @@ const EN_TENS = {
 
 const UNKNOWN_TOKEN = '[unk]'
 
-export const MAX_NUMBER_WORD = 250
+export const MAX_NUMBER_WORD = 450
 
-/** 100–250: "hundert", "zweihundertfünfzig". */
+/** 100–450: "hundert", "vierhundertfünfzig". */
 function toHundredWord(n) {
   const hundreds = Math.floor(n / 100)
   const remainder = n % 100
@@ -106,7 +106,7 @@ function toCompoundWord(n) {
 }
 
 /**
- * Returns the German word for a number 1–250 (e.g. 73 → "dreiundsiebzig").
+ * Returns the German word for a number 1–450 (e.g. 73 → "dreiundsiebzig").
  * @param {number} n
  * @returns {string | null}
  */
@@ -123,7 +123,7 @@ function germanNumberToWord(n) {
 }
 
 /**
- * Returns the English word for a number 1–250 (e.g. 73 → "seventy three",
+ * Returns the English word for a number 1–450 (e.g. 73 → "seventy three",
  * 105 → "one hundred five"). English compounds are space-separated phrases.
  * @param {number} n
  * @returns {string | null}
@@ -147,9 +147,9 @@ function englishNumberToWord(n) {
 }
 
 /**
- * Idiomatic English short form for 110–250 ("two thirty" = 230): a hundreds
- * digit followed by 10–99. Returned only where the usual spoken idiom exists;
- * otherwise null.
+ * Idiomatic English short form for 110–450 ("two thirty" = 230, "four fifty"
+ * = 450): a hundreds digit followed by 10–99. Returned only where the usual
+ * spoken idiom exists; otherwise null.
  * @param {number} n
  * @returns {string | null}
  */
@@ -162,7 +162,7 @@ function englishShortForm(n) {
 }
 
 /**
- * Returns the word for a number 1–250 in the requested language.
+ * Returns the word for a number 1–450 in the requested language.
  * @param {number} n
  * @param {'de'|'en'} [lang='de']
  * @returns {string | null}
@@ -172,7 +172,7 @@ export function numberToWord(n, lang = 'de') {
 }
 
 /**
- * Returns the full grammar phrase list for a language: all number words 1–250
+ * Returns the full grammar phrase list for a language: all number words 1–450
  * (plus the English short hundred forms) and the `[unk]` token.
  * @param {'de'|'en'} [lang='de']
  * @returns {string[]}

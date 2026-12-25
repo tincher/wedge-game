@@ -4,11 +4,11 @@
  *
  * Supports:
  *   - Digits (e.g. "73", "105")
- *   - German number words 1–250, including compound forms such as
- *     "dreiundsiebzig", "hundertfünf", "zweihundertfünfzig"
- *   - English number words 1–250, including space-separated compounds such as
- *     "seventy three", "one hundred five", "two hundred fifty" and the usual
- *     short hundred idiom ("two thirty" = 230)
+ *   - German number words 1–450, including compound forms such as
+ *     "dreiundsiebzig", "hundertfünf", "vierhundertfünfzig"
+ *   - English number words 1–450, including space-separated compounds such as
+ *     "seventy three", "one hundred five", "four hundred fifty" and the usual
+ *     short hundred idiom ("two thirty" = 230, "four fifty" = 450)
  *
  * The parser is intentionally deterministic and runs locally. It does not
  * handle arbitrary spoken language beyond numbers and a small set of filler

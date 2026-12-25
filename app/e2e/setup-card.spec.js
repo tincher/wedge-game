@@ -304,7 +304,7 @@ test('inline validation replaces window.alert and blocks the start', async ({ pa
   await expect(page.locator('#start-session')).not.toHaveAttribute('aria-disabled', 'true')
 })
 
-test('voice input limits the range to 250', async ({ page }) => {
+test('voice input accepts a range up to 450', async ({ page }) => {
   await installVoiceMocks(page)
   await openSettings(page)
   await addClub(page, { name: 'Eisen 7', min: '130', max: '145' })
@@ -312,11 +312,29 @@ test('voice input limits the range to 250', async ({ page }) => {
   await backToSetup(page)
 
   await page.click('#range-disclosure')
-  await expect(page.locator('#range-unit-hint')).toContainText('250')
-  await page.fill('#range-max', '300')
+  await expect(page.locator('#range-unit-hint')).toContainText('450')
+  await page.fill('#range-max', '450')
+  await page.click('#start-session')
+  await expect(page.locator('.numpad')).toBeVisible({ timeout: 5000 })
+
+  const session = await newestSession(page)
+  expect(session.rangeMin).toBe(130)
+  expect(session.rangeMax).toBe(450)
+})
+
+test('voice input limits the range to 450', async ({ page }) => {
+  await installVoiceMocks(page)
+  await openSettings(page)
+  await addClub(page, { name: 'Eisen 7', min: '130', max: '145' })
+  await enableVoice(page)
+  await backToSetup(page)
+
+  await page.click('#range-disclosure')
+  await expect(page.locator('#range-unit-hint')).toContainText('450')
+  await page.fill('#range-max', '500')
   await tapBlockedStart(page)
 
-  await expect(page.locator('#range-error')).toContainText('250')
+  await expect(page.locator('#range-error')).toContainText('450')
   await expect(page.locator('.numpad')).toHaveCount(0)
   expect(await page.evaluate(() => location.hash)).toBe('')
 })

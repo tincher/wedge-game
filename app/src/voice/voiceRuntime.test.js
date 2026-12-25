@@ -29,7 +29,7 @@ describe('voiceRuntime facade', () => {
   it('is a no-op before the stack is loaded', () => {
     expect(() => runtime.stopCapture()).not.toThrow()
     expect(runtime.isCaptureActive()).toBe(false)
-    expect(runtime.startCapture({ rangeMin: 1, rangeMax: 250 })).toBe(false)
+    expect(runtime.startCapture({ rangeMin: 1, rangeMax: 450 })).toBe(false)
     expect(counts.loads).toBe(0)
   })
 
@@ -48,7 +48,7 @@ describe('voiceRuntime facade', () => {
     await runtime.loadVoiceRuntime()
     const voiceInput = await import('./voiceInput.js')
 
-    const options = { rangeMin: 1, rangeMax: 250 }
+    const options = { rangeMin: 1, rangeMax: 450 }
     expect(runtime.startCapture(options)).toBe(true)
     expect(voiceInput.startContinuousVoiceCapture).toHaveBeenCalledWith(options)
 

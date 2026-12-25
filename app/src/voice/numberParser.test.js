@@ -6,6 +6,7 @@ describe('extractCandidates', () => {
     expect(extractCandidates('73')).toEqual([73])
     expect(extractCandidates('105')).toEqual([105])
     expect(extractCandidates('250')).toEqual([250])
+    expect(extractCandidates('450')).toEqual([450])
   })
 
   it('parses digits attached to words', () => {
@@ -48,6 +49,10 @@ describe('extractCandidates', () => {
     expect(extractCandidates('einhundert')).toEqual([100])
     expect(extractCandidates('zweihundert')).toEqual([200])
     expect(extractCandidates('zweihundertfünfzig')).toEqual([250])
+    expect(extractCandidates('dreihundert')).toEqual([300])
+    expect(extractCandidates('dreihundertfünfzig')).toEqual([350])
+    expect(extractCandidates('vierhundert')).toEqual([400])
+    expect(extractCandidates('vierhundertfünfzig')).toEqual([450])
   })
 
   it('parses hundreds with remainder', () => {
@@ -79,11 +84,12 @@ describe('extractCandidates', () => {
     expect(extractCandidates('danke schön')).toEqual([])
   })
 
-  it('ignores values outside 1–250', () => {
+  it('ignores values outside 1–450', () => {
     expect(extractCandidates('tausend')).toEqual([])
-    expect(extractCandidates('dreihundert')).toEqual([])
+    expect(extractCandidates('dreihundert')).toEqual([300])
+    expect(extractCandidates('fünfhundert')).toEqual([])
     expect(extractCandidates('neunhundertneunundneunzig')).toEqual([])
-    expect(extractCandidates('251')).toEqual([])
+    expect(extractCandidates('451')).toEqual([])
     expect(extractCandidates('0')).toEqual([])
     expect(extractCandidates('1234')).toEqual([])
   })
@@ -103,6 +109,8 @@ describe('extractCandidates (English)', () => {
     expect(extractCandidates('one hundred five', 'en')).toEqual([105])
     expect(extractCandidates('two hundred fifty', 'en')).toEqual([250])
     expect(extractCandidates('two hundred thirty', 'en')).toEqual([230])
+    expect(extractCandidates('three hundred fifty', 'en')).toEqual([350])
+    expect(extractCandidates('four hundred fifty', 'en')).toEqual([450])
   })
 
   it('parses the short hundred idiom "two thirty" as 230', () => {
@@ -110,6 +118,7 @@ describe('extractCandidates (English)', () => {
     expect(extractCandidates('one thirty', 'en')).toEqual([130])
     expect(extractCandidates('one fifteen', 'en')).toEqual([115])
     expect(extractCandidates('two fifty', 'en')).toEqual([250])
+    expect(extractCandidates('four fifty', 'en')).toEqual([450])
   })
 
   it('ignores English filler words, digits and punctuation', () => {
@@ -119,16 +128,21 @@ describe('extractCandidates (English)', () => {
   })
 
   it('discards out-of-range English values in both languages', () => {
-    expect(extractCandidates('three hundred', 'en')).toEqual([])
-    expect(extractCandidates('two ninety', 'en')).toEqual([])
-    expect(extractCandidates('three hundred', 'de')).toEqual([])
-    expect(extractCandidates('251', 'en')).toEqual([])
+    expect(extractCandidates('three hundred', 'en')).toEqual([300])
+    expect(extractCandidates('five hundred', 'en')).toEqual([])
+    expect(extractCandidates('four hundred fifty one', 'en')).toEqual([])
+    expect(extractCandidates('two ninety', 'en')).toEqual([290])
+    expect(extractCandidates('five ninety', 'en')).toEqual([])
+    expect(extractCandidates('five hundred', 'de')).toEqual([])
+    expect(extractCandidates('451', 'en')).toEqual([])
     expect(extractCandidates('0', 'en')).toEqual([])
   })
 
   it('does not leak partial words from an implausible compound', () => {
-    // "three hundred" is rejected as a whole, not as 3 and 100.
-    expect(extractCandidates('three hundred', 'en')).toEqual([])
+    // "three hundred" is one plausible value, not 3 and 100; "five hundred"
+    // is rejected as a whole, not as 5 and 100.
+    expect(extractCandidates('three hundred', 'en')).toEqual([300])
+    expect(extractCandidates('five hundred', 'en')).toEqual([])
   })
 
   it('extracts a plausible English distance with the language argument', () => {
@@ -142,7 +156,8 @@ describe('extractCandidates (English)', () => {
     expect(parseTranscript('seventy three', 'en')).toEqual([73])
     expect(parseTranscript('dreiundsiebzig', 'de')).toEqual([73])
     expect(parseTranscript('two thirty', 'en')).toEqual([230])
-    expect(parseTranscript('three hundred', 'en')).toEqual([])
+    expect(parseTranscript('four fifty', 'en')).toEqual([450])
+    expect(parseTranscript('five hundred', 'en')).toEqual([])
   })
 })
 
@@ -180,6 +195,7 @@ describe('extractDistance', () => {
     expect(extractDistance('fünf', 60, 110)).toBeNull()
     expect(extractDistance('zweihundert', 60, 110)).toBeNull()
     expect(extractDistance('dreihundert', 60, 110)).toBeNull()
-    expect(extractDistance('251', 60, 110)).toBeNull()
+    expect(extractDistance('fünfhundert', 60, 110)).toBeNull()
+    expect(extractDistance('451', 60, 110)).toBeNull()
   })
 })

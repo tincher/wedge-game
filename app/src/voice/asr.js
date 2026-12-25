@@ -1,7 +1,7 @@
 /**
  * On-device ASR using Vosk (vosk-browser, WebAssembly in a Web Worker).
  *
- * - Grammar-restricted recognition: the phrase list is the number words 1–250
+ * - Grammar-restricted recognition: the phrase list is the number words 1–450
  *   of the model's language plus `[unk]` (see `numberWords.js`), so recognition
  *   is practically error-free for the narrow golf-distance vocabulary.
  * - Registered model archives are served from the app's own host (`/models/`).

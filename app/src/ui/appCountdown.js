@@ -2,7 +2,9 @@ import { states } from '../state/sessionMachine.js'
 
 /**
  * The confirm countdown of the running session: the auto-save after the
- * recognized distance was announced, and its cancellation.
+ * recognized distance was announced, and its cancellation. The correction
+ * phase lasts 5 seconds (`CONFIRM_DELAY_MS`); the undo window after saving is
+ * separate and also 5 seconds.
  *
  * The countdown deliberately starts only after the announcement has finished:
  * a long number takes longer to speak, and an immediately running countdown
@@ -17,7 +19,7 @@ import { states } from '../state/sessionMachine.js'
  *   from a timer, so the caller may bind it after this factory returned.
  */
 
-const CONFIRM_DELAY_MS = 3000
+const CONFIRM_DELAY_MS = 5000
 
 const COUNTDOWN_TICK_MS = 250
 

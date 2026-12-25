@@ -1221,19 +1221,18 @@ describe('app', () => {
     // Countdown has not started yet while TTS is still speaking.
     expect(capturedSessionViewProps.countdownRemaining).toBe(0)
 
-    // Even after 5 s (more than the 3 s confirm delay): nothing is saved yet,
-    // because the countdown only starts after the announcement (watchdog
-    // at 3.5 s) has finished.
+    // Even after 5.6 s nothing is saved yet: the watchdog ended the hanging
+    // announcement at 3.5 s, so the 5 s countdown has only run ~2.1 s.
     await vi.advanceTimersByTimeAsync(5000)
     expect(mockShots).toHaveLength(0)
     expect(capturedSessionViewProps?.machine?.state).toBe('confirming-countdown')
 
-    // Watchdog ends the announcement at 3.5 s -> countdown starts now.
+    // Advance past the watchdog's finish into the running countdown.
     await vi.advanceTimersByTimeAsync(600)
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
 
-    // After the full 3 s countdown the shot is saved.
-    await vi.advanceTimersByTimeAsync(3100)
+    // After the full 5 s countdown the shot is saved.
+    await vi.advanceTimersByTimeAsync(5100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
     expect(mockShots).toHaveLength(1)
     expect(mockShots[0].actualDistance).toBe(73)
@@ -1261,8 +1260,8 @@ describe('app', () => {
     // Nothing saved yet – the old 73 timer must have been cleared.
     expect(mockShots).toHaveLength(0)
 
-    // After the full 3 s the corrected value is saved.
-    await vi.advanceTimersByTimeAsync(3100)
+    // After the full 5 s the corrected value is saved.
+    await vi.advanceTimersByTimeAsync(5100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
     expect(mockShots).toHaveLength(1)
     expect(mockShots[0].actualDistance).toBe(85)
@@ -1304,13 +1303,13 @@ describe('app', () => {
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
     expect(mockShots).toHaveLength(0)
 
-    await vi.advanceTimersByTimeAsync(3100)
+    await vi.advanceTimersByTimeAsync(5100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
     expect(mockShots).toHaveLength(1)
     expect(mockShots[0].actualDistance).toBe(85)
   })
 
-  it('auto-confirms after 3 seconds (countdown starts after the announcement) and saves the shot', async () => {
+  it('auto-confirms after 5 seconds (countdown starts after the announcement) and saves the shot', async () => {
     await initApp(container)
     await startSession()
 
@@ -1320,7 +1319,12 @@ describe('app', () => {
     // Countdown runs only once the announcement has finished.
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
 
+    // Still not saved after 3 s – the old countdown window would have stored it.
     await vi.advanceTimersByTimeAsync(3100)
+    await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
+    expect(mockShots).toHaveLength(0)
+
+    await vi.advanceTimersByTimeAsync(2100)
 
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
     expect(mockShots).toHaveLength(1)
@@ -1359,9 +1363,9 @@ describe('app', () => {
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
 
     // The watchdog (3.5 s) ends the hanging announcement, which starts the
-    // confirm countdown; the following 3 s then fire the confirm timer, which
+    // confirm countdown; the following 5 s then fire the confirm timer, which
     // saves the shot and returns to awaiting-result.
-    await vi.advanceTimersByTimeAsync(6600)
+    await vi.advanceTimersByTimeAsync(8600)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
 
     // isSpeaking must have recovered: a new result is accepted again.
@@ -1404,7 +1408,7 @@ describe('app', () => {
     await vi.waitFor(() => continuousCaptureOptions.length === 2)
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
 
-    await vi.advanceTimersByTimeAsync(3100)
+    await vi.advanceTimersByTimeAsync(5100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
 
     // Session-start target, recognized value, next target – all spoken.
@@ -1441,7 +1445,7 @@ describe('app', () => {
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
 
-    await vi.advanceTimersByTimeAsync(3100)
+    await vi.advanceTimersByTimeAsync(5100)
 
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
     expect(globalThis.AudioContext).toHaveBeenCalled()
@@ -1452,7 +1456,7 @@ describe('app', () => {
     capturedSessionViewProps.onInputValue(String(value))
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
-    await vi.advanceTimersByTimeAsync(3100)
+    await vi.advanceTimersByTimeAsync(5100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
   }
 
@@ -1569,21 +1573,21 @@ describe('app', () => {
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
 
     // Advance partially through the countdown.
-    await vi.advanceTimersByTimeAsync(1500)
+    await vi.advanceTimersByTimeAsync(3000)
 
     capturedSessionViewProps.onInputValue('88')
     await vi.waitFor(() => capturedSessionViewProps?.machine?.context?.inputValue === '88')
     // The countdown restarts only after the new announcement finished.
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
 
-    // The old 1.5 s timer should have been cleared; advancing another 1.5 s
-    // would exactly reach the old 3 s confirm point and triggered the old
-    // timer if it was not reset.
-    await vi.advanceTimersByTimeAsync(1500)
+    // The old timer should have been cleared; advancing another 2.5 s would
+    // exactly pass the old 5 s confirm point and triggered the old timer if
+    // it was not reset.
+    await vi.advanceTimersByTimeAsync(2500)
     expect(mockShots).toHaveLength(0)
 
-    // After the full 3 s from the manual input the shot is saved with 88.
-    await vi.advanceTimersByTimeAsync(1600)
+    // After the full 5 s from the manual input the shot is saved with 88.
+    await vi.advanceTimersByTimeAsync(2600)
     expect(mockShots).toHaveLength(1)
     expect(mockShots[0].actualDistance).toBe(88)
   })
@@ -1596,7 +1600,7 @@ describe('app', () => {
     continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
-    await vi.advanceTimersByTimeAsync(3100)
+    await vi.advanceTimersByTimeAsync(5100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
 
     await capturedSessionViewProps.onEndSession()
@@ -1611,7 +1615,7 @@ describe('app', () => {
     continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
-    await vi.advanceTimersByTimeAsync(3100)
+    await vi.advanceTimersByTimeAsync(5100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
 
     await capturedSessionViewProps.onEndSession()
@@ -1630,7 +1634,7 @@ describe('app', () => {
     continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
-    await vi.advanceTimersByTimeAsync(3100)
+    await vi.advanceTimersByTimeAsync(5100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
 
     await capturedSessionViewProps.onEndSession()
@@ -1718,7 +1722,7 @@ describe('app', () => {
     continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
-    await vi.advanceTimersByTimeAsync(3100)
+    await vi.advanceTimersByTimeAsync(5100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
 
     expect(mockShots).toHaveLength(1)
@@ -1739,7 +1743,7 @@ describe('app', () => {
     continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
-    await vi.advanceTimersByTimeAsync(3100)
+    await vi.advanceTimersByTimeAsync(5100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
 
     await capturedSessionViewProps.onEndSession()
@@ -2019,7 +2023,7 @@ describe('app', () => {
     continuousCaptureOptions[0].onResult({ value: 73, transcript: 'dreiundsiebzig' })
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'confirming-countdown')
     await vi.waitFor(() => capturedSessionViewProps.countdownRemaining > 0)
-    await vi.advanceTimersByTimeAsync(3100)
+    await vi.advanceTimersByTimeAsync(5100)
     await vi.waitFor(() => capturedSessionViewProps?.machine?.state === 'awaiting-result')
 
     await capturedSessionViewProps.onEndSession()

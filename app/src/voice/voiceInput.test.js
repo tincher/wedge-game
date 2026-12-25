@@ -95,7 +95,7 @@ describe('voiceInput continuous capture', () => {
 
     startContinuousVoiceCapture({
       rangeMin: 1,
-      rangeMax: 250,
+      rangeMax: 450,
       onPartialResult,
       onResult,
       onError,
@@ -122,7 +122,7 @@ describe('voiceInput continuous capture', () => {
 
     startContinuousVoiceCapture({
       rangeMin: 1,
-      rangeMax: 250,
+      rangeMax: 450,
       modelKey: 'vosk-model-small-en-us-0.15',
       lang: 'en',
       onResult,
@@ -134,6 +134,27 @@ describe('voiceInput continuous capture', () => {
     emitResult('seventy three')
     expect(onResult).toHaveBeenCalledWith({ value: 73, transcript: 'seventy three' })
     expect(onResult).toHaveBeenCalledTimes(1)
+  })
+
+  it('accepts the upper boundary 450 and rejects 451/500', async () => {
+    const onResult = vi.fn()
+    const onError = vi.fn()
+
+    startContinuousVoiceCapture({
+      rangeMin: 1,
+      rangeMax: 450,
+      onResult,
+      onError,
+    })
+
+    await vi.waitFor(() => expect(streamingCallbacks.length).toBe(1))
+
+    emitResult('vierhundertfünfzig')
+    expect(onResult).toHaveBeenCalledWith({ value: 450, transcript: 'vierhundertfünfzig' })
+
+    emitResult('fünfhundert')
+    expect(onResult).toHaveBeenCalledTimes(1)
+    expect(onError).not.toHaveBeenCalled()
   })
 
   it('ignores implausible values', async () => {
@@ -155,7 +176,7 @@ describe('voiceInput continuous capture', () => {
   it('stops cleanly and closes the recognizer', async () => {
     startContinuousVoiceCapture({
       rangeMin: 1,
-      rangeMax: 250,
+      rangeMax: 450,
       onResult: vi.fn(),
       onError: vi.fn(),
     })
@@ -171,7 +192,7 @@ describe('voiceInput continuous capture', () => {
   it('reports active state while running and idle after stop', async () => {
     startContinuousVoiceCapture({
       rangeMin: 1,
-      rangeMax: 250,
+      rangeMax: 450,
       onResult: vi.fn(),
       onError: vi.fn(),
     })
@@ -196,7 +217,7 @@ describe('voiceInput continuous capture', () => {
 
     startContinuousVoiceCapture({
       rangeMin: 1,
-      rangeMax: 250,
+      rangeMax: 450,
       onResult: vi.fn(),
       onError: vi.fn(),
       onListening,
@@ -216,7 +237,7 @@ describe('voiceInput continuous capture', () => {
 
     startContinuousVoiceCapture({
       rangeMin: 1,
-      rangeMax: 250,
+      rangeMax: 450,
       onResult: vi.fn(),
       onError: vi.fn(),
       onListening,
@@ -233,7 +254,7 @@ describe('voiceInput continuous capture', () => {
       const onResult = vi.fn()
       const onError = vi.fn()
 
-      startContinuousVoiceCapture({ rangeMin: 1, rangeMax: 250, onResult, onError })
+      startContinuousVoiceCapture({ rangeMin: 1, rangeMax: 450, onResult, onError })
       await vi.waitFor(() => expect(streamingCallbacks.length).toBe(1))
 
       streamingCallbacks[0].onError(Object.assign(new Error('interrupted'), { code: 'recording-interrupted' }))
@@ -258,7 +279,7 @@ describe('voiceInput continuous capture', () => {
     vi.useFakeTimers()
     try {
       const onError = vi.fn()
-      startContinuousVoiceCapture({ rangeMin: 1, rangeMax: 250, onResult: vi.fn(), onError })
+      startContinuousVoiceCapture({ rangeMin: 1, rangeMax: 450, onResult: vi.fn(), onError })
       await vi.waitFor(() => expect(streamingCallbacks.length).toBe(1))
 
       for (let i = 0; i < 4; i++) {

@@ -15,16 +15,29 @@ describe('numberToWord', () => {
     expect(numberToWord(105)).toBe('hundertfünf')
     expect(numberToWord(200)).toBe('zweihundert')
     expect(numberToWord(250)).toBe('zweihundertfünfzig')
+    expect(numberToWord(300)).toBe('dreihundert')
+    expect(numberToWord(350)).toBe('dreihundertfünfzig')
+    expect(numberToWord(400)).toBe('vierhundert')
+    expect(numberToWord(450)).toBe('vierhundertfünfzig')
   })
 
-  it('returns null outside 1–250', () => {
+  it('returns null outside 1–450', () => {
     expect(numberToWord(0)).toBeNull()
-    expect(numberToWord(251)).toBeNull()
+    expect(numberToWord(451)).toBeNull()
     expect(numberToWord(-5)).toBeNull()
     expect(numberToWord(1.5)).toBeNull()
   })
 
-  it('converts English number words 1–250 (round trip through the parser)', async () => {
+  it('converts German number words 1–450 (round trip through the parser)', async () => {
+    const { extractCandidates } = await import('./numberParser.js')
+    for (let n = 1; n <= MAX_NUMBER_WORD; n++) {
+      const word = numberToWord(n)
+      expect(word, `numberToWord(${n})`).toBeTruthy()
+      expect(extractCandidates(word, 'de'), `"${word}"`).toEqual([n])
+    }
+  })
+
+  it('converts English number words 1–450 (round trip through the parser)', async () => {
     const { extractCandidates } = await import('./numberParser.js')
     for (let n = 1; n <= MAX_NUMBER_WORD; n++) {
       const word = numberToWord(n, 'en')
@@ -34,14 +47,19 @@ describe('numberToWord', () => {
     expect(numberToWord(73, 'en')).toBe('seventy three')
     expect(numberToWord(105, 'en')).toBe('one hundred five')
     expect(numberToWord(250, 'en')).toBe('two hundred fifty')
+    expect(numberToWord(300, 'en')).toBe('three hundred')
+    expect(numberToWord(350, 'en')).toBe('three hundred fifty')
+    expect(numberToWord(400, 'en')).toBe('four hundred')
+    expect(numberToWord(450, 'en')).toBe('four hundred fifty')
     expect(numberToWord(0, 'en')).toBeNull()
-    expect(numberToWord(251, 'en')).toBeNull()
+    expect(numberToWord(451, 'en')).toBeNull()
   })
 })
 
 describe('buildNumberGrammar', () => {
-  it('has exactly 251 entries (250 numbers + [unk])', () => {
+  it('has exactly 451 entries (450 numbers + [unk])', () => {
     const grammar = buildNumberGrammar()
+    expect(grammar).toHaveLength(451)
     expect(grammar).toHaveLength(MAX_NUMBER_WORD + 1)
     expect(grammar[grammar.length - 1]).toBe('[unk]')
   })
@@ -59,6 +77,10 @@ describe('buildNumberGrammar', () => {
       'hundert',
       'hundertfünf',
       'zweihundertfünfzig',
+      'dreihundert',
+      'dreihundertfünfzig',
+      'vierhundert',
+      'vierhundertfünfzig',
     ]) {
       expect(grammar.has(word)).toBe(true)
     }
@@ -74,14 +96,17 @@ describe('buildNumberGrammar', () => {
       'seventy three',
       'one hundred five',
       'two hundred fifty',
+      'three hundred fifty',
+      'four hundred fifty',
       'two thirty',
       'one fifteen',
+      'four fifty',
     ]) {
       expect(grammar.has(word), word).toBe(true)
     }
     expect(grammar.has('dreiundsiebzig')).toBe(false)
     expect(grammar.has('[unk]')).toBe(true)
-    expect(grammar.size).toBeGreaterThan(251)
+    expect(grammar.size).toBeGreaterThan(451)
   })
 
   it('is JSON-serialisable', () => {

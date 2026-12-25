@@ -210,11 +210,16 @@ describe('validateSetupValues', () => {
     expect(result.message).toContain('whole number')
   })
 
-  it('rejects more than 250 with voice input and names the limit', () => {
-    const result = validateSetupValues({ ...base, rangeMaxRaw: '300', maxRange: 250, voiceEnabled: true })
+  it('rejects more than 450 with voice input and names the limit', () => {
+    const result = validateSetupValues({ ...base, rangeMaxRaw: '500', maxRange: 450, voiceEnabled: true })
     expect(result.valid).toBe(false)
-    expect(result.message).toContain('250')
+    expect(result.message).toContain('450')
     expect(result.message).toContain('voice input')
+  })
+
+  it('accepts exactly 450 with voice input', () => {
+    const result = validateSetupValues({ ...base, rangeMinRaw: '100', rangeMaxRaw: '450', maxRange: 450, voiceEnabled: true })
+    expect(result.valid).toBe(true)
   })
 
   it('allows up to 999 without voice input', () => {
@@ -453,17 +458,29 @@ describe('renderSetupView card', () => {
     expect(el.querySelector('#start-reason').textContent).toContain('Min must be less')
   })
 
-  it('blocks a range above 250 when voice input is enabled', () => {
+  it('blocks a range above 450 when voice input is enabled', () => {
     const onStartSession = vi.fn()
     const el = render({ onStartSession, settings: { ...settings, voiceEnabled: true } })
     el.querySelector('#range-disclosure').click()
-    setRange(el, 60, 300)
+    setRange(el, 60, 500)
 
     start(el)
 
     expect(onStartSession).not.toHaveBeenCalled()
-    expect(el.querySelector('#range-error').textContent).toContain('250')
-    expect(el.querySelector('#range-unit-hint').textContent).toContain('250')
+    expect(el.querySelector('#range-error').textContent).toContain('450')
+    expect(el.querySelector('#range-unit-hint').textContent).toContain('450')
+  })
+
+  it('accepts a range up to 450 when voice input is enabled', () => {
+    const onStartSession = vi.fn()
+    const el = render({ onStartSession, settings: { ...settings, voiceEnabled: true } })
+    el.querySelector('#range-disclosure').click()
+    setRange(el, 100, 450)
+
+    start(el)
+
+    expect(el.querySelector('#range-unit-hint').textContent).toContain('450')
+    expect(onStartSession).toHaveBeenCalledWith(expect.objectContaining({ rangeMin: 100, rangeMax: 450 }))
   })
 
   it('accepts a decimal comma in the percent tolerance', () => {

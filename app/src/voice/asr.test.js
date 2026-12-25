@@ -138,9 +138,10 @@ describe('asr (vosk)', () => {
 
     const grammar = JSON.parse(grammarArg)
     expect(Array.isArray(grammar)).toBe(true)
-    expect(grammar).toHaveLength(251)
+    expect(grammar).toHaveLength(451)
     expect(grammar).toContain('[unk]')
     expect(grammar).toContain('zweihundertfünfzig')
+    expect(grammar).toContain('vierhundertfünfzig')
   })
 
   it('reuses an already loaded model', async () => {

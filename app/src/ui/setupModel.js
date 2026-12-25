@@ -12,11 +12,11 @@ import { t } from '../i18n/index.js'
 import { formatNumber } from '../i18n/format.js'
 import { convert, displayValue } from '../logic/units.js'
 
-// The speech grammar only knows 1–250 (see voice-shot-entry): with voice input
+// The speech grammar only knows 1–450 (see voice-shot-entry): with voice input
 // enabled a target outside that range could neither be announced nor
 // recognized, so the card caps the range there. Without voice input the manual
 // numpad drives the session and 1–999 is the usable range.
-export const VOICE_RANGE_MAX = 250
+export const VOICE_RANGE_MAX = 450
 export const MANUAL_RANGE_MAX = 999
 
 const VALID_SETUP = { valid: true, field: null, message: '' }

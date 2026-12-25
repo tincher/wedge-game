@@ -18,14 +18,14 @@ test('spoken distance is recognized without a button click and saved on confirm'
   const header = page.locator('.session-meta').nth(1)
   await expect(header).toContainText('0 Schläge')
 
-  // Manual "Bestätigen" short-circuits the 3 s countdown and saves the shot.
+  // Manual "Bestätigen" short-circuits the 5 s countdown and saves the shot.
   await page.click('#confirm-shot')
   await expect(header).toContainText('1 Schläge')
   // The new target is announced and input mode (numpad) is active again.
   await expect(page.locator('.numpad')).toBeVisible()
 })
 
-test('recognized value is auto-confirmed after the countdown', async ({ page }) => {
+test('recognized value is auto-confirmed after the 5 s countdown', async ({ page }) => {
   await installVoiceMocks(page, ['dreiundsiebzig'])
   await openSettings(page)
   await addClub(page)
@@ -33,12 +33,18 @@ test('recognized value is auto-confirmed after the countdown', async ({ page }) 
   await startSession(page)
 
   await expect(page.locator('.confirm-value')).toContainText('73', { timeout: 10000 })
+  await expect(page.locator('#confirm-countdown')).toContainText('Wird in 5 Sekunden gespeichert …')
   const header = page.locator('.session-meta').nth(1)
   await expect(header).toContainText('0 Schläge')
 
-  // Wait out the real 3 s countdown (generous timeout: countdown + TTS mock
+  // The old 3 s countdown would already have saved the shot; the new one is
+  // still running after 3.5 s.
+  await page.waitForTimeout(3500)
+  await expect(header).toContainText('0 Schläge')
+
+  // Wait out the rest of the real 5 s countdown (generous timeout: TTS mock
   // + 250 ms render interval + chunk scheduling).
-  await expect(header).toContainText('1 Schläge', { timeout: 15000 })
+  await expect(header).toContainText('1 Schläge', { timeout: 10000 })
   await expect(page.locator('.numpad')).toBeVisible()
 })
 

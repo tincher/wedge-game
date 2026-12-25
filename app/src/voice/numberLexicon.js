@@ -187,4 +187,4 @@ export const EN_TENS = {
 export const ORDINAL_SUFFIX = /(te|ste)$/i
 
 /** Highest distance the grammar and parser accept. */
-export const MAX_VALUE = 250
+export const MAX_VALUE = 450

@@ -80,7 +80,7 @@ describe('sessionView', () => {
   it('shows countdown and recognized value in confirming-countdown', () => {
     const el = render({
       machine: { state: states.CONFIRMING_COUNTDOWN, context: { session: { clubName: 'SW', mode: 'carry' }, targetDistance: 75, inputValue: '73' } },
-      countdownRemaining: 4500,
+      countdownRemaining: 5000,
     })
     expect(el.textContent).toContain('73')
     expect(el.textContent).toContain('Wird in 5 Sekunden gespeichert')
@@ -96,6 +96,7 @@ describe('sessionView', () => {
   })
 
   it('formats the countdown text and exposes it for in-place updates', () => {
+    expect(formatCountdownText(5000)).toBe('Wird in 5 Sekunden gespeichert …')
     expect(formatCountdownText(3000)).toBe('Wird in 3 Sekunden gespeichert …')
     expect(formatCountdownText(1000)).toBe('Wird in 1 Sekunde gespeichert …')
     expect(formatCountdownText(0)).toBe('Ansage läuft …')
@@ -224,7 +225,7 @@ describe('sessionView target context', () => {
         state: states.CONFIRMING_COUNTDOWN,
         context: { session: { clubName: 'SW', mode: 'carry' }, targetDistance: 76, inputValue: '80' },
       },
-      countdownRemaining: 3000,
+      countdownRemaining: 5000,
     })
 
     expect(el.querySelector('.confirm-display .target-line').textContent.replace(/\s+/g, ' ').trim()).toBe(
