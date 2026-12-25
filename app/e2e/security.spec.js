@@ -75,6 +75,9 @@ function collectErrors(page) {
 
 test.beforeEach(async ({ page }) => {
   await installVoiceMocks(page)
+  // The app fetches the runtime privacy identity at boot; vite preview has no
+  // backend for it, so answer it deterministically instead of logging a 404.
+  await page.route('**/api/legal-config', (route) => route.fulfill({ json: {} }))
 })
 
 test('Payload-Schläger führt auf keiner Ansicht Code aus', async ({ page }) => {
